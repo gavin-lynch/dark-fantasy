@@ -4,7 +4,7 @@ A small third-person PS1-style game, dark fantasy but bright and easy to read. Y
 
 The renderer follows David Colson's "Building a PS1 style retro 3D renderer" (https://www.david-colson.com/2021/11/30/ps1-style-renderer.html) and what the PS1 hardware actually did. The aim is that a frame could pass for a PS1 game, not a modern game with a retro filter.
 
-**Play it in your browser: https://icurtis1.github.io/dark-fantasy/** (desktop, or a phone or tablet with touch controls).
+**Play it in your browser: https://dark-fantasy-ps1.netlify.app/** (desktop, or a phone or tablet with touch controls).
 
 ## Run it
 
