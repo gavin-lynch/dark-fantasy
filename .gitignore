@@ -1,0 +1,6 @@
+# working files: test pictures, contact sheets and the demo-video build (large, and not part of the game)
+work/
+# a music track from a library, which the game doesn't use and which isn't cleared for publishing
+audio/
+.DS_Store
+__pycache__/
