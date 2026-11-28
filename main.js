@@ -732,7 +732,7 @@ function readInput() {
     x += T.x; y += T.y; mdx += T.dx * 1.6; mdy += T.dy * 1.6;
     jump ||= T.jump; jumpHeld ||= T.jumpHeld; attack ||= T.attack; dash ||= T.dash; diveHeld ||= T.diveHeld; use ||= T.use;
   }
-  S.touch = touch.on; touch.sync(S);
+  S.touch = touch.on; touch.sync(S); sfx.ambK = touch.on ? 0.45 : 1;          // the sea and wind, softer on a phone's speaker
   jumpPress = false; usePress = false; dashPress = false; attackPress = false;
   const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
   const mouseX = mdx, mouseY = mdy; mdx = 0; mdy = 0;

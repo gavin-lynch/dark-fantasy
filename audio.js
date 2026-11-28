@@ -2,7 +2,9 @@
 // crows near the keep, and the score: all made here with WebAudio. The score is a slow minor drone with a bell
 // melody over it and, every so often, a cracked bell tolling somewhere up at the keep.
 export class Sfx {
-  constructor() { this.ctx = null; this.on = true; this.music = null; this.musicOn = true; }
+  // ambK: how loud the sea and wind beds are. main.js lowers it on a touch screen: a phone's small speaker can't play the
+  // low drone, so the noise beds were the loudest thing it played (they came across as static)
+  constructor() { this.ctx = null; this.on = true; this.music = null; this.musicOn = true; this.ambK = 1; }
   start() {
     if (this.ctx) return this.wake();
     const C = window.AudioContext || window.webkitAudioContext;
@@ -18,14 +20,15 @@ export class Sfx {
     const len = this.ctx.sampleRate * 2, buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate), d = buf.getChannelData(0);
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
     this.noiseBuf = buf;
-    // the sea: filtered noise that swells and falls
+    // the sea: noise through two low-passes (a steep slope: a soft rumble that swells and falls, not a hiss)
     const src = this.ctx.createBufferSource(); src.buffer = buf; src.loop = true;
-    const lp = this.ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 520;
+    const lp = this.ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 420;
+    const lp2 = this.ctx.createBiquadFilter(); lp2.type = 'lowpass'; lp2.frequency.value = 420;
     this.seaGain = this.ctx.createGain(); this.seaGain.gain.value = 0;
-    src.connect(lp); lp.connect(this.seaGain); this.seaGain.connect(this.out); src.start();
+    src.connect(lp); lp.connect(lp2); lp2.connect(this.seaGain); this.seaGain.connect(this.out); src.start();
     // wind: noise through a moving band-pass, swelling and dying
     const ws = this.ctx.createBufferSource(); ws.buffer = buf; ws.loop = true; ws.playbackRate.value = 0.7;
-    this.windF = this.ctx.createBiquadFilter(); this.windF.type = 'bandpass'; this.windF.Q.value = 0.9; this.windF.frequency.value = 500;
+    this.windF = this.ctx.createBiquadFilter(); this.windF.type = 'bandpass'; this.windF.Q.value = 1.4; this.windF.frequency.value = 420;
     this.windGain = this.ctx.createGain(); this.windGain.gain.value = 0;
     ws.connect(this.windF); this.windF.connect(this.windGain); this.windGain.connect(this.out); ws.start();
     // the score's bus, and its drone: D and A, detuned, through a dark low-pass
@@ -57,7 +60,7 @@ export class Sfx {
     if (!this.ctx) return;
     if (this.droneG) this.droneG.gain.value = 0.022 + 0.01 * Math.sin(t * 0.21);
     if (this.droneF) this.droneF.frequency.value = 220 + 90 * (0.5 + 0.5 * Math.sin(t * 0.13));
-    if (this.windGain) { this.windGain.gain.value = 0.035 + 0.03 * Math.max(0, Math.sin(t * 0.31) * Math.sin(t * 0.11 + 2)); this.windF.frequency.value = 380 + 260 * (0.5 + 0.5 * Math.sin(t * 0.23)); }
+    if (this.windGain) { this.windGain.gain.value = this.ambK * (0.024 + 0.022 * Math.max(0, Math.sin(t * 0.31) * Math.sin(t * 0.11 + 2))); this.windF.frequency.value = 300 + 220 * (0.5 + 0.5 * Math.sin(t * 0.23)); }
     this.noteT -= dt;
     if (this.noteT < 0) {
       // a slow phrase in D minor: mostly steps, a fall to the low A now and then
@@ -72,7 +75,7 @@ export class Sfx {
     this.cawT -= dt;
     if (this.cawT < 0) { this.cawT = 4 + Math.random() * 9; if (keepDist < 60) this.caw(); }
   }
-  sea(near, t) { if (this.seaGain) this.seaGain.gain.value = (0.012 + 0.05 * near) * (0.65 + 0.35 * Math.sin(t * 0.7) * Math.sin(t * 0.23 + 1)); }
+  sea(near, t) { if (this.seaGain) this.seaGain.gain.value = this.ambK * (0.008 + 0.036 * near) * (0.65 + 0.35 * Math.sin(t * 0.7) * Math.sin(t * 0.23 + 1)); }
   tone(f0, f1, dur, type = 'square', vol = 0.1, when = 0) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime + when, o = this.ctx.createOscillator(), g = this.ctx.createGain();

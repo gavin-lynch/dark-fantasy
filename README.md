@@ -48,6 +48,7 @@ To play on a phone or tablet, run `python3 serve.py 8181 --lan` instead. It prin
   - it starts with the first tap;
   - it plays even with an iPhone's silent switch on (iOS 16.4 and later);
   - if the phone suspends it (a call, another app, the screen locking), it comes back on the next touch.
+  - the sea and wind are mixed much softer. A phone's small speaker can't play the deep drone, so their noise used to come across as loud static. The sea is now a low rumble everywhere, and on phones both are under half as loud again.
 
 The number keys switch each PS1 feature on and off, so you can compare (listed on the pause screen's System page): `1` vertex snap, `2` affine textures, `3` 15-bit colour with dither, `4` 320×240 vs full resolution, `5` 30 vs 60 fps, `6` CRT scanlines (off by default).
 
