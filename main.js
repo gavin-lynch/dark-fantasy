@@ -661,6 +661,9 @@ function fullScreen() {
   el.requestFullscreen({ navigationUI: 'hide' }).then(() => { if (phone) screen.orientation?.lock?.('landscape').catch(() => {}); }).catch(() => {});
 }
 addEventListener('visibilitychange', () => { if (document.hidden && touch.on && S.mode === 'play') togglePause(); });   // switched away on a phone: wait paused
+// sound on phones: it may only start, or start again after the phone suspended it, inside a touch or a key press. On a
+// touch screen the very first touch on the title starts it (whichever of touchend and pointerup the browser sends first)
+for (const t of ['touchend', 'pointerup', 'keydown']) addEventListener(t, () => { if (!sfx.ctx && touch.on && S.mode === 'title') sfx.start(); else sfx.wake(); }, true);
 function toggle(n) {
   if (n === 1) { U.uSnap.value = 1 - U.uSnap.value; toast('VERTEX SNAP ' + (U.uSnap.value ? 'ON' : 'OFF')); }
   if (n === 2) { U.uAffine.value = 1 - U.uAffine.value; toast('AFFINE TEXTURES ' + (U.uAffine.value ? 'ON' : 'OFF')); }

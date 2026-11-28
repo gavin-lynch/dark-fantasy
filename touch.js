@@ -135,10 +135,33 @@ function hudGlyph(px, kind, x, y) {
   if (kind === 's') { px(x - 2, y - 2, c, 5, 1); px(x - 2, y + 2, c, 5, 1); px(x - 2, y - 2, c, 1, 5); px(x + 2, y - 2, c, 1, 5); }
 }
 
+// Phones zooming in. iPhone Safari ignores the page's "no zooming" (it has since iOS 10, for accessibility), so a quick
+// double tap on the buttons could zoom in on them, and with every touch going to the game there was no pinch left to
+// zoom back out: stuck. So the zoom gestures are stopped by hand: a second tap within 350 ms, any finger drag (there's
+// nothing to scroll), and Safari's own pinch events. The game reads pointer events, which these leave alone. And if a
+// zoom slips through anyway, the page's viewport is nudged and put back, which makes Safari lay it out at 1:1 again
+function noZoom() {
+  const opts = { passive: false };
+  let lastEnd = -1e9;
+  document.addEventListener('touchend', (e) => { if (e.timeStamp - lastEnd < 350) e.preventDefault(); lastEnd = e.timeStamp; }, opts);
+  document.addEventListener('touchmove', (e) => e.preventDefault(), opts);
+  for (const t of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(t, (e) => e.preventDefault(), opts);
+  document.addEventListener('dblclick', (e) => e.preventDefault(), opts);
+  const vp = document.querySelector('meta[name="viewport"]'), vv = window.visualViewport;
+  if (!vp || !vv) return;
+  const base = vp.content;
+  vv.addEventListener('resize', () => {
+    if (vv.scale <= 1.01) return;
+    vp.content = base.replace('initial-scale=1', 'initial-scale=1.0001');
+    requestAnimationFrame(() => { vp.content = base; });
+  });
+}
+
 const CSS = `
 #tc { position: fixed; inset: 0; z-index: 5; display: none; touch-action: none; user-select: none; -webkit-user-select: none;
   -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; --b: clamp(52px, 14vmin, 72px); }
 #tc.on { display: block; }
+#tc * { touch-action: none; }                                   /* (not inherited, so on every part) */
 #tc canvas { display: block; position: static; inset: auto; pointer-events: none; image-rendering: pixelated; }   /* not the page's full-screen canvas rule */
 #tc .btn { position: absolute; transform: translate(-50%, -50%); }
 #tc .pad { position: absolute; width: calc(var(--b) * 3); height: calc(var(--b) * 3);
@@ -164,6 +187,7 @@ export class Touch {
     this.x = 0; this.y = 0; this.dx = 0; this.dy = 0;
     this.held = { x: false, o: false, t: false, s: false }; this.press = { x: false, o: false, t: false, s: false };
     this.ptr = new Map(); this.look = {};
+    noZoom();
     const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
     const root = this.root = document.createElement('div'); root.id = 'tc';
     const d = 'var(--b) * 1.0';

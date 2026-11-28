@@ -4,10 +4,14 @@
 export class Sfx {
   constructor() { this.ctx = null; this.on = true; this.music = null; this.musicOn = true; }
   start() {
-    if (this.ctx) return;
+    if (this.ctx) return this.wake();
     const C = window.AudioContext || window.webkitAudioContext;
     if (!C) return;
+    // iPhones count a page's WebAudio as "ambient" sound, which the ring/silent switch mutes; a game's sound is playback
+    // (Safari 16.4 and later; older ones keep the default)
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* not supported */ }
     this.ctx = new C();
+    this.wake();
     this.out = this.ctx.createGain(); this.out.gain.value = 0.9;
     this.muffle = this.ctx.createBiquadFilter(); this.muffle.type = 'lowpass'; this.muffle.frequency.value = 20000;
     this.out.connect(this.muffle); this.muffle.connect(this.ctx.destination);
@@ -31,6 +35,9 @@ export class Sfx {
     for (const [f, d] of [[73.4, -6], [73.4, 5], [110, 3], [146.8, -4]]) { const o = this.ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = d; o.connect(this.droneF); o.start(); }
     this.noteT = 1.5; this.tollT = 6; this.cawT = 3; this.step8 = 0;
   }
+  // a phone suspends a page's sound when another app takes over (a call, switching apps, the screen locking), and only
+  // lets it start again inside a touch or a key press: main.js calls this on every one
+  wake() { if (this.ctx && this.ctx.state !== 'running') this.ctx.resume().catch(() => {}); }
   toggleMusic() { this.musicOn = !this.musicOn; if (this.music) this.music.gain.setTargetAtTime(this.musicOn ? 1 : 0, this.ctx.currentTime, 0.3); return this.musicOn; }
   // an FM bell: a sine carrier with a decaying modulator (bright at the strike, then pure)
   bell(f, vol = 0.05, dur = 3, ratio = 3.5, index = 2.5, when = 0, bus = this.music) {

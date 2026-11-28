@@ -43,6 +43,11 @@ To play on a phone or tablet, run `python3 serve.py 8181 --lan` instead. It prin
   - Square is the limit on purpose. Much taller widens the camera's vertical angle so far that the picture looks stretched. It's `frame.tall` in `ps1.js` (height:width, `0` for always 4:3).
 - Tapping to start goes full screen where the browser allows it, and on a phone turns it sideways.
 - Switching to another app pauses the game.
+- No accidental zooming: iPhone Safari ignores a page's "no zoom" setting, so double taps, finger drags and pinches are stopped in code. If a zoom still gets through, the page resets itself to 1:1.
+- Sound works on phones:
+  - it starts with the first tap;
+  - it plays even with an iPhone's silent switch on (iOS 16.4 and later);
+  - if the phone suspends it (a call, another app, the screen locking), it comes back on the next touch.
 
 The number keys switch each PS1 feature on and off, so you can compare (listed on the pause screen's System page): `1` vertex snap, `2` affine textures, `3` 15-bit colour with dither, `4` 320×240 vs full resolution, `5` 30 vs 60 fps, `6` CRT scanlines (off by default).
 
