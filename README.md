@@ -1,10 +1,12 @@
+**▶ Play it in your browser: [dark-fantasy-ps1.netlify.app](https://dark-fantasy-ps1.netlify.app/)** (desktop, or a phone or tablet with touch controls)
+
 # Hollowmere: The Long Dusk
+
+[![Hollowmere's title screen: the game's name over the village square at dusk, with Blackspire Keep on its hill behind](media/title.png)](https://dark-fantasy-ps1.netlify.app/)
 
 A small third-person PS1-style game, dark fantasy but bright and easy to read. You are a knight in Hollowmere, a timber-framed village on the shore of a black mere, stuck in endless dusk since the bells of Blackspire Keep fell silent. The keep stands over it on a hill. The skulls of fifteen lost souls lie scattered across the valley, eyes still glowing: gather them all and their spirits are freed, the bells ring again, dawn comes back and the keep's great doors open. The dead walk the land outside the village, and the world runs on to the horizon beyond the valley. A real physics engine (Rapier) runs under the PS1 picture.
 
 The renderer follows David Colson's "Building a PS1 style retro 3D renderer" (https://www.david-colson.com/2021/11/30/ps1-style-renderer.html) and what the PS1 hardware actually did. The aim is that a frame could pass for a PS1 game, not a modern game with a retro filter.
-
-**Play it in your browser: https://dark-fantasy-ps1.netlify.app/** (desktop, or a phone or tablet with touch controls).
 
 ## Run it
 
@@ -283,6 +285,7 @@ Most of this is in `ps1.js`:
 - `touch.js`: the touch controls (the stick, the camera drag, the face buttons, START and SELECT) and their pixel art.
 - `audio.js`: the score, ambience and effects.
 - `main.js`: setup, input, where the dead are placed, life embers, falling (and rising again in the square), the skulls, villagers and their lines, crows, chimney smoke and wisps, the bell, the keep's doors, the ghost, the finale (and the dawn it brings), place cards, the pause view, and the loop.
+- `media/title.png`: the title screen at the top of this README (the game's own 320×240 frame, scaled up 4× with square pixels).
 - `work/`: contact sheets of test views and the demo-video build (kept out of the repo).
 
 ## Testing from the console
