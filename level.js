@@ -1728,7 +1728,7 @@ export function buildLevel(scene) {
   // --- where things go: the fifteen soul shards ---
   const gemSpots = [
     [0, 3.3, fz], [8.5, 4.9, -12], [4.75, deck + 1.7 + 0.85, 25.0], [-5.6, 1.35, 25.0], [-18.8, 2.85 + 0.85, 23.6],
-    [28.8, null, -12.5], [stair.landing2[0], stair.landing2[1] + 1.95, stair.landing2[2]], [gy.crypt[0] + 0.4, null, gy.crypt[2]], [tower.bridge.x, tower.bridge.y + 0.85, tower.bridge.z], [-61.6, null, -33],
+    [28.8, null, -12.5], [stair.landing2[0], stair.landing2[1] + 0.85, stair.landing2[2]], [gy.crypt[0] + 0.4, null, gy.crypt[2]], [tower.bridge.x, tower.bridge.y + 0.85, tower.bridge.z], [-61.6, null, -33],
     [br.mid[0], CY + 0.85, br.mid[2]], [-40.5, null, -31.5], [keep.wellTop[0], CY + 3.1, keep.wellTop[2]], [0, keep.wallTop + 0.85, -67.5], [22.5, keep.wallTop + 0.85, -106.5],
   ].map(([x, y, z]) => new THREE.Vector3(x, y ?? W.ground(x, z, 99).y + 0.85, z));
 

@@ -309,7 +309,7 @@ export class Hud {
   }
 }
 
-function wrap(str, n) {
+export function wrap(str, n) {
   const words = str.split(' '), out = [];
   let line = '';
   for (const w of words) { if ((line + (line ? ' ' : '') + w).length > n) { out.push(line); line = w; } else line += (line ? ' ' : '') + w; }

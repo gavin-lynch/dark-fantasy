@@ -181,6 +181,8 @@ A short cutscene, letterboxed and captioned:
 - **Dawn:** a flash, and the sky turns to dawn. A sun rises in the east, the fog turns warm, and the lighting and tint shift to morning over three seconds.
 - **The doors:** the camera cuts into the courtyard as the keep's great doors swing open onto the lit hall.
 - **Afterwards:** back to the knight with "The bells ring again / Dawn returns to Hollowmere". It stays dawn, the beam stands over the keep, and the score returns in D major. Lord Corvane's ghost now sits on his throne in the great hall, translucent and blue, to thank you.
+- **The villagers:** each one calls out to you the first time you come near, and they have new things to say: Mira's dawn loaf, a bite on Tam's line at last, Bram's quiet graves, the Warden's helmet, Osric's new inks.
+- **The fountain:** when you come back to the square, a faceted crystal of morning light (white, gold and rose) grows over the fountain, with fifteen soul motes in the skulls' colours circling it. Flowers open round the basin's rim, water lilies float on the basin, and small blossoms float in the top bowl.
 
 ## Colour and light
 

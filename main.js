@@ -8,7 +8,7 @@ import { Player, FollowCam, blobShadow } from './player.js';
 import { tintHero, SWORD, ATTACKS } from './hero.js';
 import { makePerson, seat, animate as animatePerson } from './people.js';
 import { Builder } from './level.js';
-import { Hud } from './hud.js';
+import { Hud, wrap } from './hud.js';
 import { Sfx } from './audio.js';
 import { initPhysics, Physics, waveY, RAPIER, G, groups } from './physics.js';
 import { buildFar } from './far.js';
@@ -118,6 +118,8 @@ const dust = (p) => fx(new THREE.Vector3(p.x, p.y, p.z), '#8a7a68', 8, { speed: 
 
 // ---------- villagers ----------
 const npcs = [];
+// the dialogue box holds four rows of 34; a longer line goes over as many pages as it needs, shared out evenly
+const pages = (lines) => lines.flatMap((ln) => { const r = wrap(ln, 34), per = Math.ceil(r.length / Math.ceil(r.length / 4)), out = []; for (let i = 0; i < r.length; i += per) out.push(r.slice(i, i + per).join(' ')); return out; });
 const at = (m, x, y, z) => { m.position.set(x, y, z); return m; };
 const sunAt = (p) => ({ value: W.sunlit([p.x, p.y + 1.4, p.z]) ? 1 : 0.2 });
 {
@@ -130,7 +132,12 @@ const sunAt = (p) => ({ value: W.sunlit([p.x, p.y + 1.4, p.z]) ? 1 : 0.2 });
     'The dead of the long night can\'t rest. Their skulls lie all over the valley, eyes still glowing. Fifteen of them.',
     'There\'s one grinning down from the old granary roof. The crates beside it make good steps.',
     'The Grand Stair climbs straight up the hill to the keep. Walk up the avenue from the square; the Pilgrim Gate stands at the foot of the stair.',
-  ] });
+  ], happy: [
+    'You did it, sir knight! The sun came up over the hill, and I wept right into the dough.',
+    'There\'s a dawn loaf in the oven, the first in a year. Honey and oats. The whole square can smell it.',
+    'Have you seen the fountain? Flowers round the rim, and a crystal of morning light over it. The children can\'t stop staring.',
+    'Hollowmere will sing tonight. Come back for supper. You\'ll never pay for bread here again.',
+  ], cheer: 'Sir knight! The sun! Real sunlight on my doorstep!' });
 }
 {
   const f = level.npcSpots.fisher;
@@ -149,7 +156,11 @@ const sunAt = (p) => ({ value: W.sunlit([p.x, p.y + 1.4, p.z]) ? 1 : 0.2 });
     'Nothing bites in the mere any more. Only the cold.',
     'Saw a skull grinning out on the drowned stones to the west. Hop from one to the next...',
     '...and mind the water. Black as ink, and deeper than it looks.',
-  ] });
+  ], happy: [
+    'Had a bite just now! First in a year. Lost him, mind. Doesn\'t matter one bit.',
+    'The mere\'s gone from ink to silver. I can see the stones on the bottom again.',
+    'I\'ll sit here and watch the sun climb. Then a real sundown, and a real night after. Imagine that.',
+  ], cheer: 'A bite! I had a bite! First in a year, sir knight!' });
 }
 {
   const d = level.npcSpots.digger;
@@ -167,7 +178,11 @@ const sunAt = (p) => ({ value: W.sunlit([p.x, p.y + 1.4, p.z]) ? 1 : 0.2 });
     'Dig, dig. They don\'t stay buried, not since the bells stopped.',
     'There\'s a skull lying at the crypt door. Wasn\'t me. Take it. The dead won\'t mind... I think.',
     'The keep road starts behind me: up the bluff past the gibbet, then over the gorge bridge. Don\'t look in the cage. Or down.',
-  ] });
+  ], happy: [
+    'Quiet in the graveyard now. Proper quiet. Nobody climbing out, nobody grinning at me.',
+    'Reckon I\'ll plant flowers on the graves instead of digging new ones. Makes a nice change.',
+    'The dead are resting, thanks to you. So am I, for once. Off you go, hero.',
+  ], cheer: 'Quiet graves at last! Lovely, lovely quiet.' });
 }
 {
   const w = level.npcSpots.warden;
@@ -181,7 +196,11 @@ const sunAt = (p) => ({ value: W.sunlit([p.x, p.y + 1.4, p.z]) ? 1 : 0.2 });
     'Lord Corvane sealed the keep and rang the bells until they cracked. Then, silence. Then the dusk.',
     'Gather all fifteen skulls and let their spirits go. Then the bells will ring, and perhaps the great doors will open for you.',
     'The stairs inside the side walls climb to the wall-walk. I have seen skulls grinning up there.',
-  ] });
+  ], happy: [
+    'Sir Aldric! The bells, the doors, the sun! All my years on these stairs and I never thought to see it.',
+    'The great hall stands open. Lord Corvane waits on his throne within. Go and pay your respects.',
+    'I may even take my helmet off. ...Tomorrow, perhaps. Habit, you understand.',
+  ], cheer: 'Sir Aldric! The bells! I heard the bells ring!' });
 }
 
 // ---------- physics: the props, the hanging signs, the rope bridge and the boat ----------
@@ -204,7 +223,12 @@ const wizard = (() => {
     'I read the stars for skulls. One grins on the rim of the keep\'s well. Two sit high on the castle walls, where only a climber would look. And one sits on my own bridge. I have grown rather fond of it, but take it, take it.',
     'And the sea stones off the shore hold another. The little fish know. So does the shark. It has opinions about knights.',
     'There. A mending charm for the road. Come back when you are bruised; I always have a spare.',
-  ] };
+  ], happy: [
+    'Splendid, splendid! A sunrise! I had quite forgotten the sky could be that colour. I shall need new inks.',
+    'Freed souls, freed bells and a fresh dawn. I have rewritten three chapters of my book already.',
+    'I hung a little something over the fountain in the square: a crystal of morning light, with your fifteen souls round it.',
+    'And a mending charm, as ever. Even heroes bruise.',
+  ], cheer: 'Splendid! Do go and look at the fountain, sir knight!' };
   n.onTalk = () => { if (S.t - n.healT > 30) { n.healT = S.t; player.hp = player.maxHp; S.lifeFlash = 1; sfx.spell(); fx(player.pos.clone().add(new THREE.Vector3(0, 1.2, 0)), '#b8a0ff', 18, { speed: 2, up: 3, size: 0.1, life: 0.9, grav: -2 }); } };
   npcs.push(n);
   return n;
@@ -507,6 +531,111 @@ let ghost;
   ] };
   npcs.push(ghost);
 }
+// ---------- the dawn crystal: once the bells have rung, a crystal of morning light hangs over the fountain with the
+// fifteen freed souls circling it, and flowers open round the basin's rim and on its water. It all grows in the first
+// time you come back to the square. ----------
+const bloom = (() => {
+  const FX = 0, FZ = -4, Y = 4.9, C = (h) => new THREE.Color(h);
+  const root = new THREE.Group(); root.position.set(FX, 0, FZ); root.visible = false; scene.add(root);
+  const mesh = (p, c, m) => {                                  // flat triangles, vertex-coloured
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(new Array((p.length / 3) * 2).fill(0), 2));
+    g.computeVertexNormals();
+    return new THREE.Mesh(g, m);
+  };
+  const glow = (col, k) => mat({ color: col, mode: 'unlit', blend: 'add', intensity: k, side: THREE.DoubleSide, depthWrite: false });
+  // the crystal: an eight-sided bipyramid, its facets pre-lit light and dark in turn so it reads as cut stone
+  const spin = new THREE.Group(); spin.position.y = Y; root.add(spin);
+  {
+    const n = 8, top = 1.0, bot = -0.9, r = 0.44, ry = 0.12, p = [], c = [];
+    const up = [C('#fffaf0'), C('#ffe08a')], dn = [C('#ffb060'), C('#ff7a9a')];
+    for (let i = 0; i < n; i++) {
+      const a0 = (i / n) * Math.PI * 2, a1 = ((i + 1) / n) * Math.PI * 2;
+      const A = [Math.cos(a0) * r, ry, Math.sin(a0) * r], B = [Math.cos(a1) * r, ry, Math.sin(a1) * r];
+      for (const [tri, col] of [[[[0, top, 0], B, A], up[i % 2]], [[[0, bot, 0], A, B], dn[i % 2]]]) for (const v of tri) { p.push(...v); c.push(col.r, col.g, col.b); }
+    }
+    spin.add(mesh(p, c, mat({ mode: 'prelit', intensity: 1.2, side: THREE.DoubleSide })));
+  }
+  const halo = new THREE.Mesh(new THREE.IcosahedronGeometry(0.62, 0), glow('#ffd890', 0.1)); halo.position.y = Y; halo.renderOrder = 3; root.add(halo);
+  const aura = new THREE.Mesh(new THREE.IcosahedronGeometry(1.25, 1), glow('#ff9a60', 0.03)); aura.position.y = Y; aura.renderOrder = 3; root.add(aura);
+  // a pool of warm light on the water of both bowls
+  for (const [y, r, k] of [[2.52, 0.86, 0.16], [1.38, 2.0, 0.08]]) { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 16).rotateX(-Math.PI / 2), glow('#ffcf80', k)); m.position.y = y; m.renderOrder = 3; root.add(m); }
+  // the souls: one mote for each skull, in its colour (solid, so it holds its colour against the bright dawn sky), on tilted orbits
+  const souls = level.gemSpots.map((_, i) => {
+    const m = new THREE.Mesh(GEM_GEO, mat({ color: GEM_COLS[i % GEM_COLS.length], mode: 'unlit', intensity: 1.05 }));
+    m.renderOrder = 4; root.add(m);
+    return { m, r: 1.15 + (i % 3) * 0.2, sp: 0.55 + (i % 4) * 0.07, ph: (i / level.gemSpots.length) * Math.PI * 2, tilt: ((i % 5) - 2) * 0.16 };
+  });
+  // the flowers: five or six petals round a gold eye, two leaves under them; each cluster is its own mesh so it can open
+  const flowers = [];
+  const HUES = ['#ff5a8a', '#ffd04a', '#b47aff', '#fff2e2', '#ff8a3a', '#7ac8ff'];
+  function cluster(x, y, z, heads, leafCol, pad) {
+    const p = [], c = [], push = (tri, col) => { for (const v of tri) { p.push(v[0], v[1], v[2]); c.push(col.r, col.g, col.b); } };
+    if (pad) {                                                  // a lily pad: a flat fan with a notch cut out of it
+      const n = 9, R = pad, cx = 0, cz = 0, k0 = Math.random() * 6.3;
+      for (let i = 0; i < n; i++) {
+        const a0 = k0 + (i / (n + 1)) * Math.PI * 2, a1 = k0 + ((i + 1) / (n + 1)) * Math.PI * 2;
+        push([[cx, 0, cz], [cx + Math.cos(a1) * R, 0, cz + Math.sin(a1) * R], [cx + Math.cos(a0) * R, 0, cz + Math.sin(a0) * R]], i % 2 ? C('#3a9a48') : C('#4ab858'));
+      }
+    }
+    for (const h of heads) {
+      const n = h.n ?? 5, L = h.s, col = C(h.col), inner = col.clone().lerp(C('#ffffff'), 0.35), lift = h.lift ?? 0.45, yy = h.y ?? 0.06;
+      if (leafCol) for (let k = 0; k < 2; k++) {                // leaves
+        const a = h.a + k * Math.PI + 0.5, l = L * 1.5;
+        push([[h.x, 0.01, h.z], [h.x + Math.cos(a + 0.35) * l * 0.5, 0.04, h.z + Math.sin(a + 0.35) * l * 0.5], [h.x + Math.cos(a) * l, 0.02, h.z + Math.sin(a) * l]], C(leafCol[k % 2]));
+        push([[h.x, 0.01, h.z], [h.x + Math.cos(a) * l, 0.02, h.z + Math.sin(a) * l], [h.x + Math.cos(a - 0.35) * l * 0.5, 0.04, h.z + Math.sin(a - 0.35) * l * 0.5]], C(leafCol[(k + 1) % 2]));
+      }
+      for (let i = 0; i < n; i++) {                             // petals: a diamond from the eye out, tipped up
+        const a = h.a + (i / n) * Math.PI * 2, w = Math.PI / n * 0.9, o = [h.x, yy, h.z];
+        const side = (da, f) => [h.x + Math.cos(a + da) * L * f, yy + L * f * lift * 0.6, h.z + Math.sin(a + da) * L * f];
+        const tip = [h.x + Math.cos(a) * L, yy + L * lift, h.z + Math.sin(a) * L], s0 = side(-w, 0.55), s1 = side(w, 0.55);
+        push([o, s1, s0], inner); push([s0, s1, tip], col);
+      }
+      const e = L * 0.28;                                       // the eye
+      push([[h.x - e, yy + 0.01, h.z], [h.x, yy + e * 1.2, h.z], [h.x + e, yy + 0.01, h.z]], C('#ffe060'));
+      push([[h.x, yy + 0.01, h.z - e], [h.x, yy + e * 1.2, h.z], [h.x, yy + 0.01, h.z + e]], C('#f0b030'));
+    }
+    const m = mesh(p, c, mat({ mode: 'prelit', intensity: 1.05, side: THREE.DoubleSide }));
+    m.position.set(x, y, z); m.scale.setScalar(0.001); root.add(m);
+    flowers.push({ m, d: flowers.length * 0.07 });
+  }
+  // round the rim, in little clumps of two or three
+  for (let k = 0; k < 10; k++) {
+    const a = (k / 10) * Math.PI * 2 + 0.2, r = 2.27, x = Math.cos(a) * r, z = Math.sin(a) * r, heads = [];
+    const m = 2 + (k % 2);
+    for (let j = 0; j < m; j++) { const da = (j - (m - 1) / 2) * 0.09, rr = r + (j % 2 ? 0.08 : -0.06); heads.push({ x: Math.cos(a + da) * rr - x, z: Math.sin(a + da) * rr - z, a: k + j * 1.7, s: 0.13 + ((k + j) % 3) * 0.025, col: HUES[(k * 2 + j) % HUES.length] }); }
+    cluster(x, 1.62, z, heads, ['#4aa848', '#2e7a36']);
+  }
+  // water lilies on the basin, and a few small blossoms afloat in the top bowl
+  for (let k = 0; k < 6; k++) {
+    const a = (k / 6) * Math.PI * 2 + 0.6, r = 1.25 + (k % 2) * 0.4;
+    cluster(Math.cos(a) * r, 1.37, Math.sin(a) * r, [{ x: 0.05, z: 0.04, a: k, s: 0.16, n: 6, lift: 0.9, y: 0.03, col: ['#fff2f6', '#ff9ac0', '#ffe8a0'][k % 3] }], null, 0.3);
+  }
+  for (let k = 0; k < 3; k++) { const a = (k / 3) * Math.PI * 2 + 0.3; cluster(Math.cos(a) * 0.6, 2.51, Math.sin(a) * 0.6, [{ x: 0, z: 0, a: k, s: 0.1, n: 5, lift: 0.7, y: 0.02, col: HUES[(k * 2 + 1) % HUES.length] }], null); }
+  const S0 = { t: -1 };
+  return {
+    update(dt, t) {
+      if (S0.t < 0) {                                           // waiting: the bells must have rung, and you must be back in the square
+        if (!(F.t > 1e8) || S.mode !== 'play' || Math.hypot(player.pos.x - FX, player.pos.z - FZ) > 30) return;
+        S0.t = 0; root.visible = true; sfx.spell(); fx(new THREE.Vector3(FX, Y, FZ), '#ffe8a8', 18, { speed: 2.2, up: 2, size: 0.12, life: 1.1, grav: -1 });
+      }
+      S0.t += dt; const u = S0.t;
+      const g = ease(u / 1.6), bob = Math.sin(t * 1.3) * 0.12;
+      spin.scale.setScalar(Math.max(0.001, g)); spin.position.y = Y + bob; spin.rotation.y = t * 0.6;
+      halo.position.y = aura.position.y = Y + bob;
+      halo.scale.setScalar(Math.max(0.001, g * (1 + 0.12 * Math.sin(t * 2.4)))); aura.scale.setScalar(Math.max(0.001, g * (1 + 0.06 * Math.sin(t * 1.1))));
+      for (const s of souls) {
+        const a = s.ph + t * s.sp, r = s.r * (0.3 + 0.7 * g), k = ease((u - 0.4) / 1.6);
+        s.m.position.set(Math.cos(a) * r, Y + bob + Math.sin(a) * r * s.tilt + Math.sin(t * 1.7 + s.ph) * 0.1, Math.sin(a) * r);
+        s.m.scale.setScalar(Math.max(0.001, 0.3 * k)); s.m.rotation.y = t * 2 + s.ph;
+      }
+      for (const f of flowers) { const k = ease((u - 0.8 - f.d) / 0.7); f.m.scale.setScalar(Math.max(0.001, k * (1 + 0.25 * Math.sin(Math.min(1, k) * Math.PI)))); }
+    },
+    get open() { return S0.t >= 0; },
+  };
+})();
 const wisps = [];
 {
   const cols = ['#8affd8', '#fff08a', '#c8a0ff', '#8ad8ff'].map((c) => mat({ color: c, mode: 'unlit', blend: 'add', intensity: 1.0, side: THREE.DoubleSide, depthWrite: false }));
@@ -556,6 +685,12 @@ const OUCH = {
   'THE LAST WARDEN': 'Ha! A good arm. Save it for the dark.',
   'LORD CORVANE': 'Your blade passes through me. Habit, I suppose.',
 };
+const OUCH_DAWN = {                                  // after the bells ring
+  'MIRA THE BAKER': 'Mind that blade, sir knight! Today of all days!',
+  'OLD TAM': 'Steady on! The fish are back. Don\'t scare them off.',
+  'BRAM THE DIGGER': 'Oi! No more graves, remember? We\'re done with all that.',
+  'THE LAST WARDEN': 'Ha! Still a good arm. Rest it now, the dark is gone.',
+};
 function swingAtVillagers() {
   const a = player.atk; if (!a || a.warned) return;
   const A = ATTACKS[a.step], f = a.t / A.dur; if (f < A.win[0] || f > A.win[1]) return;
@@ -563,7 +698,7 @@ function swingAtVillagers() {
     if (n.hidden) continue;
     const p = n.p.root.position, dx = p.x - player.pos.x, dz = p.z - player.pos.z, d = Math.hypot(dx, dz);
     if (d > A.reach + 0.3 || Math.abs(p.y - player.pos.y) > 2) continue;
-    a.warned = true; S.bark = { name: n.name, text: OUCH[n.name], t: 3.0 };
+    a.warned = true; S.bark = { name: n.name, text: (F.t >= 0 && OUCH_DAWN[n.name]) || OUCH[n.name], t: 3.0 };
     n.p.root.rotation.y = Math.atan2(-dx, -dz); n.flinch = 0.4; sfx.blip(); break;
   }
 }
@@ -826,7 +961,7 @@ function step(dt) {
   let talked = false;
   if (playing && S.dialog) {
     talked = true;
-    const d = S.dialog, line = d.npc.lines[d.i];
+    const d = S.dialog, line = d.lines[d.i];
     if (!d.done) {
       const before = Math.floor(d.chars); d.chars += dt * 42; const now = Math.floor(d.chars);
       if (now !== before && now % 2 === 0) sfx.blip();
@@ -834,14 +969,14 @@ function step(dt) {
     }
     if (inp.use || inp.jump || inp.attack) {
       if (!d.done) { d.done = true; d.shown = line; d.chars = line.length; }
-      else if (d.i + 1 < d.npc.lines.length) { d.i++; d.chars = 0; d.done = false; d.shown = ''; sfx.blip(); }
+      else if (d.i + 1 < d.lines.length) { d.i++; d.chars = 0; d.done = false; d.shown = ''; sfx.blip(); }
       else S.dialog = null;
     }
   } else if (playing && player.canClimb) {
     S.prompt = 'CLIMB'; S.promptKey = 'SPACE';
   } else if (playing && near) {
     S.prompt = 'TALK'; S.promptKey = 'E';
-    if (inp.use) { S.dialog = { npc: near, name: near.name, i: 0, chars: 0, done: false, shown: '' }; sfx.select(); talked = true; near.onTalk?.(); }
+    if (inp.use) { S.dialog = { npc: near, name: near.name, lines: pages(F.t >= 0 && near.happy ? near.happy : near.lines), i: 0, chars: 0, done: false, shown: '' }; sfx.select(); talked = true; near.onTalk?.(); }
   }
   if (playing && !near && inp.use && navigator.getGamepads?.()[0]) inp.attack = true;
 
@@ -949,6 +1084,8 @@ function step(dt) {
     if (k >= 1) { scene.remove(r.m); r.m.material.dispose(); rings.splice(i, 1); }
   }
 
+  bloom.update(dt, S.t);
+
   // villagers
   for (const n of npcs) {
     const p = n.p, dx = player.pos.x - p.root.position.x, dz = player.pos.z - p.root.position.z, d = Math.hypot(dx, dz);
@@ -970,6 +1107,8 @@ function step(dt) {
       const tip = R.p.root.localToWorld(new THREE.Vector3(0, 2.0 + Math.cos(R.rod.rotation.x) * 1.3, 1.6 + Math.sin(R.rod.rotation.x) * 1.3)), a = R.lg.attributes.position;
       a.setXYZ(0, tip.x, tip.y, tip.z); a.setXYZ(1, tip.x + 0.3, WATER_Y + Math.sin(S.t * 1.3) * 0.03, tip.z); a.needsUpdate = true;
     }
+    // once the bells have rung, each villager calls out to you the first time you come near
+    if (F.t > 1e8 && n.cheer && !n.cheered && d < 8 && Math.abs(player.pos.y - p.root.position.y) < 3 && !S.dialog && !S.bark && S.mode === 'play') { n.cheered = true; S.bark = { name: n.name, text: n.cheer, t: 3.5 }; sfx.blip(); }
     if (!n.face && d < 4) p.head.rotation.y = Math.max(-1.2, Math.min(1.2, Math.atan2(dx, dz) - p.root.rotation.y));
   }
 
