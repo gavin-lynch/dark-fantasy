@@ -1202,6 +1202,7 @@ function pauseView() {
 }
 
 let under = false;
+let boot = document.getElementById('boot');           // NOW LOADING (index.html), until the first frame is drawn
 function render() {
   camera.aspect = frame.aspect;
   const paused = S.mode === 'paused', keep = paused && { pos: camera.position.clone(), q: camera.quaternion.clone(), fov: camera.fov };
@@ -1221,16 +1222,17 @@ function render() {
   const f = camera.fov; camera.fov = vfov(f); camera.updateProjectionMatrix();
   frame.render(scene, camera);
   camera.fov = f; camera.updateProjectionMatrix();
+  if (boot) { boot.style.opacity = '0'; const b = boot; setTimeout(() => b.remove(), 400); boot = null; }   // the first frame is up: NOW LOADING fades
   if (paused) { camera.layers.set(0); camera.position.copy(keep.pos); camera.quaternion.copy(keep.q); camera.fov = keep.fov; camera.updateProjectionMatrix(); }
 }
 
 // ---------- the loop: logic at 60 Hz, picture at 30 fps (like most PS1 3D games) ----------
 const DT = 1 / 60;
-let last = performance.now(), acc = 0, racc = 1;
+let last = performance.now(), acc = DT, racc = 1;   // acc starts at one step, so the first frame drawn has had an update (the title camera in place)
 const fixedT = Q.has('t') ? Number(Q.get('t')) : null;
 function loop(now) {
   requestAnimationFrame(loop);
-  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  const dt = Math.max(0, Math.min(0.1, (now - last) / 1000)); last = now;
   if (fixedT != null) { S.t = fixedT; render(); return; }
   acc += dt; racc += dt;
   let n = 0;

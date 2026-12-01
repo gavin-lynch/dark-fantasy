@@ -251,7 +251,10 @@ export class Hud {
     for (let i = -3; i <= 3; i++) this.px(160 - (3 - Math.abs(i)), y + 31 + i + 3, (3 - Math.abs(i)) * 2 + 1, 1, BLOOD);
     this.put('THE LONG DUSK', 160, y + 42, { center: true, color: '#c8b8f0', outline: INK });
     if (Math.floor(t * 2.2) % 2 === 0) this.put(s.touch ? 'TAP TO START' : 'PRESS START', 160, 152, { center: true, color: '#ffffff', outline: '#1a0a20' });
-    if (!s.touch) { this.glyph('x', 118, 175); this.put('/ ENTER / CLICK', 128, 171, { color: '#d8cce8', outline: INK }); }
+    if (!s.touch) {                                        // the ✕ button and "/ ENTER / CLICK", centred together under PRESS START
+      const c = this.text('/ ENTER / CLICK', 8, '#d8cce8', INK, undefined, INK), cx = Math.round(160 - (3 + c.width) / 2);
+      this.glyph('x', cx, 175); g.drawImage(c, cx + 10, 171);
+    }
     this.put('A PS1-STYLE DARK FANTASY', 160, 216, { center: true, color: '#f0e6d0', outline: INK });
   }
 

@@ -242,6 +242,7 @@ The mere is physical for the knight and for props.
 - **Prompts and dialogue:** prompts use PlayStation face-button glyphs next to the keyboard key (on a touch screen, just the glyph of the matching on-screen button). Dialogue sits in a framed panel with the speaker's name on a tab; villagers' remarks when you swing near them use the same panel without stopping play.
 - **Pause:** a "Knight's Condition" screen in the style of the era's status pages. It has a stats panel, a Profile panel on its own tab, skulls and play time along the bottom, and L1 / R1 tabs. The knight himself turns slowly on the right: he and a leather-and-swirl backdrop are rendered on their own layer. The second page, System, lists the controls and the PS1 switches.
 - **Title and cards:** the title screen and the place-name cards are framed banners.
+- **Loading:** the world takes a few seconds to build (longer on a phone or a first visit), so `index.html` shows "NOW LOADING" with stepping dots under the soul meter's little bone skull, which bobs and has glowing soul-blue eyes. It is drawn in a tiny pixel font by an inline script, so it appears at once and needs nothing else to load. It fades out as the first frame is drawn. If the game fails to load, it reads "LOAD FAILED / TAP TO RETRY" (the skull's eyes turn red), and a tap reloads the page. The first frame always comes after one update, so it opens straight on the title camera.
 
 ## Sound
 
