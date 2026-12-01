@@ -289,6 +289,12 @@ function fullTri(material) {
   return s;
 }
 
+// the CRT look (key 6, on by default), the same one as the demo video's final cut ("crt2" in its look.py): a scanline
+// for each of the game's rows that a bright row swells over, the colour smearing sideways more than the brightness and
+// landing a hair to the right, a glow off the lights, darker corners, and a gently curved tube
+// (a little dimmer than the video at the top end: less glow, and whites ease off from `knee` to `white` instead of to pure white)
+export const CRT = { lines: 0.46, glow: 0.34, vig: 0.22, thr: 0.70, sat: 1.14, smear: 0.93, curve: 0.0225, knee: 0.78, white: 0.93 };
+
 export class Frame {
   constructor(canvas) {
     this.r = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: true });
@@ -297,7 +303,7 @@ export class Frame {
     this.r.autoClear = true;
     this.low = true;           // 320x240 (off: the window's own resolution, to compare)
     this.quant = true;         // 15-bit colour + dither
-    this.crt = false;
+    this.crt = true;
     this.hud = null;
     this.size = new THREE.Vector2(RES.x, RES.y);
     const rt = (filter, depth) => new THREE.WebGLRenderTarget(RES.x, RES.y, { minFilter: filter, magFilter: filter, depthBuffer: depth, generateMipmaps: false, colorSpace: THREE.NoColorSpace });
@@ -328,28 +334,81 @@ export class Frame {
       depthTest: false, depthWrite: false,
     });
     this.quantScene = fullTri(this.quantMat);
-    this.blitMat = new THREE.ShaderMaterial({
-      uniforms: { tSrc: { value: this.rtOut.texture }, uSrc: { value: this.size }, uOut: { value: new THREE.Vector2(1, 1) }, uOff: { value: new THREE.Vector2() }, uCrt: { value: 0 } },
+    // the CRT's glow: the bright parts at half size, blurred across and then down (two small passes)
+    this.glowSize = new THREE.Vector2(160, 120);
+    const grt = () => new THREE.WebGLRenderTarget(160, 120, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, generateMipmaps: false, colorSpace: THREE.NoColorSpace });
+    this.glowA = grt(); this.glowB = grt();
+    this.brightMat = new THREE.ShaderMaterial({
+      uniforms: { tSrc: { value: this.rtOut.texture }, uRes: { value: this.glowSize }, uThr: { value: CRT.thr } },
       vertexShader: FULL_VS,
       fragmentShader: /* glsl */ `
-        uniform sampler2D tSrc; uniform vec2 uSrc; uniform vec2 uOut; uniform vec2 uOff; uniform float uCrt;
+        uniform sampler2D tSrc; uniform vec2 uRes; uniform float uThr;
+        void main() { vec3 c = texture2D(tSrc, gl_FragCoord.xy / uRes).rgb; gl_FragColor = vec4(max(c - uThr, 0.0) / (1.0 - uThr), 1.0); }`,
+      depthTest: false, depthWrite: false,
+    });
+    this.blurMat = new THREE.ShaderMaterial({
+      uniforms: { tSrc: { value: null }, uRes: { value: this.glowSize }, uDir: { value: new THREE.Vector2(1, 0) }, uSig: { value: 1.8 } },
+      vertexShader: FULL_VS,
+      fragmentShader: /* glsl */ `
+        uniform sampler2D tSrc; uniform vec2 uRes; uniform vec2 uDir; uniform float uSig;
         void main() {
-          // "sharp bilinear": whole-pixel blocks, with a one-pixel blend only at block edges, so a
-          // non-integer scale still gives evenly sized pixels
-          vec2 texel = (gl_FragCoord.xy - uOff) / uOut * uSrc;
+          vec2 uv = gl_FragCoord.xy / uRes; vec3 s = vec3(0.0); float ws = 0.0;
+          for (int i = -4; i <= 4; i++) { float w = exp(-float(i * i) / (2.0 * uSig * uSig)); s += texture2D(tSrc, uv + uDir * float(i) / uRes).rgb * w; ws += w; }
+          gl_FragColor = vec4(s / ws, 1.0);
+        }`,
+      depthTest: false, depthWrite: false,
+    });
+    this.brightScene = fullTri(this.brightMat); this.blurScene = fullTri(this.blurMat);
+    this.game = new THREE.Vector2(RES.x, RES.y);        // the game's own rows and columns (320 wide), whatever the resolution
+    this.blitMat = new THREE.ShaderMaterial({
+      uniforms: {
+        tSrc: { value: this.rtOut.texture }, tGlow: { value: this.glowA.texture }, uSrc: { value: this.size }, uGame: { value: this.game },
+        uOut: { value: new THREE.Vector2(1, 1) }, uOff: { value: new THREE.Vector2() }, uCrt: { value: 1 },
+        uLines: { value: CRT.lines }, uGlow: { value: CRT.glow }, uKnee: { value: CRT.knee }, uWhite: { value: CRT.white }, uVig: { value: CRT.vig }, uSat: { value: CRT.sat }, uSmear: { value: CRT.smear }, uCurve: { value: CRT.curve },
+      },
+      vertexShader: FULL_VS,
+      fragmentShader: /* glsl */ `
+        uniform sampler2D tSrc; uniform sampler2D tGlow; uniform vec2 uSrc; uniform vec2 uGame; uniform vec2 uOut; uniform vec2 uOff; uniform float uCrt;
+        uniform float uLines; uniform float uGlow; uniform float uKnee; uniform float uWhite; uniform float uVig; uniform float uSat; uniform float uSmear; uniform float uCurve;
+        // "sharp bilinear": whole-pixel blocks, with a one-pixel blend only at block edges, so a
+        // non-integer scale still gives evenly sized pixels (q: 0..1 across the picture)
+        vec3 sharp(vec2 q) {
+          vec2 texel = q * uSrc;
           vec2 sc = max(floor(uOut / uSrc), vec2(1.0));
           vec2 tf = floor(texel), s = fract(texel) - 0.5;
           vec2 rr = 0.5 - 0.5 / sc;
           vec2 f = (s - clamp(s, -rr, rr)) * sc + 0.5;
-          vec3 c = texture2D(tSrc, (tf + f) / uSrc).rgb;
-          if (uCrt > 0.5) {
-            vec3 l = texture2D(tSrc, (tf + vec2(-0.5, 0.5)) / uSrc).rgb, r = texture2D(tSrc, (tf + vec2(1.5, 0.5)) / uSrc).rgb;
-            c = c * 0.7 + (l + r) * 0.15;                                 // a little composite smear
-            float row = fract(texel.y);
-            c *= 0.62 + 0.5 * sin(row * 3.14159);                         // scanlines
-            c *= 1.12;
-          }
-          gl_FragColor = vec4(c, 1.0);
+          return texture2D(tSrc, (tf + f) / uSrc).rgb;
+        }
+        float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+        void main() {
+          vec2 q = (gl_FragCoord.xy - uOff) / uOut;
+          if (uCrt < 0.5) { gl_FragColor = vec4(sharp(q), 1.0); return; }
+          // the tube bulges, so the picture (scanlines and all) bows in toward its edges. Scaled so the middle of each
+          // edge stays put (nothing the HUD draws by an edge is lost): only the corners roll off, softly
+          vec2 uv = q * 2.0 - 1.0;
+          float A = uOut.x / uOut.y, r2 = uv.x * uv.x * A * A + uv.y * uv.y;
+          vec2 cv = uv * (1.0 + uCurve * 0.5 * r2) / vec2(1.0 + uCurve * 0.5 * A * A, 1.0 + uCurve * 0.5);
+          vec2 soft = max(vec2(0.006, 0.008), 2.5 / uOut);
+          float edge = (1.0 - smoothstep(1.0 - soft.x, 1.0, abs(cv.x))) * (1.0 - smoothstep(1.0 - soft.y, 1.0, abs(cv.y)));
+          if (edge <= 0.0) { gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
+          q = cv * 0.5 + 0.5;
+          vec3 c = sharp(q);
+          // composite smear: the colour (not the brightness) runs sideways over about a pixel, landing a hair right,
+          // and runs a little hot
+          vec3 sm = vec3(0.0); float ws = 0.0;
+          for (int i = -2; i <= 2; i++) { float w = exp(-float(i * i) / (2.0 * uSmear * uSmear)); sm += texture2D(tSrc, q + vec2((float(i) - 0.44) / uGame.x, 0.0)).rgb * w; ws += w; }
+          sm /= ws;
+          c = vec3(luma(c)) + (sm - vec3(luma(sm))) * uSat;
+          c += uGlow * texture2D(tGlow, q).rgb;                          // the lights glow
+          // a scanline for each of the game's rows, a bright row swelling over its gap; faded out where the rows are
+          // too few pixels tall to hold one cleanly
+          float lines = uLines * smoothstep(1.6, 3.0, uOut.y / uGame.y);
+          float depth = lines * (1.0 - 0.55 * clamp(luma(c), 0.0, 1.0));
+          c *= (1.0 - depth * (0.5 + 0.5 * cos(6.2831853 * fract(q.y * uGame.y)))) / (1.0 - lines * 0.30);
+          c *= clamp(1.0 - uVig * (cv.x * cv.x * cv.y * cv.y * 0.6 + dot(cv, cv) * 0.25), 0.0, 1.0);   // darker corners
+          float sh = uWhite - uKnee; c = mix(c, uKnee + sh * tanh((c - uKnee) / sh), step(uKnee, c));      // whites ease off, never clip
+          gl_FragColor = vec4(c * edge, 1.0);
         }`,
       depthTest: false, depthWrite: false,
     });
@@ -391,6 +450,8 @@ export class Frame {
     this.size.set(w, h);
     U.uRes.value.set(w, h);
     this.rtScene.setSize(w, h); this.rtOut.setSize(w, h);
+    this.game.set(RES.x, RES.x / this.aspect);
+    this.glowSize.set(160, Math.round(160 / this.aspect)); this.glowA.setSize(this.glowSize.x, this.glowSize.y); this.glowB.setSize(this.glowSize.x, this.glowSize.y);
   }
 
   render(scene, camera) {
@@ -404,6 +465,14 @@ export class Frame {
     this.quantMat.uniforms.uHud.value = this.hud ? 1 : 0;
     r.setRenderTarget(this.rtOut);
     r.render(this.quantScene, this.cam2);
+    if (this.crt) {                                     // the glow: bright parts at half size, blurred across, then down
+      const b = this.blurMat.uniforms;
+      r.setRenderTarget(this.glowA); r.render(this.brightScene, this.cam2);
+      b.tSrc.value = this.glowA.texture; b.uDir.value.set(1, 0); b.uSig.value = 1.8;
+      r.setRenderTarget(this.glowB); r.render(this.blurScene, this.cam2);
+      b.tSrc.value = this.glowB.texture; b.uDir.value.set(0, 1); b.uSig.value = 1.35;
+      r.setRenderTarget(this.glowA); r.render(this.blurScene, this.cam2);
+    }
     r.setRenderTarget(null);
     r.setScissorTest(false);
     r.setViewport(0, 0, r.domElement.width, r.domElement.height);

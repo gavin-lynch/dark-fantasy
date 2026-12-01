@@ -52,7 +52,7 @@ To play on a phone or tablet, run `python3 serve.py 8181 --lan` instead. It prin
   - if the phone suspends it (a call, another app, the screen locking), it comes back on the next touch.
   - the sea and wind are mixed much softer. A phone's small speaker can't play the deep drone, so their noise used to come across as loud static. The sea is now a low rumble everywhere, and on phones both are under half as loud again.
 
-The number keys switch each PS1 feature on and off, so you can compare (listed on the pause screen's System page): `1` vertex snap, `2` affine textures, `3` 15-bit colour with dither, `4` 320×240 vs full resolution, `5` 30 vs 60 fps, `6` CRT scanlines (off by default).
+The number keys switch each PS1 feature on and off, so you can compare (listed on the pause screen's System page): `1` vertex snap, `2` affine textures, `3` 15-bit colour with dither, `4` 320×240 vs full resolution, `5` 30 vs 60 fps, `6` the CRT look (on by default; see below).
 
 ## The valley
 
@@ -266,6 +266,7 @@ Most of this is in `ps1.js`:
 - **Light:** the level is pre-lit, with light baked into vertex colours. Moving things are lit like the GTE: an ambient plus three directional lights (the moon, the afterglow, warm bounce).
 - **Atlas:** one 512×512 atlas of 64×64 tiles, painted in code and cut to 16 colours each. Each polygon picks a tile and repeats inside it, like the texture window. Cut-out tiles (branches, railings, banners, the portcullis, the torn sails) use "colour 0 is see-through".
 - **Blending:** water is B/2 + F/2, shadows B − F, and fire, skull halos and the beam B + F.
+- **CRT (on by default, key `6`):** the demo video's final look with a gentler curve and slightly dimmer whites, done in the last pass as the picture is scaled to the screen. Each of the game's rows gets a scanline, and bright rows swell over their gaps. The colour smears sideways more than the brightness and lands a hair to the right. The lights glow (bright parts blurred at half size), and the whites ease off just short of pure white. The corners darken, and the tube curves gently. The middle of each edge stays put, so nothing the HUD draws by an edge is lost. The scanlines fade out when the window is too small for them to show cleanly. The settings are `CRT` at the top of `ps1.js`.
 - **Overlapping surfaces:** the vertex snap moves corners up to half a pixel without changing their depth, so two surfaces a few centimetres apart flicker against each other at a distance. Paving is the ground itself (the avenue and forecourt, see `paved()` in level.js), and anything laid over the ground or another floor sits at least 15 cm clear of it (the ground is sunk under the great hall's floor and the fountain's basin).
 
 ## Files
