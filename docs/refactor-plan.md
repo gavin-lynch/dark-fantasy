@@ -33,16 +33,16 @@ headless-test WebGL:
 
 Progress, one commit per extraction (all typecheck + biome clean):
 
-| Module | Commit | Contents |
-|---|---|---|
-| finale.ts | d1b7e56 | FinaleState, dawn ramp, shard spirits, finale camera/doors |
-| input.ts | 96b4143 | keyboard/mouse/pad/touch, title+pause flow, PS1 toggles |
-| rooms.ts | 449c22b | room weights, fading walls/roofs, name cards |
-| fx.ts + skulls.ts | 2888af8 | particle bursts, gem geometry; the fifteen skulls |
-| sword.ts | 6a5ecd1 | trail ribbon, hit feedback, villager barks, HIT_COL |
-| crystal.ts | b60f0f2 | dawn fountain set piece |
-| ambient.ts + keep.ts | bffe5b5 | crows/smoke/wisps; bell, great doors, beam, ghost |
-| types.ts | 339aac5 | GameState/Npc/GameDialog/Foe types (type-only, cycle-free) |
+| Module               | Commit  | Contents                                                   |
+| -------------------- | ------- | ---------------------------------------------------------- |
+| finale.ts            | d1b7e56 | FinaleState, dawn ramp, shard spirits, finale camera/doors |
+| input.ts             | 96b4143 | keyboard/mouse/pad/touch, title+pause flow, PS1 toggles    |
+| rooms.ts             | 449c22b | room weights, fading walls/roofs, name cards               |
+| fx.ts + skulls.ts    | 2888af8 | particle bursts, gem geometry; the fifteen skulls          |
+| sword.ts             | 6a5ecd1 | trail ribbon, hit feedback, villager barks, HIT_COL        |
+| crystal.ts           | b60f0f2 | dawn fountain set piece                                    |
+| ambient.ts + keep.ts | bffe5b5 | crows/smoke/wisps; bell, great doors, beam, ghost          |
+| types.ts             | 339aac5 | GameState/Npc/GameDialog/Foe types (type-only, cycle-free) |
 
 main.ts: 4363 → ~2450 lines. What remains is the wiring, the villagers,
 the game step (still ~1100 lines — a candidate for its own pass, e.g.
@@ -50,14 +50,24 @@ playerStep/villagerStep/enemyStep/combat) and the loop, which is the wiring
 itself and stays.
 
 Patterns established:
+
 - Factories `createX(deps)` return an API object; deps passed explicitly.
 - Values created later (finale) reach earlier modules through accessor
   closures (`finaleT: () => finale.t()`).
 - `state`/`player` are passed per-call where creation order requires it.
 - Biome's complexity cap (20) is met by splitting, not suppressing.
 
-TODO (Phase 1 leftovers): smoke-test in a browser before Phase 2
-(title → play, skull pickup, sword hit, finale, `game.*` console keys).
+Smoke test (done, after Phase 1): boots and plays in a real browser — title →
+start, skull pickup, enemy/player damage paths, all 15 skulls → finale → dawn →
+Corvane's ghost, pause/unpause, `game.go/step/view/toggle/start`, `?play` and
+`?t` params, screenshots clean (in `work/`). It surfaced two pre-existing bugs
+from earlier sessions, both fixed:
+- `textures.ts`: placeholder tile rects were removed with `= undefined`, but the
+  key stays in `TILES`, so `Object.entries` crashed `makeAtlas` ("tile is not
+  iterable"). Fixed by skipping falsy rects in the atlas loop.
+- `far.ts`: the field-rename commit renamed two `b.n` references to `b.normals`
+  in `groundQuad` (the vertex factory still returns `n`), which dropped the far
+  lands with a TypeError. The loose tsconfig hid both.
 The `state` singleton still lives in main; move it if a future module needs it.
 
 ## Phase 2 — Split level.ts by concern
