@@ -14,7 +14,7 @@ import { buildLevel, SUN, LIGHT, WATER_Y, CY, HALL } from "./level.ts";
 import { FOG_COLOR } from "./textures.ts";
 import { Player, blobShadow } from "./player.ts";
 import { FollowCam } from "./follow-cam.ts";
-import { tintHero, SWORD, ATTACKS } from "./hero.ts";
+import { SWORD, ATTACKS } from "./hero.ts";
 import { makePerson, seat, animate as animatePerson } from "./people.ts";
 import { Builder } from "./level.ts";
 import { Hud, wrap } from "./hud.ts";
@@ -27,6 +27,7 @@ import { Trees } from "./trees.ts";
 import { Fish } from "./fish.ts";
 import { createFinale, ease } from "./finale.ts";
 import { createInput } from "./input.ts";
+import { createRooms } from "./rooms.ts";
 
 interface FogTail {
   a: number;
@@ -2647,129 +2648,8 @@ function ripple(pos, size = 1.2, delay = 0) {
   rings.push({ m, t: -delay, size });
 }
 // ---------- rooms: the camera's way in, walls and roofs that fade, a name card ----------
-const smooth = (a, b, x) => {
-  const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-};
-function fadeTo(id, target, dt) {
-  const v = U.uFade.value,
-    k = 1 - Math.exp(-dt * (target > v[id] ? 7 : 4));
-  v[id] += (target - v[id]) * k;
-  if (v[id] < 0.01) {
-    v[id] = 0;
-  }
-}
-function blocks(a, b, O) {
-  // does the line from the camera to the knight pass through this house?
-  for (let i = 1; i < 14; i += 1) {
-    const t = i / 14,
-      x = a.x + (b.x - a.x) * t,
-      y = a.y + (b.y - a.y) * t,
-      z = a.z + (b.z - a.z) * t;
-    if (x > O.x0 && x < O.x1 && z > O.z0 && z < O.z1 && y > 1 && y < O.top) {
-      return true;
-    }
-  }
-  return false;
-}
-let lastRegion: (typeof level.regions)[number] | null = null;
-function updateRooms(dt) {
-  const p = player.pos,
-    k = 1 - Math.exp(-dt * 3.5),
-    head = p.clone().add(new THREE.Vector3(0, 1.1, 0)),
-    c = camera.position;
-  let best: (typeof level.rooms)[number] | null = null,
-    bw = 0;
-  for (const r of level.rooms) {
-    const inside = insideRoom(r, p);
-    let w = inside ? 1 : 0;
-    if (!inside) {
-      w = doorGlow(r, p);
-    }
-    r.w += (w - r.w) * k;
-    if (r.w > bw) {
-      bw = r.w;
-      best = r;
-    }
-    if (inside && !r.inside && state.mode === "play") {
-      state.area = { text: r.name, t: 2.8 };
-    }
-    r.inside = inside;
-    fadeRoom(r, c, head, dt);
-  }
-  cam.room = best as typeof cam.room;
-  cam.roomW = bw;
-  // the valley's named places get a card too
-  if (!best || bw < 0.5) {
-    regionCard(p);
-  }
-  tintHero(player.hero, 1.08 - 0.1 * bw, 1.0 - 0.16 * bw, 0.92 - 0.26 * bw);
-}
-function insideRoom(r, p) {
-  return (
-    (r.round
-      ? Math.hypot(p.x - r.round.x, p.z - r.round.z) < r.round.r
-      : p.x > r.x0 && p.x < r.x1 && p.z > r.z0 && p.z < r.z1) &&
-    p.y > r.y0 - 0.6 &&
-    p.y < r.y1
-  );
-}
-// outside a room, its doors still glow through when you stand near them
-function doorGlow(r, p) {
-  let w = 0;
-  for (const d of r.doors) {
-    w = Math.max(
-      w,
-      (1 -
-        smooth(0.25, 1.7, Math.hypot(p.x - d.center[0], p.z - d.center[2]))) *
-        0.55
-    );
-  }
-  return w;
-}
-// fade a room's walls and roof out when the camera is behind them (or something blocks the view in)
-function fadeRoom(r, c, head, dt) {
-  const O = r.outer,
-    fr = smooth(0.08, 0.6, r.w),
-    fw = smooth(0.55, 0.92, r.w),
-    occl = r.w < 0.3 && blocks(c, head, O);
-  let beyond: Record<string, boolean> = {
-    s: c.z > O.z1 - 0.05,
-    n: c.z < O.z0 + 0.05,
-    e: c.x > O.x1 - 0.05,
-    w: c.x < O.x0 + 0.05,
-  };
-  if (r.planes) {
-    beyond = {};
-    for (const q of r.planes) {
-      if ((c.x - r.round.x) * q.n[0] + (c.z - r.round.z) * q.n[1] > q.d) {
-        beyond[q.f] = true;
-      }
-    }
-  } // a round room: by its own faces
-  for (const f of ["s", "n", "e", "w"]) {
-    fadeTo(r.ids[f], beyond[f] ? Math.max(fw, occl ? 0.7 : 0) : 0, dt);
-  }
-  fadeTo(r.ids.roof, Math.max(fr, occl ? 0.7 : 0), dt);
-}
-function regionCard(p) {
-  const reg =
-    level.regions.find(
-      (g) =>
-        p.x > g.x0 &&
-        p.x < g.x1 &&
-        p.z > g.z0 &&
-        p.z < g.z1 &&
-        "y0" in g &&
-        p.y > g.y0
-    ) || null;
-  if (reg && reg !== lastRegion && state.mode === "play" && !state.area) {
-    state.area = { text: reg.name, t: 2.8 };
-  }
-  if (reg) {
-    lastRegion = reg;
-  }
-}
+// the rooms system now lives in rooms.ts
+const { updateRooms } = createRooms({ state, level, player, camera, cam });
 
 // what the knight glances at: the nearest gem or villager close by
 function lookTarget() {

@@ -46,9 +46,9 @@ export interface InputDeps {
   toast: (msg: string) => void;
   /** the 30 fps cap, owned by main (the loop and the pause page both show it) */
   fps30: {
-    get(): boolean;
-    set(v: boolean): void;
-  }
+    get: () => boolean;
+    set: (v: boolean) => void;
+  };
 }
 
 export function createInput(deps: InputDeps) {
