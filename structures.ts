@@ -892,3 +892,63 @@ export function statue(B, W, x, y, z) {
   });
   W.box(x - 0.85, y, z - 0.85, x + 0.85, b + 3.0, z + 0.85);
 }
+
+// stone deco blocks (castle masonry) set into a wall or tower, one per face
+export function deco2(B, x0, y0, z0, x1, y1, z1) {
+  B.box(x0, y0, z0, x1, y1, z1, {
+    tiles: { side: "castle", top: "castleTop", bottom: "castle" },
+    scale: 2,
+  });
+}
+
+// glowing mushrooms: a cluster of white stems under bright caps (cyan, magenta or gold)
+// glowing mushrooms: a cluster of white stems under bright caps (cyan, magenta or gold)
+export function mushrooms(B, W, x, z, n = 5, col = "ember", r = Math.random) {
+  for (let i = 0; i < n; i += 1) {
+    const mx = x + (r() - 0.5) * 1.6,
+      mz = z + (r() - 0.5) * 1.6,
+      g = W.H(mx, mz) - 0.05,
+      s = 0.5 + r() * 0.9;
+    B.prism(mx, mz, g, g + 0.35 * s, 0.05 * s, 0.04 * s, 5, {
+      tile: "sail",
+      top: false,
+      hint: { k: 1.2 },
+    });
+    B.prism(mx, mz, g + 0.32 * s, g + 0.5 * s, 0.22 * s, 0.02, 6, {
+      tile: col,
+      bottom: true,
+      hint: { mode: 2, k: col === "ember" ? 1.0 : 1.5 },
+    });
+  }
+}
+
+// a rack of nets drying by the water
+export function netRack(B, BD, W, x, z, yaw = 0) {
+  const g = W.H(x, z),
+    ca = Math.cos(yaw),
+    sa = Math.sin(yaw),
+    P = (u, y) => [x + ca * u, g + y, z + sa * u];
+  for (const u of [-1.4, 1.4]) {
+    const [px, , pz] = P(u, 0);
+    B.prism(px, pz, g - 0.3, g + 2.0, 0.07, 0.06, 5, { tile: "wood" });
+    W.cyl(px, pz, 0.1, g - 0.3, g + 2.0);
+  }
+  const a = P(-1.5, 1.95),
+    b = P(1.5, 1.95);
+  B.box(
+    Math.min(a[0], b[0]) - 0.04,
+    g + 1.9,
+    Math.min(a[2], b[2]) - 0.04,
+    Math.max(a[0], b[0]) + 0.04,
+    g + 2.07,
+    Math.max(a[2], b[2]) + 0.04,
+    { tile: "wood" }
+  );
+  BD.patch(P(-1.35, 0.3), P(1.35, 0.3), P(1.35, 1.9), P(-1.35, 1.9), {
+    tile: "net",
+    nu: 2,
+    nv: 1,
+    uRep: 1.4,
+    vRep: 0.8,
+  });
+}
