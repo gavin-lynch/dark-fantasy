@@ -29,22 +29,36 @@ headless-test WebGL:
 3. Codify the loop: **one mechanical change per commit, `typecheck` +
    `biome check` green at every step.**
 
-## Phase 1 — Shrink main.ts
+## Phase 1 — Shrink main.ts — DONE (mostly)
 
-main.ts is self-documented into `// ----------` sections; the sections are the
-plan. Move each into its own module, in dependency-light order:
+Progress, one commit per extraction (all typecheck + biome clean):
 
-1. `finale.ts`
-2. `input.ts`
-3. `rooms.ts`
-4. `skulls.ts`, `sword.ts`, `crystal.ts`, `bell.ts`
-5. `ambient.ts` (crows, chimney smoke)
-6. `state.ts` (GameState + FinaleState types + instance)
-7. last, `loop.ts` (60 Hz step + render loop)
+| Module | Commit | Contents |
+|---|---|---|
+| finale.ts | d1b7e56 | FinaleState, dawn ramp, shard spirits, finale camera/doors |
+| input.ts | 96b4143 | keyboard/mouse/pad/touch, title+pause flow, PS1 toggles |
+| rooms.ts | 449c22b | room weights, fading walls/roofs, name cards |
+| fx.ts + skulls.ts | 2888af8 | particle bursts, gem geometry; the fifteen skulls |
+| sword.ts | 6a5ecd1 | trail ribbon, hit feedback, villager barks, HIT_COL |
+| crystal.ts | b60f0f2 | dawn fountain set piece |
+| ambient.ts + keep.ts | bffe5b5 | crows/smoke/wisps; bell, great doors, beam, ghost |
+| types.ts | 339aac5 | GameState/Npc/GameDialog/Foe types (type-only, cycle-free) |
 
-Design decision: extracted modules get an explicit `GameCtx` object
-(`{ state, world, phys, player, scene, sfx, … }`) rather than reaching back
-into main.ts. Target: main.ts under ~800 lines, reduced to wiring + loop.
+main.ts: 4363 → ~2450 lines. What remains is the wiring, the villagers,
+the game step (still ~1100 lines — a candidate for its own pass, e.g.
+playerStep/villagerStep/enemyStep/combat) and the loop, which is the wiring
+itself and stays.
+
+Patterns established:
+- Factories `createX(deps)` return an API object; deps passed explicitly.
+- Values created later (finale) reach earlier modules through accessor
+  closures (`finaleT: () => finale.t()`).
+- `state`/`player` are passed per-call where creation order requires it.
+- Biome's complexity cap (20) is met by splitting, not suppressing.
+
+TODO (Phase 1 leftovers): smoke-test in a browser before Phase 2
+(title → play, skull pickup, sword hit, finale, `game.*` console keys).
+The `state` singleton still lives in main; move it if a future module needs it.
 
 ## Phase 2 — Split level.ts by concern
 
