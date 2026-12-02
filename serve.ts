@@ -96,23 +96,22 @@ async function handlePost(req: Request, url: URL): Promise<Response> {
   }
 
   const data = Buffer.from(await req.arrayBuffer());
-  // biome-ignore lint/style/useNamedCaptureGroup: pre-existing game code; clean up incrementally
-  const png = url.pathname.match(/^\/png\/([A-Za-z0-9_]{1,24})$/);
+  const png = url.pathname.match(/^\/png\/(?<name>[A-Za-z0-9_]{1,24})$/);
   if (png) {
     await mkdir(join(HERE, "work"), { recursive: true });
-    await Bun.write(join(HERE, "work", `${png[1]}.png`), data);
+    await Bun.write(join(HERE, "work", `${png.groups?.name}.png`), data);
     return new Response(null, { status: 204, headers: NO_CACHE });
   }
 
-  // biome-ignore lint/style/useNamedCaptureGroup: pre-existing game code; clean up incrementally
-  const video = url.pathname.match(/^\/video\/([A-Za-z0-9_]{1,24})(\/end)?$/);
-  if (!(video && NAME.test(video[1]))) {
+  const video = url.pathname.match(
+    /^\/video\/(?<name>[A-Za-z0-9_]{1,24})(?<end>\/end)?$/
+  );
+  if (!(video?.groups?.name && NAME.test(video.groups.name))) {
     return new Response("Not Found", { status: 404, headers: NO_CACHE });
   }
 
-  // biome-ignore lint/style/useDestructuring: pre-existing game code; clean up incrementally
-  const name = video[1];
-  if (video[2]) {
+  const { name } = video.groups;
+  if (video.groups.end) {
     const p = encoders.get(name);
     if (p) {
       encoders.delete(name);
@@ -171,8 +170,7 @@ async function handlePost(req: Request, url: URL): Promise<Response> {
 const server = Bun.serve({
   port,
   hostname: lan ? "0.0.0.0" : "127.0.0.1",
-  // biome-ignore lint/suspicious/useAwait: pre-existing game code; clean up incrementally
-  async fetch(req) {
+  fetch(req) {
     const url = new URL(req.url);
     if (req.method === "POST") {
       return handlePost(req, url);

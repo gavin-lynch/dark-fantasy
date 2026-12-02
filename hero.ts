@@ -6,9 +6,122 @@
 // every facet catches the light; the scarf is smooth. The plume, scarf and cloak are cloth (verlet), and the
 // scabbard swings at his hip. HeroAnim does the moving: walk/run cycles, idles with little actions, jumps,
 // landings, skids, banking, the roll, pushing, swimming, diving, climbing out and cheering.
-// biome-ignore lint/style/noExcessiveClassesPerFile: pre-existing game code; clean up incrementally
 import * as THREE from "three";
 import { mat, ps1Texture, texFromCanvas } from "./ps1.ts";
+
+type Vec3 = [number, number, number];
+type BoneDef = [string, number, Vec3];
+type PoseMap = Record<string, number>;
+type AttackKey = [number, PoseMap];
+interface AttackDef {
+  name: string;
+  dur: number;
+  win: [number, number];
+  reach: number;
+  arc: number;
+  power: number;
+  keys: AttackKey[];
+  chans?: string[];
+}
+type SideLR = "L" | "R";
+const SIDES: [number, SideLR][] = [
+  [1, "L"],
+  [-1, "R"],
+];
+
+interface Skinned {
+  bi: Uint8Array;
+  bones: THREE.Object3D[];
+  groups: number[][];
+  local: Float32Array;
+  mats: THREE.Matrix4[];
+  mesh: THREE.Mesh;
+  n: number;
+  update: (rootInv: THREE.Matrix4) => void;
+}
+interface RibbonCloth {
+  bone: string;
+  anchor: THREE.Vector3;
+  pts: THREE.Vector3[];
+  prev: THREE.Vector3[];
+  seg: number;
+  w: number;
+  geo: THREE.BufferGeometry;
+  mesh: THREE.Mesh;
+  init: boolean;
+  grav: number;
+  wind: number;
+  dir: THREE.Vector3 | null | false;
+  stiff: number;
+}
+interface GridCloth {
+  cols: number;
+  rows: number;
+  width: number;
+  seg: number;
+  pts: THREE.Vector3[];
+  prev: THREE.Vector3[];
+  geo: THREE.BufferGeometry;
+  mesh: THREE.Mesh;
+  init: boolean;
+}
+interface Hero {
+  root: THREE.Group;
+  body: THREE.Group;
+  spin: THREE.Group;
+  hips: THREE.Group;
+  torso: THREE.Group;
+  head: THREE.Group;
+  hair: THREE.Group;
+  pack: THREE.Group;
+  shL: THREE.Group;
+  elL: THREE.Group;
+  wrL: THREE.Group;
+  shR: THREE.Group;
+  elR: THREE.Group;
+  wrR: THREE.Group;
+  thL: THREE.Group;
+  knL: THREE.Group;
+  ankL: THREE.Group;
+  thR: THREE.Group;
+  knR: THREE.Group;
+  ankR: THREE.Group;
+  parts: Skinned[];
+  tails: RibbonCloth[];
+  cloak: GridCloth;
+  sword: THREE.Mesh;
+  hilt: Skinned;
+  headMat: ReturnType<typeof mat>;
+  mats: ReturnType<typeof mat>[];
+  rootInv: THREE.Matrix4;
+  anim?: HeroAnim;
+}
+interface AnimState {
+  t: number;
+  speed: number;
+  accel?: number;
+  grounded: boolean;
+  swim: boolean;
+  talking?: boolean;
+  push?: boolean;
+  bank?: number;
+  vy: number;
+  dash: number;
+  mantle: number | null;
+  skid: number;
+  land: number;
+  hurt: number;
+  down: number;
+  lookYaw: number | null;
+  lookPitch?: number;
+  drawn?: boolean;
+  attack?: { step: number; f: number; w: number } | null;
+  dive?: boolean;
+  divePitch?: number;
+  strokePhase?: number;
+  surprise?: number;
+}
+type HeroIdleAction = "stretch" | "shade" | "tap" | "gauntlet" | "shrug" | null;
 
 const TS = 256;
 // page A (armour and cloth) and page B (helm, crest, plume, glowing eyes) regions [x, y, w, h]
@@ -64,8 +177,7 @@ function ring(
     mirror = false,
   } = {}
 ) {
-  // biome-ignore lint/suspicious/noEvolvingTypes: pre-existing game code; clean up incrementally
-  const pts = [],
+  const pts: Vec3[] = [],
     e = 2 / sq;
   for (let k = 0; k < n; k += 1) {
     const th = Math.PI / 2 + (k / n) * Math.PI * 2,
@@ -91,8 +203,7 @@ function ring(
 }
 // a ring in the x-y plane at depth z (sabatons), point 0 at the bottom
 function ringXY(n, z, w, top, bot, { sq = 2.6, cx = 0 } = {}) {
-  // biome-ignore lint/suspicious/noEvolvingTypes: pre-existing game code; clean up incrementally
-  const pts = [],
+  const pts: Vec3[] = [],
     e = 2 / sq,
     cy = (top + bot) / 2,
     h = (top - bot) / 2;
@@ -136,43 +247,106 @@ const lerp = (a, b, t) => [
   a[2] + (b[2] - a[2]) * t,
 ];
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const edgeK = (y, y0, y1, k0, k1, mid = 1) => {
+  if (y === y0) {
+    return k0;
+  }
+  if (y === y1) {
+    return k1;
+  }
+  return mid;
+};
+const bandK = (y, a, b, ka, kb, mid = 1) => {
+  if (y === a) {
+    return ka;
+  }
+  if (y > b) {
+    return kb;
+  }
+  return mid;
+};
+const glowCol = (d) => {
+  if (d < 0.3) {
+    return "#fffaf0";
+  }
+  if (d < 0.6) {
+    return "#ffe0a0";
+  }
+  return "#ff9a4a";
+};
+const joyMask = (dy, r) => {
+  if (dy > 0.5) {
+    return 2;
+  }
+  if (Math.abs(r - 4) < 1.4) {
+    return 0.5;
+  }
+  return 2;
+};
+const lameK = (yy) => {
+  if (yy === 0) {
+    return 1.25;
+  }
+  if (yy === 6) {
+    return 0.55;
+  }
+  return 1;
+};
+const chainK = (x, y) => {
+  if (y === 54 || y === 59) {
+    return 0.7;
+  }
+  if ((x + y) % 6 < 3) {
+    return 1.1;
+  }
+  return 0.9;
+};
+const animFast = (st, sp) => {
+  if (st.swim) {
+    return 10;
+  }
+  if (st.dash >= 0) {
+    return 40;
+  }
+  if (st.grounded && sp > 0.5) {
+    return 26;
+  }
+  return 14;
+};
 
 // p: positions, uv, b: bone per vertex, s: smoothing group per vertex (0 = flat)
-class Mesh {
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  b: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  p: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  s: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  uv: any;
-
-  constructor() {
-    this.p = [];
-    this.uv = [];
-    this.b = [];
-    this.s = [];
-  }
+function makeMesh() {
+  return {
+    p: [] as number[],
+    uv: [] as number[],
+    b: [] as number[],
+    s: [] as number[],
+  };
 }
 function tri(M, A, B, C, ua, ub, uc, ba, bb, bc, inside, sm = 0) {
-  const n = crs(sub(B, A), sub(C, A)),
+  let B2 = B,
+    C2 = C,
+    ub2 = ub,
+    uc2 = uc,
+    bb2 = bb,
+    bc2 = bc;
+  const n = crs(sub(B2, A), sub(C2, A)),
     mid = [
-      (A[0] + B[0] + C[0]) / 3,
-      (A[1] + B[1] + C[1]) / 3,
-      (A[2] + B[2] + C[2]) / 3,
+      (A[0] + B2[0] + C2[0]) / 3,
+      (A[1] + B2[1] + C2[1]) / 3,
+      (A[2] + B2[2] + C2[2]) / 3,
     ];
   if (inside && dot(n, sub(mid, inside)) < 0) {
-    // biome-ignore lint/style/noParameterAssign: pre-existing game code; clean up incrementally
-    [B, C] = [C, B];
-    // biome-ignore lint/style/noParameterAssign: pre-existing game code; clean up incrementally
-    [ub, uc] = [uc, ub];
-    // biome-ignore lint/style/noParameterAssign: pre-existing game code; clean up incrementally
-    [bb, bc] = [bc, bb];
+    B2 = C;
+    C2 = B;
+    ub2 = uc;
+    uc2 = ub;
+    bb2 = bc;
+    bc2 = bb;
   }
-  M.p.push(...A, ...B, ...C);
-  M.uv.push(...ua, ...ub, ...uc);
-  M.b.push(ba, bb, bc);
+  M.p.push(...A, ...B2, ...C2);
+  M.uv.push(...ua, ...ub2, ...uc2);
+  M.b.push(ba, bb2, bc2);
   M.s.push(sm, sm, sm);
 }
 const UV = (reg, u, v) => [
@@ -354,8 +528,7 @@ function box(M, c, h, rot, reg, bone) {
 const R = (pts, bone, v) => ({ pts, bone, v });
 
 // ---------- the model (rest pose, feet at 0, facing +z; x > 0 is his left). About 1.82 m to the helm top.
-// biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-const BONES: any = [
+const BONES: BoneDef[] = [
   ["hips", -1, [0, 0.94, 0]],
   ["torso", 0, [0, 0.1, 0]],
   ["head", 1, [0, 0.46, 0.01]],
@@ -378,10 +551,10 @@ const BI = Object.fromEntries(BONES.map((b, i) => [b[0], i]));
 const HB = 1.5; // the helm sits on the neck here
 
 function buildModel() {
-  const body = new Mesh(),
-    head = new Mesh(),
-    glow = new Mesh(),
-    hilt = new Mesh();
+  const body = makeMesh(),
+    head = makeMesh(),
+    glow = makeMesh(),
+    hilt = makeMesh();
   const T = BI.torso,
     H = BI.hips;
   // torso: a breastplate with squared shoulders and a chest that comes to a ridge, a flared fauld, belt, a mail skirt
@@ -713,8 +886,7 @@ function buildModel() {
   // from its back end (cloth, see makeHero)
   {
     const N = 10,
-      // biome-ignore lint/suspicious/noEvolvingTypes: pre-existing game code; clean up incrementally
-      path = [];
+      path: Vec3[] = [];
     for (let i = 0; i <= N; i += 1) {
       const a = 0.55 + (i / N) * 2.2;
       path.push([0, C0[1] + Math.sin(a) * 0.185, Math.cos(a) * 0.14]);
@@ -724,12 +896,11 @@ function buildModel() {
       const o = out(p);
       return [x, p[1] + o[1] * h, p[2] + o[2] * h - back];
     };
-    // biome-ignore lint/suspicious/noShadow: pre-existing game code; clean up incrementally
-    const H = [
+    const crestH = [
       0.03, 0.06, 0.088, 0.108, 0.122, 0.13, 0.132, 0.128, 0.115, 0.095, 0.065,
     ];
     const top = (i) =>
-      at(path[i], H[i] + (i % 2 ? 0.007 : -0.004), 0, (0.035 * i) / N);
+      at(path[i], crestH[i] + (i % 2 ? 0.007 : -0.004), 0, (0.035 * i) / N);
     const P = RB.plume,
       G = RB.crest;
     for (let i = 0; i < N; i += 1) {
@@ -859,7 +1030,7 @@ function buildModel() {
 // of it (when the wrist turns down, in line with the arm), a gold cross-guard and pommel, a point
 export const SWORD = { base: [0, -0.075, 0.2], tip: [0, -0.075, 1.24] };
 function swordGeometry() {
-  const M = new Mesh(),
+  const M = makeMesh(),
     y = -0.075;
   box(M, [0, y, 0.0], [0.022, 0.022, 0.09], [0, 0, 0], RA.grip, 0);
   box(M, [0, y, 0.11], [0.15, 0.021, 0.026], [0, 0, 0], RA.gold, 0);
@@ -897,16 +1068,18 @@ function swordGeometry() {
 // ---------- hand-painted textures ----------
 const Ck = (hex, k = 1) => {
   const c = new THREE.Color(hex).multiplyScalar(k);
-  return `rgb(${
-    // biome-ignore lint/suspicious/noBitwiseOperators: pre-existing game code; clean up incrementally
-    Math.min(255, c.r * 255) | 0
-  },${
-    // biome-ignore lint/suspicious/noBitwiseOperators: pre-existing game code; clean up incrementally
-    Math.min(255, c.g * 255) | 0
-  },${
-    // biome-ignore lint/suspicious/noBitwiseOperators: pre-existing game code; clean up incrementally
-    Math.min(255, c.b * 255) | 0
-  })`;
+  return `rgb(${Math.trunc(Math.min(255, c.r * 255))},${Math.trunc(Math.min(255, c.g * 255))},${Math.trunc(
+    Math.min(255, c.b * 255)
+  )})`;
+};
+const bladeCol = (d, e) => {
+  if (d > 0.82 || e > 0.9) {
+    return "#f4f8ff";
+  }
+  if (d < 0.14) {
+    return Ck("#7a8498", 1);
+  }
+  return Ck("#c4cee0", 1.05 - d * 0.35);
 };
 const mixc = (a, b, t) =>
   "#" +
@@ -961,7 +1134,6 @@ const steelK = (u, v) => {
   );
 };
 
-// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: pre-existing game code; clean up incrementally
 function paintBody() {
   const c = document.createElement("canvas");
   c.width = TS;
@@ -973,7 +1145,6 @@ function paintBody() {
     y0,
     y1,
     { col = PAL.steel, trimTop = false, trimBot = false, u0 = 0, u1 = 1 } = {}
-    // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: pre-existing game code; clean up incrementally
   ) => {
     const [X, Y, Wd] = reg;
     for (let y = y0; y < y1; y += 1) {
@@ -983,8 +1154,7 @@ function paintBody() {
         px(
           X + x,
           Y + y,
-          // biome-ignore lint/style/noNestedTernary: pre-existing game code; clean up incrementally
-          Ck(col, steelK(u, v) * (y === y0 ? 1.25 : y === y1 - 1 ? 0.6 : 1))
+          Ck(col, steelK(u, v) * edgeK(y, y0, y1 - 1, 1.25, 0.6))
         );
       }
     }
@@ -1015,325 +1185,353 @@ function paintBody() {
       }
     }
   };
-  // ----- torso: breastplate and backplate, gold-trimmed edges, a sunburst on the chest, fauld lames, belt, mail -----
-  const T = RA.torso,
-    tx = T[0] + 64;
-  plate(T, 0, 7, { trimBot: true });
-  plate(T, 7, 63, { trimTop: false });
-  for (let y = 7; y < 63; y += 1) {
-    px(tx, T[1] + y, Ck(PAL.steelL, 1.05));
-    px(tx + 1, T[1] + y, Ck(PAL.steel, 0.55));
-  } // the ridge
-  for (let x = 0; x < 128; x += 1) {
-    const k = 0.75 + 0.4 * (lit((x + 0.5) / 128) * 0.5 + 0.5);
-    px(T[0] + x, T[1] + 7, Ck(PAL.gold, k * 1.15));
-    px(T[0] + x, T[1] + 8, Ck(PAL.goldD, k));
-    px(T[0] + x, T[1] + 61, Ck(PAL.gold, k));
-    px(T[0] + x, T[1] + 62, Ck(PAL.goldD, k));
-  }
-  for (const s of [-1, 1]) {
-    for (let y = 9; y < 61; y += 1) {
-      px(tx + s * 37, T[1] + y, Ck(PAL.gold, 0.95));
-      px(tx + s * 38, T[1] + y, PAL.goldD);
-    } // side seams
-  }
-  for (let a = 0; a < 16; a += 1) {
-    const an = (a / 16) * 6.283,
-      r = a % 2 ? 6 : 10;
-    for (let k = 0; k < r; k += 1) {
-      px(
-        tx + Math.cos(an) * k,
-        T[1] + 30 + Math.sin(an) * k * 0.9,
-        Ck(PAL.gold, 1.1 - k * 0.03)
-      );
+  const pbTorso = () => {
+    // ----- torso: breastplate and backplate, gold-trimmed edges, a sunburst on the chest, fauld lames, belt, mail -----
+    const T = RA.torso,
+      tx = T[0] + 64;
+    plate(T, 0, 7, { trimBot: true });
+    plate(T, 7, 63, { trimTop: false });
+    for (let y = 7; y < 63; y += 1) {
+      px(tx, T[1] + y, Ck(PAL.steelL, 1.05));
+      px(tx + 1, T[1] + y, Ck(PAL.steel, 0.55));
+    } // the ridge
+    for (let x = 0; x < 128; x += 1) {
+      const k = 0.75 + 0.4 * (lit((x + 0.5) / 128) * 0.5 + 0.5);
+      px(T[0] + x, T[1] + 7, Ck(PAL.gold, k * 1.15));
+      px(T[0] + x, T[1] + 8, Ck(PAL.goldD, k));
+      px(T[0] + x, T[1] + 61, Ck(PAL.gold, k));
+      px(T[0] + x, T[1] + 62, Ck(PAL.goldD, k));
     }
-  }
-  ell(tx, T[1] + 30, 3, 3, PAL.goldL);
-  for (let y = 12; y < 60; y += 8) {
     for (const s of [-1, 1]) {
-      px(tx + s * 33, T[1] + y, PAL.goldD, 2, 2);
-      px(tx + s * 33, T[1] + y, PAL.goldL);
+      for (let y = 9; y < 61; y += 1) {
+        px(tx + s * 37, T[1] + y, Ck(PAL.gold, 0.95));
+        px(tx + s * 38, T[1] + y, PAL.goldD);
+      } // side seams
     }
-  }
-  scratches(T, 10, 58, 18);
-  for (let i = 0; i < 3; i += 1) {
-    plate(T, 63 + i * 3, 66 + i * 3, { trimBot: i === 2 });
-  }
-  for (let y = 72; y < 80; y += 1) {
-    for (let x = 0; x < 128; x += 1) {
+    return { T, tx };
+  };
+  const { T, tx } = pbTorso();
+  const pbSunburst = () => {
+    for (let a = 0; a < 16; a += 1) {
+      const an = (a / 16) * 6.283,
+        r = a % 2 ? 6 : 10;
+      for (let k = 0; k < r; k += 1) {
+        px(
+          tx + Math.cos(an) * k,
+          T[1] + 30 + Math.sin(an) * k * 0.9,
+          Ck(PAL.gold, 1.1 - k * 0.03)
+        );
+      }
+    }
+    ell(tx, T[1] + 30, 3, 3, PAL.goldL);
+    for (let y = 12; y < 60; y += 8) {
+      for (const s of [-1, 1]) {
+        px(tx + s * 33, T[1] + y, PAL.goldD, 2, 2);
+        px(tx + s * 33, T[1] + y, PAL.goldL);
+      }
+    }
+    scratches(T, 10, 58, 18);
+    for (let i = 0; i < 3; i += 1) {
+      plate(T, 63 + i * 3, 66 + i * 3, { trimBot: i === 2 });
+    }
+  };
+  pbSunburst();
+  const pbBelt = () => {
+    for (let y = 72; y < 80; y += 1) {
+      for (let x = 0; x < 128; x += 1) {
+        px(
+          T[0] + x,
+          T[1] + y,
+          Ck(
+            PAL.leather,
+            (y === 72 || y === 79 ? 0.6 : 1) *
+              (0.8 + 0.3 * (lit((x + 0.5) / 128) * 0.5 + 0.5))
+          )
+        );
+      }
+    }
+    for (let x = 2; x < 128; x += 6) {
+      px(T[0] + x, T[1] + 75, PAL.gold, 2, 2);
+    }
+    px(tx - 6, T[1] + 72, PAL.goldD, 13, 8);
+    px(tx - 5, T[1] + 73, PAL.gold, 11, 6);
+    px(tx - 3, T[1] + 75, PAL.goldD, 7, 2);
+    px(tx - 5, T[1] + 73, PAL.goldL, 11, 1);
+  };
+  pbBelt();
+  const pbMail = () => {
+    for (let y = 80; y < 96; y += 1) {
+      for (let x = 0; x < 128; x += 1) {
+        const ring2 = (x + (y % 2) * 2) % 4 < 2 ? 1.15 : 0.75;
+        px(
+          T[0] + x,
+          T[1] + y,
+          Ck(
+            PAL.mail,
+            ring2 * (0.75 + 0.35 * (lit((x + 0.5) / 128) * 0.5 + 0.5))
+          )
+        );
+      }
+    }
+  };
+  pbMail();
+  const pbLegs = () => {
+    // ----- legs: cuisse on the front over dark trousers, a bright knee cop with a gold boss, the greave -----
+    const Lg = RA.leg;
+    for (let y = 0; y < 96; y += 1) {
+      for (let x = 0; x < 64; x += 1) {
+        px(
+          Lg[0] + x,
+          Lg[1] + y,
+          Ck(PAL.trousers, 0.75 + 0.3 * (lit((x + 0.5) / 64) * 0.5 + 0.5))
+        );
+      }
+    }
+    plate(Lg, 0, 50, { u0: 0.22, u1: 0.78, trimBot: true });
+    plate(Lg, 50, 60, { trimTop: true });
+    ell(Lg[0] + 32, Lg[1] + 55, 3, 3, PAL.gold);
+    px(Lg[0] + 31, Lg[1] + 53, PAL.goldL, 2, 2);
+    plate(Lg, 60, 96, { trimTop: true, trimBot: true });
+    for (const y of [70, 82]) {
+      for (let x = 0; x < 64; x += 1) {
+        px(Lg[0] + x, Lg[1] + y, Ck(PAL.steel, 0.5));
+      }
+    }
+    scratches(Lg, 4, 90, 10);
+  };
+  pbLegs();
+  const pbArms = () => {
+    // ----- arms: rerebrace over a dark gambeson, elbow cop, vambrace with gold bands, the cuff -----
+    const Ar = RA.arm;
+    for (let y = 0; y < 96; y += 1) {
+      for (let x = 0; x < 64; x += 1) {
+        px(
+          Ar[0] + x,
+          Ar[1] + y,
+          Ck("#3a3442", 0.75 + 0.3 * (lit((x + 0.5) / 64) * 0.5 + 0.5))
+        );
+      }
+    }
+    plate(Ar, 0, 50, { u0: 0.15, u1: 0.85, trimBot: true });
+    plate(Ar, 50, 58, {});
+    plate(Ar, 60, 90, { trimTop: true, trimBot: true });
+    plate(Ar, 90, 96, { trimTop: true });
+    for (let i = 0; i < 4; i += 1) {
+      px(Ar[0] + 8 + i * 14, Ar[1] + 54, PAL.goldL, 2, 2);
+    }
+  };
+  pbArms();
+  const pbGaunt = () => {
+    // ----- gauntlets: finger lames -----
+    plate(RA.gaunt, 0, 32, {});
+    for (let y = 0; y < 6; y += 1) {
       px(
-        T[0] + x,
-        T[1] + y,
-        Ck(
-          PAL.leather,
-          (y === 72 || y === 79 ? 0.6 : 1) *
-            (0.8 + 0.3 * (lit((x + 0.5) / 128) * 0.5 + 0.5))
-        )
+        RA.gaunt[0],
+        RA.gaunt[1] + y,
+        Ck(PAL.gold, y < 2 ? 1.15 : 0.85),
+        64,
+        1
       );
     }
-  }
-  for (let x = 2; x < 128; x += 6) {
-    px(T[0] + x, T[1] + 75, PAL.gold, 2, 2);
-  }
-  px(tx - 6, T[1] + 72, PAL.goldD, 13, 8);
-  px(tx - 5, T[1] + 73, PAL.gold, 11, 6);
-  px(tx - 3, T[1] + 75, PAL.goldD, 7, 2);
-  px(tx - 5, T[1] + 73, PAL.goldL, 11, 1);
-  for (let y = 80; y < 96; y += 1) {
-    for (let x = 0; x < 128; x += 1) {
-      const ring2 = (x + (y % 2) * 2) % 4 < 2 ? 1.15 : 0.75;
-      px(
-        T[0] + x,
-        T[1] + y,
-        Ck(PAL.mail, ring2 * (0.75 + 0.35 * (lit((x + 0.5) / 128) * 0.5 + 0.5)))
-      );
+    for (let y = 14; y < 32; y += 4) {
+      for (let x = 0; x < 64; x += 1) {
+        px(RA.gaunt[0] + x, RA.gaunt[1] + y, Ck(PAL.steel, 0.45));
+      }
     }
-  }
-  // ----- legs: cuisse on the front over dark trousers, a bright knee cop with a gold boss, the greave -----
-  const Lg = RA.leg;
-  for (let y = 0; y < 96; y += 1) {
+  };
+  pbGaunt();
+  const pbSabaton = () => {
+    // ----- sabatons: overlapping lames, a gold tip, dark soles -----
+    plate(RA.shaft, 0, 24, { trimTop: true });
+    const F = RA.foot;
+    for (let y = 0; y < 40; y += 1) {
+      for (let x = 0; x < 64; x += 1) {
+        const lame = Math.floor(y / 7),
+          yy = y % 7;
+        px(
+          F[0] + x,
+          F[1] + y,
+          Ck(
+            PAL.steel,
+            steelK((x + 0.5) / 64, 0) * lameK(yy) * (1 - lame * 0.02)
+          )
+        );
+      }
+    }
+    for (let y = 0; y < 40; y += 1) {
+      px(F[0], F[1] + y, "#1a1a20", 8, 1);
+      px(F[0] + 56, F[1] + y, "#1a1a20", 8, 1);
+    }
+    for (let y = 34; y < 40; y += 1) {
+      px(F[0] + 10, F[1] + y, Ck(PAL.gold, y === 34 ? 1.25 : 1), 44, 1);
+    }
+  };
+  pbSabaton();
+  const pbPauld = () => {
+    // ----- pauldrons and tassets: plates with gold edges and rivets -----
+    plate(RA.pauld, 0, 18, { trimBot: true });
+    plate(RA.pauld, 18, 32, { trimTop: true, trimBot: true });
+    rivets(RA.pauld, 12, 10);
+    rivets(RA.pauld, 25, 10);
+    plate(RA.tasset, 0, 32, { trimTop: true, trimBot: true });
+    for (let y = 0; y < 32; y += 1) {
+      px(RA.tasset[0], RA.tasset[1] + y, PAL.gold, 2, 1);
+      px(RA.tasset[0] + 62, RA.tasset[1] + y, PAL.goldD, 2, 1);
+    }
+    rivets(RA.tasset, 5, 12);
+  };
+  pbPauld();
+  const pbScarf = () => {
+    // ----- scarf, cloak -----
+    for (let y = 0; y < 32; y += 1) {
+      for (let x = 0; x < 64; x += 1) {
+        px(
+          RA.scarf[0] + x,
+          RA.scarf[1] + y,
+          Ck(
+            PAL.cream,
+            (0.82 + 0.22 * (lit((x + 0.5) / 64) * 0.5 + 0.5)) *
+              (x % 4 === 0 ? 0.9 : 1)
+          )
+        );
+      }
+    }
+    for (let x = 0; x < 64; x += 3) {
+      px(RA.scarf[0] + x, RA.scarf[1] + 26, PAL.creamD, 2, 6);
+      px(RA.scarf[0] + x + 2, RA.scarf[1] + 28, PAL.cream, 1, 4);
+    }
+  };
+  pbScarf();
+  const pbCloak = () => {
+    const Cl = RA.cloak;
+    for (let y = 0; y < 64; y += 1) {
+      for (let x = 0; x < 64; x += 1) {
+        const fold = Math.sin((x / 64) * Math.PI * 6 + y * 0.04);
+        px(
+          Cl[0] + x,
+          Cl[1] + y,
+          Ck(PAL.cloak, 0.78 + 0.22 * fold - 0.12 * (y / 64))
+        );
+      }
+    }
     for (let x = 0; x < 64; x += 1) {
-      px(
-        Lg[0] + x,
-        Lg[1] + y,
-        Ck(PAL.trousers, 0.75 + 0.3 * (lit((x + 0.5) / 64) * 0.5 + 0.5))
-      );
+      for (let y = 54; y < 60; y += 1) {
+        px(Cl[0] + x, Cl[1] + y, Ck(PAL.gold, chainK(x, y)));
+      }
     }
-  }
-  plate(Lg, 0, 50, { u0: 0.22, u1: 0.78, trimBot: true });
-  plate(Lg, 50, 60, { trimTop: true });
-  ell(Lg[0] + 32, Lg[1] + 55, 3, 3, PAL.gold);
-  px(Lg[0] + 31, Lg[1] + 53, PAL.goldL, 2, 2);
-  plate(Lg, 60, 96, { trimTop: true, trimBot: true });
-  for (const y of [70, 82]) {
+    for (let y = 0; y < 60; y += 1) {
+      px(Cl[0], Cl[1] + y, PAL.gold, 2, 1);
+      px(Cl[0] + 62, Cl[1] + y, PAL.gold, 2, 1);
+    }
     for (let x = 0; x < 64; x += 1) {
-      px(Lg[0] + x, Lg[1] + y, Ck(PAL.steel, 0.5));
+      const d = 61 + Math.round(1.5 * Math.sin(x * 1.7));
+      g.clearRect(Cl[0] + x, Cl[1] + d, 1, 64 - d);
     }
-  }
-  scratches(Lg, 4, 90, 10);
-  // ----- arms: rerebrace over a dark gambeson, elbow cop, vambrace with gold bands, the cuff -----
-  const Ar = RA.arm;
-  for (let y = 0; y < 96; y += 1) {
     for (let x = 0; x < 64; x += 1) {
-      px(
-        Ar[0] + x,
-        Ar[1] + y,
-        Ck("#3a3442", 0.75 + 0.3 * (lit((x + 0.5) / 64) * 0.5 + 0.5))
-      );
+      px(Cl[0] + x, Cl[1], Ck(PAL.cloakD, 0.9), 1, 3);
     }
-  }
-  plate(Ar, 0, 50, { u0: 0.15, u1: 0.85, trimBot: true });
-  plate(Ar, 50, 58, {});
-  plate(Ar, 60, 90, { trimTop: true, trimBot: true });
-  plate(Ar, 90, 96, { trimTop: true });
-  for (let i = 0; i < 4; i += 1) {
-    px(Ar[0] + 8 + i * 14, Ar[1] + 54, PAL.goldL, 2, 2);
-  }
-  // ----- gauntlets: finger lames -----
-  plate(RA.gaunt, 0, 32, {});
-  for (let y = 0; y < 6; y += 1) {
-    px(RA.gaunt[0], RA.gaunt[1] + y, Ck(PAL.gold, y < 2 ? 1.15 : 0.85), 64, 1);
-  }
-  for (let y = 14; y < 32; y += 4) {
-    for (let x = 0; x < 64; x += 1) {
-      px(RA.gaunt[0] + x, RA.gaunt[1] + y, Ck(PAL.steel, 0.45));
+  };
+  pbCloak();
+  const pbSmallA = () => {
+    // ----- small things -----
+    for (let y = 0; y < 32; y += 1) {
+      for (let x = 0; x < 64; x += 1) {
+        px(
+          RA.scabbard[0] + x,
+          RA.scabbard[1] + y,
+          Ck("#2a1c14", 0.8 + 0.35 * (lit((x + 0.5) / 64) * 0.5 + 0.5))
+        );
+      }
     }
-  }
-  // ----- sabatons: overlapping lames, a gold tip, dark soles -----
-  plate(RA.shaft, 0, 24, { trimTop: true });
-  const F = RA.foot;
-  for (let y = 0; y < 40; y += 1) {
-    for (let x = 0; x < 64; x += 1) {
-      const lame = Math.floor(y / 7),
-        yy = y % 7;
-      px(
-        F[0] + x,
-        F[1] + y,
-        Ck(
-          PAL.steel,
-          steelK((x + 0.5) / 64, 0) *
-            // biome-ignore lint/style/noNestedTernary: pre-existing game code; clean up incrementally
-            (yy === 0 ? 1.25 : yy === 6 ? 0.55 : 1) *
-            (1 - lame * 0.02)
-        )
-      );
+    for (let y = 0; y < 32; y += 1) {
+      for (let x = 0; x < 64; x += 1) {
+        const d = Math.abs(y - 15.5) / 16,
+          e = Math.abs(x - 31.5) / 32;
+        px(RA.blade[0] + x, RA.blade[1] + y, bladeCol(d, e));
+      }
     }
-  }
-  for (let y = 0; y < 40; y += 1) {
-    px(F[0], F[1] + y, "#1a1a20", 8, 1);
-    px(F[0] + 56, F[1] + y, "#1a1a20", 8, 1);
-  }
-  for (let y = 34; y < 40; y += 1) {
-    px(F[0] + 10, F[1] + y, Ck(PAL.gold, y === 34 ? 1.25 : 1), 44, 1);
-  }
-  // ----- pauldrons and tassets: plates with gold edges and rivets -----
-  plate(RA.pauld, 0, 18, { trimBot: true });
-  plate(RA.pauld, 18, 32, { trimTop: true, trimBot: true });
-  rivets(RA.pauld, 12, 10);
-  rivets(RA.pauld, 25, 10);
-  plate(RA.tasset, 0, 32, { trimTop: true, trimBot: true });
-  for (let y = 0; y < 32; y += 1) {
-    px(RA.tasset[0], RA.tasset[1] + y, PAL.gold, 2, 1);
-    px(RA.tasset[0] + 62, RA.tasset[1] + y, PAL.goldD, 2, 1);
-  }
-  rivets(RA.tasset, 5, 12);
-  // ----- scarf, cloak -----
-  for (let y = 0; y < 32; y += 1) {
-    for (let x = 0; x < 64; x += 1) {
-      px(
-        RA.scarf[0] + x,
-        RA.scarf[1] + y,
-        Ck(
-          PAL.cream,
-          (0.82 + 0.22 * (lit((x + 0.5) / 64) * 0.5 + 0.5)) *
-            (x % 4 === 0 ? 0.9 : 1)
-        )
-      );
+    for (let y = 0; y < 32; y += 1) {
+      for (let x = 0; x < 32; x += 1) {
+        px(
+          RA.gold[0] + x,
+          RA.gold[1] + y,
+          Ck(PAL.gold, 0.75 + 0.45 * (lit((x + 0.5) / 32) * 0.5 + 0.5))
+        );
+      }
     }
-  }
-  for (let x = 0; x < 64; x += 3) {
-    px(RA.scarf[0] + x, RA.scarf[1] + 26, PAL.creamD, 2, 6);
-    px(RA.scarf[0] + x + 2, RA.scarf[1] + 28, PAL.cream, 1, 4);
-  }
-  const Cl = RA.cloak;
-  for (let y = 0; y < 64; y += 1) {
-    for (let x = 0; x < 64; x += 1) {
-      const fold = Math.sin((x / 64) * Math.PI * 6 + y * 0.04);
-      px(
-        Cl[0] + x,
-        Cl[1] + y,
-        Ck(PAL.cloak, 0.78 + 0.22 * fold - 0.12 * (y / 64))
-      );
+  };
+  pbSmallA();
+  const pbSmallB = () => {
+    for (let y = 0; y < 32; y += 1) {
+      for (let x = 0; x < 32; x += 1) {
+        px(
+          RA.grip[0] + x,
+          RA.grip[1] + y,
+          Ck(PAL.leather, (x + y) % 6 < 3 ? 1.2 : 0.7)
+        );
+      }
     }
-  }
-  for (let x = 0; x < 64; x += 1) {
-    for (let y = 54; y < 60; y += 1) {
-      px(
-        Cl[0] + x,
-        Cl[1] + y,
-        // biome-ignore lint/style/noNestedTernary: pre-existing game code; clean up incrementally
-        Ck(PAL.gold, y === 54 || y === 59 ? 0.7 : (x + y) % 6 < 3 ? 1.1 : 0.9)
-      );
+    for (let y = 0; y < 32; y += 1) {
+      for (let x = 0; x < 32; x += 1) {
+        px(
+          RA.pouch[0] + x,
+          RA.pouch[1] + y,
+          Ck(PAL.leather, 0.8 + 0.3 * (lit((x + 0.5) / 32) * 0.5 + 0.5))
+        );
+      }
     }
-  }
-  for (let y = 0; y < 60; y += 1) {
-    px(Cl[0], Cl[1] + y, PAL.gold, 2, 1);
-    px(Cl[0] + 62, Cl[1] + y, PAL.gold, 2, 1);
-  }
-  for (let x = 0; x < 64; x += 1) {
-    const d = 61 + Math.round(1.5 * Math.sin(x * 1.7));
-    g.clearRect(Cl[0] + x, Cl[1] + d, 1, 64 - d);
-  }
-  for (let x = 0; x < 64; x += 1) {
-    px(Cl[0] + x, Cl[1], Ck(PAL.cloakD, 0.9), 1, 3);
-  }
-  // ----- small things -----
-  for (let y = 0; y < 32; y += 1) {
-    for (let x = 0; x < 64; x += 1) {
-      px(
-        RA.scabbard[0] + x,
-        RA.scabbard[1] + y,
-        Ck("#2a1c14", 0.8 + 0.35 * (lit((x + 0.5) / 64) * 0.5 + 0.5))
-      );
+  };
+  pbSmallB();
+  const pbSmallC = () => {
+    px(RA.pouch[0], RA.pouch[1] + 10, PAL.leatherL, 32, 2);
+    px(RA.pouch[0] + 13, RA.pouch[1] + 12, PAL.gold, 5, 4);
+    for (let y = 0; y < 32; y += 1) {
+      for (let x = 0; x < 32; x += 1) {
+        px(RA.leather[0] + x, RA.leather[1] + y, Ck(PAL.leather, 0.9));
+      }
     }
-  }
-  for (let y = 0; y < 32; y += 1) {
-    for (let x = 0; x < 64; x += 1) {
-      const d = Math.abs(y - 15.5) / 16,
-        e = Math.abs(x - 31.5) / 32;
-      px(
-        RA.blade[0] + x,
-        RA.blade[1] + y,
-        d > 0.82 || e > 0.9
-          ? "#f4f8ff"
-          : // biome-ignore lint/style/noNestedTernary: pre-existing game code; clean up incrementally
-            d < 0.14
-            ? Ck("#7a8498", 1)
-            : Ck("#c4cee0", 1.05 - d * 0.35)
-      );
-    }
-  }
-  for (let y = 0; y < 32; y += 1) {
-    for (let x = 0; x < 32; x += 1) {
-      px(
-        RA.gold[0] + x,
-        RA.gold[1] + y,
-        Ck(PAL.gold, 0.75 + 0.45 * (lit((x + 0.5) / 32) * 0.5 + 0.5))
-      );
-    }
-  }
-  for (let y = 0; y < 32; y += 1) {
-    for (let x = 0; x < 32; x += 1) {
-      px(
-        RA.grip[0] + x,
-        RA.grip[1] + y,
-        Ck(PAL.leather, (x + y) % 6 < 3 ? 1.2 : 0.7)
-      );
-    }
-  }
-  for (let y = 0; y < 32; y += 1) {
-    for (let x = 0; x < 32; x += 1) {
-      px(
-        RA.pouch[0] + x,
-        RA.pouch[1] + y,
-        Ck(PAL.leather, 0.8 + 0.3 * (lit((x + 0.5) / 32) * 0.5 + 0.5))
-      );
-    }
-  }
-  px(RA.pouch[0], RA.pouch[1] + 10, PAL.leatherL, 32, 2);
-  px(RA.pouch[0] + 13, RA.pouch[1] + 12, PAL.gold, 5, 4);
-  for (let y = 0; y < 32; y += 1) {
-    for (let x = 0; x < 32; x += 1) {
-      px(RA.leather[0] + x, RA.leather[1] + y, Ck(PAL.leather, 0.9));
-    }
-  }
+  };
+  pbSmallC();
   ps1Texture(g, TS, TS, { colors: 128, mottle: 0.015, dither: 3, seed: 3 });
   return texFromCanvas(c, false);
 }
 
 // page B: the helm, its crest, the plume, and the glowing eyes in six moods
-// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: pre-existing game code; clean up incrementally
 function paintHead() {
   const c = document.createElement("canvas");
   c.width = TS;
   c.height = TS;
   const g = c.getContext("2d", { willReadFrequently: true });
   const { px, rnd } = painter(g, 23);
-  const Hm = RB.helm,
-    // biome-ignore lint/style/useDestructuring: pre-existing game code; clean up incrementally
-    W = Hm[2],
-    // biome-ignore lint/style/useDestructuring: pre-existing game code; clean up incrementally
-    Hh = Hm[3];
-  // rows: the dome (0..36), a gold brow band (37..41), the brow (42..62), the eye slit (63..72), the visor (73..115), a gold rim (115..128)
-  for (let y = 0; y < Hh; y += 1) {
-    for (let x = 0; x < W; x += 1) {
-      const u = (x + 0.5) / W,
-        v = y / Hh;
-      const k = steelK(u, 0) * (0.9 + 0.12 * Math.sin(v * 3.14));
-      px(Hm[0] + x, Hm[1] + y, Ck(mixc(PAL.steel, "#4a5668", 1 - v), k));
+  const Hm = RB.helm;
+  const [, , W, Hh] = Hm;
+  const phDome = () => {
+    // rows: the dome (0..36), a gold brow band (37..41), the brow (42..62), the eye slit (63..72), the visor (73..115), a gold rim (115..128)
+    for (let y = 0; y < Hh; y += 1) {
+      for (let x = 0; x < W; x += 1) {
+        const u = (x + 0.5) / W,
+          v = y / Hh;
+        const k = steelK(u, 0) * (0.9 + 0.12 * Math.sin(v * 3.14));
+        px(Hm[0] + x, Hm[1] + y, Ck(mixc(PAL.steel, "#4a5668", 1 - v), k));
+      }
     }
-  }
-  for (let x = 0; x < W; x += 1) {
-    const u = (x + 0.5) / W,
-      k = 0.75 + 0.42 * (lit(u) * 0.5 + 0.5),
-      front = Math.abs(u - 0.5);
-    for (let y = 37; y < 42; y += 1) {
-      px(
-        Hm[0] + x,
-        Hm[1] + y,
-        // biome-ignore lint/style/noNestedTernary: pre-existing game code; clean up incrementally
-        Ck(PAL.gold, k * (y === 37 ? 1.25 : y === 41 ? 0.7 : 1))
-      );
-    }
-    for (let y = 115; y < 128; y += 1) {
-      px(
-        Hm[0] + x,
-        Hm[1] + y,
-        // biome-ignore lint/style/noNestedTernary: pre-existing game code; clean up incrementally
-        Ck(PAL.gold, k * (y === 115 ? 1.3 : y > 125 ? 0.65 : 1))
-      );
-    }
-    if (front < 0.21) {
+  };
+  phDome();
+  const phColumns = () => {
+    // the gold bands, the eye slit and the visor's vents, a column at a time
+    const bands = (x, k) => {
+      for (let y = 37; y < 42; y += 1) {
+        px(Hm[0] + x, Hm[1] + y, Ck(PAL.gold, k * edgeK(y, 37, 41, 1.25, 0.7)));
+      }
+      for (let y = 115; y < 128; y += 1) {
+        px(
+          Hm[0] + x,
+          Hm[1] + y,
+          Ck(PAL.gold, k * bandK(y, 115, 125, 1.3, 0.65))
+        );
+      }
+    };
+    const slit = (x, front) => {
       // the eye slit, with a lit bevel above and a shadow below
       const top = 63 + Math.round(front * 6),
         bot = 72 - Math.round(front * 4);
@@ -1342,118 +1540,132 @@ function paintHead() {
         px(Hm[0] + x, Hm[1] + y, "#07080c");
       }
       px(Hm[0] + x, Hm[1] + bot, Ck(PAL.steel, 0.4));
-    }
-    if (front > 0.035 && front < 0.15) {
+    };
+    const vents = (x) => {
       for (let y = 84; y < 110; y += 5) {
         if ((x + Math.floor(y / 5)) % 4 === 0) {
           px(Hm[0] + x, Hm[1] + y, "#0c0e14", 1, 2);
           px(Hm[0] + x, Hm[1] + y + 2, Ck(PAL.steelL, 0.8));
         }
       }
+    };
+    for (let x = 0; x < W; x += 1) {
+      const u = (x + 0.5) / W,
+        k = 0.75 + 0.42 * (lit(u) * 0.5 + 0.5),
+        front = Math.abs(u - 0.5);
+      bands(x, k);
+      if (front < 0.21) {
+        slit(x, front);
+      }
+      if (front > 0.035 && front < 0.15) {
+        vents(x);
+      }
     }
-  }
-  for (let y = 42; y < Hh; y += 1) {
-    if (y < 62 || y > 73) {
-      px(Hm[0] + W / 2 - 1, Hm[1] + y, Ck(PAL.gold, 1.1), 2, 1);
-    } // gold down the prow
-  }
-  for (let x = 6; x < W; x += 12) {
-    px(Hm[0] + x, Hm[1] + 120, PAL.goldD, 2, 2);
-    px(Hm[0] + x, Hm[1] + 120, PAL.goldL);
-    px(Hm[0] + x + 6, Hm[1] + 39, PAL.goldD, 2, 2);
-  }
-  for (let i = 0; i < 24; i += 1) {
-    const x = Hm[0] + rnd() * W,
-      y = Hm[1] + rnd() * 110;
-    for (let k = 0; k < 4; k += 1) {
-      px(x + k, y + k * 0.4, Ck(PAL.steelL, 0.95));
+  };
+  phColumns();
+  const phProw = () => {
+    for (let y = 42; y < Hh; y += 1) {
+      if (y < 62 || y > 73) {
+        px(Hm[0] + W / 2 - 1, Hm[1] + y, Ck(PAL.gold, 1.1), 2, 1);
+      } // gold down the prow
     }
-  }
-  // crest: gold with a darker edge; plume: red horsehair, deep at the root, brighter streaks, frayed tips
-  const Cr = RB.crest;
-  for (let y = 0; y < Cr[3]; y += 1) {
-    for (let x = 0; x < Cr[2]; x += 1) {
-      px(
-        Cr[0] + x,
-        Cr[1] + y,
-        Ck(
-          PAL.gold,
-          (y < 3 ? 1.3 : 0.85 + 0.25 * Math.sin(x * 0.3)) * (y > 28 ? 0.6 : 1)
-        )
-      );
+  };
+  phProw();
+  const phRivets = () => {
+    for (let x = 6; x < W; x += 12) {
+      px(Hm[0] + x, Hm[1] + 120, PAL.goldD, 2, 2);
+      px(Hm[0] + x, Hm[1] + 120, PAL.goldL);
+      px(Hm[0] + x + 6, Hm[1] + 39, PAL.goldD, 2, 2);
     }
-  }
-  const Pl = RB.plume;
-  for (let y = 0; y < Pl[3]; y += 1) {
-    for (let x = 0; x < Pl[2]; x += 1) {
-      const strand = Math.sin(x * 1.9) * 0.5 + Math.sin(x * 0.7 + 1) * 0.5,
-        k = 0.7 + 0.35 * strand + 0.15 * (y / Pl[3]);
-      px(Pl[0] + x, Pl[1] + y, Ck(PAL.plume, k));
+  };
+  phRivets();
+  const phScratch = () => {
+    for (let i = 0; i < 24; i += 1) {
+      const x = Hm[0] + rnd() * W,
+        y = Hm[1] + rnd() * 110;
+      for (let k = 0; k < 4; k += 1) {
+        px(x + k, y + k * 0.4, Ck(PAL.steelL, 0.95));
+      }
     }
-  }
-  for (let x = 0; x < Pl[2]; x += 2) {
-    const d = 26 + Math.round(rnd() * 5);
-    g.clearRect(Pl[0] + x, Pl[1] + d, 2, Pl[3] - d);
-  }
-  // the eyes: a glow in each half of a cell (left eye, right eye), six moods
-  const E = RB.eyes;
-  g.clearRect(E[0], E[1], 128, 96);
-  const glow = (cx, cy, shape) => {
-    for (let dy = -6; dy <= 6; dy += 1) {
-      for (let dx = -12; dx <= 12; dx += 1) {
-        const d = shape(dx, dy);
-        if (d > 1) {
-          continue;
-        }
+  };
+  phScratch();
+  const phCrest = () => {
+    // crest: gold with a darker edge; plume: red horsehair, deep at the root, brighter streaks, frayed tips
+    const Cr = RB.crest;
+    for (let y = 0; y < Cr[3]; y += 1) {
+      for (let x = 0; x < Cr[2]; x += 1) {
         px(
-          cx + dx,
-          cy + dy,
-          // biome-ignore lint/style/noNestedTernary: pre-existing game code; clean up incrementally
-          d < 0.3 ? "#fffaf0" : d < 0.6 ? "#ffe0a0" : "#ff9a4a"
+          Cr[0] + x,
+          Cr[1] + y,
+          Ck(
+            PAL.gold,
+            (y < 3 ? 1.3 : 0.85 + 0.25 * Math.sin(x * 0.3)) * (y > 28 ? 0.6 : 1)
+          )
         );
       }
     }
   };
-  ["neutral", "blink", "determined", "surprised", "joy", "effort"].forEach(
-    (m, i) => {
-      const X = E[0] + (i % 2) * 64,
-        Y = E[1] + Math.floor(i / 2) * 32;
-      for (const s of [-1, 1]) {
-        const cx = X + 32 + s * 16,
-          cy = Y + 16,
-          inner = -s; // the inner end points toward the ridge
-        if (m === "neutral") {
-          glow(cx, cy, (dx, dy) => (dx / 9) ** 2 + (dy / 4.5) ** 2);
-        }
-        if (m === "blink") {
-          glow(cx, cy, (dx, dy) => (dx / 9) ** 2 + (dy / 1.2) ** 2);
-        }
-        if (m === "determined") {
-          glow(cx, cy, (dx, dy) =>
-            dy < -2 + inner * dx * 0.35 ? 2 : (dx / 9) ** 2 + (dy / 4.5) ** 2
-          );
-        }
-        if (m === "surprised") {
-          glow(cx, cy, (dx, dy) => (dx / 7) ** 2 + (dy / 6) ** 2);
-        }
-        if (m === "joy") {
-          glow(cx, cy, (dx, dy) => {
-            const r = Math.hypot(dx * 0.7, dy);
-            // biome-ignore lint/style/noNestedTernary: pre-existing game code; clean up incrementally
-            return dy > 0.5 ? 2 : Math.abs(r - 4) < 1.4 ? 0.5 : 2;
-          });
-        }
-        if (m === "effort") {
-          glow(cx, cy, (dx, dy) =>
-            Math.abs(Math.abs(dy) - (inner * dx + 6) * 0.45) < 1 &&
-            Math.abs(dx) < 8
-              ? 0.5
-              : 2
-          );
-        }
+  phCrest();
+  const phPlume = () => {
+    const Pl = RB.plume;
+    for (let y = 0; y < Pl[3]; y += 1) {
+      for (let x = 0; x < Pl[2]; x += 1) {
+        const strand = Math.sin(x * 1.9) * 0.5 + Math.sin(x * 0.7 + 1) * 0.5,
+          k = 0.7 + 0.35 * strand + 0.15 * (y / Pl[3]);
+        px(Pl[0] + x, Pl[1] + y, Ck(PAL.plume, k));
       }
     }
-  );
+    for (let x = 0; x < Pl[2]; x += 2) {
+      const d = 26 + Math.round(rnd() * 5);
+      g.clearRect(Pl[0] + x, Pl[1] + d, 2, Pl[3] - d);
+    }
+  };
+  phPlume();
+  const phEyes = () => {
+    // the eyes: a glow in each half of a cell (left eye, right eye), six moods
+    const E = RB.eyes;
+    g.clearRect(E[0], E[1], 128, 96);
+    const glow = (cx, cy, shape) => {
+      for (let dy = -6; dy <= 6; dy += 1) {
+        for (let dx = -12; dx <= 12; dx += 1) {
+          const d = shape(dx, dy);
+          if (d > 1) {
+            continue;
+          }
+          px(cx + dx, cy + dy, glowCol(d));
+        }
+      }
+    };
+    const moodShape = {
+      neutral: () => (dx, dy) => (dx / 9) ** 2 + (dy / 4.5) ** 2,
+      blink: () => (dx, dy) => (dx / 9) ** 2 + (dy / 1.2) ** 2,
+      determined: (inner) => (dx, dy) =>
+        dy < -2 + inner * dx * 0.35 ? 2 : (dx / 9) ** 2 + (dy / 4.5) ** 2,
+      surprised: () => (dx, dy) => (dx / 7) ** 2 + (dy / 6) ** 2,
+      joy: () => (dx, dy) => {
+        const r = Math.hypot(dx * 0.7, dy);
+        return joyMask(dy, r);
+      },
+      effort: (inner) => (dx, dy) =>
+        Math.abs(Math.abs(dy) - (inner * dx + 6) * 0.45) < 1 && Math.abs(dx) < 8
+          ? 0.5
+          : 2,
+    };
+    ["neutral", "blink", "determined", "surprised", "joy", "effort"].forEach(
+      (m, i) => {
+        const X = E[0] + (i % 2) * 64,
+          Y = E[1] + Math.floor(i / 2) * 32;
+        for (const s of [-1, 1]) {
+          const cx = X + 32 + s * 16,
+            cy = Y + 16,
+            inner = -s; // the inner end points toward the ridge
+          glow(cx, cy, moodShape[m](inner));
+        }
+      }
+    );
+    return { E };
+  };
+  const { E } = phEyes();
   const id = g.getImageData(E[0], E[1], 128, 96);
   ps1Texture(g, TS, 160, { colors: 96, mottle: 0.012, dither: 3, seed: 9 });
   ps1Texture(g, 128, 32, {
@@ -1469,101 +1681,92 @@ function paintHead() {
 }
 
 // ---------- CPU skinning (each vertex follows its one bone), with smoothing groups ----------
-class Skinned {
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  bi: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  bones: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  groups: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  local: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  mats: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  mesh: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  n: any;
-
-  constructor(M, bones, material) {
-    this.bones = bones;
-    this.n = M.p.length / 3;
-    this.local = new Float32Array(M.p.length);
-    this.bi = new Uint8Array(M.b);
-    const inv = bones.map((b) => b.matrixWorld.clone().invert()),
-      v = new THREE.Vector3();
-    for (let i = 0; i < this.n; i += 1) {
-      v.fromArray(M.p, i * 3).applyMatrix4(inv[M.b[i]]);
-      v.toArray(this.local, i * 3);
-    }
-    const groups = new Map();
-    for (let i = 0; i < this.n; i += 1) {
-      if (!M.s[i]) {
-        continue;
-      }
-      const key =
-        M.s[i] +
-        ":" +
-        Math.round(M.p[i * 3] * 2000) +
-        "," +
-        Math.round(M.p[i * 3 + 1] * 2000) +
-        "," +
-        Math.round(M.p[i * 3 + 2] * 2000);
-      (groups.get(key) || groups.set(key, []).get(key)).push(i);
-    }
-    this.groups = [...groups.values()].filter((gr) => gr.length > 1);
-    const g = new THREE.BufferGeometry();
-    g.setAttribute(
-      "position",
-      new THREE.Float32BufferAttribute(new Float32Array(M.p), 3)
-    );
-    g.setAttribute(
-      "normal",
-      new THREE.Float32BufferAttribute(new Float32Array(M.p.length), 3)
-    );
-    g.setAttribute("uv", new THREE.Float32BufferAttribute(M.uv, 2));
-    this.mesh = new THREE.Mesh(g, material);
-    this.mesh.frustumCulled = false;
-    this.mats = bones.map(() => new THREE.Matrix4());
+function makeSkinned(M, bones, material): Skinned {
+  const n = M.p.length / 3;
+  const local = new Float32Array(M.p.length);
+  const bi = new Uint8Array(M.b);
+  const inv = bones.map((b) => b.matrixWorld.clone().invert()),
+    v = new THREE.Vector3();
+  for (let i = 0; i < n; i += 1) {
+    v.fromArray(M.p, i * 3).applyMatrix4(inv[M.b[i]]);
+    v.toArray(local, i * 3);
   }
-  update(rootInv) {
-    for (let i = 0; i < this.bones.length; i += 1) {
-      this.mats[i].multiplyMatrices(rootInv, this.bones[i].matrixWorld);
+  const groupMap = new Map<string, number[]>();
+  for (let i = 0; i < n; i += 1) {
+    if (!M.s[i]) {
+      continue;
     }
-    const P = this.mesh.geometry.attributes.position.array,
-      L = this.local;
-    for (let i = 0; i < this.n; i += 1) {
-      const e = this.mats[this.bi[i]].elements,
-        x = L[i * 3],
-        y = L[i * 3 + 1],
-        z = L[i * 3 + 2];
-      P[i * 3] = e[0] * x + e[4] * y + e[8] * z + e[12];
-      P[i * 3 + 1] = e[1] * x + e[5] * y + e[9] * z + e[13];
-      P[i * 3 + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
-    }
-    this.mesh.geometry.attributes.position.needsUpdate = true;
-    this.mesh.geometry.computeVertexNormals();
-    const N = this.mesh.geometry.attributes.normal.array;
-    for (const gr of this.groups) {
-      let x = 0,
-        y = 0,
-        z = 0;
-      for (const i of gr) {
-        x += N[i * 3];
-        y += N[i * 3 + 1];
-        z += N[i * 3 + 2];
-      }
-      const l = Math.hypot(x, y, z) || 1;
-      x /= l;
-      y /= l;
-      z /= l;
-      for (const i of gr) {
-        N[i * 3] = x;
-        N[i * 3 + 1] = y;
-        N[i * 3 + 2] = z;
-      }
-    }
+    const key =
+      M.s[i] +
+      ":" +
+      Math.round(M.p[i * 3] * 2000) +
+      "," +
+      Math.round(M.p[i * 3 + 1] * 2000) +
+      "," +
+      Math.round(M.p[i * 3 + 2] * 2000);
+    (groupMap.get(key) || groupMap.set(key, []).get(key)).push(i);
   }
+  const groups = [...groupMap.values()].filter((gr) => gr.length > 1);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute(
+    "position",
+    new THREE.Float32BufferAttribute(new Float32Array(M.p), 3)
+  );
+  g.setAttribute(
+    "normal",
+    new THREE.Float32BufferAttribute(new Float32Array(M.p.length), 3)
+  );
+  g.setAttribute("uv", new THREE.Float32BufferAttribute(M.uv, 2));
+  const mesh = new THREE.Mesh(g, material);
+  mesh.frustumCulled = false;
+  const mats = bones.map(() => new THREE.Matrix4());
+  return {
+    bi,
+    bones,
+    groups,
+    local,
+    mats,
+    mesh,
+    n,
+    update(rootInv) {
+      for (let i = 0; i < this.bones.length; i += 1) {
+        this.mats[i].multiplyMatrices(rootInv, this.bones[i].matrixWorld);
+      }
+      const P = this.mesh.geometry.attributes.position.array,
+        L = this.local;
+      for (let i = 0; i < this.n; i += 1) {
+        const e = this.mats[this.bi[i]].elements,
+          x = L[i * 3],
+          y = L[i * 3 + 1],
+          z = L[i * 3 + 2];
+        P[i * 3] = e[0] * x + e[4] * y + e[8] * z + e[12];
+        P[i * 3 + 1] = e[1] * x + e[5] * y + e[9] * z + e[13];
+        P[i * 3 + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
+      }
+      this.mesh.geometry.attributes.position.needsUpdate = true;
+      this.mesh.geometry.computeVertexNormals();
+      const N = this.mesh.geometry.attributes.normal.array;
+      for (const gr of this.groups) {
+        let x = 0,
+          y = 0,
+          z = 0;
+        for (const i of gr) {
+          x += N[i * 3];
+          y += N[i * 3 + 1];
+          z += N[i * 3 + 2];
+        }
+        const l = Math.hypot(x, y, z) || 1;
+        x /= l;
+        y /= l;
+        z /= l;
+        for (const i of gr) {
+          N[i * 3] = x;
+          N[i * 3 + 1] = y;
+          N[i * 3 + 2] = z;
+        }
+      }
+    },
+  };
 }
 
 // cloth helpers: a ribbon (a rope drawn as a strip) and a grid (the cloak)
@@ -1643,8 +1846,12 @@ function makeCloth(scene, material, { cols, rows, width, seg, reg }) {
   return { cols, rows, width, seg, pts, prev, geo, mesh, init: false };
 }
 
-// biome-ignore lint/suspicious/noEvolvingTypes: pre-existing game code; clean up incrementally
-let SHARED = null;
+let SHARED: {
+  body: THREE.Texture;
+  headTex: THREE.Texture;
+  model: ReturnType<typeof buildModel>;
+  sword?: THREE.BufferGeometry;
+} | null = null;
 export function makeHero(scene, { sunK = { value: 1 }, amb = 0.34 } = {}) {
   if (!SHARED) {
     SHARED = { body: paintBody(), headTex: paintHead(), model: buildModel() };
@@ -1664,8 +1871,7 @@ export function makeHero(scene, { sunK = { value: 1 }, amb = 0.34 } = {}) {
   const spin = new THREE.Group();
   spin.position.y = 0.94;
   body.add(spin); // rolls and the swimming pitch turn round the hips
-  // biome-ignore lint/suspicious/noEvolvingTypes: pre-existing game code; clean up incrementally
-  const bones = [];
+  const bones: THREE.Group[] = [];
   for (const [name, parent, p] of BONES) {
     const o = new THREE.Group();
     o.name = name;
@@ -1680,10 +1886,10 @@ export function makeHero(scene, { sunK = { value: 1 }, amb = 0.34 } = {}) {
   }
   root.updateMatrixWorld(true);
   const parts = [
-    new Skinned(SHARED.model.body, bones, M),
-    new Skinned(SHARED.model.head, bones, HM),
-    new Skinned(SHARED.model.glow, bones, GM),
-    new Skinned(SHARED.model.hilt, bones, M),
+    makeSkinned(SHARED.model.body, bones, M),
+    makeSkinned(SHARED.model.head, bones, HM),
+    makeSkinned(SHARED.model.glow, bones, GM),
+    makeSkinned(SHARED.model.hilt, bones, M),
   ];
   for (const p of parts) {
     root.add(p.mesh);
@@ -1744,12 +1950,13 @@ export function makeHero(scene, { sunK = { value: 1 }, amb = 0.34 } = {}) {
     seg: 0.1,
     reg: RA.cloak,
   });
-  // biome-ignore lint/suspicious/noAssignInExpressions: pre-existing game code; clean up incrementally
-  const sword = new THREE.Mesh((SHARED.sword ??= swordGeometry()), M);
+  if (!SHARED.sword) {
+    SHARED.sword = swordGeometry();
+  }
+  const sword = new THREE.Mesh(SHARED.sword, M);
   sword.visible = false;
   B.wrR.add(sword);
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  const h: any = {
+  const h = {
     root,
     body,
     spin,
@@ -1762,7 +1969,7 @@ export function makeHero(scene, { sunK = { value: 1 }, amb = 0.34 } = {}) {
     headMat: GM,
     mats: [M, HM, cloakMat, scarfMat, plumeMat],
     rootInv: new THREE.Matrix4(),
-  };
+  } as Hero;
   h.anim = new HeroAnim(h);
   tintHero(h, 1.03, 1.0, 0.97);
   return h;
@@ -1784,12 +1991,11 @@ export function tintHero(h, r, g, b) {
 
 // ---------- animation ----------
 function cyc(keys, ph) {
-  // biome-ignore lint/style/noParameterAssign: pre-existing game code; clean up incrementally
-  ph = ((ph % 1) + 1) % 1;
+  const phase = ((ph % 1) + 1) % 1;
   const n = keys.length;
   let i = n - 1;
   for (let k = 0; k < n; k += 1) {
-    if (keys[k][0] <= ph) {
+    if (keys[k][0] <= phase) {
       i = k;
     }
   }
@@ -1797,10 +2003,9 @@ function cyc(keys, ph) {
     k1 = keys[i],
     k2 = keys[(i + 1) % n],
     k3 = keys[(i + 2) % n];
-  // biome-ignore lint/style/useDestructuring: pre-existing game code; clean up incrementally
-  const t1 = k1[0],
+  const [t1] = k1,
     t2 = k2[0] <= t1 ? k2[0] + 1 : k2[0],
-    u = (ph < t1 ? ph + 1 : ph) - t1,
+    u = (phase < t1 ? phase + 1 : phase) - t1,
     d = t2 - t1,
     s = d > 0 ? u / d : 0;
   const s2 = s * s,
@@ -1930,10 +2135,9 @@ const mix = (a, b, w) => {
   if (w <= 0) {
     return a;
   }
-  // biome-ignore lint/style/noParameterAssign: pre-existing game code; clean up incrementally
-  w = Math.min(1, w);
+  const wt = Math.min(1, w);
   for (const k of CH) {
-    a[k] += (b[k] - a[k]) * w;
+    a[k] += (b[k] - a[k]) * wt;
   }
   return a;
 };
@@ -1944,9 +2148,8 @@ const ease = (x) => x * x * (3 - 2 * x);
 // so the swing is crisp. With the wrist turned down (wrR.x near pi/2) the blade runs on along the arm, so a
 // sweep of the arm out at the side (shR.z) round the body (shR.y) cuts a wide flat arc. win: when it can hit;
 // reach, arc (half-angle) and power are used by player.js.
-const K = (f, pose) => [f, pose];
-// biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-export const ATTACKS: any[] = [
+const K = (f: number, pose: PoseMap): AttackKey => [f, pose];
+export const ATTACKS: AttackDef[] = [
   {
     name: "forehand",
     dur: 0.44,
@@ -2191,10 +2394,14 @@ export const ATTACKS: any[] = [
 ];
 // fill every key with every channel the attack uses (carried forward, then back), so poses blend cleanly
 for (const A of ATTACKS) {
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  const all: any = new Set(A.keys.flatMap(([, p]) => Object.keys(p)));
+  const all = new Set<string>(
+    A.keys.flatMap((key) => Object.keys(key[1] as PoseMap))
+  );
   for (let i = 1; i < A.keys.length; i += 1) {
-    A.keys[i][1] = { ...A.keys[i - 1][1], ...A.keys[i][1] };
+    A.keys[i][1] = {
+      ...(A.keys[i - 1][1] as PoseMap),
+      ...(A.keys[i][1] as PoseMap),
+    };
   }
   for (let i = A.keys.length - 2; i >= 0; i -= 1) {
     for (const c of all) {
@@ -2262,57 +2469,239 @@ const GUARD = {
   "wrR.x": 0.35,
 };
 
-export class HeroAnim {
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  actT: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  action: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  airT: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  blinkT: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  capA: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  capV: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  celebrate: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  cur: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  first: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  forceExpr: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  h: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  headVel: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  idleT: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  leadLeg: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  look: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  nextAct: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  phase: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  prevHead: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  swA: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  swV: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  t: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  takeoff: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  trail: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  wasGrounded: any;
+// the walk/run cycle blended by speed
+function locoPose(ph: number, runW: number, move: number, accel: number) {
+  const L = (s, tbl, key) => cyc(tbl[key], ph + (s > 0 ? 0 : 0.5));
+  const loco = zero();
+  for (const [s, Lr] of SIDES) {
+    loco[`th${Lr}.x`] =
+      (L(s, WALK, "hip") * (1 - runW) + L(s, RUN, "hip") * runW) * move;
+    loco[`kn${Lr}.x`] =
+      (L(s, WALK, "knee") * (1 - runW) + L(s, RUN, "knee") * runW) * move +
+      0.04;
+    loco[`ank${Lr}.x`] =
+      (L(s, WALK, "ank") * (1 - runW) + L(s, RUN, "ank") * runW) * move;
+    const wSh = 0.34 * Math.cos(6.283 * (ph + (s > 0 ? 0 : 0.5)));
+    loco[`sh${Lr}.x`] = (wSh * (1 - runW) + L(s, RUN, "sh") * runW) * move;
+    loco[`el${Lr}.x`] =
+      (-0.25 - 0.12 * Math.max(0, -wSh)) * (1 - runW) + L(s, RUN, "el") * runW;
+    loco[`sh${Lr}.z`] = 0.1 + 0.04 * runW;
+    loco[`th${Lr}.z`] = 0.02;
+  }
+  const c1 = Math.cos(6.283 * ph);
+  loco["body.y"] =
+    (cyc(WALK.bob, ph * 2) * (1 - runW) + cyc(RUN.bob, ph * 2) * runW) * move;
+  loco["hips.y"] = -(0.1 + 0.08 * runW) * c1 * move;
+  loco["torso.y"] = (0.12 + 0.12 * runW) * c1 * move;
+  loco["hips.z"] = 0.05 * Math.sin(6.283 * ph) * move;
+  loco["torso.x"] =
+    (0.05 + 0.17 * runW + 0.04 * runW * Math.cos(12.566 * ph)) * move + accel;
+  loco["head.x"] = -0.1 * runW * move - accel * 0.6;
+  loco["head.y"] = -loco["torso.y"] * 0.7;
+  return loco;
+}
+// standing: breathing, weight shifts, the left hand on the hilt
+function idlePose(t: number) {
+  const idle = zero(),
+    br = Math.sin(t * 1.9),
+    shift = Math.sin(t * 0.5);
+  idle["torso.x"] = -0.02 * br;
+  idle["shL.z"] = 0.12 + 0.02 * br;
+  idle["shR.z"] = 0.12 + 0.02 * br;
+  idle["elL.x"] = -0.22;
+  idle["elR.x"] = -0.22;
+  idle["hips.z"] = 0.045 * shift;
+  idle["body.x"] = 0.02 * shift;
+  idle["torso.z"] = -0.035 * shift;
+  idle["knL.x"] = 0.06 + Math.max(0, -shift) * 0.16;
+  idle["knR.x"] = 0.06 + Math.max(0, shift) * 0.16;
+  idle["thL.x"] = -Math.max(0, -shift) * 0.08;
+  idle["thR.x"] = -Math.max(0, shift) * 0.08;
+  idle["body.y"] = -0.01 - 0.014 * Math.abs(shift);
+  idle["shL.x"] = 0.82;
+  idle["shL.y"] = -0.21;
+  idle["shL.z"] = 0.57;
+  idle["elL.x"] = -1.85;
+  idle["wrL.x"] = -0.64; // left hand on the sword hilt, elbow out
+  return idle;
+}
+// the idle actions, each laid over the idle pose
+function actionPose(action: string, idle: PoseMap, actT: number): PoseMap {
+  const a = { ...idle };
+  switch (action) {
+    case "stretch": {
+      a["shL.x"] = -2.9;
+      a["shR.x"] = -2.9;
+      a["shL.z"] = 0.35;
+      a["shR.z"] = 0.35;
+      a["elL.x"] = -0.4;
+      a["elR.x"] = -0.4;
+      a["torso.x"] = -0.2;
+      a["head.x"] = -0.3;
+      a["ankL.x"] = 0.2;
+      a["ankR.x"] = 0.2;
+      return a;
+    }
+    case "shade": {
+      a["shR.x"] = -2.3;
+      a["shR.z"] = 0.5;
+      a["elR.x"] = -1.9;
+      a["head.y"] = Math.sin(actT * 1.6) * 0.6;
+      a["head.x"] = -0.1;
+      a["torso.y"] = a["head.y"] * 0.3;
+      return a;
+    }
+    case "tap": {
+      a["shR.z"] = 0.7;
+      a["elR.x"] = -1.7;
+      a["shR.x"] = 0.2;
+      a["ankR.x"] = Math.max(0, Math.sin(actT * 12)) * 0.4;
+      a["knR.x"] = 0.22;
+      a["thR.x"] = -0.14;
+      return a;
+    }
+    case "gauntlet": {
+      const k = Math.sin(actT * 7) * 0.15;
+      a["shR.x"] = -1.0;
+      a["shR.z"] = -0.15;
+      a["elR.x"] = -1.75 + k;
+      a["shL.x"] = -0.95;
+      a["shL.z"] = 0.1;
+      a["elL.x"] = -1.3;
+      a["head.x"] = 0.35;
+      a["head.y"] = 0.15;
+      return a;
+    }
+    case "shrug": {
+      const k = Math.sin(Math.min(1, actT / 0.9) * Math.PI);
+      a["shL.z"] = 0.45 * k + 0.12;
+      a["shR.z"] = 0.45 * k + 0.12;
+      a["elL.x"] = -1.2 * k - 0.2;
+      a["elR.x"] = -1.2 * k - 0.2;
+      a["shL.x"] = -0.4 * k;
+      a["shR.x"] = -0.4 * k;
+      a["head.z"] = 0.18 * k;
+      a["body.y"] = 0.015 * k;
+      return a;
+    }
+    default:
+      return a;
+  }
+}
+function dashPose(st: AnimState): PoseMap {
+  const base = zero();
+  const k = Math.sin(Math.min(1, st.dash) * Math.PI);
+  for (const s of ["L", "R"]) {
+    base[`th${s}.x`] = -2.0 * k;
+    base[`kn${s}.x`] = 2.4 * k;
+    base[`sh${s}.x`] = -1.3 * k;
+    base[`el${s}.x`] = -1.6 * k;
+    base[`sh${s}.z`] = 0.3;
+  }
+  base["torso.x"] = 0.7 * k;
+  base["head.x"] = 0.5 * k;
+  base["spin.x"] = st.dash * Math.PI * 2;
+  base["body.y"] = 0.2 * k;
+  return base;
+}
+function pushOverlay(base: PoseMap, t: number) {
+  const pp = zero(),
+    c2 = Math.sin(t * 7);
+  for (const [s, Lr] of SIDES) {
+    pp[`sh${Lr}.x`] = -1.45;
+    pp[`sh${Lr}.z`] = 0.18;
+    pp[`el${Lr}.x`] = -0.55;
+    pp[`th${Lr}.x`] = (s * c2 > 0 ? -0.55 : 0.45) * 0.7;
+    pp[`kn${Lr}.x`] = s * c2 > 0 ? 0.9 : 0.25;
+    pp[`ank${Lr}.x`] = s * c2 > 0 ? 0 : 0.5;
+  }
+  pp["torso.x"] = 0.5;
+  pp["hips.x"] = 0.15;
+  pp["head.x"] = -0.35;
+  pp["body.y"] = -0.06;
+  mix(base, pp, 0.9);
+}
+function skidOverlay(base: PoseMap, st: AnimState) {
+  const sk = zero();
+  sk["torso.x"] = -0.35;
+  sk["thL.x"] = -0.9;
+  sk["knL.x"] = 0.3;
+  sk["ankL.x"] = -0.4;
+  sk["thR.x"] = 0.25;
+  sk["knR.x"] = 1.2;
+  sk["shL.x"] = 0.9;
+  sk["shR.x"] = 0.7;
+  sk["shL.z"] = 0.9;
+  sk["shR.z"] = 0.9;
+  sk["elL.x"] = -0.5;
+  sk["elR.x"] = -0.5;
+  sk["body.y"] = -0.15;
+  sk["head.x"] = 0.2;
+  mix(base, sk, Math.min(1, st.skid * 4));
+}
+function landPose(base: PoseMap, st: AnimState): PoseMap {
+  const k = st.land,
+    ld = { ...base };
+  ld["body.y"] -= 0.2 * k;
+  ld["torso.x"] += 0.35 * k;
+  ld.sq = 1 - 0.1 * k;
+  ld["head.x"] += 0.15 * k;
+  for (const s of ["L", "R"]) {
+    ld[`th${s}.x`] -= 0.8 * k;
+    ld[`kn${s}.x`] += 1.5 * k;
+    ld[`ank${s}.x`] -= 0.6 * k;
+    ld[`sh${s}.z`] += 0.7 * k;
+    ld[`sh${s}.x`] -= 0.4 * k;
+  }
+  return ld;
+}
+function groundPose(
+  st: AnimState,
+  t: number,
+  sp: number,
+  idle: PoseMap,
+  loco: PoseMap
+): PoseMap {
+  const base = mix(idle, loco, Math.min(1, sp / 0.6));
+  if (st.push) {
+    pushOverlay(base, t);
+  }
+  if (st.skid > 0) {
+    skidOverlay(base, st);
+  }
+  if (st.land > 0) {
+    return landPose(base, st);
+  }
+  return base;
+}
 
-  constructor(h) {
+export class HeroAnim {
+  actT: number;
+  action: HeroIdleAction;
+  airT: number;
+  blinkT: number;
+  capA: THREE.Vector2;
+  capV: THREE.Vector2;
+  celebrate: number;
+  cur: PoseMap;
+  first: boolean;
+  forceExpr: number | null;
+  h: Hero;
+  headVel: THREE.Vector3;
+  idleT: number;
+  leadLeg: number;
+  look: { y: number; x: number; ty: number; tx: number; next: number };
+  nextAct: number;
+  phase: number;
+  prevHead: THREE.Vector3;
+  swA: THREE.Vector2;
+  swV: THREE.Vector2;
+  t: number;
+  takeoff: number;
+  trail: boolean;
+  wasGrounded: boolean;
+
+  constructor(h: Hero) {
     this.h = h;
     this.phase = 0;
     this.cur = zero();
@@ -2336,15 +2725,13 @@ export class HeroAnim {
     this.prevHead = new THREE.Vector3();
     this.headVel = new THREE.Vector3();
     this.first = true;
+    this.trail = false;
   }
   cheer() {
     this.celebrate = 1.1;
   }
-  // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: pre-existing game code; clean up incrementally
-  update(dt, st) {
-    // biome-ignore lint/style/useDestructuring: pre-existing game code; clean up incrementally
-    const t = st.t,
-      sp = st.speed;
+  update(dt: number, st: AnimState) {
+    const { t, speed: sp } = st;
     // ----- walk and run cycles, matched to speed so the feet don't slide -----
     const runW = Math.min(1, Math.max(0, (sp - 2.4) / 2.2)),
       move = Math.min(1, sp / 1.2);
@@ -2353,61 +2740,29 @@ export class HeroAnim {
       this.phase += dt * (sp / stride);
     }
     const ph = this.phase;
-    const L = (s, tbl, key) => cyc(tbl[key], ph + (s > 0 ? 0 : 0.5));
-    const loco = zero();
-    for (const [s, Lr] of [
-      [1, "L"],
-      [-1, "R"],
-      // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-    ] as any) {
-      loco[`th${Lr}.x`] =
-        (L(s, WALK, "hip") * (1 - runW) + L(s, RUN, "hip") * runW) * move;
-      loco[`kn${Lr}.x`] =
-        (L(s, WALK, "knee") * (1 - runW) + L(s, RUN, "knee") * runW) * move +
-        0.04;
-      loco[`ank${Lr}.x`] =
-        (L(s, WALK, "ank") * (1 - runW) + L(s, RUN, "ank") * runW) * move;
-      const wSh = 0.34 * Math.cos(6.283 * (ph + (s > 0 ? 0 : 0.5)));
-      loco[`sh${Lr}.x`] = (wSh * (1 - runW) + L(s, RUN, "sh") * runW) * move;
-      loco[`el${Lr}.x`] =
-        (-0.25 - 0.12 * Math.max(0, -wSh)) * (1 - runW) +
-        L(s, RUN, "el") * runW;
-      loco[`sh${Lr}.z`] = 0.1 + 0.04 * runW;
-      loco[`th${Lr}.z`] = 0.02;
-    }
-    const c1 = Math.cos(6.283 * ph);
-    loco["body.y"] =
-      (cyc(WALK.bob, ph * 2) * (1 - runW) + cyc(RUN.bob, ph * 2) * runW) * move;
-    loco["hips.y"] = -(0.1 + 0.08 * runW) * c1 * move;
-    loco["torso.y"] = (0.12 + 0.12 * runW) * c1 * move;
-    loco["hips.z"] = 0.05 * Math.sin(6.283 * ph) * move;
-    loco["torso.x"] =
-      (0.05 + 0.17 * runW + 0.04 * runW * Math.cos(12.566 * ph)) * move +
-      (st.accel || 0);
-    loco["head.x"] = -0.1 * runW * move - (st.accel || 0) * 0.6;
-    loco["head.y"] = -loco["torso.y"] * 0.7;
+    const loco = locoPose(ph, runW, move, st.accel || 0);
     // ----- idle: breathing, weight shifts, glances, and now and then a little action -----
-    const idle = zero(),
-      br = Math.sin(t * 1.9),
-      shift = Math.sin(t * 0.5);
-    idle["torso.x"] = -0.02 * br;
-    // biome-ignore lint/style/noMultiAssign: pre-existing game code; clean up incrementally
-    idle["shL.z"] = idle["shR.z"] = 0.12 + 0.02 * br;
-    // biome-ignore lint/style/noMultiAssign: pre-existing game code; clean up incrementally
-    idle["elL.x"] = idle["elR.x"] = -0.22;
-    idle["hips.z"] = 0.045 * shift;
-    idle["body.x"] = 0.02 * shift;
-    idle["torso.z"] = -0.035 * shift;
-    idle["knL.x"] = 0.06 + Math.max(0, -shift) * 0.16;
-    idle["knR.x"] = 0.06 + Math.max(0, shift) * 0.16;
-    idle["thL.x"] = -Math.max(0, -shift) * 0.08;
-    idle["thR.x"] = -Math.max(0, shift) * 0.08;
-    idle["body.y"] = -0.01 - 0.014 * Math.abs(shift);
-    idle["shL.x"] = 0.82;
-    idle["shL.y"] = -0.21;
-    idle["shL.z"] = 0.57;
-    idle["elL.x"] = -1.85;
-    idle["wrL.x"] = -0.64; // left hand on the sword hilt, elbow out
+    const idle = idlePose(t);
+    this.idleTick(dt, st, sp, idle);
+    this.idleActions(dt, idle);
+    // ----- ground, air, roll, swim, climb -----
+    this.airState(dt, st, ph);
+    const base = this.basePose(st, t, sp, idle, loco);
+    // ----- overlays: a celebration, banking into turns, looking at things -----
+    this.overlays(base, st, dt);
+    this.easeJoints(base, st, sp, dt);
+    this.layerAttack(st);
+    this.trail =
+      !!st.attack &&
+      st.attack.f > ATTACKS[st.attack.step].win[0] - 0.12 &&
+      st.attack.f < ATTACKS[st.attack.step].win[1] + 0.1;
+    this.h.sword.visible = !!st.drawn;
+    this.h.hilt.mesh.visible = !st.drawn;
+    this.apply(dt);
+    this.face(dt, st);
+  }
+  // when you stand still: the idle clock, where the head looks
+  idleTick(dt: number, st: AnimState, sp: number, idle: PoseMap) {
     if (sp < 0.2 && st.grounded && !st.swim && !st.talking && !st.push) {
       this.idleT += dt;
     } else {
@@ -2427,11 +2782,16 @@ export class HeroAnim {
     this.look.x += (this.look.tx - this.look.x) * Math.min(1, dt * 8);
     idle["head.y"] = this.look.y;
     idle["head.x"] = this.look.x;
+  }
+  // a little action every so often: stretch, shade the eyes, tap a foot...
+  idleActions(dt: number, idle: PoseMap) {
     if (this.idleT > this.nextAct && !this.action) {
-      this.action = ["stretch", "shade", "tap", "gauntlet", "shrug"][
-        // biome-ignore lint/suspicious/noBitwiseOperators: pre-existing game code; clean up incrementally
-        (Math.random() * 5) | 0
-      ];
+      this.action = (
+        ["stretch", "shade", "tap", "gauntlet", "shrug"] as Exclude<
+          HeroIdleAction,
+          null
+        >[]
+      )[Math.trunc(Math.random() * 5)];
       this.actT = 0;
     }
     if (this.action) {
@@ -2444,60 +2804,14 @@ export class HeroAnim {
       }[this.action];
       this.actT += dt;
       const w = ease(
-          Math.max(0, Math.min(1, this.actT / 0.35, (dur - this.actT) / 0.35))
-        ),
-        a = { ...idle };
+        Math.max(0, Math.min(1, this.actT / 0.35, (dur - this.actT) / 0.35))
+      );
+      const a = actionPose(this.action, idle, this.actT);
       if (this.action === "stretch") {
-        // biome-ignore lint/style/noMultiAssign: pre-existing game code; clean up incrementally
-        a["shL.x"] = a["shR.x"] = -2.9;
-        // biome-ignore lint/style/noMultiAssign: pre-existing game code; clean up incrementally
-        a["shL.z"] = a["shR.z"] = 0.35;
-        // biome-ignore lint/style/noMultiAssign: pre-existing game code; clean up incrementally
-        a["elL.x"] = a["elR.x"] = -0.4;
-        a["torso.x"] = -0.2;
-        a["head.x"] = -0.3;
-        // biome-ignore lint/style/noMultiAssign: pre-existing game code; clean up incrementally
-        a["ankL.x"] = a["ankR.x"] = 0.2;
         this.forceExpr = EXPR.blink;
       }
-      if (this.action === "shade") {
-        a["shR.x"] = -2.3;
-        a["shR.z"] = 0.5;
-        a["elR.x"] = -1.9;
-        a["head.y"] = Math.sin(this.actT * 1.6) * 0.6;
-        a["head.x"] = -0.1;
-        a["torso.y"] = a["head.y"] * 0.3;
-      }
       if (this.action === "tap") {
-        a["shR.z"] = 0.7;
-        a["elR.x"] = -1.7;
-        a["shR.x"] = 0.2;
-        a["ankR.x"] = Math.max(0, Math.sin(this.actT * 12)) * 0.4;
-        a["knR.x"] = 0.22;
-        a["thR.x"] = -0.14;
         this.forceExpr = EXPR.determined;
-      }
-      if (this.action === "gauntlet") {
-        const k = Math.sin(this.actT * 7) * 0.15;
-        a["shR.x"] = -1.0;
-        a["shR.z"] = -0.15;
-        a["elR.x"] = -1.75 + k;
-        a["shL.x"] = -0.95;
-        a["shL.z"] = 0.1;
-        a["elL.x"] = -1.3;
-        a["head.x"] = 0.35;
-        a["head.y"] = 0.15;
-      }
-      if (this.action === "shrug") {
-        const k = Math.sin(Math.min(1, this.actT / 0.9) * Math.PI);
-        // biome-ignore lint/style/noMultiAssign: pre-existing game code; clean up incrementally
-        a["shL.z"] = a["shR.z"] = 0.45 * k + 0.12;
-        // biome-ignore lint/style/noMultiAssign: pre-existing game code; clean up incrementally
-        a["elL.x"] = a["elR.x"] = -1.2 * k - 0.2;
-        // biome-ignore lint/style/noMultiAssign: pre-existing game code; clean up incrementally
-        a["shL.x"] = a["shR.x"] = -0.4 * k;
-        a["head.z"] = 0.18 * k;
-        a["body.y"] = 0.015 * k;
       }
       mix(idle, a, w);
       if (this.actT >= dur) {
@@ -2507,7 +2821,9 @@ export class HeroAnim {
         this.forceExpr = null;
       }
     }
-    // ----- ground, air, roll, swim, climb -----
+  }
+  // leaving the ground, and how long we have been in the air
+  airState(dt: number, st: AnimState, ph: number) {
     if (!st.grounded && this.wasGrounded && st.vy > 1) {
       this.takeoff = 1;
       this.leadLeg = Math.cos(6.283 * ph) > 0 ? 1 : -1;
@@ -2519,88 +2835,29 @@ export class HeroAnim {
     }
     this.wasGrounded = st.grounded;
     this.takeoff = Math.max(0, this.takeoff - dt * 5);
-    // biome-ignore lint/suspicious/noEvolvingTypes: pre-existing game code; clean up incrementally
-    // biome-ignore lint/suspicious/noImplicitAnyLet: pre-existing game code; clean up incrementally
-    let base;
+  }
+  basePose(
+    st: AnimState,
+    t: number,
+    sp: number,
+    idle: PoseMap,
+    loco: PoseMap
+  ): PoseMap {
     if (st.swim) {
-      base = this.swimPose(st, t);
-    } else if (st.mantle !== null && st.mantle >= 0) {
-      base = this.mantlePose(st.mantle);
-    } else if (st.dash >= 0) {
-      base = zero();
-      const k = Math.sin(Math.min(1, st.dash) * Math.PI);
-      for (const s of ["L", "R"]) {
-        base[`th${s}.x`] = -2.0 * k;
-        base[`kn${s}.x`] = 2.4 * k;
-        base[`sh${s}.x`] = -1.3 * k;
-        base[`el${s}.x`] = -1.6 * k;
-        base[`sh${s}.z`] = 0.3;
-      }
-      base["torso.x"] = 0.7 * k;
-      base["head.x"] = 0.5 * k;
-      base["spin.x"] = st.dash * Math.PI * 2;
-      base["body.y"] = 0.2 * k;
-    } else if (st.grounded) {
-      base = mix(idle, loco, Math.min(1, sp / 0.6));
-      if (st.push) {
-        const pp = zero(),
-          c2 = Math.sin(t * 7);
-        for (const [s, Lr] of [
-          [1, "L"],
-          [-1, "R"],
-          // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-        ] as any) {
-          pp[`sh${Lr}.x`] = -1.45;
-          pp[`sh${Lr}.z`] = 0.18;
-          pp[`el${Lr}.x`] = -0.55;
-          pp[`th${Lr}.x`] = (s * c2 > 0 ? -0.55 : 0.45) * 0.7;
-          pp[`kn${Lr}.x`] = s * c2 > 0 ? 0.9 : 0.25;
-          pp[`ank${Lr}.x`] = s * c2 > 0 ? 0 : 0.5;
-        }
-        pp["torso.x"] = 0.5;
-        pp["hips.x"] = 0.15;
-        pp["head.x"] = -0.35;
-        pp["body.y"] = -0.06;
-        mix(base, pp, 0.9);
-      }
-      if (st.skid > 0) {
-        const sk = zero();
-        sk["torso.x"] = -0.35;
-        sk["thL.x"] = -0.9;
-        sk["knL.x"] = 0.3;
-        sk["ankL.x"] = -0.4;
-        sk["thR.x"] = 0.25;
-        sk["knR.x"] = 1.2;
-        sk["shL.x"] = 0.9;
-        sk["shR.x"] = 0.7;
-        // biome-ignore lint/style/noMultiAssign: pre-existing game code; clean up incrementally
-        sk["shL.z"] = sk["shR.z"] = 0.9;
-        // biome-ignore lint/style/noMultiAssign: pre-existing game code; clean up incrementally
-        sk["elL.x"] = sk["elR.x"] = -0.5;
-        sk["body.y"] = -0.15;
-        sk["head.x"] = 0.2;
-        mix(base, sk, Math.min(1, st.skid * 4));
-      }
-      if (st.land > 0) {
-        const k = st.land,
-          ld = { ...base };
-        ld["body.y"] -= 0.2 * k;
-        ld["torso.x"] += 0.35 * k;
-        ld.sq = 1 - 0.1 * k;
-        ld["head.x"] += 0.15 * k;
-        for (const s of ["L", "R"]) {
-          ld[`th${s}.x`] -= 0.8 * k;
-          ld[`kn${s}.x`] += 1.5 * k;
-          ld[`ank${s}.x`] -= 0.6 * k;
-          ld[`sh${s}.z`] += 0.7 * k;
-          ld[`sh${s}.x`] -= 0.4 * k;
-        }
-        base = ld;
-      }
-    } else {
-      base = this.airPose(st, t);
+      return this.swimPose(st, t);
     }
-    // ----- overlays: a celebration, banking into turns, looking at things -----
+    if (st.mantle !== null && st.mantle >= 0) {
+      return this.mantlePose(st.mantle);
+    }
+    if (st.dash >= 0) {
+      return dashPose(st);
+    }
+    if (st.grounded) {
+      return groundPose(st, t, sp, idle, loco);
+    }
+    return this.airPose(st, t);
+  }
+  overlays(base: PoseMap, st: AnimState, dt: number) {
     if (this.celebrate > 0) {
       this.celebrate -= dt;
       const c = { ...base },
@@ -2628,22 +2885,16 @@ export class HeroAnim {
         base["head.y"] * 0.3 + clamp(st.lookYaw, -1.1, 1.1) * 0.7;
       base["head.x"] += st.lookPitch || 0;
     }
-    // ----- ease every joint toward the target (rolls go straight through) -----
+  }
+  // ----- ease every joint toward the target (rolls go straight through) -----
+  easeJoints(base: PoseMap, st: AnimState, sp: number, dt: number) {
     // the drawn sword held ready
     if (st.drawn && !st.swim) {
       for (const [c, v] of Object.entries(GUARD)) {
         base[c] += (v - base[c]) * 0.85;
       }
     }
-    const fast = st.swim
-        ? 10
-        : // biome-ignore lint/style/noNestedTernary: pre-existing game code; clean up incrementally
-          st.dash >= 0
-          ? 40
-          : // biome-ignore lint/style/noNestedTernary: pre-existing game code; clean up incrementally
-            st.grounded && sp > 0.5
-            ? 26
-            : 14,
+    const fast = animFast(st, sp),
       k = 1 - Math.exp(-fast * dt);
     for (const c of CH) {
       if (c === "spin.x" && (st.dash >= 0 || this.cur["spin.x"] > 3)) {
@@ -2655,6 +2906,8 @@ export class HeroAnim {
     if (st.dash < 0 && this.cur["spin.x"] > 3) {
       this.cur["spin.x"] = 0;
     }
+  }
+  layerAttack(st: AnimState) {
     // an attack, laid straight over the joints (its keys are already smooth); after a spin, face front again
     if (st.attack) {
       const A = ATTACKS[st.attack.step],
@@ -2665,16 +2918,8 @@ export class HeroAnim {
     } else if (Math.abs(this.cur["body.ry"]) > 3) {
       this.cur["body.ry"] = 0;
     }
-    this.trail =
-      !!st.attack &&
-      st.attack.f > ATTACKS[st.attack.step].win[0] - 0.12 &&
-      st.attack.f < ATTACKS[st.attack.step].win[1] + 0.1;
-    this.h.sword.visible = !!st.drawn;
-    this.h.hilt.mesh.visible = !st.drawn;
-    this.apply(dt);
-    this.face(dt, st);
   }
-  airPose(st, t) {
+  airPose(st: AnimState, t: number) {
     const a = zero(),
       lead = this.leadLeg > 0 ? "L" : "R",
       trail = this.leadLeg > 0 ? "R" : "L";
@@ -2687,10 +2932,10 @@ export class HeroAnim {
     a[`ank${trail}.x`] = 0.4 * rise;
     a[`sh${trail}.x`] = -2.3 * rise - 0.3;
     a[`sh${lead}.x`] = 0.6 * rise - 0.3;
-    // biome-ignore lint/style/noMultiAssign: pre-existing game code; clean up incrementally
-    a["shL.z"] = a["shR.z"] = 0.3 + 1.0 * (1 - rise);
-    // biome-ignore lint/style/noMultiAssign: pre-existing game code; clean up incrementally
-    a["elL.x"] = a["elR.x"] = -0.5 - 0.4 * rise;
+    a["shL.z"] = 0.3 + 1.0 * (1 - rise);
+    a["shR.z"] = 0.3 + 1.0 * (1 - rise);
+    a["elL.x"] = -0.5 - 0.4 * rise;
+    a["elR.x"] = -0.5 - 0.4 * rise;
     a["torso.x"] = -0.1 * rise + 0.08 * fall;
     a["head.x"] = -0.18 * rise + 0.12 * fall;
     a.sq = 1 + 0.05 * this.takeoff;
@@ -2698,17 +2943,17 @@ export class HeroAnim {
       const w = t * 12;
       a["shL.x"] = -1.6 + Math.sin(w) * 1.3;
       a["shR.x"] = -1.6 + Math.sin(w + Math.PI) * 1.3;
-      // biome-ignore lint/style/noMultiAssign: pre-existing game code; clean up incrementally
-      a["shL.z"] = a["shR.z"] = 1.0;
+      a["shL.z"] = 1.0;
+      a["shR.z"] = 1.0;
       a["thL.x"] = -0.6 + Math.sin(w * 0.8) * 0.4;
       a["thR.x"] = -0.6 - Math.sin(w * 0.8) * 0.4;
-      // biome-ignore lint/style/noMultiAssign: pre-existing game code; clean up incrementally
-      a["knL.x"] = a["knR.x"] = 0.9;
+      a["knL.x"] = 0.9;
+      a["knR.x"] = 0.9;
     }
     return a;
   }
-  // biome-ignore lint/style/useThisInClassMethods: pre-existing game code; clean up incrementally
-  swimPose(st, t) {
+  swimPose(st: AnimState, t: number) {
+    void this.h;
     const a = zero(),
       moving = Math.min(1, st.speed / 1.2),
       w = st.strokePhase ?? t * 6;
@@ -2716,30 +2961,30 @@ export class HeroAnim {
       const s = (Math.sin(w) + 1) / 2;
       a["spin.x"] = 1.35 + (st.divePitch || 0);
       a["head.x"] = -0.9;
-      // biome-ignore lint/style/noMultiAssign: pre-existing game code; clean up incrementally
-      a["shL.x"] = a["shR.x"] = -2.8 + s * 1.9;
-      // biome-ignore lint/style/noMultiAssign: pre-existing game code; clean up incrementally
-      a["shL.z"] = a["shR.z"] = 0.2 + s * 1.2;
-      // biome-ignore lint/style/noMultiAssign: pre-existing game code; clean up incrementally
-      a["elL.x"] = a["elR.x"] = -0.3 - s * 0.9;
-      // biome-ignore lint/style/noMultiAssign: pre-existing game code; clean up incrementally
-      a["thL.x"] = a["thR.x"] = -0.2 - (1 - s) * 0.9;
-      // biome-ignore lint/style/noMultiAssign: pre-existing game code; clean up incrementally
-      a["knL.x"] = a["knR.x"] = 0.3 + (1 - s) * 1.6;
-      // biome-ignore lint/style/noMultiAssign: pre-existing game code; clean up incrementally
-      a["thL.z"] = a["thR.z"] = 0.35 * (1 - s);
+      a["shL.x"] = -2.8 + s * 1.9;
+      a["shR.x"] = -2.8 + s * 1.9;
+      a["shL.z"] = 0.2 + s * 1.2;
+      a["shR.z"] = 0.2 + s * 1.2;
+      a["elL.x"] = -0.3 - s * 0.9;
+      a["elR.x"] = -0.3 - s * 0.9;
+      a["thL.x"] = -0.2 - (1 - s) * 0.9;
+      a["thR.x"] = -0.2 - (1 - s) * 0.9;
+      a["knL.x"] = 0.3 + (1 - s) * 1.6;
+      a["knR.x"] = 0.3 + (1 - s) * 1.6;
+      a["thL.z"] = 0.35 * (1 - s);
+      a["thR.z"] = 0.35 * (1 - s);
       return a;
     }
     const tread = zero(),
       paddle = zero();
     tread["spin.x"] = 0.12;
     tread["head.x"] = -0.15;
-    // biome-ignore lint/style/noMultiAssign: pre-existing game code; clean up incrementally
-    tread["shL.z"] = tread["shR.z"] = 0.95 + 0.25 * Math.sin(w);
-    // biome-ignore lint/style/noMultiAssign: pre-existing game code; clean up incrementally
-    tread["shL.x"] = tread["shR.x"] = -0.4 + 0.2 * Math.cos(w);
-    // biome-ignore lint/style/noMultiAssign: pre-existing game code; clean up incrementally
-    tread["elL.x"] = tread["elR.x"] = -0.6;
+    tread["shL.z"] = 0.95 + 0.25 * Math.sin(w);
+    tread["shR.z"] = 0.95 + 0.25 * Math.sin(w);
+    tread["shL.x"] = -0.4 + 0.2 * Math.cos(w);
+    tread["shR.x"] = -0.4 + 0.2 * Math.cos(w);
+    tread["elL.x"] = -0.6;
+    tread["elR.x"] = -0.6;
     tread["thL.x"] = -0.6 + 0.45 * Math.sin(w);
     tread["thR.x"] = -0.6 - 0.45 * Math.sin(w);
     tread["knL.x"] = 1.0 + 0.5 * Math.cos(w);
@@ -2750,8 +2995,7 @@ export class HeroAnim {
     for (const [Lr, o] of [
       ["L", 0],
       ["R", Math.PI],
-      // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-    ] as any) {
+    ] as [SideLR, number][]) {
       paddle[`sh${Lr}.x`] = -2.0 + 0.8 * Math.sin(w + o);
       paddle[`el${Lr}.x`] = -1.0 + 0.6 * Math.cos(w + o);
       paddle[`sh${Lr}.z`] = 0.25;
@@ -2760,17 +3004,17 @@ export class HeroAnim {
     }
     return mix(tread, paddle, moving);
   }
-  // biome-ignore lint/style/useThisInClassMethods: pre-existing game code; clean up incrementally
   mantlePose(k) {
+    void this.h;
     const a = zero(),
       up = Math.min(1, k * 1.6),
       over = Math.max(0, (k - 0.5) * 2);
-    // biome-ignore lint/style/noMultiAssign: pre-existing game code; clean up incrementally
-    a["shL.x"] = a["shR.x"] = -2.7 + 2.2 * up;
-    // biome-ignore lint/style/noMultiAssign: pre-existing game code; clean up incrementally
-    a["shL.z"] = a["shR.z"] = 0.35;
-    // biome-ignore lint/style/noMultiAssign: pre-existing game code; clean up incrementally
-    a["elL.x"] = a["elR.x"] = -1.2 * up;
+    a["shL.x"] = -2.7 + 2.2 * up;
+    a["shR.x"] = -2.7 + 2.2 * up;
+    a["shL.z"] = 0.35;
+    a["shR.z"] = 0.35;
+    a["elL.x"] = -1.2 * up;
+    a["elR.x"] = -1.2 * up;
     a["thL.x"] = -1.6 * over - 0.4;
     a["knL.x"] = 1.9 * over + 0.4;
     a["thR.x"] = 0.3 - 0.8 * over;
@@ -2780,9 +3024,7 @@ export class HeroAnim {
     return a;
   }
   apply(dt) {
-    // biome-ignore lint/style/useDestructuring: pre-existing game code; clean up incrementally
-    const h = this.h,
-      c = this.cur;
+    const { h, cur: c } = this;
     h.hips.rotation.set(c["hips.x"], c["hips.y"], c["hips.z"]);
     h.torso.rotation.set(c["torso.x"], c["torso.y"], c["torso.z"]);
     h.head.rotation.set(c["head.x"], c["head.y"], c["head.z"]);
@@ -2790,21 +3032,21 @@ export class HeroAnim {
     h.body.rotation.set(0, c["body.ry"], c["body.rz"]);
     h.body.scale.set(1 + (1 - c.sq) * 0.5, c.sq, 1 + (1 - c.sq) * 0.5);
     h.spin.rotation.x = c["spin.x"];
-    for (const [s, Lr] of [
-      [1, "L"],
-      [-1, "R"],
-      // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-    ] as any) {
-      h[`sh${Lr}`].rotation.set(
+    for (const [s, Lr] of SIDES) {
+      (h[`sh${Lr}`] as THREE.Group).rotation.set(
         c[`sh${Lr}.x`],
         s * c[`sh${Lr}.y`],
         s * c[`sh${Lr}.z`]
       );
-      h[`el${Lr}`].rotation.x = c[`el${Lr}.x`];
-      h[`wr${Lr}`].rotation.x = c[`wr${Lr}.x`];
-      h[`th${Lr}`].rotation.set(c[`th${Lr}.x`], 0, s * c[`th${Lr}.z`]);
-      h[`kn${Lr}`].rotation.x = c[`kn${Lr}.x`];
-      h[`ank${Lr}`].rotation.x = c[`ank${Lr}.x`];
+      (h[`el${Lr}`] as THREE.Group).rotation.x = c[`el${Lr}.x`];
+      (h[`wr${Lr}`] as THREE.Group).rotation.x = c[`wr${Lr}.x`];
+      (h[`th${Lr}`] as THREE.Group).rotation.set(
+        c[`th${Lr}.x`],
+        0,
+        s * c[`th${Lr}.z`]
+      );
+      (h[`kn${Lr}`] as THREE.Group).rotation.x = c[`kn${Lr}.x`];
+      (h[`ank${Lr}`] as THREE.Group).rotation.x = c[`ank${Lr}.x`];
     }
     // the plume's root and the scabbard ride on springs (they lag the body, then settle)
     h.root.updateMatrixWorld(true);
@@ -2841,7 +3083,7 @@ export class HeroAnim {
       clamp(this.swA.y, -0.5, 0.5) * 0.6 + Math.abs(c["thL.x"]) * 0.22
     ); // swings out of the leg's way
   }
-  face(dt, st) {
+  face(dt: number, st: AnimState) {
     let e = EXPR.neutral;
     if (st.down > 0) {
       e = EXPR.blink;
@@ -2890,10 +3132,18 @@ const _a = new THREE.Vector3(),
   _side = new THREE.Vector3(),
   _d = new THREE.Vector3(),
   _n = new THREE.Vector3();
-// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: pre-existing game code; clean up incrementally
+type Sphere = [THREE.Vector3, number];
+interface ClothEnv {
+  dt: number;
+  windV: THREE.Vector3;
+  keep: number;
+  inWater: boolean;
+  front: Sphere[];
+  collide: (p: THREE.Vector3, list?: Sphere[]) => void;
+}
 export function updateScarf(h, dt, t, groundY, inWater = false) {
   h.root.updateMatrixWorld(true);
-  const bodies = [
+  const bodies: Sphere[] = [
     [h.torso.localToWorld(new THREE.Vector3(0, 0.2, -0.01)), 0.2],
     [h.hips.localToWorld(new THREE.Vector3(0, -0.03, 0)), 0.19],
     [h.head.localToWorld(new THREE.Vector3(0, 0.17, 0)), 0.175],
@@ -2909,11 +3159,11 @@ export function updateScarf(h, dt, t, groundY, inWater = false) {
   );
   const keep = inWater ? 0.85 : 0.97;
   // the scarf tails also lie over the breastplate, which sits proud of the torso sphere
-  const front = [
+  const front: Sphere[] = [
     ...bodies,
     [h.torso.localToWorld(new THREE.Vector3(0, 0.22, 0.04)), 0.17],
   ];
-  const collide = (p, list = bodies) => {
+  const collide = (p: THREE.Vector3, list: Sphere[] = bodies) => {
     for (const [cc, rr] of list) {
       _d.subVectors(p, cc);
       const L = _d.length();
@@ -2925,138 +3175,187 @@ export function updateScarf(h, dt, t, groundY, inWater = false) {
       p.y = groundY + 0.02;
     }
   };
+  const env: ClothEnv = { dt, windV, keep, inWater, front, collide };
   for (const tl of h.tails) {
-    const bone = h[tl.bone],
-      anchor = bone.localToWorld(_a.copy(tl.anchor));
-    if (!tl.init) {
-      tl.pts.forEach((p, i) => {
-        p.copy(anchor).add(
-          new THREE.Vector3(
-            0,
-            -i * tl.seg,
-            (tl.bone === "hair" ? -0.03 : 0.02) * i
-          )
-        );
-        tl.prev[i].copy(p);
-      });
-      tl.init = true;
+    updateTail(h, tl, env);
+  }
+  updateCloak(h, env);
+}
+function updateTail(h, tl, env: ClothEnv) {
+  const bone = h[tl.bone],
+    anchor = bone.localToWorld(_a.copy(tl.anchor));
+  if (!tl.init) {
+    tl.pts.forEach((p, i) => {
+      p.copy(anchor).add(
+        new THREE.Vector3(
+          0,
+          -i * tl.seg,
+          (tl.bone === "hair" ? -0.03 : 0.02) * i
+        )
+      );
+      tl.prev[i].copy(p);
+    });
+    tl.init = true;
+  }
+  tailVerlet(tl, env);
+  tl.pts[0].copy(anchor);
+  tl.prev[0].copy(anchor);
+  const dirW = tl.dir && _n.copy(tl.dir).transformDirection(bone.matrixWorld);
+  for (let it = 0; it < 4; it += 1) {
+    // stiff hanks (the plume) keep their curve: each point is pulled toward where the segment before it points
+    if (tl.stiff) {
+      stiffPull(tl, dirW);
     }
+    tailLinks(tl);
     for (let i = 1; i < tl.pts.length; i += 1) {
-      const p = tl.pts[i],
-        q = tl.prev[i];
-      _d.subVectors(p, q).multiplyScalar(keep);
-      q.copy(p);
-      p.add(_d).addScaledVector(
-        _g
-          .set(0, (inWater ? -1.5 : -9.8) * tl.grav, 0)
-          .addScaledVector(windV, inWater ? 0 : tl.wind),
-        dt * dt
-      );
+      env.collide(tl.pts[i], env.front);
     }
-    tl.pts[0].copy(anchor);
-    tl.prev[0].copy(anchor);
-    const dirW = tl.dir && _n.copy(tl.dir).transformDirection(bone.matrixWorld);
-    for (let it = 0; it < 4; it += 1) {
-      // stiff hanks (the plume) keep their curve: each point is pulled toward where the segment before it points
-      if (tl.stiff) {
-        for (let i = 1; i < tl.pts.length; i += 1) {
-          const a = tl.pts[i - 1],
-            want =
-              i === 1
-                ? _g.copy(dirW)
-                : _g.subVectors(a, tl.pts[i - 2]).normalize();
-          _d.copy(a).addScaledVector(want, tl.seg).sub(tl.pts[i]);
-          tl.pts[i].addScaledVector(
-            _d,
-            tl.stiff * (1 - (0.5 * i) / tl.pts.length)
-          );
-        }
-      }
-      for (let i = 1; i < tl.pts.length; i += 1) {
-        const a = tl.pts[i - 1],
-          b = tl.pts[i];
-        _d.subVectors(b, a);
-        const L = _d.length() || 1e-6,
-          k = (L - tl.seg) / L;
-        if (i === 1) {
-          b.addScaledVector(_d, -k);
-        } else {
-          a.addScaledVector(_d, k * 0.5);
-          b.addScaledVector(_d, -k * 0.5);
-        }
-      }
-      for (let i = 1; i < tl.pts.length; i += 1) {
-        collide(tl.pts[i], front);
-      }
-    }
-    const P = tl.geo.attributes.position.array,
-      N = tl.geo.attributes.normal.array;
-    const fwd = h.torso.getWorldDirection(new THREE.Vector3());
-    for (let i = 0; i < tl.pts.length - 1; i += 1) {
-      const a = tl.pts[i],
-        b = tl.pts[i + 1];
-      _d.subVectors(b, a).normalize();
-      _side.crossVectors(_d, fwd);
-      if (_side.lengthSq() < 1e-6) {
-        _side.set(1, 0, 0);
-      }
-      _side.normalize().multiplyScalar(tl.w * 0.5 * (1 - i * 0.05));
-      _n.crossVectors(_side, _d).normalize();
-      const w1 = (1 - (i + 1) * 0.05) / (1 - i * 0.05);
-      P.set(
-        [
-          a.x - _side.x,
-          a.y - _side.y,
-          a.z - _side.z,
-          a.x + _side.x,
-          a.y + _side.y,
-          a.z + _side.z,
-          b.x + _side.x * w1,
-          b.y + _side.y * w1,
-          b.z + _side.z * w1,
-          a.x - _side.x,
-          a.y - _side.y,
-          a.z - _side.z,
-          b.x + _side.x * w1,
-          b.y + _side.y * w1,
-          b.z + _side.z * w1,
-          b.x - _side.x * w1,
-          b.y - _side.y * w1,
-          b.z - _side.z * w1,
-        ],
-        i * 18
-      );
-      for (let k = 0; k < 6; k += 1) {
-        N.set([_n.x, _n.y, _n.z], i * 18 + k * 3);
-      }
-    }
-    tl.geo.attributes.position.needsUpdate = true;
-    tl.geo.attributes.normal.needsUpdate = true;
   }
-  // the cloak: pinned across the back of the shoulders, under the pauldrons, falling to the backs of the knees
+  tailMesh(h, tl);
+}
+function tailVerlet(tl, env: ClothEnv) {
+  const { dt, windV, keep, inWater } = env;
+  for (let i = 1; i < tl.pts.length; i += 1) {
+    const p = tl.pts[i],
+      q = tl.prev[i];
+    _d.subVectors(p, q).multiplyScalar(keep);
+    q.copy(p);
+    p.add(_d).addScaledVector(
+      _g
+        .set(0, (inWater ? -1.5 : -9.8) * tl.grav, 0)
+        .addScaledVector(windV, inWater ? 0 : tl.wind),
+      dt * dt
+    );
+  }
+}
+function stiffPull(tl, dirW) {
+  for (let i = 1; i < tl.pts.length; i += 1) {
+    const a = tl.pts[i - 1],
+      want =
+        i === 1 ? _g.copy(dirW) : _g.subVectors(a, tl.pts[i - 2]).normalize();
+    _d.copy(a).addScaledVector(want, tl.seg).sub(tl.pts[i]);
+    tl.pts[i].addScaledVector(_d, tl.stiff * (1 - (0.5 * i) / tl.pts.length));
+  }
+}
+function tailLinks(tl) {
+  for (let i = 1; i < tl.pts.length; i += 1) {
+    const a = tl.pts[i - 1],
+      b = tl.pts[i];
+    _d.subVectors(b, a);
+    const L = _d.length() || 1e-6,
+      k = (L - tl.seg) / L;
+    if (i === 1) {
+      b.addScaledVector(_d, -k);
+    } else {
+      a.addScaledVector(_d, k * 0.5);
+      b.addScaledVector(_d, -k * 0.5);
+    }
+  }
+}
+// the ribbon's quads, facing the way the knight faces
+function tailMesh(h, tl) {
+  const P = tl.geo.attributes.position.array,
+    N = tl.geo.attributes.normal.array;
+  const fwd = h.torso.getWorldDirection(new THREE.Vector3());
+  for (let i = 0; i < tl.pts.length - 1; i += 1) {
+    const a = tl.pts[i],
+      b = tl.pts[i + 1];
+    _d.subVectors(b, a).normalize();
+    _side.crossVectors(_d, fwd);
+    if (_side.lengthSq() < 1e-6) {
+      _side.set(1, 0, 0);
+    }
+    _side.normalize().multiplyScalar(tl.w * 0.5 * (1 - i * 0.05));
+    _n.crossVectors(_side, _d).normalize();
+    const w1 = (1 - (i + 1) * 0.05) / (1 - i * 0.05);
+    P.set(
+      [
+        a.x - _side.x,
+        a.y - _side.y,
+        a.z - _side.z,
+        a.x + _side.x,
+        a.y + _side.y,
+        a.z + _side.z,
+        b.x + _side.x * w1,
+        b.y + _side.y * w1,
+        b.z + _side.z * w1,
+        a.x - _side.x,
+        a.y - _side.y,
+        a.z - _side.z,
+        b.x + _side.x * w1,
+        b.y + _side.y * w1,
+        b.z + _side.z * w1,
+        b.x - _side.x * w1,
+        b.y - _side.y * w1,
+        b.z - _side.z * w1,
+      ],
+      i * 18
+    );
+    for (let k = 0; k < 6; k += 1) {
+      N.set([_n.x, _n.y, _n.z], i * 18 + k * 3);
+    }
+  }
+  tl.geo.attributes.position.needsUpdate = true;
+  tl.geo.attributes.normal.needsUpdate = true;
+}
+// the cloak: pinned across the back of the shoulders, under the pauldrons, falling to the backs of the knees
+function cloakPin(h, cl, c) {
+  const u = (2 * c) / (cl.cols - 1) - 1,
+    x = (u * cl.width) / 2,
+    z = -0.135 - 0.04 * (1 - u * u);
+  return h.torso.localToWorld(_a.set(x, 0.37, z)).clone();
+}
+function clothLink(a, b, L, wa = 0.5) {
+  _d.subVectors(b, a);
+  const d = _d.length() || 1e-6,
+    k = (d - L) / d;
+  a.addScaledVector(_d, k * wa);
+  b.addScaledVector(_d, -k * (1 - wa));
+}
+function updateCloak(h, env: ClothEnv) {
+  const { collide } = env;
   const cl = h.cloak,
-    { cols, rows, seg } = cl,
+    { cols, rows } = cl,
     I = (r, c) => r * cols + c;
-  const pin = (c) => {
-    const u = (2 * c) / (cols - 1) - 1,
-      x = (u * cl.width) / 2,
-      z = -0.135 - 0.04 * (1 - u * u);
-    return h.torso.localToWorld(_a.set(x, 0.37, z)).clone();
-  };
   if (!cl.init) {
-    for (let r = 0; r < rows; r += 1) {
+    cloakInit(h, cl);
+  }
+  cloakVerlet(cl, env);
+  for (let it = 0; it < 6; it += 1) {
+    for (let c = 0; c < cols; c += 1) {
+      const p = cloakPin(h, cl, c);
+      cl.pts[I(0, c)].copy(p);
+      cl.prev[I(0, c)].copy(p);
+    }
+    clothRelax(cl);
+    for (let r = 1; r < rows; r += 1) {
       for (let c = 0; c < cols; c += 1) {
-        const p = pin(c).add(new THREE.Vector3(0, -r * seg, -0.015 * r));
-        cl.pts[I(r, c)].copy(p);
-        cl.prev[I(r, c)].copy(p);
+        collide(cl.pts[I(r, c)]);
       }
     }
-    cl.init = true;
   }
+  cloakMesh(cl);
+}
+function cloakInit(h, cl) {
+  const { cols, rows, seg } = cl;
+  for (let r = 0; r < rows; r += 1) {
+    for (let c = 0; c < cols; c += 1) {
+      const p = cloakPin(h, cl, c).add(
+        new THREE.Vector3(0, -r * seg, -0.015 * r)
+      );
+      cl.pts[r * cols + c].copy(p);
+      cl.prev[r * cols + c].copy(p);
+    }
+  }
+  cl.init = true;
+}
+function cloakVerlet(cl, env: ClothEnv) {
+  const { dt, windV, keep, inWater } = env;
+  const { cols, rows } = cl;
   for (let r = 1; r < rows; r += 1) {
     for (let c = 0; c < cols; c += 1) {
-      const p = cl.pts[I(r, c)],
-        q = cl.prev[I(r, c)];
+      const p = cl.pts[r * cols + c],
+        q = cl.prev[r * cols + c];
       _d.subVectors(p, q).multiplyScalar(keep);
       q.copy(p);
       p.add(_d).addScaledVector(
@@ -3067,42 +3366,32 @@ export function updateScarf(h, dt, t, groundY, inWater = false) {
       );
     }
   }
+}
+// one pass over every link in the grid: down, across, and the two diagonals
+function clothRelax(cl) {
+  const { cols, rows, seg } = cl;
+  const I = (r, c) => r * cols + c;
   const hseg = cl.width / (cols - 1),
     diag = Math.hypot(hseg, seg);
-  const link = (a, b, L, wa = 0.5) => {
-    _d.subVectors(b, a);
-    const d = _d.length() || 1e-6,
-      k = (d - L) / d;
-    a.addScaledVector(_d, k * wa);
-    b.addScaledVector(_d, -k * (1 - wa));
-  };
-  for (let it = 0; it < 6; it += 1) {
+  for (let r = 0; r < rows; r += 1) {
     for (let c = 0; c < cols; c += 1) {
-      const p = pin(c);
-      cl.pts[I(0, c)].copy(p);
-      cl.prev[I(0, c)].copy(p);
-    }
-    for (let r = 0; r < rows; r += 1) {
-      for (let c = 0; c < cols; c += 1) {
-        const w0 = r === 0 ? 0 : 0.5;
-        if (r + 1 < rows) {
-          link(cl.pts[I(r, c)], cl.pts[I(r + 1, c)], seg, w0);
-        }
-        if (c + 1 < cols && r > 0) {
-          link(cl.pts[I(r, c)], cl.pts[I(r, c + 1)], hseg, 0.5);
-        }
-        if (r + 1 < rows && c + 1 < cols) {
-          link(cl.pts[I(r, c)], cl.pts[I(r + 1, c + 1)], diag, w0);
-          link(cl.pts[I(r, c + 1)], cl.pts[I(r + 1, c)], diag, w0);
-        }
+      const w0 = r === 0 ? 0 : 0.5;
+      if (r + 1 < rows) {
+        clothLink(cl.pts[I(r, c)], cl.pts[I(r + 1, c)], seg, w0);
       }
-    }
-    for (let r = 1; r < rows; r += 1) {
-      for (let c = 0; c < cols; c += 1) {
-        collide(cl.pts[I(r, c)]);
+      if (c + 1 < cols && r > 0) {
+        clothLink(cl.pts[I(r, c)], cl.pts[I(r, c + 1)], hseg, 0.5);
+      }
+      if (r + 1 < rows && c + 1 < cols) {
+        clothLink(cl.pts[I(r, c)], cl.pts[I(r + 1, c + 1)], diag, w0);
+        clothLink(cl.pts[I(r, c + 1)], cl.pts[I(r + 1, c)], diag, w0);
       }
     }
   }
+}
+function cloakMesh(cl) {
+  const { cols, rows } = cl;
+  const I = (r, c) => r * cols + c;
   const P = cl.geo.attributes.position.array,
     N = cl.geo.attributes.normal.array,
     vn = cl.pts.map(() => new THREE.Vector3());

@@ -21,7 +21,8 @@ import {
   HALL,
 } from "./level.ts";
 import { FOG_COLOR, DAWN_FOG } from "./textures.ts";
-import { Player, FollowCam, blobShadow } from "./player.ts";
+import { Player, blobShadow } from "./player.ts";
+import { FollowCam } from "./follow-cam.ts";
 import { tintHero, SWORD, ATTACKS } from "./hero.ts";
 import { makePerson, seat, animate as animatePerson } from "./people.ts";
 import { Builder } from "./level.ts";
@@ -35,12 +36,133 @@ import { Trees } from "./trees.ts";
 import { Fish } from "./fish.ts";
 import { Touch } from "./touch.ts";
 
+interface FogTail {
+  a: number;
+  near: number;
+  far: number;
+}
+type FogArgs = [string, number, number, FogTail];
+type Vec3Tuple = [number, number, number];
+type GemFollow = {
+  body: { translation: () => { x: number; y: number; z: number } };
+  local: THREE.Vector3;
+} | null;
+interface Gem {
+  mesh: THREE.Group;
+  beam: THREE.Mesh;
+  shadow: THREE.Object3D;
+  base: THREE.Vector3;
+  got: boolean;
+  i: number;
+  follow: GemFollow;
+}
+interface NpcWalk {
+  pts: number[][];
+  i: number;
+  wait: number;
+  face: number | null;
+}
+interface Npc {
+  p: ReturnType<typeof makePerson>;
+  name: string;
+  home: number;
+  face: boolean;
+  lines: string[];
+  happy?: string[];
+  cheer?: string;
+  wizard?: boolean;
+  staff?: THREE.Object3D;
+  flare?: THREE.Object3D;
+  healT?: number;
+  onTalk?: () => void;
+  rod?: {
+    rod: THREE.Object3D;
+    lg: THREE.BufferGeometry;
+    p: ReturnType<typeof makePerson>;
+  };
+  hidden?: boolean;
+  walk?: NpcWalk;
+  body?: import("@dimforge/rapier3d-compat").RigidBody;
+  flinch?: number;
+  cheered?: boolean;
+}
+interface GameDialog {
+  npc: Npc;
+  name: string;
+  lines: string[];
+  i: number;
+  chars: number;
+  done: boolean;
+  shown: string;
+}
+interface GameState {
+  mode: string;
+  t: number;
+  gems: number;
+  total: number;
+  flash: number;
+  allDone: number;
+  prompt: string | null;
+  promptKey: string;
+  dialog: GameDialog | null;
+  toast: string | null;
+  toastT: number;
+  music: boolean;
+  toggles: unknown[];
+  page: number;
+  playT: number;
+  gotFlash: number;
+  hitstop: number;
+  shake: number;
+  hp: number;
+  maxHp: number;
+  hurtFlash: number;
+  downFade: number;
+  dying: number | null;
+  boss: { name: string; hp: number; max: number } | null;
+  area?: { text: string; t: number } | null;
+  lifeFlash?: number;
+  bark?: { name: string; text: string; t: number } | null;
+  caption?: string | null;
+  tipHurt?: unknown;
+  touch?: unknown;
+}
+interface FinaleSpark {
+  m: THREE.Mesh;
+  i: number;
+  p0: THREE.Vector3;
+}
+interface FinaleState {
+  t: number;
+  sparks: FinaleSpark[];
+  cutA: number | null;
+  rang?: boolean;
+  scatter?: boolean;
+}
+interface FoeOpts {
+  buried?: boolean;
+  feet?: number;
+  helm?: boolean;
+  shield?: boolean;
+  alt?: number;
+  yaw?: number;
+}
+type FoeEntry = [string, number, number, FoeOpts?];
+type BitMesh = THREE.Mesh & {
+  userData: {
+    v: THREE.Vector3;
+    life: number;
+    life0: number;
+    size: number;
+    grav: number;
+  };
+};
+
 await initPhysics();
 
 const Q = new URLSearchParams(location.search);
 const canvas = document.querySelector<HTMLCanvasElement>("#c");
-// biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-const frame: any = new Frame(canvas);
+const frame = new Frame(canvas);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(56, 4 / 3, 0.15, 1600);
 
@@ -50,15 +172,13 @@ setLight(1, LIGHT.fillDir, LIGHT.fill, LIGHT.fillK + 0.08);
 setLight(2, new THREE.Vector3(0, -1, 0), new THREE.Color("#8a5a3a"), 0.16);
 setAmbient(LIGHT.sky, LIGHT.skyK * 0.9);
 // a near depth cue, then a long thin tail so the far lands fade in layers out to the horizon
-const FOG = [FOG_COLOR, 26, 170, { a: 0.55, near: 160, far: 1150 }];
-// biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-setFog(...(FOG as [any, any, any, any]));
+const FOG: FogArgs = [FOG_COLOR, 26, 170, { a: 0.55, near: 160, far: 1150 }];
+setFog(...FOG);
 
 const level = buildLevel(scene);
 const W = level.world;
 const far = buildFar(scene, level); // the lands beyond the valley, out to the horizon
-// biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-const sfx: any = new Sfx();
+const sfx = new Sfx();
 const hud = new Hud();
 // the camera's fov is always set as it would be for a 4:3 picture; a taller picture (a phone held upright) keeps the
 // same view across and widens the vertical angle to match, so it sees more above and below (applied in render())
@@ -72,8 +192,9 @@ const vfov = (f) =>
 document.fonts
   ?.load('8px "Press Start 2P"')
   .then(() => hud.clearCache())
-  // biome-ignore lint/suspicious/noEmptyBlockStatements: pre-existing game code; clean up incrementally
-  .catch(() => {});
+  .catch(() => {
+    /* no-op */
+  });
 
 // ---------- skulls (the collectables): the bone-white skulls of the lost, eyes glowing, a ghostly halo ----------
 const GEM_COLS = ["#8affd8", "#7ae0ff", "#b8ffc8", "#c8f0ff", "#9ab8ff"];
@@ -108,8 +229,7 @@ const BEAM_GEO = (() => {
       0
     ),
     pos = g.attributes.position,
-    // biome-ignore lint/suspicious/noEvolvingTypes: pre-existing game code; clean up incrementally
-    c = [];
+    c: number[] = [];
   for (let i = 0; i < pos.count; i += 1) {
     const k = (1 - pos.getY(i) / 14) ** 1.6;
     c.push(k, k, k);
@@ -165,16 +285,14 @@ function gemGeometry() {
     r = 0.27,
     top = [0, 0.44, 0],
     bot = [0, -0.42, 0],
-    // biome-ignore lint/suspicious/noEvolvingTypes: pre-existing game code; clean up incrementally
-    ring = [];
+    ring: Vec3Tuple[] = [];
   for (let i = 0; i < n; i += 1) {
     const a = (i / n) * Math.PI * 2;
     ring.push([Math.cos(a) * r, 0.07, Math.sin(a) * r]);
   }
-  // biome-ignore lint/suspicious/noEvolvingTypes: pre-existing game code; clean up incrementally
-  const p = [],
-    nm = [];
-  const tri = (a, b, c) => {
+  const p: number[] = [],
+    nm: number[] = [];
+  const tri = (a: number[], b: number[], c: number[]) => {
     const cx = (a[0] + b[0] + c[0]) / 3,
       cy = (a[1] + b[1] + c[1]) / 3,
       cz = (a[2] + b[2] + c[2]) / 3,
@@ -200,7 +318,7 @@ function gemGeometry() {
   return g;
 }
 const GEM_GEO = gemGeometry();
-const gems = level.gemSpots.map((pos, i) => {
+const gems: Gem[] = level.gemSpots.map((pos, i) => {
   const col = GEM_COLS[i % GEM_COLS.length],
     m = makeSkull(col);
   m.position.copy(pos);
@@ -230,15 +348,13 @@ const gems = level.gemSpots.map((pos, i) => {
     beam,
     shadow: sh,
     base: pos.clone(),
-    got: false,
+    got: false as boolean,
     i,
-    // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-    follow: null as any,
+    follow: null as GemFollow,
   };
 });
 let gotCount = 0;
-// biome-ignore lint/suspicious/noEvolvingTypes: pre-existing game code; clean up incrementally
-const bits = [];
+const bits: BitMesh[] = [];
 // little particle bursts: gem sparkles (B + F), splashes and clay dust
 function fx(
   pos,
@@ -295,15 +411,13 @@ const dust = (p) =>
   });
 
 // ---------- villagers ----------
-// biome-ignore lint/suspicious/noEvolvingTypes: pre-existing game code; clean up incrementally
-const npcs = [];
+const npcs: Npc[] = [];
 // the dialogue box holds four rows of 34; a longer line goes over as many pages as it needs, shared out evenly
 const pages = (lines) =>
   lines.flatMap((ln) => {
     const r = wrap(ln, 34),
       per = Math.ceil(r.length / Math.ceil(r.length / 4)),
-      // biome-ignore lint/suspicious/noEvolvingTypes: pre-existing game code; clean up incrementally
-      out = [];
+      out: string[] = [];
     for (let i = 0; i < r.length; i += per) {
       out.push(r.slice(i, i + per).join(" "));
     }
@@ -667,8 +781,7 @@ const wizard = (() => {
   flare.renderOrder = 3;
   staff.add(flare);
   W.cyl(c.x, c.z, 0.4, c.y, c.y + 1.9, { cast: false });
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  const n: any = {
+  const n: Npc = {
     p,
     name: "OSRIC THE STARGAZER",
     home: Math.PI,
@@ -743,9 +856,11 @@ const magic = (() => {
         const a = (k * Math.PI * 2 * 3) / 8 - Math.PI / 2;
         const x = 64 + Math.cos(a) * 52,
           y = 64 + Math.sin(a) * 52;
-        // biome-ignore lint/suspicious/noUnusedExpressions: pre-existing game code; clean up incrementally
-        // biome-ignore lint/suspicious/noUnnecessaryConditions: pre-existing game code; clean up incrementally
-        k ? g.lineTo(x, y) : g.moveTo(x, y);
+        if (k === 0) {
+          g.moveTo(x, y);
+        } else {
+          g.lineTo(x, y);
+        }
       }
       g.stroke();
       for (let k = 0; k < 16; k += 1) {
@@ -1043,8 +1158,68 @@ const magic = (() => {
   starGlow.position.copy(TW.doorStar);
   let spellT = 3,
     flash = 0;
+  // the three orbs and the books circle the wizard
+  const circleOrbs = (t, sp) => {
+    orbs.forEach((o, i) => {
+      const a = t * sp + i * 2.094;
+      o.position.set(
+        c.x + Math.cos(a) * 0.95,
+        c.y + 1.45 + Math.sin(t * 2 + i) * 0.25,
+        c.z + Math.sin(a) * 0.95
+      );
+      if (Math.random() < 0.15) {
+        fx(o.position.clone(), ["#7af0ff", "#ff70d8", "#ffd060"][i], 1, {
+          speed: 0.2,
+          up: 0.3,
+          size: 0.05,
+          life: 0.5,
+          grav: -0.5,
+        });
+      }
+    });
+    books.forEach((b, i) => {
+      const a = t * 0.35 + i * 2.094;
+      b.position.set(
+        c.x + Math.cos(a) * 1.7,
+        c.y + 1.8 + Math.sin(t * 1.1 + i * 2) * 0.25,
+        c.z + Math.sin(a) * 1.7
+      );
+      b.rotation.y = -a;
+      b.children.forEach((h, k) => {
+        h.rotation.z = (k ? 1 : -1) * (0.3 + 0.2 * Math.sin(t * 3 + i));
+      });
+    });
+  };
+  const castSpell = (dt, talking) => {
+    // the spell: every few seconds (unless he's talking to you): the staff flares, sparks spiral up, a chime
+    flash = Math.max(0, flash - dt * 1.6);
+    if (!talking) {
+      spellT -= dt;
+      if (spellT < 0) {
+        spellT = 5 + Math.random() * 3;
+        flash = 1;
+        const top = c.clone().add(new THREE.Vector3(0, 2.2, 0));
+        fx(top, "#b8a0ff", 16, {
+          speed: 1.8,
+          up: 3.2,
+          size: 0.09,
+          life: 1.0,
+          grav: -1.5,
+        });
+        fx(top, "#7af0ff", 10, {
+          speed: 1.2,
+          up: 4,
+          size: 0.07,
+          life: 1.2,
+          grav: -2,
+        });
+        if (player.pos.distanceTo(c) < 16) {
+          sfx.spell();
+        }
+      }
+    }
+  };
   return {
-    // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: pre-existing game code; clean up incrementally
     update(dt, t, talking) {
       const near = player.pos.distanceTo(c) < 40;
       if (!near) {
@@ -1055,40 +1230,11 @@ const magic = (() => {
         .set(1, 1, 1)
         .multiplyScalar(0.88 + 0.12 * Math.sin(t * 2.1) + flash * 0.6);
       const sp = talking ? 0.6 : 1.3 + flash * 3;
-      orbs.forEach((o, i) => {
-        const a = t * sp + i * 2.094;
-        o.position.set(
-          c.x + Math.cos(a) * 0.95,
-          c.y + 1.45 + Math.sin(t * 2 + i) * 0.25,
-          c.z + Math.sin(a) * 0.95
-        );
-        if (Math.random() < 0.15) {
-          fx(o.position.clone(), ["#7af0ff", "#ff70d8", "#ffd060"][i], 1, {
-            speed: 0.2,
-            up: 0.3,
-            size: 0.05,
-            life: 0.5,
-            grav: -0.5,
-          });
-        }
-      });
-      books.forEach((b, i) => {
-        const a = t * 0.35 + i * 2.094;
-        b.position.set(
-          c.x + Math.cos(a) * 1.7,
-          c.y + 1.8 + Math.sin(t * 1.1 + i * 2) * 0.25,
-          c.z + Math.sin(a) * 1.7
-        );
-        b.rotation.y = -a;
-        b.children.forEach((h, k) => {
-          h.rotation.z = (k ? 1 : -1) * (0.3 + 0.2 * Math.sin(t * 3 + i));
-        });
-      });
+      circleOrbs(t, sp);
       orr.rotation.y += dt * 0.2;
-      // biome-ignore lint/complexity/noForEach: pre-existing game code; clean up incrementally
-      rings.forEach((r) => {
+      for (const r of rings) {
         r.g.rotation.y += dt * r.sp;
-      });
+      }
       cauldron.material.uniforms.uColor.value
         .set(0.38, 1, 0.5)
         .multiplyScalar(0.55 + 0.2 * Math.sin(t * 5.3) * Math.sin(t * 2.1));
@@ -1125,36 +1271,13 @@ const magic = (() => {
       }
       starGlow.scale.setScalar(1 + 0.2 * Math.sin(t * 2.3));
       star.rotation.y += dt;
-      // biome-ignore lint/style/noMultiAssign: pre-existing game code; clean up incrementally
-      star.visible = starGlow.visible = U.uFade.value[TW.room.ids.n] < 0.4; // gone with the door's wall when the camera looks in past it
-      moon.rotation.y = Math.sin(t * 0.3) * 0.4;
-      // the spell: every few seconds (unless he's talking to you): the staff flares, sparks spiral up, a chime
-      flash = Math.max(0, flash - dt * 1.6);
-      if (!talking) {
-        spellT -= dt;
-        if (spellT < 0) {
-          spellT = 5 + Math.random() * 3;
-          flash = 1;
-          const top = c.clone().add(new THREE.Vector3(0, 2.2, 0));
-          fx(top, "#b8a0ff", 16, {
-            speed: 1.8,
-            up: 3.2,
-            size: 0.09,
-            life: 1.0,
-            grav: -1.5,
-          });
-          fx(top, "#7af0ff", 10, {
-            speed: 1.2,
-            up: 4,
-            size: 0.07,
-            life: 1.2,
-            grav: -2,
-          });
-          if (player.pos.distanceTo(c) < 16) {
-            sfx.spell();
-          }
-        }
+      {
+        const vis = U.uFade.value[TW.room.ids.n] < 0.4; // gone with the door's wall when the camera looks in past it
+        star.visible = vis;
+        starGlow.visible = vis;
       }
+      moon.rotation.y = Math.sin(t * 0.3) * 0.4;
+      castSpell(dt, talking);
       wizard.flare.scale.setScalar(1 + flash * 2.2 + 0.1 * Math.sin(t * 6));
       // a slow stream of glowing motes rising off the crooked tip of the roof, seen from across the terrace
       if (Math.random() < 0.18) {
@@ -1177,8 +1300,7 @@ const magic = (() => {
   };
 })();
 
-// biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-const phys: any = new Physics(W, scene, level.atlas, sfx);
+const phys = new Physics(W, scene, level.atlas, sfx);
 for (const p of level.props) {
   if (p.kind === "crate") {
     phys.crate(p.x, p.y, p.z, p.s ?? 1, { mass: p.mass });
@@ -1217,10 +1339,6 @@ for (const r of level.rooms) {
 }
 for (const sg of level.signs) {
   phys.sign(sg.pivot, sg.tile);
-}
-// biome-ignore lint/suspicious/noUnnecessaryConditions: pre-existing game code; clean up incrementally
-if (level.bridge) {
-  phys.bridge(level.bridge.a, level.bridge.b);
 }
 const boat = phys.boat(level.boatGeo, level.boat.pos, level.boat.moor);
 phys.onSplash = (p) => splash(p, 6);
@@ -1264,8 +1382,7 @@ phys.onBreak = (p, kind) => {
     local: g.base.clone().sub(new THREE.Vector3(bp.x, bp.y, bp.z)),
   };
 }
-// biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-const player: any = new Player(
+const player = new Player(
   scene,
   W,
   phys,
@@ -1398,13 +1515,15 @@ const enemies = new Enemies(scene, {
 });
 // the valley's trees, each one fellable (trees.js); the sword finds them as it finds the dead
 const trees = new Trees(scene, level, phys, sfx);
-player.foes = () => [...enemies.targets(), ...trees.targets()];
-// biome-ignore lint/suspicious/noShadow: pre-existing game code; clean up incrementally
-player.foeHit = (f, dir, power, dmg, step) =>
-  f.tree
+player.foes = (() => [
+  ...enemies.targets(),
+  ...trees.targets(),
+]) as typeof player.foes;
+player.foeHit = ((f, dir, power, dmg, hitStep) =>
+  (f as { tree?: boolean }).tree
     ? trees.hit(f, dir, power, dmg)
-    : enemies.hurt(f, dir, power, dmg, step);
-const FOES = [
+    : enemies.hurt(f, dir, power, dmg, hitStep)) as typeof player.foeHit;
+const FOES: FoeEntry[] = [
   // the graveyard: three lie under the turf, and claw their way up when you come near
   ["thrall", -35.5, -11.6, { buried: true, feet: 5 }],
   ["thrall", -32.2, -8.5, { buried: true, helm: true, feet: 5 }],
@@ -1430,8 +1549,7 @@ const FOES = [
   // the wooded ridge east of the hill
   ["thrall", 36, -42, { helm: true }],
 ];
-// biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-for (const [kind, x, z, o = {}] of FOES as any[]) {
+for (const [kind, x, z, o = {}] of FOES) {
   enemies.spawn(
     kind,
     x,
@@ -1463,7 +1581,6 @@ function revive() {
 function returnSkulls() {
   let n = 0;
   for (const g of gems) {
-    // biome-ignore lint/suspicious/noUnnecessaryConditions: pre-existing game code; clean up incrementally
     if (g.got) {
       g.got = false;
       scene.add(g.mesh);
@@ -1485,8 +1602,7 @@ const EMBER_GEO = (() => {
   g.computeVertexNormals();
   return g;
 })();
-// biome-ignore lint/suspicious/noEvolvingTypes: pre-existing game code; clean up incrementally
-const embers = [];
+const embers: { g: THREE.Group; base: THREE.Vector3; t: number }[] = [];
 function spawnEmber(p) {
   const g = new THREE.Group();
   g.add(
@@ -1514,8 +1630,7 @@ function spawnEmber(p) {
 }
 
 // ---------- state ----------
-// biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-const S: any = {
+const S: GameState = {
   mode: Q.has("play") ? "play" : "title",
   t: 0,
   gems: 0,
@@ -1556,8 +1671,17 @@ function toast(msg) {
 }
 
 // ---------- the night's small motions: crows round the keep, smoke from the chimneys ----------
-// biome-ignore lint/suspicious/noEvolvingTypes: pre-existing game code; clean up incrementally
-const crows = [];
+const crows: {
+  root: THREE.Group;
+  L: THREE.Mesh;
+  R: THREE.Mesh;
+  r: number;
+  h: number;
+  sp: number;
+  ph: number;
+  flap: number;
+  flee?: THREE.Vector3;
+}[] = [];
 {
   const body = new THREE.BufferGeometry(),
     wing = new THREE.BufferGeometry();
@@ -1621,8 +1745,12 @@ const crows = [];
 }
 // chimney smoke, PS1 style: billboards of a chunky 4-shade puff, four frames (dense, billowing, thinning,
 // breaking up), growing in steps, drawn solid with dithered holes as they thin
-// biome-ignore lint/suspicious/noEvolvingTypes: pre-existing game code; clean up incrementally
-const smoke = [];
+const smoke: {
+  m: THREE.Mesh;
+  age: number;
+  roll: number;
+  v: THREE.Vector3;
+}[] = [];
 const SMOKE_GEO = [0, 1, 2, 3].map((f) => {
   const B = new Builder();
   B.patch([-0.5, -0.5, 0], [0.5, -0.5, 0], [0.5, 0.5, 0], [-0.5, 0.5, 0], {
@@ -1686,8 +1814,7 @@ function updateNight(dt, t) {
       smoke.push({
         m,
         age: 0,
-        // biome-ignore lint/suspicious/noBitwiseOperators: pre-existing game code; clean up incrementally
-        roll: (((Math.random() * 4) | 0) * Math.PI) / 2,
+        roll: (Math.trunc(Math.random() * 4) * Math.PI) / 2,
         v: new THREE.Vector3(
           0.3 + Math.random() * 0.15,
           0.6 + Math.random() * 0.2,
@@ -1761,8 +1888,7 @@ let bellAmp = 0;
     )
   );
 }
-// biome-ignore lint/suspicious/noEvolvingTypes: pre-existing game code; clean up incrementally
-const leaves = [];
+const leaves: { pivot: THREE.Group; s: number }[] = [];
 {
   const B = new Builder();
   B.box(0, 0, -0.12, HALL.door, 6.0, 0.12, {
@@ -1812,9 +1938,7 @@ const beam = new THREE.Mesh(
 beam.visible = false;
 beam.renderOrder = 5;
 scene.add(beam);
-// biome-ignore lint/suspicious/noImplicitAnyLet: pre-existing game code; clean up incrementally
-// biome-ignore lint/suspicious/noEvolvingTypes: pre-existing game code; clean up incrementally
-let ghost;
+let ghost: Npc;
 {
   const g = level.npcSpots.ghost;
   const p = makePerson(scene, 13, {
@@ -1912,9 +2036,8 @@ const bloom = (() => {
       bot = -0.9,
       r = 0.44,
       ry = 0.12,
-      // biome-ignore lint/suspicious/noEvolvingTypes: pre-existing game code; clean up incrementally
-      p = [],
-      c = [];
+      p: number[] = [],
+      c: number[] = [];
     const up = [C("#fffaf0"), C("#ffe08a")],
       dn = [C("#ffb060"), C("#ff7a9a")];
     for (let i = 0; i < n; i += 1) {
@@ -1988,8 +2111,7 @@ const bloom = (() => {
     };
   });
   // the flowers: five or six petals round a gold eye, two leaves under them; each cluster is its own mesh so it can open
-  // biome-ignore lint/suspicious/noEvolvingTypes: pre-existing game code; clean up incrementally
-  const flowers = [];
+  const flowers: { m: THREE.Mesh; d: number }[] = [];
   const HUES = [
     "#ff5a8a",
     "#ffd04a",
@@ -1998,21 +2120,18 @@ const bloom = (() => {
     "#ff8a3a",
     "#7ac8ff",
   ];
-  // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: pre-existing game code; clean up incrementally
   function cluster(x, y, z, heads, leafCol, pad) {
-    // biome-ignore lint/suspicious/noEvolvingTypes: pre-existing game code; clean up incrementally
-    const p = [],
-      c = [],
-      push = (tri, col) => {
+    const p: number[] = [],
+      c: number[] = [],
+      push = (tri: number[][], col: THREE.Color) => {
         for (const v of tri) {
           p.push(v[0], v[1], v[2]);
           c.push(col.r, col.g, col.b);
         }
       };
-    if (pad) {
-      // a lily pad: a flat fan with a notch cut out of it
+    // a lily pad: a flat fan with a notch cut out of it
+    const lilyPad = (R) => {
       const n = 9,
-        R = pad,
         cx = 0,
         cz = 0,
         k0 = Math.random() * 6.3;
@@ -2028,47 +2147,41 @@ const bloom = (() => {
           i % 2 ? C("#3a9a48") : C("#4ab858")
         );
       }
-    }
-    for (const h of heads) {
-      const n = h.n ?? 5,
-        L = h.s,
-        col = C(h.col),
-        inner = col.clone().lerp(C("#ffffff"), 0.35),
-        lift = h.lift ?? 0.45,
-        yy = h.y ?? 0.06;
-      if (leafCol) {
-        for (let k = 0; k < 2; k += 1) {
-          // leaves
-          const a = h.a + k * Math.PI + 0.5,
-            l = L * 1.5;
-          push(
+    };
+    // leaves
+    const leafPair = (h, L, cols) => {
+      for (let k = 0; k < 2; k += 1) {
+        const a = h.a + k * Math.PI + 0.5,
+          l = L * 1.5;
+        push(
+          [
+            [h.x, 0.01, h.z],
             [
-              [h.x, 0.01, h.z],
-              [
-                h.x + Math.cos(a + 0.35) * l * 0.5,
-                0.04,
-                h.z + Math.sin(a + 0.35) * l * 0.5,
-              ],
-              [h.x + Math.cos(a) * l, 0.02, h.z + Math.sin(a) * l],
+              h.x + Math.cos(a + 0.35) * l * 0.5,
+              0.04,
+              h.z + Math.sin(a + 0.35) * l * 0.5,
             ],
-            C(leafCol[k % 2])
-          );
-          push(
+            [h.x + Math.cos(a) * l, 0.02, h.z + Math.sin(a) * l],
+          ],
+          C(cols[k % 2])
+        );
+        push(
+          [
+            [h.x, 0.01, h.z],
+            [h.x + Math.cos(a) * l, 0.02, h.z + Math.sin(a) * l],
             [
-              [h.x, 0.01, h.z],
-              [h.x + Math.cos(a) * l, 0.02, h.z + Math.sin(a) * l],
-              [
-                h.x + Math.cos(a - 0.35) * l * 0.5,
-                0.04,
-                h.z + Math.sin(a - 0.35) * l * 0.5,
-              ],
+              h.x + Math.cos(a - 0.35) * l * 0.5,
+              0.04,
+              h.z + Math.sin(a - 0.35) * l * 0.5,
             ],
-            C(leafCol[(k + 1) % 2])
-          );
-        }
+          ],
+          C(cols[(k + 1) % 2])
+        );
       }
+    };
+    // petals: a diamond from the eye out, tipped up
+    const petals = (h, n, L, col, inner, lift, yy) => {
       for (let i = 0; i < n; i += 1) {
-        // petals: a diamond from the eye out, tipped up
         const a = h.a + (i / n) * Math.PI * 2,
           w = (Math.PI / n) * 0.9,
           o = [h.x, yy, h.z];
@@ -2087,6 +2200,21 @@ const bloom = (() => {
         push([o, s1, s0], inner);
         push([s0, s1, tip], col);
       }
+    };
+    if (pad) {
+      lilyPad(pad);
+    }
+    for (const h of heads) {
+      const n = h.n ?? 5,
+        L = h.s,
+        col = C(h.col),
+        inner = col.clone().lerp(C("#ffffff"), 0.35),
+        lift = h.lift ?? 0.45,
+        yy = h.y ?? 0.06;
+      if (leafCol) {
+        leafPair(h, L, leafCol);
+      }
+      petals(h, n, L, col, inner, lift, yy);
       const e = L * 0.28; // the eye
       push(
         [
@@ -2121,8 +2249,16 @@ const bloom = (() => {
       r = 2.27,
       x = Math.cos(a) * r,
       z = Math.sin(a) * r,
-      // biome-ignore lint/suspicious/noEvolvingTypes: pre-existing game code; clean up incrementally
-      heads = [];
+      heads: {
+        x: number;
+        z: number;
+        a: number;
+        s: number;
+        col: string;
+        n?: number;
+        lift?: number;
+        y?: number;
+      }[] = [];
     const m = 2 + (k % 2);
     for (let j = 0; j < m; j += 1) {
       const da = (j - (m - 1) / 2) * 0.09,
@@ -2213,8 +2349,8 @@ const bloom = (() => {
       spin.scale.setScalar(Math.max(0.001, g));
       spin.position.y = Y + bob;
       spin.rotation.y = t * 0.6;
-      // biome-ignore lint/style/noMultiAssign: pre-existing game code; clean up incrementally
-      halo.position.y = aura.position.y = Y + bob;
+      halo.position.y = Y + bob;
+      aura.position.y = Y + bob;
       halo.scale.setScalar(Math.max(0.001, g * (1 + 0.12 * Math.sin(t * 2.4))));
       aura.scale.setScalar(Math.max(0.001, g * (1 + 0.06 * Math.sin(t * 1.1))));
       for (const s of souls) {
@@ -2241,8 +2377,7 @@ const bloom = (() => {
     },
   };
 })();
-// biome-ignore lint/suspicious/noEvolvingTypes: pre-existing game code; clean up incrementally
-const wisps = [];
+const wisps: { m: THREE.Mesh; base: THREE.Vector3; ph: number }[] = [];
 {
   const cols = ["#8affd8", "#fff08a", "#c8a0ff", "#8ad8ff"].map((c) =>
     mat({
@@ -2283,8 +2418,7 @@ const wisps = [];
 // ---------- the sword: its trail, what a hit looks and sounds like, villagers' opinions of it ----------
 // the trail: the last few positions of the blade, base and tip, drawn as a ribbon added on that fades behind it
 const TRAIL_N = 14,
-  // biome-ignore lint/suspicious/noEvolvingTypes: pre-existing game code; clean up incrementally
-  trailPts = [];
+  trailPts: [THREE.Vector3, THREE.Vector3][] = [];
 const trailGeo = new THREE.BufferGeometry();
 trailGeo.setAttribute(
   "position",
@@ -2383,10 +2517,18 @@ function swordHit(e) {
     add: false,
     grav: 10,
   });
-  // biome-ignore lint/style/noNestedTernary: pre-existing game code; clean up incrementally
-  S.hitstop = e.foe ? (e.broke ? 0.11 : 0.075) : e.broke ? 0.07 : 0.05;
-  // biome-ignore lint/style/noNestedTernary: pre-existing game code; clean up incrementally
-  S.shake = Math.max(S.shake, e.power > 1.5 ? 0.18 : e.foe ? 0.12 : 0.08);
+  if (e.foe) {
+    S.hitstop = e.broke ? 0.11 : 0.075;
+  } else {
+    S.hitstop = e.broke ? 0.07 : 0.05;
+  }
+  let shakeAmt = 0.08;
+  if (e.power > 1.5) {
+    shakeAmt = 0.18;
+  } else if (e.foe) {
+    shakeAmt = 0.12;
+  }
+  S.shake = Math.max(S.shake, shakeAmt);
   sfx.slashHit(e.kind, e.broke);
 }
 const OUCH = {
@@ -2404,7 +2546,9 @@ const OUCH_DAWN = {
   "THE LAST WARDEN": "Ha! Still a good arm. Rest it now, the dark is gone.",
 };
 function swingAtVillagers() {
-  const a = player.atk;
+  const a = player.atk as
+    | (NonNullable<typeof player.atk> & { warned?: boolean })
+    | null;
   if (!a || a.warned) {
     return;
   }
@@ -2443,8 +2587,7 @@ function swingAtVillagers() {
 // turns to dawn; then the camera cuts into the courtyard as the great doors of the keep swing open; then back
 // to the knight. Afterwards it stays dawn, the beam stands over the keep, and Lord Corvane's ghost waits on his
 // throne in the great hall.
-// biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-const F: any = { t: -1, sparks: [], cutA: null };
+const F: FinaleState = { t: -1, sparks: [], cutA: null };
 let dawnK = 0,
   dawnT = -1;
 const sparkMats = GEM_COLS.map((c) =>
@@ -2481,17 +2624,15 @@ function startFinale() {
   }
 }
 const ease = (x) => {
-  // biome-ignore lint/style/noParameterAssign: pre-existing game code; clean up incrementally
-  x = Math.max(0, Math.min(1, x));
-  return x * x * (3 - 2 * x);
+  const t = Math.max(0, Math.min(1, x));
+  return t * t * (3 - 2 * t);
 };
 const lerpC = (a, b, k) => new THREE.Color(a).lerp(new THREE.Color(b), k);
 function applyDawn(k) {
   FOG[0] = `#${lerpC(FOG_COLOR, DAWN_FOG, k).getHexString()}`;
   FOG[2] = 170 + 40 * k;
   if (!under) {
-    // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-    setFog(...(FOG as [any, any, any, any]));
+    setFog(...FOG);
   }
   setLight(
     0,
@@ -2522,64 +2663,14 @@ function applyDawn(k) {
     1 + 0.06 * k
   );
 }
-// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: pre-existing game code; clean up incrementally
 function runFinale(dt) {
   F.t += dt;
-  // biome-ignore lint/style/useDestructuring: pre-existing game code; clean up incrementally
-  const t = F.t;
+  const { t } = F;
   // the shards: a spiral round the knight, then up to the spire
   for (let i = F.sparks.length - 1; i >= 0; i -= 1) {
-    const s = F.sparks[i],
-      u = t - s.i * 0.06;
-    if (u < 1.7) {
-      const a = u * 5 + s.i * 0.42,
-        r = 1.1 + u * 0.4;
-      s.m.position.set(
-        s.p0.x + Math.cos(a) * r,
-        s.p0.y + u * 1.8,
-        s.p0.z + Math.sin(a) * r
-      );
-    } else {
-      if (!s.from) {
-        s.from = s.m.position.clone();
-      }
-      const k = ease((u - 1.7) / 1.3);
-      s.m.position.lerpVectors(s.from, level.beamAt, k);
-      s.m.position.y += Math.sin(k * Math.PI) * 12;
-    }
-    s.m.rotation.y += dt * 8;
-    if (u > 3.0) {
-      scene.remove(s.m);
-      F.sparks.splice(i, 1);
-      if (!F.sparks.length) {
-        burst(level.beamAt, "#fff0b0");
-      }
-    }
+    finaleSpark(F.sparks[i], i, t, dt);
   }
-  // the camera: hold on the knight, cut to the keep from the terrace, cut into the courtyard, cut back
-  const shot = (a, b, look, k) => {
-    camera.position.lerpVectors(a, b, ease(k));
-    camera.lookAt(look);
-    camera.fov = 56;
-    camera.updateProjectionMatrix();
-  };
-  if (t < 2.0) {
-    cam.update(dt, player, NONE);
-  } else if (t < 6.5) {
-    shot(
-      new THREE.Vector3(22, CY + 8, -18),
-      new THREE.Vector3(12, CY + 12, -28),
-      new THREE.Vector3(0, CY + 30, -94),
-      (t - 2) / 4.5
-    );
-  } else if (t < 9.6) {
-    shot(
-      new THREE.Vector3(3.5, CY + 3.0, -72),
-      new THREE.Vector3(0.6, CY + 3.3, -76.5),
-      new THREE.Vector3(0, CY + 3.2, -85),
-      (t - 6.5) / 3.1
-    );
-  }
+  finaleCamera(t, dt);
   // the bell rings
   if (t > 2.2 && !F.rang) {
     F.rang = true;
@@ -2614,7 +2705,27 @@ function runFinale(dt) {
     sfx.dawn = true;
     enemies.dawn();
   }
-  // the great doors
+  finaleDoors(t);
+  if (t > 2.2 && t < 6.4) {
+    S.caption = "THE BELLS OF BLACKSPIRE RING AGAIN";
+  } else if (t > 6.6 && t < 9.5) {
+    S.caption = "THE GREAT DOORS OPEN";
+  } else {
+    S.caption = null;
+  }
+  if (t >= 9.6) {
+    S.mode = "play";
+    S.caption = null;
+    cam.snap(player);
+    S.allDone = 7;
+    ghost.hidden = false;
+    ghost.p.root.visible = true;
+    S.area = { text: "THE GREAT HALL IS OPEN", t: 2.8 };
+    F.t = 1e9;
+  }
+}
+// the great doors
+function finaleDoors(t) {
   if (t > 6.8) {
     if (doorCol) {
       phys.world.removeCollider(doorCol, true);
@@ -2625,22 +2736,58 @@ function runFinale(dt) {
       l.pivot.rotation.y = -l.s * 1.75 * k;
     }
   }
-  S.caption =
-    t > 2.2 && t < 6.4
-      ? "THE BELLS OF BLACKSPIRE RING AGAIN"
-      : // biome-ignore lint/style/noNestedTernary: pre-existing game code; clean up incrementally
-        t > 6.6 && t < 9.5
-        ? "THE GREAT DOORS OPEN"
-        : null;
-  if (t >= 9.6) {
-    S.mode = "play";
-    S.caption = null;
-    cam.snap(player);
-    S.allDone = 7;
-    ghost.hidden = false;
-    ghost.p.root.visible = true;
-    S.area = { text: "THE GREAT HALL IS OPEN", t: 2.8 };
-    F.t = 1e9;
+}
+function finaleSpark(s, i, t, dt) {
+  const u = t - s.i * 0.06;
+  if (u < 1.7) {
+    const a = u * 5 + s.i * 0.42,
+      r = 1.1 + u * 0.4;
+    s.m.position.set(
+      s.p0.x + Math.cos(a) * r,
+      s.p0.y + u * 1.8,
+      s.p0.z + Math.sin(a) * r
+    );
+  } else {
+    if (!s.from) {
+      s.from = s.m.position.clone();
+    }
+    const k = ease((u - 1.7) / 1.3);
+    s.m.position.lerpVectors(s.from, level.beamAt, k);
+    s.m.position.y += Math.sin(k * Math.PI) * 12;
+  }
+  s.m.rotation.y += dt * 8;
+  if (u > 3.0) {
+    scene.remove(s.m);
+    F.sparks.splice(i, 1);
+    if (!F.sparks.length) {
+      burst(level.beamAt, "#fff0b0");
+    }
+  }
+}
+// the camera: hold on the knight, cut to the keep from the terrace, cut into the courtyard, cut back
+function finaleCamera(t, dt) {
+  const shot = (a, b, look, k) => {
+    camera.position.lerpVectors(a, b, ease(k));
+    camera.lookAt(look);
+    camera.fov = 56;
+    camera.updateProjectionMatrix();
+  };
+  if (t < 2.0) {
+    cam.update(dt, player, NONE);
+  } else if (t < 6.5) {
+    shot(
+      new THREE.Vector3(22, CY + 8, -18),
+      new THREE.Vector3(12, CY + 12, -28),
+      new THREE.Vector3(0, CY + 30, -94),
+      (t - 2) / 4.5
+    );
+  } else if (t < 9.6) {
+    shot(
+      new THREE.Vector3(3.5, CY + 3.0, -72),
+      new THREE.Vector3(0.6, CY + 3.3, -76.5),
+      new THREE.Vector3(0, CY + 3.2, -85),
+      (t - 6.5) / 3.1
+    );
   }
 }
 
@@ -2662,8 +2809,7 @@ let jumpPress = false,
   mdx = 0,
   mdy = 0,
   dragging = false;
-// biome-ignore lint/suspicious/noEvolvingTypes: pre-existing game code; clean up incrementally
-const padPrev = [];
+const padPrev: boolean[] = [];
 function startGame() {
   if (S.mode !== "title") {
     return;
@@ -2686,8 +2832,9 @@ function togglePause() {
     S.mode = "play";
     sfx.blip();
   }
-  // biome-ignore lint/style/noMultiAssign: pre-existing game code; clean up incrementally
-  jumpPress = usePress = dashPress = false;
+  jumpPress = false;
+  usePress = false;
+  dashPress = false;
 }
 function flipPage() {
   S.page = 1 - S.page;
@@ -2729,15 +2876,10 @@ function fullScreen() {
     return;
   }
   el.requestFullscreen({ navigationUI: "hide" })
-    .then(() => {
-      if (phone) {
-        // biome-ignore lint/suspicious/noNestedPromises: pre-existing game code; clean up incrementally
-        // biome-ignore lint/suspicious/noEmptyBlockStatements: pre-existing game code; clean up incrementally
-        screen.orientation?.lock?.("landscape").catch(() => {});
-      }
-    })
-    // biome-ignore lint/suspicious/noEmptyBlockStatements: pre-existing game code; clean up incrementally
-    .catch(() => {});
+    .then(() => (phone ? screen.orientation?.lock?.("landscape") : undefined))
+    .catch(() => {
+      /* no-op */
+    });
 }
 addEventListener("visibilitychange", () => {
   if (document.hidden && touch.on && S.mode === "play") {
@@ -2762,13 +2904,11 @@ for (const t of ["touchend", "pointerup", "keydown"]) {
 function toggle(n) {
   if (n === 1) {
     U.uSnap.value = 1 - U.uSnap.value;
-    // biome-ignore lint/suspicious/noUnnecessaryConditions: pre-existing game code; clean up incrementally
-    toast(`VERTEX SNAP ${U.uSnap.value ? "ON" : "OFF"}`);
+    toast(`VERTEX SNAP ${U.uSnap.value > 0.5 ? "ON" : "OFF"}`);
   }
   if (n === 2) {
     U.uAffine.value = 1 - U.uAffine.value;
-    // biome-ignore lint/suspicious/noUnnecessaryConditions: pre-existing game code; clean up incrementally
-    toast(`AFFINE TEXTURES ${U.uAffine.value ? "ON" : "OFF"}`);
+    toast(`AFFINE TEXTURES ${U.uAffine.value > 0.5 ? "ON" : "OFF"}`);
   }
   if (n === 3) {
     frame.quant = !frame.quant;
@@ -2826,10 +2966,9 @@ addEventListener("keydown", (e) => {
     S.music = sfx.toggleMusic();
     toast(`MUSIC ${S.music ? "ON" : "OFF"}`);
   }
-  // biome-ignore lint/style/useNamedCaptureGroup: pre-existing game code; clean up incrementally
-  const d = /^Digit([1-6])$/.exec(e.code);
-  if (d) {
-    toggle(Number(d[1]));
+  const d = /^Digit(?<n>[1-6])$/.exec(e.code);
+  if (d?.groups) {
+    toggle(Number(d.groups.n));
   }
 });
 addEventListener("keyup", (e) => keys.delete(e.code));
@@ -2852,8 +2991,9 @@ canvas.addEventListener("mousedown", (e) => {
     try {
       const r = canvas.requestPointerLock();
       if (r?.catch) {
-        // biome-ignore lint/suspicious/noEmptyBlockStatements: pre-existing game code; clean up incrementally
-        r.catch(() => {});
+        r.catch(() => {
+          /* no-op */
+        });
       }
     } catch {
       /* drag instead */
@@ -2878,85 +3018,44 @@ frame.reserve = () => touch.reserve();
 layout();
 addEventListener("resize", layout);
 
-// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: pre-existing game code; clean up incrementally
+interface RawInput {
+  x: number;
+  y: number;
+  camX: number;
+  camY: number;
+  jumpHeld: boolean;
+  jump: boolean;
+  use: boolean;
+  dash: boolean;
+  attack: boolean;
+  start: boolean;
+  diveHeld: boolean;
+  shoulder: boolean;
+}
 function readInput() {
   const k = (c) => keys.has(c);
-  let x = (k("KeyD") ? 1 : 0) - (k("KeyA") ? 1 : 0);
-  let y = (k("KeyW") ? 1 : 0) - (k("KeyS") ? 1 : 0);
-  let camX = (k("ArrowRight") ? 1 : 0) - (k("ArrowLeft") ? 1 : 0);
-  let camY = (k("ArrowDown") ? 1 : 0) - (k("ArrowUp") ? 1 : 0),
-    jumpHeld = k("Space"),
-    jump = jumpPress,
-    use = usePress,
-    dash = dashPress,
-    attack = attackPress,
-    start = false;
-  let diveHeld = k("ShiftLeft") || k("ShiftRight") || k("KeyK") || k("KeyC"),
-    shoulder = false;
+  const r: RawInput = {
+    x: (k("KeyD") ? 1 : 0) - (k("KeyA") ? 1 : 0),
+    y: (k("KeyW") ? 1 : 0) - (k("KeyS") ? 1 : 0),
+    camX: (k("ArrowRight") ? 1 : 0) - (k("ArrowLeft") ? 1 : 0),
+    camY: (k("ArrowDown") ? 1 : 0) - (k("ArrowUp") ? 1 : 0),
+    jumpHeld: k("Space"),
+    jump: jumpPress,
+    use: usePress,
+    dash: dashPress,
+    attack: attackPress,
+    start: false,
+    diveHeld: k("ShiftLeft") || k("ShiftRight") || k("KeyK") || k("KeyC"),
+    shoulder: false,
+  };
   const pad = navigator.getGamepads
     ? [...navigator.getGamepads()].find((p) => p)
     : null;
   if (pad) {
-    const dz = (v) => (Math.abs(v) < 0.18 ? 0 : v);
-    x += dz(pad.axes[0]);
-    y -= dz(pad.axes[1]);
-    camX += dz(pad.axes[2] ?? 0);
-    camY += dz(pad.axes[3] ?? 0);
-    const b = (i) => !!pad.buttons[i]?.pressed;
-    if (b(14)) {
-      x -= 1;
-    }
-    if (b(15)) {
-      x += 1;
-    }
-    if (b(12)) {
-      y += 1;
-    }
-    if (b(13)) {
-      y -= 1;
-    }
-    if (b(4)) {
-      camX -= 1;
-    }
-    if (b(5)) {
-      camX += 1;
-    }
-    if ((b(4) && !padPrev[4]) || (b(5) && !padPrev[5])) {
-      shoulder = true;
-    }
-    jumpHeld = jumpHeld || b(0);
-    if (b(0) && !padPrev[0]) {
-      jump = true;
-    }
-    if (b(2) && !padPrev[2]) {
-      use = true;
-    }
-    if (b(3) && !padPrev[3]) {
-      attack = true;
-    }
-    if (b(1) && !padPrev[1]) {
-      dash = true;
-    }
-    diveHeld = diveHeld || b(1);
-    if (b(9) && !padPrev[9]) {
-      start = true;
-    }
-    for (let i = 0; i < pad.buttons.length; i += 1) {
-      padPrev[i] = b(i);
-    }
+    readPad(pad, r);
   }
   if (touch.on) {
-    const T = touch.read();
-    x += T.x;
-    y += T.y;
-    mdx += T.dx * 1.6;
-    mdy += T.dy * 1.6;
-    jump ||= T.jump;
-    jumpHeld ||= T.jumpHeld;
-    attack ||= T.attack;
-    dash ||= T.dash;
-    diveHeld ||= T.diveHeld;
-    use ||= T.use;
+    readTouch(r);
   }
   S.touch = touch.on;
   touch.sync(S);
@@ -2965,42 +3064,104 @@ function readInput() {
   usePress = false;
   dashPress = false;
   attackPress = false;
-  const l = Math.hypot(x, y);
+  const l = Math.hypot(r.x, r.y);
   if (l > 1) {
-    x /= l;
-    y /= l;
+    r.x /= l;
+    r.y /= l;
   }
   const mouseX = mdx,
     mouseY = mdy;
   mdx = 0;
   mdy = 0;
   return {
-    x,
-    y,
-    camX: Math.max(-1, Math.min(1, camX)),
-    camY,
-    jump,
-    jumpHeld,
-    use,
-    dash,
-    diveHeld,
-    start,
+    x: r.x,
+    y: r.y,
+    camX: Math.max(-1, Math.min(1, r.camX)),
+    camY: r.camY,
+    jump: r.jump,
+    jumpHeld: r.jumpHeld,
+    use: r.use,
+    dash: r.dash,
+    diveHeld: r.diveHeld,
+    start: r.start,
     mouseX,
     mouseY,
-    shoulder,
-    attack,
+    shoulder: r.shoulder,
+    attack: r.attack,
   };
+}
+// the gamepad: sticks, d-pad, shoulders (camera), face buttons (edge-triggered against last frame)
+function readPad(pad, r: RawInput) {
+  const dz = (v) => (Math.abs(v) < 0.18 ? 0 : v);
+  r.x += dz(pad.axes[0]);
+  r.y -= dz(pad.axes[1]);
+  r.camX += dz(pad.axes[2] ?? 0);
+  r.camY += dz(pad.axes[3] ?? 0);
+  const b = (i) => !!pad.buttons[i]?.pressed;
+  if (b(14)) {
+    r.x -= 1;
+  }
+  if (b(15)) {
+    r.x += 1;
+  }
+  if (b(12)) {
+    r.y += 1;
+  }
+  if (b(13)) {
+    r.y -= 1;
+  }
+  if (b(4)) {
+    r.camX -= 1;
+  }
+  if (b(5)) {
+    r.camX += 1;
+  }
+  if ((b(4) && !padPrev[4]) || (b(5) && !padPrev[5])) {
+    r.shoulder = true;
+  }
+  r.jumpHeld = r.jumpHeld || b(0);
+  const edge = (i) => b(i) && !padPrev[i];
+  if (edge(0)) {
+    r.jump = true;
+  }
+  if (edge(2)) {
+    r.use = true;
+  }
+  if (edge(3)) {
+    r.attack = true;
+  }
+  if (edge(1)) {
+    r.dash = true;
+  }
+  r.diveHeld = r.diveHeld || b(1);
+  if (edge(9)) {
+    r.start = true;
+  }
+  for (let i = 0; i < pad.buttons.length; i += 1) {
+    padPrev[i] = b(i);
+  }
+}
+function readTouch(r: RawInput) {
+  const T = touch.read();
+  r.x += T.x;
+  r.y += T.y;
+  mdx += T.dx * 1.6;
+  mdy += T.dy * 1.6;
+  r.jump ||= T.jump;
+  r.jumpHeld ||= T.jumpHeld;
+  r.attack ||= T.attack;
+  r.dash ||= T.dash;
+  r.diveHeld ||= T.diveHeld;
+  r.use ||= T.use;
 }
 
 let moveYaw = 0,
   moveSig = "";
 // ripples: rings that spread on the water and fade (B + F, the colour going to black)
-// biome-ignore lint/suspicious/noEvolvingTypes: pre-existing game code; clean up incrementally
-const rings = [];
+const rings: { m: THREE.Mesh; t: number; size: number }[] = [];
 let rippleT = 0;
 const RING_GEO = (() => {
-  // biome-ignore lint/suspicious/noEvolvingTypes: pre-existing game code; clean up incrementally
-  const p = [],
+  const p: number[] = [],
     n = 12;
   for (let k = 0; k < n; k += 1) {
     const a = (k / n) * Math.PI * 2,
@@ -3070,38 +3231,19 @@ function blocks(a, b, O) {
   }
   return false;
 }
-// biome-ignore lint/suspicious/noEvolvingTypes: pre-existing game code; clean up incrementally
-let lastRegion = null;
-// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: pre-existing game code; clean up incrementally
+let lastRegion: (typeof level.regions)[number] | null = null;
 function updateRooms(dt) {
   const p = player.pos,
     k = 1 - Math.exp(-dt * 3.5),
     head = p.clone().add(new THREE.Vector3(0, 1.1, 0)),
     c = camera.position;
-  // biome-ignore lint/suspicious/noEvolvingTypes: pre-existing game code; clean up incrementally
-  let best = null,
+  let best: (typeof level.rooms)[number] | null = null,
     bw = 0;
   for (const r of level.rooms) {
-    const inside =
-      (r.round
-        ? Math.hypot(p.x - r.round.x, p.z - r.round.z) < r.round.r
-        : p.x > r.x0 && p.x < r.x1 && p.z > r.z0 && p.z < r.z1) &&
-      p.y > r.y0 - 0.6 &&
-      p.y < r.y1;
+    const inside = insideRoom(r, p);
     let w = inside ? 1 : 0;
     if (!inside) {
-      for (const d of r.doors) {
-        w = Math.max(
-          w,
-          (1 -
-            smooth(
-              0.25,
-              1.7,
-              Math.hypot(p.x - d.center[0], p.z - d.center[2])
-            )) *
-            0.55
-        );
-      }
+      w = doorGlow(r, p);
     }
     r.w += (w - r.w) * k;
     if (r.w > bw) {
@@ -3112,61 +3254,87 @@ function updateRooms(dt) {
       S.area = { text: r.name, t: 2.8 };
     }
     r.inside = inside;
-    const O = r.outer,
-      fr = smooth(0.08, 0.6, r.w),
-      fw = smooth(0.55, 0.92, r.w),
-      occl = r.w < 0.3 && blocks(c, head, O);
-    // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-    let beyond: any = {
-      s: c.z > O.z1 - 0.05,
-      n: c.z < O.z0 + 0.05,
-      e: c.x > O.x1 - 0.05,
-      w: c.x < O.x0 + 0.05,
-    };
-    if (r.planes) {
-      beyond = {};
-      for (const q of r.planes) {
-        if ((c.x - r.round.x) * q.n[0] + (c.z - r.round.z) * q.n[1] > q.d) {
-          beyond[q.f] = true;
-        }
-      }
-    } // a round room: by its own faces
-    for (const f of ["s", "n", "e", "w"]) {
-      fadeTo(r.ids[f], beyond[f] ? Math.max(fw, occl ? 0.7 : 0) : 0, dt);
-    }
-    fadeTo(r.ids.roof, Math.max(fr, occl ? 0.7 : 0), dt);
+    fadeRoom(r, c, head, dt);
   }
-  cam.room = best;
+  cam.room = best as typeof cam.room;
   cam.roomW = bw;
   // the valley's named places get a card too
   if (!best || bw < 0.5) {
-    const reg =
-      level.regions.find(
-        (g) =>
-          p.x > g.x0 &&
-          p.x < g.x1 &&
-          p.z > g.z0 &&
-          p.z < g.z1 &&
-          // biome-ignore lint/suspicious/noUnnecessaryConditions: pre-existing game code; clean up incrementally
-          (g.y0 === null || p.y > g.y0)
-      ) || null;
-    if (reg && reg !== lastRegion && S.mode === "play" && !S.area) {
-      S.area = { text: reg.name, t: 2.8 };
-    }
-    if (reg) {
-      lastRegion = reg;
-    }
+    regionCard(p);
   }
   tintHero(player.hero, 1.08 - 0.1 * bw, 1.0 - 0.16 * bw, 0.92 - 0.26 * bw);
+}
+function insideRoom(r, p) {
+  return (
+    (r.round
+      ? Math.hypot(p.x - r.round.x, p.z - r.round.z) < r.round.r
+      : p.x > r.x0 && p.x < r.x1 && p.z > r.z0 && p.z < r.z1) &&
+    p.y > r.y0 - 0.6 &&
+    p.y < r.y1
+  );
+}
+// outside a room, its doors still glow through when you stand near them
+function doorGlow(r, p) {
+  let w = 0;
+  for (const d of r.doors) {
+    w = Math.max(
+      w,
+      (1 -
+        smooth(0.25, 1.7, Math.hypot(p.x - d.center[0], p.z - d.center[2]))) *
+        0.55
+    );
+  }
+  return w;
+}
+// fade a room's walls and roof out when the camera is behind them (or something blocks the view in)
+function fadeRoom(r, c, head, dt) {
+  const O = r.outer,
+    fr = smooth(0.08, 0.6, r.w),
+    fw = smooth(0.55, 0.92, r.w),
+    occl = r.w < 0.3 && blocks(c, head, O);
+  let beyond: Record<string, boolean> = {
+    s: c.z > O.z1 - 0.05,
+    n: c.z < O.z0 + 0.05,
+    e: c.x > O.x1 - 0.05,
+    w: c.x < O.x0 + 0.05,
+  };
+  if (r.planes) {
+    beyond = {};
+    for (const q of r.planes) {
+      if ((c.x - r.round.x) * q.n[0] + (c.z - r.round.z) * q.n[1] > q.d) {
+        beyond[q.f] = true;
+      }
+    }
+  } // a round room: by its own faces
+  for (const f of ["s", "n", "e", "w"]) {
+    fadeTo(r.ids[f], beyond[f] ? Math.max(fw, occl ? 0.7 : 0) : 0, dt);
+  }
+  fadeTo(r.ids.roof, Math.max(fr, occl ? 0.7 : 0), dt);
+}
+function regionCard(p) {
+  const reg =
+    level.regions.find(
+      (g) =>
+        p.x > g.x0 &&
+        p.x < g.x1 &&
+        p.z > g.z0 &&
+        p.z < g.z1 &&
+        "y0" in g &&
+        p.y > g.y0
+    ) || null;
+  if (reg && reg !== lastRegion && S.mode === "play" && !S.area) {
+    S.area = { text: reg.name, t: 2.8 };
+  }
+  if (reg) {
+    lastRegion = reg;
+  }
 }
 
 // what the knight glances at: the nearest gem or villager close by
 function lookTarget() {
-  // biome-ignore lint/suspicious/noEvolvingTypes: pre-existing game code; clean up incrementally
-  let best = null,
+  let best: THREE.Vector3 | null = null,
     bd = 6.5;
   for (const g of gems) {
-    // biome-ignore lint/suspicious/noUnnecessaryConditions: pre-existing game code; clean up incrementally
     if (!g.got) {
       const d = g.base.distanceTo(player.pos);
       if (d < bd) {
@@ -3204,10 +3372,62 @@ const NONE = {
   mouseY: 0,
   attack: false,
 };
-// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: pre-existing game code; clean up incrementally
 function step(dt) {
   S.t += dt;
   const inp = readInput();
+  modeInput(inp);
+  const playing = S.mode === "play";
+  if (playing) {
+    S.playT += dt;
+  }
+  S.gotFlash = Math.max(0, S.gotFlash - dt * 2.5);
+
+  // talk
+  S.prompt = null;
+  const near = nearestNpc();
+  const talked = talkStep(dt, inp, playing, near);
+  if (playing && !near && inp.use && navigator.getGamepads?.()[0]) {
+    inp.attack = true;
+  }
+
+  const ctl =
+    playing && !S.dialog && !talked
+      ? inp
+      : {
+          ...NONE,
+          mouseX: playing ? inp.mouseX : 0,
+          mouseY: playing ? inp.mouseY : 0,
+        };
+  if (S.mode === "paused") {
+    pausedPose(dt);
+  } else {
+    playStep(dt, ctl);
+  }
+  cameraStep(dt, ctl);
+
+  far.update(dt, S.t);
+
+  // gems
+  for (const g of gems) {
+    updateGem(g, dt, playing);
+  }
+  updateBits(dt);
+  updateRings(dt);
+
+  bloom.update(dt, S.t);
+
+  // villagers
+  for (const n of npcs) {
+    updateVillager(n, dt);
+  }
+
+  worldStep(dt);
+  updateEmbers(dt);
+  dyingStep(dt);
+  updateBoss();
+}
+// start, pause, and the condition screen's page flip
+function modeInput(inp) {
   if (inp.start) {
     if (S.mode === "title") {
       startGame();
@@ -3221,16 +3441,10 @@ function step(dt) {
   if (S.mode === "paused" && inp.shoulder) {
     flipPage();
   }
-  const playing = S.mode === "play";
-  if (playing) {
-    S.playT += dt;
-  }
-  S.gotFlash = Math.max(0, S.gotFlash - dt * 2.5);
-
-  // talk
-  S.prompt = null;
-  // biome-ignore lint/suspicious/noEvolvingTypes: pre-existing game code; clean up incrementally
-  let near = null,
+}
+// the villager the knight is nearest to (within talking distance)
+function nearestNpc() {
+  let near: Npc | null = null,
     nd = 2.6;
   for (const n of npcs) {
     if (n.hidden) {
@@ -3245,39 +3459,14 @@ function step(dt) {
       nd = d;
     }
   }
+  return near;
+}
+// the dialog box and the TALK/CLIMB prompts; true while the knight is busy talking
+function talkStep(dt, inp, playing, near) {
   let talked = false;
   if (playing && S.dialog) {
     talked = true;
-    const d = S.dialog,
-      line = d.lines[d.i];
-    if (!d.done) {
-      const before = Math.floor(d.chars);
-      d.chars += dt * 42;
-      const now = Math.floor(d.chars);
-      if (now !== before && now % 2 === 0) {
-        sfx.blip();
-      }
-      d.shown = line.slice(0, now);
-      if (now >= line.length) {
-        d.done = true;
-        d.shown = line;
-      }
-    }
-    if (inp.use || inp.jump || inp.attack) {
-      if (!d.done) {
-        d.done = true;
-        d.shown = line;
-        d.chars = line.length;
-      } else if (d.i + 1 < d.lines.length) {
-        d.i += 1;
-        d.chars = 0;
-        d.done = false;
-        d.shown = "";
-        sfx.blip();
-      } else {
-        S.dialog = null;
-      }
-    }
+    advanceDialog(dt, inp);
   } else if (playing && player.canClimb) {
     S.prompt = "CLIMB";
     S.promptKey = "SPACE";
@@ -3299,247 +3488,286 @@ function step(dt) {
       near.onTalk?.();
     }
   }
-  if (playing && !near && inp.use && navigator.getGamepads?.()[0]) {
-    inp.attack = true;
-  }
-
-  const ctl =
-    playing && !S.dialog && !talked
-      ? inp
-      : {
-          ...NONE,
-          mouseX: playing ? inp.mouseX : 0,
-          mouseY: playing ? inp.mouseY : 0,
-        };
-  if (S.mode === "paused") {
-    // paused: the knight keeps breathing on the condition screen (standing, whatever he was doing)
-    const v = player.vel.clone(),
-      gr = player.grounded,
-      sw = player.swim;
-    player.vel.set(0, 0, 0);
-    player.grounded = true;
-    player.swim = false;
-    player.animate(dt, S.t);
-    player.vel.copy(v);
-    player.grounded = gr;
-    player.swim = sw;
-  } else {
-    player.talking = !!S.dialog;
-    player.lookAt = lookTarget();
-    // keep the walking direction steady while the stick is held, even as the camera swings round (it only
-    // catches up when you let go, change direction, or turn the camera yourself)
-    const sig = `${Math.sign(Math.round(ctl.x * 3))},${Math.sign(Math.round(ctl.y * 3))}`;
-    if (
-      Math.hypot(ctl.x, ctl.y) < 0.1 ||
-      sig !== moveSig ||
-      Math.abs(ctl.camX) + Math.abs(ctl.mouseX) > 0.01
-    ) {
-      moveYaw = cam.yaw;
+  return talked;
+}
+function advanceDialog(dt, inp) {
+  const d = S.dialog,
+    line = d.lines[d.i];
+  if (!d.done) {
+    const before = Math.floor(d.chars);
+    d.chars += dt * 42;
+    const now = Math.floor(d.chars);
+    if (now !== before && now % 2 === 0) {
+      sfx.blip();
     }
-    moveSig = sig;
-    // hit-stop: a hit freezes the world for a few frames, so it lands
-    // (events are only read on a step the knight actually moved, or the same hit would fire again as it ends)
-    const frozen = S.hitstop > 0;
-    if (frozen) {
-      S.hitstop -= dt;
-      player.animate(0, S.t);
+    d.shown = line.slice(0, now);
+    if (now >= line.length) {
+      d.done = true;
+      d.shown = line;
+    }
+  }
+  if (inp.use || inp.jump || inp.attack) {
+    if (!d.done) {
+      d.done = true;
+      d.shown = line;
+      d.chars = line.length;
+    } else if (d.i + 1 < d.lines.length) {
+      d.i += 1;
+      d.chars = 0;
+      d.done = false;
+      d.shown = "";
+      sfx.blip();
     } else {
-      player.update(dt, ctl, moveYaw, S.t);
-      phys.step(dt, S.t);
-      enemies.update(dt, S.t, S.mode === "play" && !S.dialog);
-      {
-        const sw = player.hero.sword,
-          blade =
-            player.hero.anim.trail && sw.visible
-              ? // biome-ignore lint/complexity/noCommaOperator: pre-existing game code; clean up incrementally
-                (sw.updateMatrixWorld(true),
-                [sw.localToWorld(SWB.clone()), sw.localToWorld(SWT.clone())])
-              : null;
-        const body = { pos: player.pos, vel: player.vel, r: 0.42, h: 1.75 },
-          wind = windAt(S.t);
-        for (const b of banners) {
-          b.update(dt, S.t, body, blade, wind);
-        }
-      }
-      for (const e of enemies.events) {
-        if (e.die) {
-          fx(e.die, HIT_COL[e.kind], e.kind === "brute" ? 26 : 16, {
-            speed: 3.4,
-            up: 3.2,
-            size: 0.14,
-            life: 0.7,
-            add: false,
-            grav: 10,
-          });
-          fx(e.die, "#c8f8ff", 10, {
-            speed: 2,
-            up: 2.5,
-            size: 0.12,
-            life: 0.8,
-            grav: -1,
-          });
-          dust(e.die.clone().setY(e.die.y - 0.6));
-        }
-        if (e.slam) {
-          dust(e.slam);
-          dust(e.slam.clone().add(new THREE.Vector3(1, 0, 0)));
-          dust(e.slam.clone().add(new THREE.Vector3(-1, 0, 0)));
-          fx(e.slam.clone().add(new THREE.Vector3(0, 0.2, 0)), "#d8c8a8", 18, {
-            speed: 4.5,
-            up: 1.5,
-            size: 0.18,
-            life: 0.5,
-            add: false,
-            grav: 6,
-          });
-          ripple(e.slam, 2.8);
-          S.shake = Math.max(S.shake, 0.32);
-          sfx.slam();
-        }
-        if (e.rise) {
-          fx(e.rise.clone().add(new THREE.Vector3(0, 0.2, 0)), "#6a4a30", 16, {
-            speed: 2,
-            up: 3,
-            size: 0.16,
-            life: 0.7,
-            add: false,
-            grav: 9,
-          });
-          dust(e.rise);
-          S.shake = Math.max(S.shake, 0.06);
-        }
-        if (e.drop) {
-          spawnEmber(e.drop);
-        }
-      }
-      enemies.events.length = 0;
-      trees.update(dt);
-      magic.update(
-        dt,
-        S.t,
-        S.dialog?.npc === wizard || player.pos.distanceTo(TW.osric) < 3.6
-      );
-      fish.update(dt, S.t);
-      for (const e of trees.events) {
-        if (e.chips) {
-          fx(e.chips, "#c89a60", 8, {
-            speed: 2.6,
-            up: 2.2,
-            size: 0.09,
-            life: 0.5,
-            add: false,
-            grav: 10,
-          });
-        }
-        if (e.leaves) {
-          fx(e.leaves, "#5aa860", e.n, {
-            speed: e.wide ? 3.2 : 1.6,
-            up: e.wide ? 2.5 : 1,
-            size: 0.14,
-            life: e.wide ? 1.4 : 0.9,
-            add: false,
-            grav: 2,
-          });
-        }
-        if (e.fell) {
-          dust(e.fell);
-          dust(e.along);
-          dust(e.along.clone().lerp(e.fell, 0.5));
-          fx(e.along, "#8a7a5a", 14, {
-            speed: 3,
-            up: 1.4,
-            size: 0.16,
-            life: 0.6,
-            add: false,
-            grav: 6,
-          });
-          S.shake = Math.max(S.shake, e.heavy ? 0.28 : 0.18);
-          sfx.thud(1, "barrel");
-        }
-      }
-      trees.events.length = 0;
+      S.dialog = null;
     }
-    for (const e of frozen ? [] : player.events) {
-      if (e.hit) {
-        swordHit(e);
-      }
-      if (e.hurt && !S.tipHurt) {
-        S.tipHurt = true;
-        toast("ROLL TO DODGE!");
-      }
-      if (e.hurt) {
-        S.hurtFlash = e.heavy ? 0.7 : 0.5;
-        S.shake = Math.max(S.shake, e.heavy ? 0.3 : 0.15);
-        S.hitstop = 0.06;
-        sfx.hurt(e.heavy);
-        fx(e.hurt.clone().add(new THREE.Vector3(0, 1.2, 0)), "#ff5060", 10, {
-          speed: 2.6,
-          up: 2,
-          size: 0.1,
-          life: 0.4,
-          grav: 8,
-        });
-      }
-      if (e.clang) {
-        fx(e.clang, "#fff4c0", 7, {
-          speed: 2.5,
-          up: 1.5,
-          size: 0.08,
-          life: 0.3,
-          grav: 8,
-        });
-        sfx.clang();
-        S.shake = Math.max(S.shake, 0.06);
-      }
-      if (e.slam) {
-        dust(e.slam);
-        fx(e.slam.clone().add(new THREE.Vector3(0, 0.2, 0)), "#e8d8c0", 10, {
-          speed: 3.2,
-          up: 1.2,
-          size: 0.16,
-          life: 0.45,
-          add: false,
-          grav: 5,
-        });
-        S.shake = Math.max(S.shake, 0.16);
-        sfx.thud(0.8, "hit");
-      }
-      if (e.splash) {
-        splash(e.splash, e.big ? 18 : 10);
-        ripple(e.splash, 1.6);
-        if (e.big) {
-          ripple(e.splash, 2.4, 0.15);
-        }
-      }
-      if (e.dust) {
-        dust(e.dust);
-      }
-      if (e.bubble) {
-        fx(e.bubble, "#d8f4ff", 1, {
-          speed: 0.2,
-          up: 1.2,
-          size: 0.07,
-          life: 1.4,
-          add: false,
-          grav: -1.5,
-        });
-      }
-    }
-    // rings on the water round a swimmer
-    if (player.swim && !player.dive) {
-      rippleT -=
-        dt * (Math.hypot(player.vel.x, player.vel.z) > 0.5 ? 2.6 : 1.1);
-      if (rippleT < 0) {
-        rippleT = 1;
-        ripple(player.pos, 1.1);
-      }
-    }
-    if (!frozen) {
-      player.animate(dt, S.t);
-    }
-    updateTrail();
-    swingAtVillagers();
   }
+}
+// paused: the knight keeps breathing on the condition screen (standing, whatever he was doing)
+function pausedPose(dt) {
+  // paused: the knight keeps breathing on the condition screen (standing, whatever he was doing)
+  const v = player.vel.clone(),
+    gr = player.grounded,
+    sw = player.swim;
+  player.vel.set(0, 0, 0);
+  player.grounded = true;
+  player.swim = false;
+  player.animate(dt, S.t);
+  player.vel.copy(v);
+  player.grounded = gr;
+  player.swim = sw;
+}
+function playStep(dt, ctl) {
+  player.talking = !!S.dialog;
+  player.lookAt = lookTarget();
+  steadyMoveYaw(ctl);
+  // hit-stop: a hit freezes the world for a few frames, so it lands
+  // (events are only read on a step the knight actually moved, or the same hit would fire again as it ends)
+  const frozen = S.hitstop > 0;
+  if (frozen) {
+    S.hitstop -= dt;
+    player.animate(0, S.t);
+  } else {
+    simStep(dt, ctl);
+  }
+  for (const e of frozen ? [] : player.events) {
+    playerEvent(e);
+  }
+  // rings on the water round a swimmer
+  if (player.swim && !player.dive) {
+    rippleT -= dt * (Math.hypot(player.vel.x, player.vel.z) > 0.5 ? 2.6 : 1.1);
+    if (rippleT < 0) {
+      rippleT = 1;
+      ripple(player.pos, 1.1);
+    }
+  }
+  if (!frozen) {
+    player.animate(dt, S.t);
+  }
+  updateTrail();
+  swingAtVillagers();
+}
+function steadyMoveYaw(ctl) {
+  // keep the walking direction steady while the stick is held, even as the camera swings round (it only
+  // catches up when you let go, change direction, or turn the camera yourself)
+  const sig = `${Math.sign(Math.round(ctl.x * 3))},${Math.sign(Math.round(ctl.y * 3))}`;
+  if (
+    Math.hypot(ctl.x, ctl.y) < 0.1 ||
+    sig !== moveSig ||
+    Math.abs(ctl.camX) + Math.abs(ctl.mouseX) > 0.01
+  ) {
+    moveYaw = cam.yaw;
+  }
+  moveSig = sig;
+}
+// the world a step: the knight, physics, enemies, banners, trees, magic, fish
+function simStep(dt, ctl) {
+  player.update(dt, ctl, moveYaw, S.t);
+  phys.step(dt, S.t);
+  enemies.update(dt, S.t, S.mode === "play" && !S.dialog);
+  {
+    const sw = player.hero.sword;
+    let blade: [THREE.Vector3, THREE.Vector3] | null = null;
+    if (player.hero.anim.trail && sw.visible) {
+      sw.updateMatrixWorld(true);
+      blade = [sw.localToWorld(SWB.clone()), sw.localToWorld(SWT.clone())];
+    }
+    const body = { pos: player.pos, vel: player.vel, r: 0.42, h: 1.75 },
+      wind = windAt(S.t);
+    for (const b of banners) {
+      b.update(dt, S.t, body, blade, wind);
+    }
+  }
+  for (const e of enemies.events) {
+    enemyEvent(e);
+  }
+  enemies.events.length = 0;
+  trees.update(dt);
+  magic.update(
+    dt,
+    S.t,
+    S.dialog?.npc === wizard || player.pos.distanceTo(TW.osric) < 3.6
+  );
+  fish.update(dt, S.t);
+  for (const e of trees.events) {
+    treeEvent(e);
+  }
+  trees.events.length = 0;
+}
+function enemyEvent(e) {
+  if (e.die) {
+    fx(e.die, HIT_COL[e.kind], e.kind === "brute" ? 26 : 16, {
+      speed: 3.4,
+      up: 3.2,
+      size: 0.14,
+      life: 0.7,
+      add: false,
+      grav: 10,
+    });
+    fx(e.die, "#c8f8ff", 10, {
+      speed: 2,
+      up: 2.5,
+      size: 0.12,
+      life: 0.8,
+      grav: -1,
+    });
+    dust(e.die.clone().setY(e.die.y - 0.6));
+  }
+  if (e.slam) {
+    dust(e.slam);
+    dust(e.slam.clone().add(new THREE.Vector3(1, 0, 0)));
+    dust(e.slam.clone().add(new THREE.Vector3(-1, 0, 0)));
+    fx(e.slam.clone().add(new THREE.Vector3(0, 0.2, 0)), "#d8c8a8", 18, {
+      speed: 4.5,
+      up: 1.5,
+      size: 0.18,
+      life: 0.5,
+      add: false,
+      grav: 6,
+    });
+    ripple(e.slam, 2.8);
+    S.shake = Math.max(S.shake, 0.32);
+    sfx.slam();
+  }
+  if (e.rise) {
+    fx(e.rise.clone().add(new THREE.Vector3(0, 0.2, 0)), "#6a4a30", 16, {
+      speed: 2,
+      up: 3,
+      size: 0.16,
+      life: 0.7,
+      add: false,
+      grav: 9,
+    });
+    dust(e.rise);
+    S.shake = Math.max(S.shake, 0.06);
+  }
+  if (e.drop) {
+    spawnEmber(e.drop);
+  }
+}
+function treeEvent(e) {
+  if (e.chips) {
+    fx(e.chips, "#c89a60", 8, {
+      speed: 2.6,
+      up: 2.2,
+      size: 0.09,
+      life: 0.5,
+      add: false,
+      grav: 10,
+    });
+  }
+  if (e.leaves) {
+    fx(e.leaves, "#5aa860", e.n, {
+      speed: e.wide ? 3.2 : 1.6,
+      up: e.wide ? 2.5 : 1,
+      size: 0.14,
+      life: e.wide ? 1.4 : 0.9,
+      add: false,
+      grav: 2,
+    });
+  }
+  if (e.fell) {
+    dust(e.fell);
+    dust(e.along);
+    dust(e.along.clone().lerp(e.fell, 0.5));
+    fx(e.along, "#8a7a5a", 14, {
+      speed: 3,
+      up: 1.4,
+      size: 0.16,
+      life: 0.6,
+      add: false,
+      grav: 6,
+    });
+    S.shake = Math.max(S.shake, e.heavy ? 0.28 : 0.18);
+    sfx.thud(1, "barrel");
+  }
+}
+function playerEvent(e) {
+  if (e.hit) {
+    swordHit(e);
+  }
+  if (e.hurt && !S.tipHurt) {
+    S.tipHurt = true;
+    toast("ROLL TO DODGE!");
+  }
+  if (e.hurt) {
+    S.hurtFlash = e.heavy ? 0.7 : 0.5;
+    S.shake = Math.max(S.shake, e.heavy ? 0.3 : 0.15);
+    S.hitstop = 0.06;
+    sfx.hurt(e.heavy);
+    fx(e.hurt.clone().add(new THREE.Vector3(0, 1.2, 0)), "#ff5060", 10, {
+      speed: 2.6,
+      up: 2,
+      size: 0.1,
+      life: 0.4,
+      grav: 8,
+    });
+  }
+  if (e.clang) {
+    fx(e.clang, "#fff4c0", 7, {
+      speed: 2.5,
+      up: 1.5,
+      size: 0.08,
+      life: 0.3,
+      grav: 8,
+    });
+    sfx.clang();
+    S.shake = Math.max(S.shake, 0.06);
+  }
+  if (e.slam) {
+    dust(e.slam);
+    fx(e.slam.clone().add(new THREE.Vector3(0, 0.2, 0)), "#e8d8c0", 10, {
+      speed: 3.2,
+      up: 1.2,
+      size: 0.16,
+      life: 0.45,
+      add: false,
+      grav: 5,
+    });
+    S.shake = Math.max(S.shake, 0.16);
+    sfx.thud(0.8, "hit");
+  }
+  if (e.splash) {
+    splash(e.splash, e.big ? 18 : 10);
+    ripple(e.splash, 1.6);
+    if (e.big) {
+      ripple(e.splash, 2.4, 0.15);
+    }
+  }
+  if (e.dust) {
+    dust(e.dust);
+  }
+  if (e.bubble) {
+    fx(e.bubble, "#d8f4ff", 1, {
+      speed: 0.2,
+      up: 1.2,
+      size: 0.07,
+      life: 1.4,
+      add: false,
+      grav: -1.5,
+    });
+  }
+}
+function cameraStep(dt, ctl) {
   if (S.mode === "title") {
     // attract mode: a slow orbit over the plaza
     const a = Math.sin(S.t * 0.07) * 0.55;
@@ -3565,63 +3793,60 @@ function step(dt) {
   } else if (S.mode === "finale") {
     runFinale(dt);
   }
-
-  far.update(dt, S.t);
-
-  // gems
-  for (const g of gems) {
-    // biome-ignore lint/suspicious/noUnnecessaryConditions: pre-existing game code; clean up incrementally
-    if (g.got) {
-      continue;
+}
+function updateGem(g, dt, playing) {
+  if (g.got) {
+    return;
+  }
+  g.mesh.rotation.y += dt * 1.1;
+  g.mesh.rotation.z = Math.sin(S.t * 1.7 + g.i) * 0.12;
+  {
+    const k = 0.5 + 0.5 * Math.sin(S.t * 3 + g.i);
+    g.mesh.userData.halo.scale.setScalar(1 + 0.25 * k);
+    g.mesh.userData.halo.material.setColor(
+      GEM_COLS[g.i % GEM_COLS.length],
+      0.12 + 0.12 * k
+    );
+  }
+  if (g.follow) {
+    g.beam.position.set(g.base.x, g.base.y - 0.6, g.base.z);
+  }
+  if (g.follow) {
+    const tr = g.follow.body.translation(),
+      q = g.follow.body.rotation();
+    g.base
+      .copy(g.follow.local)
+      .applyQuaternion(new THREE.Quaternion(q.x, q.y, q.z, q.w))
+      .add(new THREE.Vector3(tr.x, tr.y, tr.z));
+    g.mesh.position.x = g.base.x;
+    g.mesh.position.z = g.base.z;
+    g.shadow.visible = false;
+  }
+  g.mesh.position.y = g.base.y + Math.sin(S.t * 2.2 + g.i) * 0.1;
+  const dx = g.base.x - player.pos.x,
+    dy = g.base.y - (player.pos.y + 0.9),
+    dz = g.base.z - player.pos.z;
+  if (playing && dx * dx + dy * dy + dz * dz < 1.05) {
+    g.got = true;
+    scene.remove(g.mesh);
+    scene.remove(g.shadow);
+    scene.remove(g.beam);
+    burst(g.base, GEM_COLS[g.i % GEM_COLS.length]);
+    gotCount += 1;
+    S.gems = gotCount;
+    sfx.gem(gotCount);
+    S.gotFlash = 1;
+    player.hp = Math.min(player.maxHp, player.hp + 2); // a freed soul mends you a little
+    player.hero.anim.cheer();
+    if (player.grounded) {
+      player.vel.y = Math.max(player.vel.y, 3.2);
     }
-    g.mesh.rotation.y += dt * 1.1;
-    g.mesh.rotation.z = Math.sin(S.t * 1.7 + g.i) * 0.12;
-    {
-      const k = 0.5 + 0.5 * Math.sin(S.t * 3 + g.i);
-      g.mesh.userData.halo.scale.setScalar(1 + 0.25 * k);
-      g.mesh.userData.halo.material.setColor(
-        GEM_COLS[g.i % GEM_COLS.length],
-        0.12 + 0.12 * k
-      );
-    }
-    if (g.follow) {
-      g.beam.position.set(g.base.x, g.base.y - 0.6, g.base.z);
-    }
-    if (g.follow) {
-      const tr = g.follow.body.translation(),
-        q = g.follow.body.rotation();
-      g.base
-        .copy(g.follow.local)
-        .applyQuaternion(new THREE.Quaternion(q.x, q.y, q.z, q.w))
-        .add(new THREE.Vector3(tr.x, tr.y, tr.z));
-      g.mesh.position.x = g.base.x;
-      g.mesh.position.z = g.base.z;
-      g.shadow.visible = false;
-    }
-    g.mesh.position.y = g.base.y + Math.sin(S.t * 2.2 + g.i) * 0.1;
-    const dx = g.base.x - player.pos.x,
-      dy = g.base.y - (player.pos.y + 0.9),
-      dz = g.base.z - player.pos.z;
-    if (playing && dx * dx + dy * dy + dz * dz < 1.05) {
-      g.got = true;
-      scene.remove(g.mesh);
-      scene.remove(g.shadow);
-      scene.remove(g.beam);
-      burst(g.base, GEM_COLS[g.i % GEM_COLS.length]);
-      gotCount += 1;
-      S.gems = gotCount;
-      sfx.gem(gotCount);
-      S.gotFlash = 1;
-      player.hp = Math.min(player.maxHp, player.hp + 2); // a freed soul mends you a little
-      player.hero.anim.cheer();
-      if (player.grounded) {
-        player.vel.y = Math.max(player.vel.y, 3.2);
-      }
-      if (gotCount === gems.length) {
-        startFinale();
-      }
+    if (gotCount === gems.length) {
+      startFinale();
     }
   }
+}
+function updateBits(dt) {
   for (let i = bits.length - 1; i >= 0; i -= 1) {
     const b = bits[i];
     b.userData.life -= dt;
@@ -3636,7 +3861,8 @@ function step(dt) {
       bits.splice(i, 1);
     }
   }
-
+}
+function updateRings(dt) {
   for (let i = rings.length - 1; i >= 0; i -= 1) {
     const r = rings[i];
     r.t += dt;
@@ -3654,88 +3880,99 @@ function step(dt) {
       rings.splice(i, 1);
     }
   }
-
-  bloom.update(dt, S.t);
-
-  // villagers
-  for (const n of npcs) {
-    // biome-ignore lint/style/useDestructuring: pre-existing game code; clean up incrementally
-    const p = n.p,
-      dx = player.pos.x - p.root.position.x,
-      dz = player.pos.z - p.root.position.z,
-      d = Math.hypot(dx, dz);
-    const speed = n.walk && !n.hidden ? walkNpc(n, dt, d) : 0;
-    p.wave =
-      n.face && speed === 0 && d > 3 && d < 9 && !S.dialog && S.mode === "play";
-    if (n.face && speed === 0 && (d < 6 || !n.walk || n.walk.face !== null)) {
-      // biome-ignore lint/style/noNestedTernary: pre-existing game code; clean up incrementally
-      const want = d < 6 ? Math.atan2(dx, dz) : n.walk ? n.walk.face : n.home;
-      p.root.rotation.y +=
-        Math.atan2(
-          Math.sin(want - p.root.rotation.y),
-          Math.cos(want - p.root.rotation.y)
-        ) *
-        (1 - Math.exp(-dt * 4));
+}
+function updateVillager(n, dt) {
+  const { p } = n,
+    dx = player.pos.x - p.root.position.x,
+    dz = player.pos.z - p.root.position.z,
+    d = Math.hypot(dx, dz);
+  const speed = n.walk && !n.hidden ? walkNpc(n, dt, d) : 0;
+  p.wave =
+    n.face && speed === 0 && d > 3 && d < 9 && !S.dialog && S.mode === "play";
+  if (n.face && speed === 0 && (d < 6 || !n.walk || n.walk.face !== null)) {
+    let want: number;
+    if (d < 6) {
+      want = Math.atan2(dx, dz);
+    } else if (n.walk) {
+      want = n.walk.face ?? n.home;
+    } else {
+      want = n.home;
     }
-    animatePerson(p, speed, dt, S.t);
-    if (n.wizard) {
-      // Osric: casting, staff high, the other hand weaving; at rest when you come near
-      const busy = d < 3.6 || S.dialog?.npc === n,
-        k = busy ? 0 : 1;
-      p.fixed.arm0 = [
-        -0.35 - 1.75 * k + 0.15 * k * Math.sin(S.t * 1.3),
-        -0.5 + 0.2 * k,
-      ];
-      p.fixed.arm1 = [
-        -0.4 - 1.0 * k + 0.35 * k * Math.sin(S.t * 2.1 + 1),
-        -0.6 - 0.5 * k * (0.5 + 0.5 * Math.sin(S.t * 1.7)),
-      ];
-      n.staff.rotation.x = -(p.fixed.arm0[0] + p.fixed.arm0[1]) - 0.45 * k; // the staff stays upright in his hand (raised a little forward as he casts)
-    }
-    if (n.rod) {
-      // Old Tam: the rod nods, and now and then he tugs it
-      const q = (S.t * 0.13 + 0.3) % 1,
-        tug = q < 0.08 ? Math.sin((q / 0.08) * Math.PI) : 0,
-        R = n.rod;
-      R.rod.rotation.x = 0.95 - 0.28 * tug + Math.sin(S.t * 0.9) * 0.04;
-      p.fixed.arm0 = [-1.0 - 0.45 * tug, -0.5 - 0.2 * tug];
-      p.fixed.arm1 = p.fixed.arm0;
-      R.p.root.updateMatrixWorld(true);
-      const tip = R.p.root.localToWorld(
-          new THREE.Vector3(
-            0,
-            2.0 + Math.cos(R.rod.rotation.x) * 1.3,
-            1.6 + Math.sin(R.rod.rotation.x) * 1.3
-          )
-        ),
-        a = R.lg.attributes.position;
-      a.setXYZ(0, tip.x, tip.y, tip.z);
-      a.setXYZ(1, tip.x + 0.3, WATER_Y + Math.sin(S.t * 1.3) * 0.03, tip.z);
-      a.needsUpdate = true;
-    }
-    // once the bells have rung, each villager calls out to you the first time you come near
-    if (
-      F.t > 1e8 &&
-      n.cheer &&
-      !n.cheered &&
-      d < 8 &&
-      Math.abs(player.pos.y - p.root.position.y) < 3 &&
-      !S.dialog &&
-      !S.bark &&
-      S.mode === "play"
-    ) {
-      n.cheered = true;
-      S.bark = { name: n.name, text: n.cheer, t: 3.5 };
-      sfx.blip();
-    }
-    if (!n.face && d < 4) {
-      p.head.rotation.y = Math.max(
-        -1.2,
-        Math.min(1.2, Math.atan2(dx, dz) - p.root.rotation.y)
-      );
-    }
+    p.root.rotation.y +=
+      Math.atan2(
+        Math.sin(want - p.root.rotation.y),
+        Math.cos(want - p.root.rotation.y)
+      ) *
+      (1 - Math.exp(-dt * 4));
   }
-
+  animatePerson(p, speed, dt, S.t);
+  if (n.wizard) {
+    wizardPose(n, p, d);
+  }
+  if (n.rod) {
+    rodPose(n, p);
+  }
+  villagerCheer(n, p, d);
+  if (!n.face && d < 4) {
+    p.head.rotation.y = Math.max(
+      -1.2,
+      Math.min(1.2, Math.atan2(dx, dz) - p.root.rotation.y)
+    );
+  }
+}
+function wizardPose(n, p, d) {
+  // Osric: casting, staff high, the other hand weaving; at rest when you come near
+  const busy = d < 3.6 || S.dialog?.npc === n,
+    k = busy ? 0 : 1;
+  p.fixed.arm0 = [
+    -0.35 - 1.75 * k + 0.15 * k * Math.sin(S.t * 1.3),
+    -0.5 + 0.2 * k,
+  ];
+  p.fixed.arm1 = [
+    -0.4 - 1.0 * k + 0.35 * k * Math.sin(S.t * 2.1 + 1),
+    -0.6 - 0.5 * k * (0.5 + 0.5 * Math.sin(S.t * 1.7)),
+  ];
+  n.staff.rotation.x = -(p.fixed.arm0[0] + p.fixed.arm0[1]) - 0.45 * k; // the staff stays upright in his hand (raised a little forward as he casts)
+}
+function rodPose(n, p) {
+  // Old Tam: the rod nods, and now and then he tugs it
+  const q = (S.t * 0.13 + 0.3) % 1,
+    tug = q < 0.08 ? Math.sin((q / 0.08) * Math.PI) : 0,
+    R = n.rod;
+  R.rod.rotation.x = 0.95 - 0.28 * tug + Math.sin(S.t * 0.9) * 0.04;
+  p.fixed.arm0 = [-1.0 - 0.45 * tug, -0.5 - 0.2 * tug];
+  p.fixed.arm1 = p.fixed.arm0;
+  R.p.root.updateMatrixWorld(true);
+  const tip = R.p.root.localToWorld(
+      new THREE.Vector3(
+        0,
+        2.0 + Math.cos(R.rod.rotation.x) * 1.3,
+        1.6 + Math.sin(R.rod.rotation.x) * 1.3
+      )
+    ),
+    a = R.lg.attributes.position;
+  a.setXYZ(0, tip.x, tip.y, tip.z);
+  a.setXYZ(1, tip.x + 0.3, WATER_Y + Math.sin(S.t * 1.3) * 0.03, tip.z);
+  a.needsUpdate = true;
+}
+// once the bells have rung, each villager calls out to you the first time you come near
+function villagerCheer(n, p, d) {
+  if (
+    F.t > 1e8 &&
+    n.cheer &&
+    !n.cheered &&
+    d < 8 &&
+    Math.abs(player.pos.y - p.root.position.y) < 3 &&
+    !S.dialog &&
+    !S.bark &&
+    S.mode === "play"
+  ) {
+    n.cheered = true;
+    S.bark = { name: n.name, text: n.cheer, t: 3.5 };
+    sfx.blip();
+  }
+}
+function worldStep(dt) {
   // the world moving
   level.sails.rotation.z -= dt * 0.35;
   updateNight(dt, S.t);
@@ -3775,6 +4012,8 @@ function step(dt) {
       S.bark = null;
     }
   }
+}
+function updateEmbers(dt) {
   // life embers bob and turn. Come within 4.5 m and one pops up, curls round in an arc toward you, gathers speed and
   // shrinks into you with a burst of sparks and a chime (taken at full health too)
   const chest = new THREE.Vector3(
@@ -3783,84 +4022,88 @@ function step(dt) {
     player.pos.z
   );
   for (let i = embers.length - 1; i >= 0; i -= 1) {
-    const em = embers[i];
-    em.t += dt;
-    if (!em.pull) {
-      em.g.position.set(
-        em.base.x,
-        em.base.y + Math.sin(S.t * 3 + i) * 0.12,
-        em.base.z
-      );
-      em.g.rotation.y += dt * 2.4;
-      em.g.visible = em.t < 26 || Math.floor(em.t * 8) % 2 === 0;
-      if (
-        em.t > 0.5 &&
-        player.down <= 0 &&
-        S.mode === "play" &&
-        em.g.position.distanceTo(chest) < 4.5
-      ) {
-        const to = chest.clone().sub(em.g.position).setY(0).normalize(),
-          side = new THREE.Vector3(-to.z, 0, to.x).multiplyScalar(
-            Math.random() < 0.5 ? -3.2 : 3.2
-          );
-        em.pull = {
-          t: 0,
-          p: em.g.position.clone(),
-          v: side.add(new THREE.Vector3(0, 4.8, 0)).addScaledVector(to, -1.2),
-        };
-        sfx.emberPull();
-      } else if (em.t > 30) {
-        scene.remove(em.g);
-        embers.splice(i, 1);
-      }
-      continue;
-    }
-    const P = em.pull;
-    P.t += dt;
-    const to = chest.clone().sub(P.p),
-      d = to.length();
-    P.v.addScaledVector(
-      to.multiplyScalar(1 / Math.max(d, 0.01)),
-      (26 + P.t * 110) * dt
-    ); // pulled harder and harder
-    P.v.multiplyScalar(Math.exp(-1.6 * dt));
-    P.p.addScaledVector(P.v, dt);
-    em.g.position.copy(P.p);
-    em.g.rotation.y += dt * 16;
-    em.g.visible = true;
-    em.g.scale.setScalar(Math.max(0.3, Math.min(1, d / 1.6)));
-    if (Math.random() < 0.7) {
-      fx(P.p.clone(), Math.random() < 0.5 ? "#ff7a90" : "#ffd070", 1, {
-        speed: 0.4,
-        up: 0.4,
-        size: 0.07,
-        life: 0.35,
-        grav: -1,
-      });
-    }
-    if (d < 0.5 || P.t > 2.2) {
-      player.hp = Math.min(player.maxHp, player.hp + 3);
-      S.lifeFlash = 1;
-      S.hurtFlash = 0;
-      sfx.heal();
-      fx(chest.clone(), "#ff6a80", 14, {
-        speed: 2.6,
-        up: 1.6,
-        size: 0.1,
-        life: 0.5,
-        grav: 0,
-      });
-      fx(chest.clone(), "#ffe090", 10, {
-        speed: 1.6,
-        up: 2.8,
-        size: 0.08,
-        life: 0.7,
-        grav: -2,
-      });
+    updateEmber(embers[i], i, dt, chest);
+  }
+}
+function updateEmber(em, i, dt, chest) {
+  em.t += dt;
+  if (!em.pull) {
+    em.g.position.set(
+      em.base.x,
+      em.base.y + Math.sin(S.t * 3 + i) * 0.12,
+      em.base.z
+    );
+    em.g.rotation.y += dt * 2.4;
+    em.g.visible = em.t < 26 || Math.floor(em.t * 8) % 2 === 0;
+    if (
+      em.t > 0.5 &&
+      player.down <= 0 &&
+      S.mode === "play" &&
+      em.g.position.distanceTo(chest) < 4.5
+    ) {
+      const to = chest.clone().sub(em.g.position).setY(0).normalize(),
+        side = new THREE.Vector3(-to.z, 0, to.x).multiplyScalar(
+          Math.random() < 0.5 ? -3.2 : 3.2
+        );
+      em.pull = {
+        t: 0,
+        p: em.g.position.clone(),
+        v: side.add(new THREE.Vector3(0, 4.8, 0)).addScaledVector(to, -1.2),
+      };
+      sfx.emberPull();
+    } else if (em.t > 30) {
       scene.remove(em.g);
       embers.splice(i, 1);
     }
+    return;
   }
+  const P = em.pull;
+  P.t += dt;
+  const to = chest.clone().sub(P.p),
+    d = to.length();
+  P.v.addScaledVector(
+    to.multiplyScalar(1 / Math.max(d, 0.01)),
+    (26 + P.t * 110) * dt
+  ); // pulled harder and harder
+  P.v.multiplyScalar(Math.exp(-1.6 * dt));
+  P.p.addScaledVector(P.v, dt);
+  em.g.position.copy(P.p);
+  em.g.rotation.y += dt * 16;
+  em.g.visible = true;
+  em.g.scale.setScalar(Math.max(0.3, Math.min(1, d / 1.6)));
+  if (Math.random() < 0.7) {
+    fx(P.p.clone(), Math.random() < 0.5 ? "#ff7a90" : "#ffd070", 1, {
+      speed: 0.4,
+      up: 0.4,
+      size: 0.07,
+      life: 0.35,
+      grav: -1,
+    });
+  }
+  if (d < 0.5 || P.t > 2.2) {
+    player.hp = Math.min(player.maxHp, player.hp + 3);
+    S.lifeFlash = 1;
+    S.hurtFlash = 0;
+    sfx.heal();
+    fx(chest.clone(), "#ff6a80", 14, {
+      speed: 2.6,
+      up: 1.6,
+      size: 0.1,
+      life: 0.5,
+      grav: 0,
+    });
+    fx(chest.clone(), "#ffe090", 10, {
+      speed: 1.6,
+      up: 2.8,
+      size: 0.08,
+      life: 0.7,
+      grav: -2,
+    });
+    scene.remove(em.g);
+    embers.splice(i, 1);
+  }
+}
+function dyingStep(dt) {
   // falling: the knight sinks to one knee, the picture goes dark red, and he rises again in the square (revive())
   if (S.dying === null && player.down > 0) {
     S.dying = 0;
@@ -3879,9 +4122,10 @@ function step(dt) {
   S.lifeFlash = Math.max(0, (S.lifeFlash ?? 0) - dt * 1.8);
   S.hp = player.hp;
   S.maxHp = player.maxHp;
+}
+function updateBoss() {
   // a brute you're fighting puts its name up
-  // biome-ignore lint/suspicious/noEvolvingTypes: pre-existing game code; clean up incrementally
-  let boss = null;
+  let boss: (typeof enemies.list)[number] | null = null;
   for (const f of enemies.list) {
     if (
       f.kind === "brute" &&
@@ -3910,16 +4154,9 @@ const backdrop = (() => {
           Math.sin(x * 0.9 + y * 0.31) * Math.sin(x * 0.23 - y * 0.8) +
           Math.random() * 0.6,
         v = 1 - 0.35 * Math.hypot((x - 170) / 200, (y - 96) / 140);
-      g.fillStyle = `rgb(${
-        // biome-ignore lint/suspicious/noBitwiseOperators: pre-existing game code; clean up incrementally
-        ((70 + n * 12) * v) | 0
-      },${
-        // biome-ignore lint/suspicious/noBitwiseOperators: pre-existing game code; clean up incrementally
-        ((38 + n * 8) * v) | 0
-      },${
-        // biome-ignore lint/suspicious/noBitwiseOperators: pre-existing game code; clean up incrementally
-        ((44 + n * 9) * v) | 0
-      })`;
+      g.fillStyle = `rgb(${Math.trunc((70 + n * 12) * v)},${Math.trunc((38 + n * 8) * v)},${Math.trunc(
+        (44 + n * 9) * v
+      )})`;
       g.fillRect(x, y, 1, 1);
     }
   }
@@ -4001,8 +4238,7 @@ function render() {
     if (u) {
       setFog("#1e5a74", 1.5, 18);
     } else {
-      // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-      setFog(...(FOG as [any, any, any, any]));
+      setFog(...FOG);
     }
     sfx.underwater(u);
   }
@@ -4071,8 +4307,7 @@ function loop(now) {
 requestAnimationFrame(loop);
 
 // for poking at it from the console
-// biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-(window as any).game = {
+(window as unknown as { game: Record<string, unknown> }).game = {
   S,
   player,
   cam,

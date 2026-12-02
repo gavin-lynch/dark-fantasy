@@ -97,92 +97,104 @@ const SHAPE = {
     Math.max(Math.abs(u), Math.abs(v)) <= 3.5 &&
     Math.max(Math.abs(u), Math.abs(v)) > 1.5,
 };
+// one pixel of a face button: the rim ring, bevel and cap
+function buttonPixel(px, i, j, down, lit) {
+  const u = i + 0.5 - 11,
+    v = j + 0.5 - 11,
+    d = Math.hypot(u, v),
+    s = u + v,
+    chk = (i + j) % 2;
+  if (d > 10.4) {
+    return;
+  }
+  if (d > 9.4) {
+    px(i, j, lit ? GOLD : "#0c0a10");
+    return;
+  }
+  if (d > 8.2) {
+    px(i, j, buttonRim(s, down, lit));
+    return;
+  }
+  let c = down ? "#1c1a24" : "#2a2733";
+  if (!down && s <= -7 && chk) {
+    c = "#3a3648";
+  }
+  if (!down && s >= 8 && chk) {
+    c = "#211e2a";
+  }
+  px(i, j, c);
+}
+// the bevelled rim colour: lit on one side, shaded on the other (flipped when pressed)
+function buttonRim(s, down, lit) {
+  const hiC = lit ? "#fff0b0" : "#c8c4d4",
+    loC = lit ? "#b8801e" : "#4a4658",
+    midC = lit ? GOLD : "#8a8698";
+  const hi = down ? s > 2 : s < -2,
+    lo = down ? s < -2 : s > 2;
+  if (hi) {
+    return hiC;
+  }
+  return lo ? loC : midC;
+}
+// stamp a glyph shape f over the 22 px button, shifted by o pixels, in colour c
+function stampShape(px, f, o, c) {
+  for (let j = 0; j < 22; j += 1) {
+    for (let i = 0; i < 22; i += 1) {
+      if (f(i - o + 0.5 - 11, j - o + 0.5 - 11)) {
+        px(i, j, c);
+      }
+    }
+  }
+}
 // a face button: a dark convex cap in a bevelled grey rim, its glyph in colour with an ink shadow. 'down' sinks it
 // (the bevel flips, the glyph drops a pixel); 'lit' is the gold blink frame for the button you need
 function buttonArt(kind, state) {
   const down = state === "down",
     lit = state === "lit";
-  // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: pre-existing game code; clean up incrementally
   return art(22, 22, (px) => {
     for (let j = 0; j < 22; j += 1) {
       for (let i = 0; i < 22; i += 1) {
-        const u = i + 0.5 - 11,
-          v = j + 0.5 - 11,
-          d = Math.hypot(u, v),
-          s = u + v,
-          // biome-ignore lint/suspicious/noBitwiseOperators: pre-existing game code; clean up incrementally
-          chk = (i + j) & 1;
-        if (d > 10.4) {
-          continue;
-        }
-        if (d > 9.4) {
-          px(i, j, lit ? GOLD : "#0c0a10");
-          continue;
-        }
-        if (d > 8.2) {
-          const hiC = lit ? "#fff0b0" : "#c8c4d4",
-            loC = lit ? "#b8801e" : "#4a4658",
-            midC = lit ? GOLD : "#8a8698";
-          const hi = down ? s > 2 : s < -2,
-            lo = down ? s < -2 : s > 2;
-          // biome-ignore lint/style/noNestedTernary: pre-existing game code; clean up incrementally
-          px(i, j, hi ? hiC : lo ? loC : midC);
-          continue;
-        }
-        let c = down ? "#1c1a24" : "#2a2733";
-        if (!down && s <= -7 && chk) {
-          c = "#3a3648";
-        }
-        if (!down && s >= 8 && chk) {
-          c = "#211e2a";
-        }
-        px(i, j, c);
+        buttonPixel(px, i, j, down, lit);
       }
     }
-    const f = SHAPE[kind],
-      o = down ? 1 : 0;
+    const f = SHAPE[kind];
     if (!down) {
-      for (let j = 0; j < 22; j += 1) {
-        for (let i = 0; i < 22; i += 1) {
-          if (f(i - 1 + 0.5 - 11, j - 1 + 0.5 - 11)) {
-            px(i, j, "#0c0a10");
-          }
-        }
-      }
+      stampShape(px, f, 1, "#0c0a10");
     }
-    for (let j = 0; j < 22; j += 1) {
-      for (let i = 0; i < 22; i += 1) {
-        if (f(i - o + 0.5 - 11, j - o + 0.5 - 11)) {
-          px(i, j, COL[kind]);
-        }
-      }
-    }
+    stampShape(px, f, down ? 1 : 0, COL[kind]);
   });
+}
+// one pixel of the analog stick's well
+function basePixel(px, i, j) {
+  const u = i + 0.5 - 21,
+    v = j + 0.5 - 21,
+    d = Math.hypot(u, v),
+    chk = (i + j) % 2;
+  if (d > 20.4) {
+    return;
+  }
+  if (d > 19.4) {
+    px(i, j, "#0c0a10");
+  } else if (d > 18.2) {
+    let rim = "#5e5a6c";
+    if (u + v < -3) {
+      rim = "#8a8698";
+    } else if (u + v > 3) {
+      rim = "#3a3646";
+    }
+    px(i, j, rim);
+  } else if (d > 17.2) {
+    px(i, j, "#1a1622");
+  } else if (chk) {
+    px(i, j, "#140e1c"); // screen-door: half the pixels, half see-through
+  }
 }
 // the analog stick's well: a dithered (see-through) dark disc in a grey rim, with ticks at the four points
 const baseArt = () =>
-  // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: pre-existing game code; clean up incrementally
   art(42, 42, (px) => {
     for (let j = 0; j < 42; j += 1) {
       for (let i = 0; i < 42; i += 1) {
-        const u = i + 0.5 - 21,
-          v = j + 0.5 - 21,
-          d = Math.hypot(u, v),
-          // biome-ignore lint/suspicious/noBitwiseOperators: pre-existing game code; clean up incrementally
-          chk = (i + j) & 1;
-        if (d > 20.4) {
-          continue;
-        }
-        if (d > 19.4) {
-          px(i, j, "#0c0a10");
-        } else if (d > 18.2) {
-          // biome-ignore lint/style/noNestedTernary: pre-existing game code; clean up incrementally
-          px(i, j, u + v < -3 ? "#8a8698" : u + v > 3 ? "#3a3646" : "#5e5a6c");
-        } else if (d > 17.2) {
-          px(i, j, "#1a1622");
-        } else if (chk) {
-          px(i, j, "#140e1c"); // screen-door: half the pixels, half see-through
-        }
+        basePixel(px, i, j);
       }
     }
     for (const [x, y] of [
@@ -194,36 +206,44 @@ const baseArt = () =>
       px(x, y, BONE_D, 2, 2);
     }
   });
+// one pixel of the thumbstick's top
+function knobPixel(px, i, j) {
+  const u = i + 0.5 - 10,
+    v = j + 0.5 - 10,
+    d = Math.hypot(u, v),
+    s = u + v,
+    chk = (i + j) % 2;
+  if (d > 9.4) {
+    return;
+  }
+  if (d > 8.4) {
+    px(i, j, "#0c0a10");
+  } else if (d > 7.0) {
+    let rim = "#3e3a4c";
+    if (s < -3) {
+      rim = "#6a6680";
+    } else if (s > 3) {
+      rim = "#26232e";
+    }
+    px(i, j, rim);
+  } else if (d > 4.4 && d <= 5.4) {
+    px(i, j, "#36323f");
+  } else {
+    let fill = "#4e4a5e";
+    if (s <= -5 && chk) {
+      fill = "#6e6a84";
+    } else if (s >= 5 && chk) {
+      fill = "#3e3a4c";
+    }
+    px(i, j, fill);
+  }
+}
 // the thumbstick: a grey rubber top with a groove ring and a little highlight
 const knobArt = () =>
-  // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: pre-existing game code; clean up incrementally
   art(20, 20, (px) => {
     for (let j = 0; j < 20; j += 1) {
       for (let i = 0; i < 20; i += 1) {
-        const u = i + 0.5 - 10,
-          v = j + 0.5 - 10,
-          d = Math.hypot(u, v),
-          s = u + v,
-          // biome-ignore lint/suspicious/noBitwiseOperators: pre-existing game code; clean up incrementally
-          chk = (i + j) & 1;
-        if (d > 9.4) {
-          continue;
-        }
-        if (d > 8.4) {
-          px(i, j, "#0c0a10");
-        } else if (d > 7.0) {
-          // biome-ignore lint/style/noNestedTernary: pre-existing game code; clean up incrementally
-          px(i, j, s < -3 ? "#6a6680" : s > 3 ? "#26232e" : "#3e3a4c");
-        } else if (d > 4.4 && d <= 5.4) {
-          px(i, j, "#36323f");
-        } else {
-          px(
-            i,
-            j,
-            // biome-ignore lint/style/noNestedTernary: pre-existing game code; clean up incrementally
-            s <= -5 && chk ? "#6e6a84" : s >= 5 && chk ? "#3e3a4c" : "#4e4a5e"
-          );
-        }
+        knobPixel(px, i, j);
       }
     }
   });
@@ -257,16 +277,9 @@ function panelArt(rows) {
         i,
         w - 2,
         1,
-        `rgba(${
-          // biome-ignore lint/suspicious/noBitwiseOperators: pre-existing game code; clean up incrementally
-          (22 + k * 10) | 0
-        },${
-          // biome-ignore lint/suspicious/noBitwiseOperators: pre-existing game code; clean up incrementally
-          (14 + k * 6) | 0
-        },${
-          // biome-ignore lint/suspicious/noBitwiseOperators: pre-existing game code; clean up incrementally
-          (26 + k * 14) | 0
-        },0.86)`
+        `rgba(${Math.trunc(22 + k * 10)},${Math.trunc(14 + k * 6)},${Math.trunc(
+          26 + k * 14
+        )},0.86)`
       );
     }
     px(1, 0, w - 2, 1, BONE);
@@ -287,20 +300,10 @@ function panelArt(rows) {
   });
 }
 // the HUD's little face-button glyph (11 px), as hud.js draws it
-// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: pre-existing game code; clean up incrementally
 function hudGlyph(px, kind, x, y) {
   for (let j = -5; j <= 5; j += 1) {
     for (let i = -5; i <= 5; i += 1) {
-      const d = Math.hypot(i, j);
-      if (d > 5.4) {
-        continue;
-      }
-      px(
-        x + i,
-        y + j,
-        // biome-ignore lint/style/noNestedTernary: pre-existing game code; clean up incrementally
-        d > 4.4 ? (i + j < 0 ? "#b8b8c8" : "#4a4a58") : "#26242e"
-      );
+      hudGlyphDot(px, x, y, i, j);
     }
   }
   const c = COL[kind];
@@ -335,6 +338,18 @@ function hudGlyph(px, kind, x, y) {
     px(x + 2, y - 2, c, 1, 5);
   }
 }
+// one pixel of the glyph button's dark round body and bevel
+function hudGlyphDot(px, x, y, i, j) {
+  const d = Math.hypot(i, j);
+  if (d > 5.4) {
+    return;
+  }
+  let fill = "#26242e";
+  if (d > 4.4) {
+    fill = i + j < 0 ? "#b8b8c8" : "#4a4a58";
+  }
+  px(x + i, y + j, fill);
+}
 
 // Phones zooming in. iPhone Safari ignores the page's "no zooming" (it has since iOS 10, for accessibility), so a quick
 // double tap on the buttons could zoom in on them, and with every touch going to the game there was no pinch left to
@@ -359,8 +374,9 @@ function noZoom() {
     document.addEventListener(t, (e) => e.preventDefault(), opts);
   }
   document.addEventListener("dblclick", (e) => e.preventDefault(), opts);
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  const vp: any = document.querySelector('meta[name="viewport"]'),
+  const vp = document.querySelector(
+      'meta[name="viewport"]'
+    ) as HTMLMetaElement | null,
     vv = window.visualViewport;
   if (!(vp && vv)) {
     return;
@@ -400,41 +416,46 @@ const CSS = `
 #tc.paused .pad, #tc.paused .stick, #tc.title .keys, #tc.finale .pad, #tc.finale .stick { display: none; }
 `;
 
+interface TouchHandlers {
+  layout?: () => void;
+  start?: () => void;
+  pause?: () => void;
+  resume?: () => void;
+  page?: () => void;
+  tap?: () => void;
+}
+
+type FaceBtn = "x" | "o" | "t" | "s";
+type BtnId = FaceBtn | "start" | "select";
+
+interface PtrState {
+  x0: number;
+  y0: number;
+  x: number;
+  y: number;
+  t0: number;
+  kind?: "btn" | "stick" | "cam";
+  b?: BtnId;
+}
+
 export class Touch {
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  btns: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  dx: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  dy: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  h: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  held: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  knob: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  look: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  mode: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  on: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  pad: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  press: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  probe: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  ptr: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  root: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  stick: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  x: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  y: any;
+  btns: Record<string, HTMLElement>;
+  dx: number;
+  dy: number;
+  h: TouchHandlers;
+  held: Record<FaceBtn, boolean>;
+  knob: HTMLElement;
+  look: Record<string, string>;
+  mode: string | null;
+  on: boolean;
+  pad: HTMLElement;
+  press: Record<FaceBtn, boolean>;
+  probe: HTMLElement;
+  ptr: Map<number, PtrState>;
+  root: HTMLElement;
+  stick: HTMLElement;
+  x: number;
+  y: number;
 
   // h: what the buttons that aren't held do (start, pause, resume, page, tap)
   constructor(h) {
@@ -453,8 +474,8 @@ export class Touch {
     const st = document.createElement("style");
     st.textContent = CSS;
     document.head.appendChild(st);
-    // biome-ignore lint/suspicious/noAssignInExpressions: pre-existing game code; clean up incrementally
-    const root = (this.root = document.createElement("div"));
+    const root = document.createElement("div");
+    this.root = root;
     root.id = "tc";
     const d = "var(--b) * 1.0";
     root.innerHTML = `
@@ -469,13 +490,30 @@ export class Touch {
       <canvas class="legend"></canvas>
       <div class="probe"></div>`;
     document.body.appendChild(root);
-    this.stick = root.querySelector(".stick");
-    this.knob = root.querySelector(".knob");
-    this.probe = root.querySelector(".probe");
-    this.pad = root.querySelector(".pad");
+    const stick = root.querySelector(".stick");
+    const knob = root.querySelector(".knob");
+    const probe = root.querySelector(".probe");
+    const pad = root.querySelector(".pad");
+    if (
+      !(
+        stick instanceof HTMLElement &&
+        knob instanceof HTMLElement &&
+        probe instanceof HTMLElement &&
+        pad instanceof HTMLElement
+      )
+    ) {
+      throw new Error("touch UI missing");
+    }
+    this.stick = stick;
+    this.knob = knob;
+    this.probe = probe;
+    this.pad = pad;
     this.btns = Object.fromEntries(
-      // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-      [...root.querySelectorAll("[data-b]")].map((e: any) => [e.dataset.b, e])
+      [...root.querySelectorAll("[data-b]")].flatMap((e) => {
+        const el = e as HTMLElement;
+        const id = el.dataset.b;
+        return id ? [[id, el]] : [];
+      })
     );
     root.addEventListener("pointerdown", (e) => this.down(e));
     root.addEventListener("pointermove", (e) => this.move(e));
@@ -486,8 +524,9 @@ export class Touch {
     document.fonts
       ?.load(`8px ${FONT}`)
       .then(() => this.paint(true))
-      // biome-ignore lint/suspicious/noEmptyBlockStatements: pre-existing game code; clean up incrementally
-      .catch(() => {});
+      .catch(() => {
+        /* no-op */
+      });
     // on straight away on a device without a mouse; otherwise at the first touch (which then counts as a touch here)
     if (
       new URLSearchParams(location.search).has("touch") ||
@@ -527,13 +566,13 @@ export class Touch {
       bottom: sa("paddingBottom") + this.size * 3 + 16,
     };
   }
-  // biome-ignore lint/style/useThisInClassMethods: pre-existing game code; clean up incrementally
   get size() {
+    void this;
     return Math.max(52, Math.min(72, 0.14 * Math.min(innerWidth, innerHeight)));
   } // --b in the CSS
   // the HUD's own pixel size on screen (it draws at 320x240 into the largest 4:3 box that fits)
-  // biome-ignore lint/style/useThisInClassMethods: pre-existing game code; clean up incrementally
   get hudPx() {
+    void this;
     return Math.max(1, Math.min(innerHeight, innerWidth * 0.75) / 240);
   }
   get keyPx() {
@@ -559,9 +598,13 @@ export class Touch {
     }
     for (const b of ["x", "o", "t", "s", "start", "select"]) {
       const el = this.btns[b],
-        down = el.dataset.down === "1",
-        // biome-ignore lint/style/noNestedTernary: pre-existing game code; clean up incrementally
-        state = down ? "down" : el.dataset.lit === "1" ? "lit" : "up";
+        down = el.dataset.down === "1";
+      let state = "up";
+      if (down) {
+        state = "down";
+      } else if (el.dataset.lit === "1") {
+        state = "lit";
+      }
       if (this.look[b] === state) {
         continue;
       }
@@ -585,8 +628,7 @@ export class Touch {
     if (!b || b in this.held) {
       b = this.nearest(e.clientX, e.clientY) || b; // anywhere on the diamond: the nearest button
     }
-    // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-    const P: any = {
+    const P: PtrState = {
       x0: e.clientX,
       y0: e.clientY,
       x: e.clientX,
@@ -657,10 +699,10 @@ export class Touch {
     ) {
       return null;
     }
-    // biome-ignore lint/suspicious/noEvolvingTypes: pre-existing game code; clean up incrementally
-    let best = null,
+    let best: FaceBtn | null = null,
       bd = Number.POSITIVE_INFINITY;
-    for (const b of ["x", "o", "t", "s"]) {
+    const faces: FaceBtn[] = ["x", "o", "t", "s"];
+    for (const b of faces) {
       const q = this.btns[b].getBoundingClientRect(),
         d = Math.hypot(x - q.x - q.width / 2, y - q.y - q.height / 2);
       if (d < bd) {
@@ -681,13 +723,12 @@ export class Touch {
     }
     this.paint();
   }
-  // biome-ignore lint/style/useThisInClassMethods: pre-existing game code; clean up incrementally
   tick() {
+    void this;
     if (navigator.userActivation?.hasBeenActive) {
       navigator.vibrate?.(8);
     }
   } // a tick under the thumb (where phones allow it)
-  // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: pre-existing game code; clean up incrementally
   up(e, cancel) {
     const P = this.ptr.get(e.pointerId);
     if (!P) {
@@ -695,25 +736,14 @@ export class Touch {
     }
     this.ptr.delete(e.pointerId);
     if (P.kind === "btn") {
-      if (P.b in this.held) {
-        this.hold(P.b, false); // (up unless another finger is still on it)
-      } else {
-        this.btns[P.b].dataset.down = "0";
-        this.paint();
-        if (!cancel && P.b === "start") {
-          this.h[this.mode === "paused" ? "resume" : "pause"]?.(); // START and SELECT act on release
-        }
-        if (!cancel && P.b === "select") {
-          this.h.page?.();
-        }
-      }
+      this.upButton(P, cancel);
     }
     if (P.kind === "stick") {
-      // biome-ignore lint/style/noMultiAssign: pre-existing game code; clean up incrementally
-      this.x = this.y = 0;
+      this.x = 0;
+      this.y = 0;
       this.stick.classList.remove("live");
-      // biome-ignore lint/style/noMultiAssign: pre-existing game code; clean up incrementally
-      this.stick.style.left = this.stick.style.top = "";
+      this.stick.style.left = "";
+      this.stick.style.top = "";
       this.knob.style.transform = "";
     }
     if (cancel) {
@@ -730,6 +760,21 @@ export class Touch {
       Math.hypot(P.x - P.x0, P.y - P.y0) < 12
     ) {
       this.h.tap?.();
+    }
+  }
+  // a finger lifted off a button
+  upButton(P, cancel) {
+    if (P.b in this.held) {
+      this.hold(P.b, false); // (up unless another finger is still on it)
+      return;
+    }
+    this.btns[P.b].dataset.down = "0";
+    this.paint();
+    if (!cancel && P.b === "start") {
+      this.h[this.mode === "paused" ? "resume" : "pause"]?.(); // START and SELECT act on release
+    }
+    if (!cancel && P.b === "select") {
+      this.h.page?.();
     }
   }
   // the stick under the thumb: the knob as far as the rim, the base dragged along past it
@@ -770,11 +815,9 @@ export class Touch {
       diveHeld: this.held.o,
       use: this.press.s,
     };
-    // biome-ignore lint/style/noMultiAssign: pre-existing game code; clean up incrementally
-    this.dx = this.dy = 0;
-    // biome-ignore lint/suspicious/noForIn: pre-existing game code; clean up incrementally
-    // biome-ignore lint/suspicious/useGuardForIn: pre-existing game code; clean up incrementally
-    for (const k in this.press) {
+    this.dx = 0;
+    this.dy = 0;
+    for (const k of Object.keys(this.press) as FaceBtn[]) {
       this.press[k] = false;
     }
     return r;

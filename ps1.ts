@@ -9,23 +9,19 @@
 //  - the PS1 semi-transparency modes (B/2+F/2, B+F, B-F)
 //  - 15-bit colour, with the GPU's own 4x4 dither table applied before the cut to 5 bits per channel
 import * as THREE from "three";
+import { or32, shr32, u32, xor32 } from "./bits.ts";
 
 THREE.ColorManagement.enabled = false; // work in plain 0..1 display values, like the hardware
 
 export const RES = new THREE.Vector2(320, 240);
 
 export function rng(seed) {
-  // biome-ignore lint/suspicious/noBitwiseOperators: pre-existing game code; clean up incrementally
-  let a = seed >>> 0;
+  let a = u32(seed);
   return () => {
-    // biome-ignore lint/suspicious/noBitwiseOperators: pre-existing game code; clean up incrementally
-    a = (a + 0x6d_2b_79_f5) | 0;
-    // biome-ignore lint/suspicious/noBitwiseOperators: pre-existing game code; clean up incrementally
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    // biome-ignore lint/suspicious/noBitwiseOperators: pre-existing game code; clean up incrementally
-    t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
-    // biome-ignore lint/suspicious/noBitwiseOperators: pre-existing game code; clean up incrementally
-    return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
+    a = u32(a + 0x6d_2b_79_f5);
+    let t = Math.imul(xor32(a, shr32(a, 15)), or32(1, a));
+    t = xor32(t, t + Math.imul(xor32(t, shr32(t, 7)), or32(61, t)));
+    return u32(xor32(t, shr32(t, 14))) / 4_294_967_296;
   };
 }
 export const hash = (n) => {
@@ -189,24 +185,82 @@ void main() {
 // One material for every surface.
 //  mode: 'lit' (GTE lights, default), 'prelit' (vertex colours are the light), 'unlit'
 //  blend: null | 'half' (B/2 + F/2) | 'add' (B + F) | 'sub' (B - F)
-// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: pre-existing game code; clean up incrementally
-// biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-export function mat(o: any = {}) {
+export interface MatOpts {
+  color?: THREE.ColorRepresentation;
+  intensity?: number;
+  unlit?: boolean;
+  mode?: "lit" | "prelit" | "unlit";
+  blend?: "half" | "add" | "sub" | null;
+  opacity?: number | null;
+  additive?: boolean;
+  map?: THREE.Texture | null;
+  amb?: number;
+  sunK?: { value: number };
+  fog?: boolean;
+  alphaTest?: number;
+  wave?: number;
+  scroll?: [number, number];
+  affine?: boolean;
+  tiled?: boolean;
+  fade?: boolean;
+  side?: THREE.Side;
+  vertexColors?: boolean;
+  decal?: boolean | number;
+  depthTest?: boolean;
+  depthWrite?: boolean;
+}
+
+function matMode(o: MatOpts) {
+  if (o.unlit || o.mode === "unlit") {
+    return 2;
+  }
+  return o.mode === "prelit" ? 0 : 1;
+}
+
+function matBlend(o: MatOpts) {
+  const blend = o.blend ?? null;
+  if (blend !== null) {
+    return blend;
+  }
+  if (o.opacity !== null && o.opacity !== undefined && o.opacity < 1) {
+    return "half";
+  }
+  return o.additive ? "add" : blend;
+}
+
+// transparency, blending and depth flags on a freshly made material
+function applyMatFlags(m, o: MatOpts, blend) {
+  if (blend) {
+    m.transparent = true;
+    m.depthWrite = false;
+    if (blend === "add") {
+      m.blending = THREE.AdditiveBlending;
+    }
+    if (blend === "sub") {
+      m.blending = THREE.CustomBlending;
+      m.blendEquation = THREE.ReverseSubtractEquation;
+      m.blendSrc = THREE.OneFactor;
+      m.blendDst = THREE.OneFactor;
+    }
+  }
+  if (o.decal) {
+    m.polygonOffset = true;
+    m.polygonOffsetFactor = -2;
+    m.polygonOffsetUnits = -8 * (o.decal === true ? 1 : o.decal);
+  }
+  if (o.depthTest === false) {
+    m.depthTest = false;
+  }
+  if (o.depthWrite === false) {
+    m.depthWrite = false;
+  }
+}
+
+export function mat(o: MatOpts = {}) {
   const col = new THREE.Color(o.color ?? "#ffffff");
   const k = o.intensity ?? 1;
-  const mode = o.unlit
-    ? 2
-    : // biome-ignore lint/style/noNestedTernary: pre-existing game code; clean up incrementally
-      o.mode === "prelit"
-      ? 0
-      : // biome-ignore lint/style/noNestedTernary: pre-existing game code; clean up incrementally
-        o.mode === "unlit"
-        ? 2
-        : 1;
-  const blend =
-    o.blend ??
-    // biome-ignore lint/style/noNestedTernary: pre-existing game code; clean up incrementally
-    (o.opacity !== null && o.opacity < 1 ? "half" : o.additive ? "add" : null);
+  const mode = matMode(o);
+  const blend = matBlend(o);
   const m = new THREE.ShaderMaterial({
     uniforms: {
       ...U,
@@ -234,30 +288,7 @@ export function mat(o: any = {}) {
     side: o.side ?? THREE.FrontSide,
     vertexColors: mode === 0 || !!o.vertexColors,
   });
-  if (blend) {
-    m.transparent = true;
-    m.depthWrite = false;
-    if (blend === "add") {
-      m.blending = THREE.AdditiveBlending;
-    }
-    if (blend === "sub") {
-      m.blending = THREE.CustomBlending;
-      m.blendEquation = THREE.ReverseSubtractEquation;
-      m.blendSrc = THREE.OneFactor;
-      m.blendDst = THREE.OneFactor;
-    }
-  }
-  if (o.decal) {
-    m.polygonOffset = true;
-    m.polygonOffsetFactor = -2;
-    m.polygonOffsetUnits = -8 * (o.decal === true ? 1 : o.decal);
-  }
-  if (o.depthTest === false) {
-    m.depthTest = false;
-  }
-  if (o.depthWrite === false) {
-    m.depthWrite = false;
-  }
+  applyMatFlags(m, o, blend);
   m.setColor = (c, kk = 1) => {
     const q = new THREE.Color(c);
     m.uniforms.uColor.value.set(q.r * kk, q.g * kk, q.b * kk);
@@ -279,8 +310,9 @@ export function texFromCanvas(c, repeat = false) {
   t.magFilter = THREE.NearestFilter;
   t.minFilter = THREE.NearestFilter;
   t.generateMipmaps = false;
-  // biome-ignore lint/style/noMultiAssign: pre-existing game code; clean up incrementally
-  t.wrapS = t.wrapT = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
+  const wrap = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
+  t.wrapS = wrap;
+  t.wrapT = wrap;
   t.colorSpace = THREE.NoColorSpace;
   t.userData.g = c.getContext("2d");
   return t;
@@ -289,7 +321,159 @@ export function texFromCanvas(c, repeat = false) {
 // A canvas drawing turned into a PS1 texture: a soft painted mottle, then cut to a small palette (a 4-bit CLUT
 // is 16 colours) on the 15-bit grid with a 4x4 ordered dither. Alpha is cut to on/off.
 const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: pre-existing game code; clean up incrementally
+// a soft painted mottle: two layers of smooth value noise nudge each pixel's brightness
+function mottleLayer(r, w, h, cx, wt) {
+  const cy = Math.max(1, Math.round((cx * h) / w)),
+    L = new Float32Array(cx * cy);
+  for (let i = 0; i < L.length; i += 1) {
+    L[i] = r() * 2 - 1;
+  }
+  return { cx, cy, L, wt };
+}
+
+const smoothStep = (t) => t * t * (3 - 2 * t);
+
+function mottleNoise({ cx, cy, L, wt }, x, y, w, h) {
+  const fx = ((x + 0.5) / w) * cx,
+    fy = ((y + 0.5) / h) * cy,
+    xi = Math.floor(fx),
+    yi = Math.floor(fy),
+    tx = smoothStep(fx - xi),
+    ty = smoothStep(fy - yi);
+  const sample = (si, sj) => L[((sj + cy) % cy) * cx + ((si + cx) % cx)];
+  return (
+    wt *
+    ((sample(xi, yi) * (1 - tx) + sample(xi + 1, yi) * tx) * (1 - ty) +
+      (sample(xi, yi + 1) * (1 - tx) + sample(xi + 1, yi + 1) * tx) * ty)
+  );
+}
+
+function applyMottle(d, w, h, mottle, seed) {
+  const r = rng(seed * 977 + w * 31 + h);
+  const layers = [
+    mottleLayer(r, w, h, Math.max(2, Math.floor(w / 8)), 1),
+    mottleLayer(r, w, h, Math.max(2, Math.floor(w / 4)), 0.45),
+  ];
+  for (let y = 0; y < h; y += 1) {
+    for (let x = 0; x < w; x += 1) {
+      let n = 0;
+      for (const layer of layers) {
+        n += mottleNoise(layer, x, y, w, h);
+      }
+      const k = 1 + (n * mottle) / 1.45,
+        i = (y * w + x) * 4;
+      for (let c = 0; c < 3; c += 1) {
+        d[i + c] = Math.max(0, Math.min(255, d[i + c] * k));
+      }
+    }
+  }
+}
+
+// the widest colour channel of a box of pixels: { c: channel, range }
+function widestChannel(box: number[][]) {
+  let best = { c: 0, range: -1 };
+  for (let c = 0; c < 3; c += 1) {
+    let lo = 255,
+      hi = 0;
+    for (const p of box) {
+      lo = Math.min(lo, p[c]);
+      hi = Math.max(hi, p[c]);
+    }
+    if (hi - lo > best.range) {
+      best = { c, range: hi - lo };
+    }
+  }
+  return best;
+}
+
+// median cut: split the box with the widest colour spread (false when nothing is left to split)
+function medianCutStep(boxes: number[][][]) {
+  let bi = -1,
+    br = -1,
+    bc = 0;
+  boxes.forEach((box, biIdx) => {
+    if (box.length < 2) {
+      return;
+    }
+    const { c, range } = widestChannel(box);
+    if (range > br) {
+      br = range;
+      bi = biIdx;
+      bc = c;
+    }
+  });
+  if (bi < 0 || br <= 0) {
+    return false;
+  }
+  const b = boxes[bi].sort((p, q) => p[bc] - q[bc]),
+    m = Math.floor(b.length / 2);
+  boxes.splice(bi, 1, b.slice(0, m), b.slice(m));
+  return true;
+}
+
+// a palette of at most `colors` entries for the opaque pixels, or null when there are few enough already
+function buildPalette(d, colors) {
+  const px: number[][] = [];
+  for (let i = 0; i < d.length; i += 4) {
+    if (d[i + 3] > 127) {
+      px.push([d[i], d[i + 1], d[i + 2]]);
+    }
+  }
+  const seen = new Set(px.map((p) => p[0] * 65_536 + p[1] * 256 + p[2]));
+  if (seen.size <= colors) {
+    return null;
+  }
+  const boxes = [px];
+  while (boxes.length < colors) {
+    if (!medianCutStep(boxes)) {
+      break;
+    }
+  }
+  return boxes.map((b) =>
+    [0, 1, 2].map((c) =>
+      Math.min(
+        248,
+        Math.round(b.reduce((a, p) => a + p[c], 0) / b.length / 8) * 8
+      )
+    )
+  );
+}
+
+// the nearest palette entry (weighted like the eye) to a colour
+function nearestPalette(pal: number[][], r0, g0, b0) {
+  let best = 0,
+    bd = Number.POSITIVE_INFINITY;
+  for (let k = 0; k < pal.length; k += 1) {
+    const p = pal[k],
+      e =
+        (p[0] - r0) ** 2 * 0.3 +
+        (p[1] - g0) ** 2 * 0.59 +
+        (p[2] - b0) ** 2 * 0.11;
+    if (e < bd) {
+      bd = e;
+      best = k;
+    }
+  }
+  return best;
+}
+
+function quantizePixel(d, i, x, y, pal: number[][] | null, dither) {
+  if (d[i + 3] <= 127) {
+    return;
+  }
+  if (!pal) {
+    for (let c = 0; c < 3; c += 1) {
+      d[i + c] = Math.min(248, Math.round(d[i + c] / 8) * 8);
+    }
+    return;
+  }
+  const t = (BAYER4[(y % 4) * 4 + (x % 4)] / 15 - 0.5) * dither;
+  const best = nearestPalette(pal, d[i] + t, d[i + 1] + t, d[i + 2] + t);
+  d[i] = pal[best][0];
+  d[i + 1] = pal[best][1];
+  d[i + 2] = pal[best][2];
+}
+
 export function ps1Texture(
   g,
   w,
@@ -302,140 +486,13 @@ export function ps1Texture(
     d[i] = d[i] > 127 ? 255 : 0;
   }
   if (mottle > 0) {
-    const r = rng(seed * 977 + w * 31 + h);
-    const layer = (cx, wt) => {
-      const cy = Math.max(1, Math.round((cx * h) / w)),
-        L = new Float32Array(cx * cy);
-      for (let i = 0; i < L.length; i += 1) {
-        L[i] = r() * 2 - 1;
-      }
-      return { cx, cy, L, wt };
-    };
-    const layers = [
-      // biome-ignore lint/suspicious/noBitwiseOperators: pre-existing game code; clean up incrementally
-      layer(Math.max(2, w >> 3), 1),
-      // biome-ignore lint/suspicious/noBitwiseOperators: pre-existing game code; clean up incrementally
-      layer(Math.max(2, w >> 2), 0.45),
-    ];
-    const sm = (t) => t * t * (3 - 2 * t);
-    for (let y = 0; y < h; y += 1) {
-      for (let x = 0; x < w; x += 1) {
-        let n = 0;
-        for (const { cx, cy, L, wt } of layers) {
-          const fx = ((x + 0.5) / w) * cx,
-            fy = ((y + 0.5) / h) * cy,
-            xi = Math.floor(fx),
-            yi = Math.floor(fy),
-            tx = sm(fx - xi),
-            ty = sm(fy - yi);
-          // biome-ignore lint/suspicious/noShadow: pre-existing game code; clean up incrementally
-          const v = (i, j) => L[((j + cy) % cy) * cx + ((i + cx) % cx)];
-          n +=
-            wt *
-            ((v(xi, yi) * (1 - tx) + v(xi + 1, yi) * tx) * (1 - ty) +
-              (v(xi, yi + 1) * (1 - tx) + v(xi + 1, yi + 1) * tx) * ty);
-        }
-        const k = 1 + (n * mottle) / 1.45,
-          i = (y * w + x) * 4;
-        for (let c = 0; c < 3; c += 1) {
-          d[i + c] = Math.max(0, Math.min(255, d[i + c] * k));
-        }
-      }
-    }
+    applyMottle(d, w, h, mottle, seed);
   }
   if (colors > 0) {
-    // biome-ignore lint/suspicious/noEvolvingTypes: pre-existing game code; clean up incrementally
-    const px = [];
-    for (let i = 0; i < d.length; i += 4) {
-      if (d[i + 3] > 127) {
-        px.push([d[i], d[i + 1], d[i + 2]]);
-      }
-    }
-    // biome-ignore lint/suspicious/noBitwiseOperators: pre-existing game code; clean up incrementally
-    const seen = new Set(px.map((p) => (p[0] << 16) | (p[1] << 8) | p[2]));
-    // biome-ignore lint/suspicious/noEvolvingTypes: pre-existing game code; clean up incrementally
-    let pal = null;
-    if (seen.size > colors) {
-      const boxes = [px];
-      while (boxes.length < colors) {
-        // median cut
-        let bi = -1,
-          br = -1,
-          bc = 0;
-        // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: pre-existing game code; clean up incrementally
-        // biome-ignore lint/suspicious/noShadow: pre-existing game code; clean up incrementally
-        boxes.forEach((b, i) => {
-          if (b.length < 2) {
-            return;
-          }
-          for (let c = 0; c < 3; c += 1) {
-            let lo = 255,
-              hi = 0;
-            for (const p of b) {
-              if (p[c] < lo) {
-                lo = p[c];
-              }
-              if (p[c] > hi) {
-                hi = p[c];
-              }
-            }
-            if (hi - lo > br) {
-              br = hi - lo;
-              bi = i;
-              bc = c;
-            }
-          }
-        });
-        if (bi < 0 || br <= 0) {
-          break;
-        }
-        const b = boxes[bi].sort((p, q) => p[bc] - q[bc]),
-          // biome-ignore lint/suspicious/noBitwiseOperators: pre-existing game code; clean up incrementally
-          m = b.length >> 1;
-        boxes.splice(bi, 1, b.slice(0, m), b.slice(m));
-      }
-      pal = boxes.map((b) =>
-        [0, 1, 2].map((c) =>
-          Math.min(
-            248,
-            Math.round(b.reduce((a, p) => a + p[c], 0) / b.length / 8) * 8
-          )
-        )
-      );
-    }
+    const pal = buildPalette(d, colors);
     for (let y = 0; y < h; y += 1) {
       for (let x = 0; x < w; x += 1) {
-        const i = (y * w + x) * 4;
-        if (d[i + 3] <= 127) {
-          continue;
-        }
-        if (!pal) {
-          for (let c = 0; c < 3; c += 1) {
-            d[i + c] = Math.min(248, Math.round(d[i + c] / 8) * 8);
-          }
-          continue;
-        }
-        // biome-ignore lint/suspicious/noBitwiseOperators: pre-existing game code; clean up incrementally
-        const t = (BAYER4[(y & 3) * 4 + (x & 3)] / 15 - 0.5) * dither;
-        const r0 = d[i] + t,
-          g0 = d[i + 1] + t,
-          b0 = d[i + 2] + t;
-        let best = 0,
-          bd = Number.POSITIVE_INFINITY;
-        for (let k = 0; k < pal.length; k += 1) {
-          const p = pal[k],
-            e =
-              (p[0] - r0) ** 2 * 0.3 +
-              (p[1] - g0) ** 2 * 0.59 +
-              (p[2] - b0) ** 2 * 0.11;
-          if (e < bd) {
-            bd = e;
-            best = k;
-          }
-        }
-        d[i] = pal[best][0];
-        d[i + 1] = pal[best][1];
-        d[i + 2] = pal[best][2];
+        quantizePixel(d, (y * w + x) * 4, x, y, pal, dither);
       }
     }
   }
@@ -475,60 +532,33 @@ export const CRT = {
 };
 
 export class Frame {
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  aspect: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  blitMat: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  blitScene: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  blurMat: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  blurScene: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  brightMat: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  brightScene: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  cam2: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  crt: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  game: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  glowA: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  glowB: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  glowSize: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  hud: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  low: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  quant: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  quantMat: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  quantScene: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  r: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  reserve: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  rtOut: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  rtScene: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  size: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  tall: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  time: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  under: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  view: any;
+  aspect: number;
+  blitMat: THREE.ShaderMaterial;
+  blitScene: THREE.Scene;
+  blurMat: THREE.ShaderMaterial;
+  blurScene: THREE.Scene;
+  brightMat: THREE.ShaderMaterial;
+  brightScene: THREE.Scene;
+  cam2: THREE.Camera;
+  crt: boolean;
+  game: THREE.Vector2;
+  glowA: THREE.WebGLRenderTarget;
+  glowB: THREE.WebGLRenderTarget;
+  glowSize: THREE.Vector2;
+  hud: THREE.Texture | null;
+  low: boolean;
+  quant: boolean;
+  quantMat: THREE.ShaderMaterial;
+  quantScene: THREE.Scene;
+  r: THREE.WebGLRenderer;
+  reserve: (() => { top: number; bottom: number }) | null;
+  rtOut: THREE.WebGLRenderTarget;
+  rtScene: THREE.WebGLRenderTarget;
+  size: THREE.Vector2;
+  tall: number;
+  time: number;
+  under: number;
+  view: { x: number; y: number; w: number; h: number };
 
   constructor(canvas) {
     this.r = new THREE.WebGLRenderer({
@@ -545,6 +575,8 @@ export class Frame {
     this.quant = true; // 15-bit colour + dither
     this.crt = true;
     this.hud = null;
+    this.time = 0;
+    this.under = 0;
     this.size = new THREE.Vector2(RES.x, RES.y);
     const rt = (filter, depth) =>
       new THREE.WebGLRenderTarget(RES.x, RES.y, {
@@ -760,8 +792,7 @@ export class Frame {
   }
 
   render(scene, camera) {
-    // biome-ignore lint/style/useDestructuring: pre-existing game code; clean up incrementally
-    const r = this.r;
+    const { r } = this;
     r.setRenderTarget(this.rtScene);
     r.setClearColor(0x00_00_00, 1);
     r.render(scene, camera);

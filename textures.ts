@@ -7,8 +7,7 @@ import { rng, ps1Texture, texFromCanvas } from "./ps1.ts";
 const AW = 512,
   AH = 576;
 // tile name -> [x, y, w, h] in atlas pixels
-// biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-export const TILES: any = {};
+export const TILES: Record<string, [number, number, number, number]> = {};
 const order = [
   "grass",
   "dirt",
@@ -125,16 +124,9 @@ export function tileUV(name) {
 // ---------- painting helpers ----------
 const C = (hex, k = 1) => {
   const c = new THREE.Color(hex).multiplyScalar(k);
-  return `rgb(${
-    // biome-ignore lint/suspicious/noBitwiseOperators: pre-existing game code; clean up incrementally
-    Math.min(255, c.r * 255) | 0
-  },${
-    // biome-ignore lint/suspicious/noBitwiseOperators: pre-existing game code; clean up incrementally
-    Math.min(255, c.g * 255) | 0
-  },${
-    // biome-ignore lint/suspicious/noBitwiseOperators: pre-existing game code; clean up incrementally
-    Math.min(255, c.b * 255) | 0
-  })`;
+  return `rgb(${Math.trunc(Math.min(255, c.r * 255))},${Math.trunc(Math.min(255, c.g * 255))},${Math.trunc(
+    Math.min(255, c.b * 255)
+  )})`;
 };
 function P(g, w, h) {
   // drawing calls that wrap round the tile edges, so every tile repeats without a seam
@@ -154,8 +146,9 @@ function P(g, w, h) {
     },
     px: (x, y, c) => {
       g.fillStyle = c;
-      // biome-ignore lint/suspicious/noBitwiseOperators: pre-existing game code; clean up incrementally
-      wrap((ox, oy) => g.fillRect((x + ox) | 0, (y + oy) | 0, 1, 1));
+      wrap((ox, oy) =>
+        g.fillRect(Math.trunc(x + ox), Math.trunc(y + oy), 1, 1)
+      );
     },
     disc: (x, y, r, c) => {
       g.fillStyle = c;
@@ -186,8 +179,7 @@ function P(g, w, h) {
     },
   };
 }
-// biome-ignore lint/suspicious/noBitwiseOperators: pre-existing game code; clean up incrementally
-const pick = (r, a) => a[(r() * a.length) | 0];
+const pick = (r, a) => a[Math.trunc(r() * a.length)];
 
 // ---------- the tile painters (64x64 unless noted) ----------
 // Hollowmere at dusk: cool, weathered stone and timber, moorland grass, slate roofs, black water; warm colour
@@ -198,10 +190,12 @@ const grain = (p, w, h, r, cols, n) => {
   }
 };
 // a dead, twisted branch (recursive) for the bare trees
-function branch(g, r, x, y, a, len, wd, depth, col, hi) {
+function branch(g, r, x0, y0, a0, len, wd, depth, col, hi) {
   const steps = Math.max(2, Math.round(len / 2));
+  let x = x0,
+    y = y0,
+    a = a0;
   for (let i = 0; i < steps; i += 1) {
-    // biome-ignore lint/style/noParameterAssign: pre-existing game code; clean up incrementally
     a += (r() - 0.5) * 0.35;
     const nx = x + Math.cos(a) * 2,
       ny = y + Math.sin(a) * 2,
@@ -212,9 +206,7 @@ function branch(g, r, x, y, a, len, wd, depth, col, hi) {
       g.fillStyle = hi;
       g.fillRect(Math.round(nx - w / 2), Math.round(ny - w / 2), 1, w);
     }
-    // biome-ignore lint/style/noParameterAssign: pre-existing game code; clean up incrementally
     x = nx;
-    // biome-ignore lint/style/noParameterAssign: pre-existing game code; clean up incrementally
     y = ny;
   }
   if (depth <= 0) {
@@ -251,7 +243,31 @@ const inLancet = (x, y, cx, top, half, bot) => {
   return (dx - ox) ** 2 + (y - sy) ** 2 <= R * R;
 };
 
-// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: pre-existing game code; clean up incrementally
+// brightness of one pixel of a slate: a dark top edge, lit left, shaded right and bottom
+function slateShade(i, j) {
+  if (j < 1) {
+    return 0.62;
+  }
+  if (j > 5) {
+    return 0.8;
+  }
+  if (i < 2) {
+    return 1.16;
+  }
+  return i > 7 ? 0.84 : 1;
+}
+
+function paintSlate(p, x, y, c) {
+  for (let j = 0; j < 7; j += 1) {
+    for (let i = 0; i < 9; i += 1) {
+      if (j > 4 && (i === 0 || i === 8)) {
+        continue;
+      }
+      p.px(x + i, y + j, C(c, slateShade(i, j)));
+    }
+  }
+}
+
 function slate(g, w, h, r, cols) {
   // overlapping rows of slates or tiles, a little moss
   const p = P(g, w, h);
@@ -261,23 +277,178 @@ function slate(g, w, h, r, cols) {
       off = row % 2 ? 5 : 0;
     for (let x = off - 10; x < w; x += 10) {
       const c = pick(r, cols);
-      for (let j = 0; j < 7; j += 1) {
-        for (let i = 0; i < 9; i += 1) {
-          if (j > 4 && (i === 0 || i === 8)) {
-            continue;
-          }
-          const k =
-            // biome-ignore lint/style/noNestedTernary: pre-existing game code; clean up incrementally
-            j < 1 ? 0.62 : j > 5 ? 0.8 : i < 2 ? 1.16 : i > 7 ? 0.84 : 1;
-          p.px(x + i, y + j, C(c, k));
-        }
-      }
+      paintSlate(p, x, y, c);
       if (r() < 0.1) {
         p.rect(x + 1, y + 4, 4, 2, "#6aa86a");
       }
     }
   }
 }
+// the colour of one pixel of a rock lump: a dark rim, a lit top-left, a shaded bottom-right
+function lumpColour(c, d, lit) {
+  if (d > 0.8) {
+    return C(c, 0.74);
+  }
+  if (lit > 0.45) {
+    return C(c, 1.22);
+  }
+  return lit < -0.45 ? C(c, 0.84) : c;
+}
+
+function paintRockLump(p, cx, cy, rx, ry, c) {
+  for (let j = -Math.ceil(ry); j <= Math.ceil(ry); j += 1) {
+    for (let i2 = -Math.ceil(rx); i2 <= Math.ceil(rx); i2 += 1) {
+      const d = (i2 / rx) ** 2 + (j / ry) ** 2;
+      if (d <= 1) {
+        const lit = -(i2 / rx) * 0.5 - (j / ry) * 0.8;
+        p.px(cx + i2, cy + j, lumpColour(c, d, lit));
+      }
+    }
+  }
+}
+
+// brightness of one pixel of a castle block: lit top and left edges, shaded bottom and right
+function castleShade(i, j, bw) {
+  if (j === 1) {
+    return 1.22;
+  }
+  if (j === 14) {
+    return 0.72;
+  }
+  if (i === 1) {
+    return 1.1;
+  }
+  return i === bw - 2 ? 0.8 : 1;
+}
+
+function paintCastleBlock(p, x, y, bw, c) {
+  for (let j = 1; j < 15; j += 1) {
+    for (let i = 1; i < bw - 1; i += 1) {
+      const k = castleShade(i, j, bw);
+      p.px(x + i, y + j, C(c, k * (0.94 + 0.06 * Math.sin((x + i) * 0.9 + j))));
+    }
+  }
+}
+
+// a rain streak down a block (now and then)
+function castleStreak(p, r, x, y, bw, c) {
+  if (r() >= 0.5) {
+    return;
+  }
+  const sx = x + 3 + r() * (bw - 6);
+  for (let j = 2; j < 14; j += 1) {
+    if (r() < 0.8) {
+      p.px(sx, y + j, C(c, 0.8));
+    }
+  }
+}
+
+// the rug's diamond medallion: rings out from the middle
+function medallionPixel(p, x, y) {
+  const d = Math.abs(x - 31.5) + Math.abs(y - 31.5);
+  if (d >= 16) {
+    return;
+  }
+  let med = "#4a1018";
+  if (d < 6) {
+    med = "#c8b080";
+  } else if (d < 10) {
+    med = "#1e1a24";
+  } else if (d < 13) {
+    med = "#a88a4a";
+  }
+  p.px(x, y, med);
+}
+
+// one pixel of the fire-lit lancet window and its stone frame
+function castleWinPixel(p, x, y) {
+  if (inLancet(x, y, 16, 6, 8, 56)) {
+    const d = Math.abs(x - 16) / 8 + Math.abs(y - 36) / 40;
+    p.px(
+      x,
+      y,
+      x === 16 || y === 30
+        ? "#2a1a10"
+        : C(d < 0.5 ? "#ffb050" : "#e8602a", 1.1 - d * 0.4)
+    );
+  } else if (inLancet(x, y, 16, 3, 11, 58)) {
+    p.px(x, y, y > 56 ? "#6a6872" : "#3a3842");
+  }
+}
+
+// one pixel of the stained-glass rose window: rings of coloured petals between lead lines
+function glassPixel(p, x, y) {
+  const dx = x - 31.5,
+    dy = y - 31.5,
+    d = Math.hypot(dx, dy),
+    a = Math.atan2(dy, dx);
+  if (d > 29) {
+    return;
+  }
+  if (d > 26) {
+    p.px(x, y, "#3a3842");
+    return;
+  }
+  const seg = Math.floor(((a + Math.PI) / (Math.PI * 2)) * 12);
+  let ring = 2;
+  if (d < 8) {
+    ring = 0;
+  } else if (d < 17) {
+    ring = 1;
+  }
+  const lead =
+    (d < 8.8 && d > 7.6) ||
+    (d < 17.8 && d > 16.4) ||
+    (Math.abs(((((a + Math.PI) / (Math.PI * 2)) * 12) % 1) - 0.5) > 0.44 &&
+      d > 8);
+  let col = ["#2a3ec0", "#e8a030", "#8a1e9a", "#c81e2e"][seg % 4];
+  if (ring === 0) {
+    col = "#ffd060";
+  } else if (ring === 1) {
+    col = ["#c81e2e", "#2a3ec0"][seg % 2];
+  }
+  p.px(x, y, lead ? "#16101a" : C(col, 1.1 - d / 60));
+}
+
+const SMOKE_BLOBS = [
+  [0, 0, 1],
+  [-0.55, 0.25, 0.7],
+  [0.55, 0.2, 0.75],
+  [0, -0.45, 0.7],
+  [-0.3, -0.3, 0.55],
+];
+
+// which shade (0 light .. 3 dark) one pixel of a smoke frame f gets, or null where there is no smoke
+function smokeShade(f, x, y, R0) {
+  let best = 9,
+    lit = 0;
+  for (const [bx, by, br] of SMOKE_BLOBS) {
+    const dx = (x - 15.5) / R0 - bx,
+      dy = (y - 15.5) / R0 - by,
+      d = Math.hypot(dx, dy) / br;
+    if (d < best) {
+      best = d;
+      lit = -dx * 0.6 - dy * 0.8;
+    }
+  }
+  if (best > 1) {
+    return null;
+  }
+  if (f >= 2 && (x + y) % 2 === 0 && best > 1 - (f - 1) * 0.35) {
+    return null; // dithered holes as it thins
+  }
+  if (f === 3 && (x * 7 + y * 3) % 5 === 0) {
+    return null;
+  }
+  if (lit > 0.25) {
+    return 0;
+  }
+  if (lit > -0.1) {
+    return 1;
+  }
+  return lit > -0.45 ? 2 : 3;
+}
+
 const PAINT = {
   grass(g, w, h, r) {
     // moorland moss: rich teal-green tufts, a little heather
@@ -292,12 +463,9 @@ const PAINT = {
       );
     }
     for (let i = 0; i < 300; i += 1) {
-      // biome-ignore lint/suspicious/noBitwiseOperators: pre-existing game code; clean up incrementally
-      const x = (r() * w) | 0,
-        // biome-ignore lint/suspicious/noBitwiseOperators: pre-existing game code; clean up incrementally
-        y = (r() * h) | 0,
-        // biome-ignore lint/suspicious/noBitwiseOperators: pre-existing game code; clean up incrementally
-        len = 2 + ((r() * 3) | 0),
+      const x = Math.trunc(r() * w),
+        y = Math.trunc(r() * h),
+        len = 2 + Math.trunc(r() * 3),
         dark = r() < 0.5;
       p.rect(x, y - len, 1, len, dark ? "#346a3e" : "#78b86a");
       if (!dark) {
@@ -375,12 +543,10 @@ const PAINT = {
     for (let k = 0; k < rows.length - 1; k += 1) {
       const y = rows[k],
         rh = rows[k + 1] - rows[k];
-      // biome-ignore lint/suspicious/noBitwiseOperators: pre-existing game code; clean up incrementally
-      let x = (r() * 12) | 0;
+      let x = Math.trunc(r() * 12);
       const x0 = x;
       while (x < x0 + w) {
-        // biome-ignore lint/suspicious/noBitwiseOperators: pre-existing game code; clean up incrementally
-        let sw = 13 + ((r() * 6) | 0);
+        let sw = 13 + Math.trunc(r() * 6);
         if (x + sw > x0 + w - 8) {
           sw = x0 + w - x;
         }
@@ -460,7 +626,6 @@ const PAINT = {
     }
   },
 
-  // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: pre-existing game code; clean up incrementally
   rock(g, w, h, r) {
     // crag rock: cool lavender-grey lumps, bright tops, moss in the seams
     const p = P(g, w, h);
@@ -471,28 +636,7 @@ const PAINT = {
         rx = 5 + r() * 9,
         ry = 4 + r() * 6,
         c = pick(r, ["#8c8a94", "#807e8a", "#98949c", "#7a7884", "#a29c9e"]);
-      for (let j = -Math.ceil(ry); j <= Math.ceil(ry); j += 1) {
-        for (let i2 = -Math.ceil(rx); i2 <= Math.ceil(rx); i2 += 1) {
-          const d = (i2 / rx) ** 2 + (j / ry) ** 2;
-          if (d > 1) {
-            continue;
-          }
-          const lit = -(i2 / rx) * 0.5 - (j / ry) * 0.8;
-          p.px(
-            cx + i2,
-            cy + j,
-            d > 0.8
-              ? C(c, 0.74)
-              : // biome-ignore lint/style/noNestedTernary: pre-existing game code; clean up incrementally
-                lit > 0.45
-                ? C(c, 1.22)
-                : // biome-ignore lint/style/noNestedTernary: pre-existing game code; clean up incrementally
-                  lit < -0.45
-                  ? C(c, 0.84)
-                  : c
-          );
-        }
-      }
+      paintRockLump(p, cx, cy, rx, ry, c);
     }
     for (let k = 0; k < 6; k += 1) {
       let x = r() * w,
@@ -554,7 +698,6 @@ const PAINT = {
     }
   },
 
-  // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: pre-existing game code; clean up incrementally
   castle(g, w, h, r) {
     // the keep's great blocks: violet-grey, rain-streaked, mossy joints
     const p = P(g, w, h);
@@ -563,39 +706,10 @@ const PAINT = {
       const y = row * 16;
       let x = row % 2 ? -12 : 0;
       while (x < w) {
-        // biome-ignore lint/suspicious/noBitwiseOperators: pre-existing game code; clean up incrementally
-        const bw = 20 + ((r() * 3) | 0) * 6,
+        const bw = 20 + Math.trunc(r() * 3) * 6,
           c = pick(r, ["#7e86a8", "#727a9c", "#8a92b2", "#6c7494", "#8088a4"]);
-        for (let j = 1; j < 15; j += 1) {
-          for (let i = 1; i < bw - 1; i += 1) {
-            const k =
-              j === 1
-                ? 1.22
-                : // biome-ignore lint/style/noNestedTernary: pre-existing game code; clean up incrementally
-                  j === 14
-                  ? 0.72
-                  : // biome-ignore lint/style/noNestedTernary: pre-existing game code; clean up incrementally
-                    i === 1
-                    ? 1.1
-                    : // biome-ignore lint/style/noNestedTernary: pre-existing game code; clean up incrementally
-                      i === bw - 2
-                      ? 0.8
-                      : 1;
-            p.px(
-              x + i,
-              y + j,
-              C(c, k * (0.94 + 0.06 * Math.sin((x + i) * 0.9 + j)))
-            );
-          }
-        }
-        if (r() < 0.5) {
-          const sx = x + 3 + r() * (bw - 6);
-          for (let j = 2; j < 14; j += 1) {
-            if (r() < 0.8) {
-              p.px(sx, y + j, C(c, 0.8));
-            }
-          }
-        }
+        paintCastleBlock(p, x, y, bw, c);
+        castleStreak(p, r, x, y, bw, c);
         if (r() < 0.3) {
           p.rect(x + 2, y + 13, 5 + r() * 6, 2, "#5a9a5e");
         }
@@ -717,8 +831,13 @@ const PAINT = {
     for (let y = 7; y < 57; y += 1) {
       for (let x = 7; x < 57; x += 1) {
         const lead = (x + y) % 9 === 0 || (x - y + 64) % 9 === 0;
-        // biome-ignore lint/style/noNestedTernary: pre-existing game code; clean up incrementally
-        p.px(x, y, lead ? "#0e0e16" : y < 30 ? "#24305a" : "#1a2240");
+        let glass = "#1a2240";
+        if (lead) {
+          glass = "#0e0e16";
+        } else if (y < 30) {
+          glass = "#24305a";
+        }
+        p.px(x, y, glass);
       }
     }
     p.disc(44, 18, 3, "#c8d0e8");
@@ -841,8 +960,9 @@ const PAINT = {
       g.fillRect(0, y, w, 1);
     }
   },
-  // biome-ignore lint/suspicious/noEmptyBlockStatements: pre-existing game code; clean up incrementally
-  window_(_g) {},
+  window_(_g) {
+    /* no-op */
+  },
   roof(g, w, h, r) {
     slate(g, w, h, r, ["#3e7aa0", "#346c92", "#4686ae", "#2e6488", "#4a8cb0"]);
   }, // blue slate
@@ -862,14 +982,12 @@ const PAINT = {
     for (let row = 0; row < 8; row += 1) {
       const y = row * 8,
         c = pick(r, ["#5a4632", "#504030", "#624c38", "#56442f"]),
-        // biome-ignore lint/suspicious/noBitwiseOperators: pre-existing game code; clean up incrementally
-        cut = (r() * w) | 0;
+        cut = Math.trunc(r() * w);
       p.rect(0, y, w, 7, c);
       p.rect(0, y, w, 1, C(c, 1.2));
       p.rect(0, y + 6, w, 1, C(c, 0.76));
       for (let k = 0; k < 3; k += 1) {
-        // biome-ignore lint/suspicious/noBitwiseOperators: pre-existing game code; clean up incrementally
-        const gy = y + 2 + ((r() * 3) | 0);
+        const gy = y + 2 + Math.trunc(r() * 3);
         const x = r() * w;
         for (let i = 0; i < 14; i += 1) {
           p.px(x + i, gy + (i > 7 ? 1 : 0), C(c, 0.82));
@@ -1021,15 +1139,13 @@ const PAINT = {
       const x = 10 + r() * 44,
         y = 24 + r() * 30;
       g.fillStyle = pick(r, ["#ff3a4a", "#e02a3a", "#ff7a5a"]);
-      // biome-ignore lint/suspicious/noBitwiseOperators: pre-existing game code; clean up incrementally
-      g.fillRect(x | 0, y | 0, 2, 2);
+      g.fillRect(Math.trunc(x), Math.trunc(y), 2, 2);
     }
     for (let i = 0; i < 20; i += 1) {
       const x = 8 + r() * 48,
         y = 20 + r() * 34;
       g.fillStyle = "#18140f";
-      // biome-ignore lint/suspicious/noBitwiseOperators: pre-existing game code; clean up incrementally
-      g.fillRect(x | 0, y | 0, 3, 1);
+      g.fillRect(Math.trunc(x), Math.trunc(y), 3, 1);
     }
   },
   reeds(g, _w, _h, r) {
@@ -1097,8 +1213,13 @@ const PAINT = {
       const red = Math.floor(x / 8) % 2 === 0,
         c = red ? "#c82a3a" : "#e8c060";
       for (let y = 0; y < 56; y += 1) {
-        // biome-ignore lint/style/noNestedTernary: pre-existing game code; clean up incrementally
-        g.fillStyle = C(c, y < 3 ? 1.15 : y > 48 ? 0.82 : 1);
+        let shade = 1;
+        if (y < 3) {
+          shade = 1.15;
+        } else if (y > 48) {
+          shade = 0.82;
+        }
+        g.fillStyle = C(c, shade);
         g.fillRect(x, y, 1, 1);
       }
       const depth = 2 + ((x * 7) % 5) + Math.round(Math.sin(x * 1.3) * 2);
@@ -1234,8 +1355,12 @@ const PAINT = {
         tier = (y % 14) / 14,
         half = (2 + t * 24) * (0.65 + tier * 0.45);
       for (let x = -half; x <= half; x += 1) {
-        // biome-ignore lint/style/noNestedTernary: pre-existing game code; clean up incrementally
-        const k = x < -half * 0.3 ? 1.18 : x > half * 0.5 ? 0.76 : 1;
+        let k = 1;
+        if (x < -half * 0.3) {
+          k = 1.18;
+        } else if (x > half * 0.5) {
+          k = 0.76;
+        }
         g.fillStyle = C(tier > 0.8 ? "#1e5a48" : "#2a7a5e", k);
         g.fillRect(Math.round(32 + x), y, 1, 1);
       }
@@ -1244,8 +1369,7 @@ const PAINT = {
       g.fillStyle = "#6ac08e";
       const y = 4 + r() * 54,
         half = (2 + ((y - 2) / 58) * 24) * 0.7;
-      // biome-ignore lint/suspicious/noBitwiseOperators: pre-existing game code; clean up incrementally
-      g.fillRect(Math.round(32 - r() * half), y | 0, 1, 1);
+      g.fillRect(Math.round(32 - r() * half), Math.trunc(y), 1, 1);
     }
     g.fillStyle = "#2a201a";
     g.fillRect(30, 58, 4, 6);
@@ -1293,13 +1417,13 @@ const PAINT = {
   ball2(g, w, h) {
     // a stitched leather ball
     for (let x = 0; x < w; x += 1) {
-      g.fillStyle =
-        x >= 28
-          ? "#4a3220"
-          : // biome-ignore lint/style/noNestedTernary: pre-existing game code; clean up incrementally
-            Math.floor((x / 28) * 6) % 2
-            ? "#6a4a2e"
-            : "#7a5636";
+      let col = "#7a5636";
+      if (x >= 28) {
+        col = "#4a3220";
+      } else if (Math.floor((x / 28) * 6) % 2) {
+        col = "#6a4a2e";
+      }
+      g.fillStyle = col;
       g.fillRect(x, 0, 1, h);
     }
   },
@@ -1325,7 +1449,6 @@ const PAINT = {
       }
     }
   },
-  // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: pre-existing game code; clean up incrementally
   rug(g, w, h, r) {
     // a worn rug: black border, blood-red field, a pale medallion
     const p = P(g, w, h);
@@ -1344,22 +1467,7 @@ const PAINT = {
     }
     for (let y = 0; y < h; y += 1) {
       for (let x = 0; x < w; x += 1) {
-        const d = Math.abs(x - 31.5) + Math.abs(y - 31.5);
-        if (d < 16) {
-          p.px(
-            x,
-            y,
-            d < 6
-              ? "#c8b080"
-              : // biome-ignore lint/style/noNestedTernary: pre-existing game code; clean up incrementally
-                d < 10
-                ? "#1e1a24"
-                : // biome-ignore lint/style/noNestedTernary: pre-existing game code; clean up incrementally
-                  d < 13
-                  ? "#a88a4a"
-                  : "#4a1018"
-          );
-        }
+        medallionPixel(p, x, y);
       }
     }
     for (let i = 0; i < 160; i += 1) {
@@ -1420,10 +1528,8 @@ const PAINT = {
     for (const sy of [0, 32]) {
       let x = 1;
       while (x < w - 2) {
-        // biome-ignore lint/suspicious/noBitwiseOperators: pre-existing game code; clean up incrementally
-        const bw = 3 + ((r() * 4) | 0),
-          // biome-ignore lint/suspicious/noBitwiseOperators: pre-existing game code; clean up incrementally
-          bh = 20 + ((r() * 9) | 0),
+        const bw = 3 + Math.trunc(r() * 4),
+          bh = 20 + Math.trunc(r() * 9),
           c = pick(r, [
             "#6a1e22",
             "#1e2e5a",
@@ -1441,7 +1547,6 @@ const PAINT = {
       p.rect(0, sy + 30, w, 2, "#4a3424");
     }
   },
-  // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: pre-existing game code; clean up incrementally
   fire(g, _w, h, r) {
     // flames (cut out, drawn added on top)
     for (let k = 0; k < 7; k += 1) {
@@ -1454,16 +1559,15 @@ const PAINT = {
           x0 = cx + Math.sin(t * 6 + k) * 2;
         for (let x = -half; x <= half; x += 1) {
           const e = Math.abs(x) / Math.max(half, 0.5);
-          g.fillStyle =
-            t < 0.35 && e < 0.5
-              ? "#fff4b0"
-              : // biome-ignore lint/style/noNestedTernary: pre-existing game code; clean up incrementally
-                t < 0.6 && e < 0.7
-                ? "#ffc040"
-                : // biome-ignore lint/style/noNestedTernary: pre-existing game code; clean up incrementally
-                  t < 0.85
-                  ? "#f06a20"
-                  : "#a02a10";
+          let flame = "#a02a10";
+          if (t < 0.35 && e < 0.5) {
+            flame = "#fff4b0";
+          } else if (t < 0.6 && e < 0.7) {
+            flame = "#ffc040";
+          } else if (t < 0.85) {
+            flame = "#f06a20";
+          }
+          g.fillStyle = flame;
           g.fillRect(Math.round(x0 + x), h - 1 - y, 1, 1);
         }
       }
@@ -1498,24 +1602,12 @@ const PAINT = {
     p.rect(0, 0, w, 2, "#7a5838");
     p.rect(0, 6, w, 1, "#2a1c10");
   },
-  // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: pre-existing game code; clean up incrementally
   castleWin(g, w, h, _r) {
     // 32x64, cut out: a lancet window, fire-lit from within (drawn full-bright), in a thin stone frame
     const p = P(g, w, h);
     for (let y = 0; y < h; y += 1) {
       for (let x = 0; x < w; x += 1) {
-        if (inLancet(x, y, 16, 6, 8, 56)) {
-          const d = Math.abs(x - 16) / 8 + Math.abs(y - 36) / 40;
-          p.px(
-            x,
-            y,
-            x === 16 || y === 30
-              ? "#2a1a10"
-              : C(d < 0.5 ? "#ffb050" : "#e8602a", 1.1 - d * 0.4)
-          );
-        } else if (inLancet(x, y, 16, 3, 11, 58)) {
-          p.px(x, y, y > 56 ? "#6a6872" : "#3a3842");
-        }
+        castleWinPixel(p, x, y);
       }
     }
   },
@@ -1530,40 +1622,12 @@ const PAINT = {
     p.rect(13, 11, 6, 1, "#6a6872");
     p.rect(13, 54, 6, 1, "#6a6872");
   },
-  // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: pre-existing game code; clean up incrementally
   glass(g, w, h, _r) {
     // cut out: a rose window of stained glass, glowing (drawn full-bright)
     const p = P(g, w, h);
     for (let y = 0; y < h; y += 1) {
       for (let x = 0; x < w; x += 1) {
-        const dx = x - 31.5,
-          dy = y - 31.5,
-          d = Math.hypot(dx, dy),
-          a = Math.atan2(dy, dx);
-        if (d > 29) {
-          continue;
-        }
-        if (d > 26) {
-          p.px(x, y, "#3a3842");
-          continue;
-        }
-        const seg = Math.floor(((a + Math.PI) / (Math.PI * 2)) * 12),
-          // biome-ignore lint/style/noNestedTernary: pre-existing game code; clean up incrementally
-          ring = d < 8 ? 0 : d < 17 ? 1 : 2;
-        const lead =
-          (d < 8.8 && d > 7.6) ||
-          (d < 17.8 && d > 16.4) ||
-          (Math.abs(((((a + Math.PI) / (Math.PI * 2)) * 12) % 1) - 0.5) >
-            0.44 &&
-            d > 8);
-        const col =
-          ring === 0
-            ? "#ffd060"
-            : // biome-ignore lint/style/noNestedTernary: pre-existing game code; clean up incrementally
-              ring === 1
-              ? ["#c81e2e", "#2a3ec0"][seg % 2]
-              : ["#2a3ec0", "#e8a030", "#8a1e9a", "#c81e2e"][seg % 4];
-        p.px(x, y, lead ? "#16101a" : C(col, 1.1 - d / 60));
+        glassPixel(p, x, y);
       }
     }
   },
@@ -1793,47 +1857,20 @@ const PAINT = {
       );
     }
   },
-  // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: pre-existing game code; clean up incrementally
   smoke(g, _w, _h, _r) {
     // four 32x32 frames of a chunky smoke puff: dense, billowing, thinning, breaking up
     const shades = ["#e8e0ec", "#b8b0c8", "#8a84a0", "#625e7a"];
     for (let f = 0; f < 4; f += 1) {
       const ox = (f % 2) * 32,
         oy = Math.floor(f / 2) * 32,
-        R0 = 6 + f * 2.2,
-        blobs = [
-          [0, 0, 1],
-          [-0.55, 0.25, 0.7],
-          [0.55, 0.2, 0.75],
-          [0, -0.45, 0.7],
-          [-0.3, -0.3, 0.55],
-        ];
+        R0 = 6 + f * 2.2;
       for (let y = 0; y < 32; y += 1) {
         for (let x = 0; x < 32; x += 1) {
-          let best = 9,
-            lit = 0;
-          for (const [bx, by, br] of blobs) {
-            const dx = (x - 15.5) / R0 - bx,
-              dy = (y - 15.5) / R0 - by,
-              d = Math.hypot(dx, dy) / br;
-            if (d < best) {
-              best = d;
-              lit = -dx * 0.6 - dy * 0.8;
-            }
+          const k = smokeShade(f, x, y, R0);
+          if (k !== null) {
+            g.fillStyle = shades[Math.min(3, k + (f >= 2 ? 1 : 0))];
+            g.fillRect(ox + x, oy + y, 1, 1);
           }
-          if (best > 1) {
-            continue;
-          }
-          if (f >= 2 && (x + y) % 2 === 0 && best > 1 - (f - 1) * 0.35) {
-            continue; // dithered holes as it thins
-          }
-          if (f === 3 && (x * 7 + y * 3) % 5 === 0) {
-            continue;
-          }
-          // biome-ignore lint/style/noNestedTernary: pre-existing game code; clean up incrementally
-          const k = lit > 0.25 ? 0 : lit > -0.1 ? 1 : lit > -0.45 ? 2 : 3;
-          g.fillStyle = shades[Math.min(3, k + (f >= 2 ? 1 : 0))];
-          g.fillRect(ox + x, oy + y, 1, 1);
         }
       }
     }
@@ -1946,16 +1983,13 @@ const PAINT = {
           if (i2 * i2 + j * j > rad * rad) {
             continue;
           }
-          p.px(
-            cx + i2,
-            cy + j,
-            i2 + j < -rad * 0.6
-              ? C(c, 1.35)
-              : // biome-ignore lint/style/noNestedTernary: pre-existing game code; clean up incrementally
-                i2 + j > rad * 0.5
-                ? C(c, 0.72)
-                : c
-          );
+          let leaf = c;
+          if (i2 + j < -rad * 0.6) {
+            leaf = C(c, 1.35);
+          } else if (i2 + j > rad * 0.5) {
+            leaf = C(c, 0.72);
+          }
+          p.px(cx + i2, cy + j, leaf);
         }
       }
       p.px(cx - 1, cy - rad + 1, "#6ac08e");
@@ -1996,18 +2030,13 @@ const PAINT = {
     const p = P(g, w, h);
     for (let y = 0; y < h; y += 1) {
       const d = Math.abs(y - 31.5) / 32;
-      p.rect(
-        0,
-        y,
-        w,
-        1,
-        d > 0.8
-          ? "#f0f4ff"
-          : // biome-ignore lint/style/noNestedTernary: pre-existing game code; clean up incrementally
-            d < 0.12
-            ? "#6a7488"
-            : C("#b8c4d8", 1.05 - d * 0.3)
-      );
+      let steel = C("#b8c4d8", 1.05 - d * 0.3);
+      if (d > 0.8) {
+        steel = "#f0f4ff";
+      } else if (d < 0.12) {
+        steel = "#6a7488";
+      }
+      p.rect(0, y, w, 1, steel);
     }
     for (let i = 0; i < 12; i += 1) {
       p.rect(r() * w, 10 + r() * 44, 4, 1, "#ffffff");
@@ -2033,16 +2062,13 @@ const PAINT = {
     for (let k = -64; k < 64; k += 8) {
       for (let i = 0; i < 64; i += 1) {
         const sag = Math.sin((i / 64) * Math.PI) * 2;
-        // biome-ignore lint/suspicious/noBitwiseOperators: pre-existing game code; clean up incrementally
-        g.fillRect(i, Math.round(k + i + sag) & 63, 1, 1);
-        // biome-ignore lint/suspicious/noBitwiseOperators: pre-existing game code; clean up incrementally
-        g.fillRect(i, Math.round(k - i + 64 + sag) & 63, 1, 1);
+        g.fillRect(i, Math.round(k + i + sag) % 64, 1, 1);
+        g.fillRect(i, Math.round(k - i + 64 + sag) % 64, 1, 1);
       }
     }
     g.fillStyle = "#c8a070";
     for (let i = 0; i < 18; i += 1) {
-      // biome-ignore lint/suspicious/noBitwiseOperators: pre-existing game code; clean up incrementally
-      g.fillRect((r() * 64) | 0, (r() * 64) | 0, 2, 2);
+      g.fillRect(Math.trunc(r() * 64), Math.trunc(r() * 64), 2, 2);
     }
     g.fillStyle = "#5a4430";
     g.fillRect(0, 0, 64, 2);
@@ -2145,14 +2171,14 @@ export function makeAtlas() {
   c.height = AH;
   const g = c.getContext("2d", { willReadFrequently: true });
   let seed = 11;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  for (const [name, [x, y, w, h]] of Object.entries(TILES) as any) {
+  for (const [name, tile] of Object.entries(TILES)) {
+    const [x, y, w, h] = tile;
     const t = document.createElement("canvas");
     t.width = w;
     t.height = h;
     const tg = t.getContext("2d", { willReadFrequently: true });
-    // biome-ignore lint/suspicious/noAssignInExpressions: pre-existing game code; clean up incrementally
-    PAINT[name](tg, w, h, rng((seed += 101)));
+    seed += 101;
+    PAINT[name](tg, w, h, rng(seed));
     if (!NO_QUANT.has(name)) {
       ps1Texture(tg, w, h, {
         colors: 16,
@@ -2173,131 +2199,138 @@ export const SKY_EL0 = -30,
   SKY_EL1 = 90;
 export const FOG_COLOR = "#7a5a9a",
   DAWN_FOG = "#f0c8b0";
-// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: pre-existing game code; clean up incrementally
-export function makeSky(moonDir, dawn = false) {
-  const W = 256,
-    H = 128;
-  const c = document.createElement("canvas");
-  c.width = W;
-  c.height = H;
-  const g = c.getContext("2d", { willReadFrequently: true });
-  const r = rng(77);
-  // biome-ignore lint/suspicious/noShadow: pre-existing game code; clean up incrementally
-  const rowOf = (el) =>
-    Math.round(H * (1 - (el - SKY_EL0) / (SKY_EL1 - SKY_EL0)));
-  const hz = rowOf(0);
-  const top = new THREE.Color(dawn ? "#3a78d8" : "#1a2468"),
-    mid = new THREE.Color(dawn ? "#86b0f0" : "#4a3a96"),
-    low = new THREE.Color(dawn ? "#ffc0a0" : "#c45a8a"),
-    glow = new THREE.Color(dawn ? "#fff0b0" : "#ff9a6a"),
-    fog = new THREE.Color(dawn ? DAWN_FOG : FOG_COLOR);
-  for (let y = 0; y < H; y += 1) {
-    // biome-ignore lint/suspicious/noImplicitAnyLet: pre-existing game code; clean up incrementally
-    // biome-ignore lint/suspicious/noEvolvingTypes: pre-existing game code; clean up incrementally
-    let col;
-    if (y >= hz) {
-      col = fog.clone();
-    } else {
-      const t = y / hz;
-      col =
-        t < 0.55
-          ? top.clone().lerp(mid, t / 0.55)
-          : // biome-ignore lint/style/noNestedTernary: pre-existing game code; clean up incrementally
-            t < 0.9
-            ? mid.clone().lerp(low, (t - 0.55) / 0.35)
-            : low.clone().lerp(glow, (t - 0.9) / 0.1);
-    }
-    g.fillStyle = `#${col.getHexString()}`;
-    g.fillRect(0, y, W, 1);
+const SKY_W = 256,
+  SKY_H = 128;
+const skyElevRow = (elev) =>
+  Math.round(SKY_H * (1 - (elev - SKY_EL0) / (SKY_EL1 - SKY_EL0)));
+
+// the sky's colour at row y: indigo overhead down through violet to a glow at the horizon, then fog below it
+function skyRowColour(y, hz, cols) {
+  const { top, mid, low, glow, fog } = cols;
+  if (y >= hz) {
+    return fog.clone();
   }
-  // stars, thicker toward the zenith
+  const t = y / hz;
+  if (t < 0.55) {
+    return top.clone().lerp(mid, t / 0.55);
+  }
+  if (t < 0.9) {
+    return mid.clone().lerp(low, (t - 0.55) / 0.35);
+  }
+  return low.clone().lerp(glow, (t - 0.9) / 0.1);
+}
+
+function paintSkyGradient(g, hz, dawn) {
+  const cols = {
+    top: new THREE.Color(dawn ? "#3a78d8" : "#1a2468"),
+    mid: new THREE.Color(dawn ? "#86b0f0" : "#4a3a96"),
+    low: new THREE.Color(dawn ? "#ffc0a0" : "#c45a8a"),
+    glow: new THREE.Color(dawn ? "#fff0b0" : "#ff9a6a"),
+    fog: new THREE.Color(dawn ? DAWN_FOG : FOG_COLOR),
+  };
+  for (let y = 0; y < SKY_H; y += 1) {
+    g.fillStyle = `#${skyRowColour(y, hz, cols).getHexString()}`;
+    g.fillRect(0, y, SKY_W, 1);
+  }
+}
+
+// stars, thicker toward the zenith
+function paintSkyStars(g, r, hz, dawn) {
   for (let i = 0; i < (dawn ? 0 : 260); i += 1) {
     const y = Math.floor(r() ** 1.6 * (hz - 10)),
-      x = Math.floor(r() * W);
+      x = Math.floor(r() * SKY_W);
     g.fillStyle = pick(r, ["#ffffff", "#c8d4ff", "#8a96c8", "#6a76a8"]);
     g.fillRect(x, y, 1, 1);
   }
-  // the moon, where the light comes from
+}
+
+// the moon's face colour at an offset (x, y) from its centre
+function moonFaceColour(x, y, d, dawn) {
+  const crater =
+    !dawn &&
+    (Math.sin(x * 1.7 + y * 2.3) > 0.6 || Math.hypot(x + 2, y * 1.6 - 1) < 2.2);
+  if (crater) {
+    return "#d8dcf0";
+  }
+  if (d < 6) {
+    return "#ffffff";
+  }
+  return dawn ? "#fff4b0" : "#eef0ff";
+}
+
+function moonHaloColour(d, dawn) {
+  if (dawn) {
+    return d < 11 ? "rgba(255,240,170,0.6)" : "rgba(255,220,150,0.3)";
+  }
+  return d < 11 ? "rgba(220,225,255,0.45)" : "rgba(180,190,255,0.22)";
+}
+
+// the moon, where the light comes from
+function paintSkyMoon(g, moonDir, dawn) {
   const az = Math.atan2(moonDir.z, moonDir.x),
-    el = (Math.asin(moonDir.y / moonDir.length()) * 180) / Math.PI;
-  const su = ((((az / (Math.PI * 2)) % 1) + 1) % 1) * W,
-    sv = rowOf(el);
+    moonEl = (Math.asin(moonDir.y / moonDir.length()) * 180) / Math.PI;
+  const su = ((((az / (Math.PI * 2)) % 1) + 1) % 1) * SKY_W,
+    sv = skyElevRow(moonEl);
   for (let y = -16; y <= 16; y += 1) {
     for (let x = -16; x <= 16; x += 1) {
       const d = Math.hypot(x, y * 1.6),
-        X = ((Math.round(su + x) % W) + W) % W,
+        X = ((Math.round(su + x) % SKY_W) + SKY_W) % SKY_W,
         Y = sv + y;
       if (d < 8) {
-        const crater =
-          !dawn &&
-          (Math.sin(x * 1.7 + y * 2.3) > 0.6 ||
-            Math.hypot(x + 2, y * 1.6 - 1) < 2.2);
-        g.fillStyle = crater
-          ? "#d8dcf0"
-          : // biome-ignore lint/style/noNestedTernary: pre-existing game code; clean up incrementally
-            d < 6
-            ? "#ffffff"
-            : // biome-ignore lint/style/noNestedTernary: pre-existing game code; clean up incrementally
-              dawn
-              ? "#fff4b0"
-              : "#eef0ff";
+        g.fillStyle = moonFaceColour(x, y, d, dawn);
         g.fillRect(X, Y, 1, 1);
       } else if (d < 16 && ((x + y) % 2 === 0 || d < 11)) {
-        g.fillStyle = dawn
-          ? // biome-ignore lint/style/noNestedTernary: pre-existing game code; clean up incrementally
-            d < 11
-            ? "rgba(255,240,170,0.6)"
-            : "rgba(255,220,150,0.3)"
-          : d < 11
-            ? "rgba(220,225,255,0.45)"
-            : "rgba(180,190,255,0.22)";
+        g.fillStyle = moonHaloColour(d, dawn);
         g.fillRect(X, Y, 1, 1);
       }
     }
   }
-  // torn clouds: dark bodies, moonlit rims
-  // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: pre-existing game code; clean up incrementally
-  const cloud = (cx, cy, wd) => {
-    for (let i = 0; i < wd * 1.6; i += 1) {
-      const x = cx + (r() - 0.5) * wd,
-        rad = 1.5 + r() * 2.6 * (1 - Math.abs(x - cx) / wd),
-        y = cy - r() * rad * 0.6;
-      for (let j = -Math.ceil(rad); j <= 0; j += 1) {
-        for (let k = -Math.ceil(rad * 1.8); k <= Math.ceil(rad * 1.8); k += 1) {
-          if ((k / 1.8) ** 2 + j * j <= rad * rad) {
-            g.fillStyle = dawn
-              ? // biome-ignore lint/style/noNestedTernary: pre-existing game code; clean up incrementally
-                j < -rad * 0.6
-                ? "#ffffff"
-                : // biome-ignore lint/style/noNestedTernary: pre-existing game code; clean up incrementally
-                  j < -1
-                  ? "#ffe0d0"
-                  : "#f0b0a8"
-              : j < -rad * 0.6
-                ? "#e8a0c0"
-                : // biome-ignore lint/style/noNestedTernary: pre-existing game code; clean up incrementally
-                  j < -1
-                  ? "#7a5aa0"
-                  : "#5a4686";
-            g.fillRect(
-              ((Math.round(x + k) % W) + W) % W,
-              Math.round(y + j),
-              1,
-              1
-            );
-          }
-        }
+}
+
+// a cloud pixel: pale on top, dark underneath
+function cloudColour(j, rad, dawn) {
+  if (dawn) {
+    if (j < -rad * 0.6) {
+      return "#ffffff";
+    }
+    return j < -1 ? "#ffe0d0" : "#f0b0a8";
+  }
+  if (j < -rad * 0.6) {
+    return "#e8a0c0";
+  }
+  return j < -1 ? "#7a5aa0" : "#5a4686";
+}
+
+// a puff of cloud: rows of pixels in a flattened ellipse
+function cloudPuff(g, x, y, rad, dawn) {
+  for (let j = -Math.ceil(rad); j <= 0; j += 1) {
+    for (let k = -Math.ceil(rad * 1.8); k <= Math.ceil(rad * 1.8); k += 1) {
+      if ((k / 1.8) ** 2 + j * j <= rad * rad) {
+        g.fillStyle = cloudColour(j, rad, dawn);
+        g.fillRect(
+          ((Math.round(x + k) % SKY_W) + SKY_W) % SKY_W,
+          Math.round(y + j),
+          1,
+          1
+        );
       }
     }
-  };
-  for (let i = 0; i < 6; i += 1) {
-    cloud(r() * W, hz - 6 - r() * 20, 10 + r() * 16);
   }
-  for (let i = 0; i < 3; i += 1) {
-    cloud(r() * W, hz - 32 - r() * 20, 8 + r() * 10);
+}
+
+// torn clouds: dark bodies, moonlit rims
+function paintCloud(g, r, cx, cy, wd, dawn) {
+  for (let i = 0; i < wd * 1.6; i += 1) {
+    const x = cx + (r() - 0.5) * wd,
+      rad = 1.5 + r() * 2.6 * (1 - Math.abs(x - cx) / wd),
+      y = cy - r() * rad * 0.6;
+    cloudPuff(g, x, y, rad, dawn);
   }
-  // jagged mountains in the haze, two ranges
-  for (const [k, col, hmax] of (dawn
+}
+
+// jagged mountains in the haze, two ranges
+function paintSkyMountains(g, r, hz, dawn) {
+  const ranges: [number, string, number][] = dawn
     ? [
         [0, "#a890c0", 12],
         [1, "#7a6aa0", 7],
@@ -2305,10 +2338,10 @@ export function makeSky(moonDir, dawn = false) {
     : [
         [0, "#6a4a8a", 12],
         [1, "#4a3670", 7],
-        // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-      ]) as any) {
+      ];
+  for (const [k, col, hmax] of ranges) {
     let hgt = 3;
-    for (let x = 0; x < W; x += 1) {
+    for (let x = 0; x < SKY_W; x += 1) {
       hgt += (r() - 0.5) * 2.2 + (x % 23 === 0 ? (r() - 0.3) * 6 : 0);
       hgt = Math.max(1, Math.min(hmax, hgt));
       const hh = Math.round(hgt * (0.7 + 0.3 * Math.sin(x * 0.11 + k * 2)));
@@ -2320,6 +2353,27 @@ export function makeSky(moonDir, dawn = false) {
       }
     }
   }
+}
+
+export function makeSky(moonDir, dawn = false) {
+  const W = SKY_W,
+    H = SKY_H;
+  const c = document.createElement("canvas");
+  c.width = W;
+  c.height = H;
+  const g = c.getContext("2d", { willReadFrequently: true });
+  const r = rng(77);
+  const hz = skyElevRow(0);
+  paintSkyGradient(g, hz, dawn);
+  paintSkyStars(g, r, hz, dawn);
+  paintSkyMoon(g, moonDir, dawn);
+  for (let i = 0; i < 6; i += 1) {
+    paintCloud(g, r, r() * W, hz - 6 - r() * 20, 10 + r() * 16, dawn);
+  }
+  for (let i = 0; i < 3; i += 1) {
+    paintCloud(g, r, r() * W, hz - 32 - r() * 20, 8 + r() * 10, dawn);
+  }
+  paintSkyMountains(g, r, hz, dawn);
   ps1Texture(g, W, H, { colors: 32, mottle: 0, dither: 12 });
   const t = texFromCanvas(c, true);
   t.wrapT = THREE.ClampToEdgeWrapping;

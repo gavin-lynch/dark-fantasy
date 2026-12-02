@@ -2,42 +2,24 @@
 // crows near the keep, and the score: all made here with WebAudio. The score is a slow minor drone with a bell
 // melody over it and, every so often, a cracked bell tolling somewhere up at the keep.
 export class Sfx {
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  ambK: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  cawT: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  ctx: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  dawn: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  droneF: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  droneG: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  muffle: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  music: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  musicOn: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  noiseBuf: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  noteT: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  on: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  out: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  seaGain: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  step8: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  tollT: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  windF: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  windGain: any;
+  ambK: number;
+  cawT: number;
+  ctx: AudioContext | null;
+  dawn: boolean;
+  droneF: BiquadFilterNode | null;
+  droneG: GainNode | null;
+  muffle: BiquadFilterNode | null;
+  music: GainNode | null;
+  musicOn: boolean;
+  noiseBuf: AudioBuffer | null;
+  noteT: number;
+  on: boolean;
+  out: GainNode | null;
+  seaGain: GainNode | null;
+  step8: number;
+  tollT: number;
+  windF: BiquadFilterNode | null;
+  windGain: GainNode | null;
 
   // ambK: how loud the sea and wind beds are. main.js lowers it on a touch screen: a phone's small speaker can't play the
   // low drone, so the noise beds were the loudest thing it played (they came across as static)
@@ -47,6 +29,19 @@ export class Sfx {
     this.music = null;
     this.musicOn = true;
     this.ambK = 1;
+    this.dawn = false;
+    this.droneF = null;
+    this.droneG = null;
+    this.muffle = null;
+    this.noiseBuf = null;
+    this.noteT = 0;
+    this.out = null;
+    this.seaGain = null;
+    this.step8 = 0;
+    this.tollT = 0;
+    this.cawT = 0;
+    this.windF = null;
+    this.windGain = null;
   }
   start() {
     if (this.ctx) {
@@ -125,8 +120,7 @@ export class Sfx {
     this.droneG.gain.value = 0.0;
     this.droneF.connect(this.droneG);
     this.droneG.connect(this.music);
-    // biome-ignore lint/suspicious/noShadow: pre-existing game code; clean up incrementally
-    for (const [f, d] of [
+    for (const [f, det] of [
       [73.4, -6],
       [73.4, 5],
       [110, 3],
@@ -135,7 +129,7 @@ export class Sfx {
       const o = this.ctx.createOscillator();
       o.type = "sawtooth";
       o.frequency.value = f;
-      o.detune.value = d;
+      o.detune.value = det;
       o.connect(this.droneF);
       o.start();
     }
@@ -148,8 +142,9 @@ export class Sfx {
   // lets it start again inside a touch or a key press: main.js calls this on every one
   wake() {
     if (this.ctx && this.ctx.state !== "running") {
-      // biome-ignore lint/suspicious/noEmptyBlockStatements: pre-existing game code; clean up incrementally
-      this.ctx.resume().catch(() => {});
+      this.ctx.resume().catch(() => {
+        /* no-op */
+      });
     }
   }
   toggleMusic() {
@@ -241,8 +236,8 @@ export class Sfx {
           ? [293.7, 370.0, 392.0, 440.0, 554.4, 587.3, 493.9, 220.0]
           : [293.7, 349.2, 392.0, 440.0, 523.3, 587.3, 466.2, 220.0],
         phrase = [0, 2, 3, 1, 0, 4, 3, 6, 5, 3, 2, 7];
-      // biome-ignore lint/suspicious/noAssignInExpressions: pre-existing game code; clean up incrementally
-      const f = scale[phrase[((this.step8 += 1) - 1) % phrase.length]];
+      this.step8 += 1;
+      const f = scale[phrase[(this.step8 - 1) % phrase.length]];
       this.bell(f, 0.032, 3.6);
       if (this.step8 % 3 === 0) {
         this.bell(f / 2, 0.02, 4.5, 2.0, 1.2, 0.02);
@@ -270,7 +265,14 @@ export class Sfx {
         (0.65 + 0.35 * Math.sin(t * 0.7) * Math.sin(t * 0.23 + 1));
     }
   }
-  tone(f0, f1, dur, type = "square", vol = 0.1, when = 0) {
+  tone(
+    f0: number,
+    f1: number,
+    dur: number,
+    type: OscillatorType = "square",
+    vol = 0.1,
+    when = 0
+  ) {
     if (!this.ctx) {
       return;
     }
@@ -287,7 +289,15 @@ export class Sfx {
     o.start(t);
     o.stop(t + dur + 0.02);
   }
-  noise(dur, vol, f0, f1, type = "lowpass", when = 0, q = 1) {
+  noise(
+    dur: number,
+    vol: number,
+    f0: number,
+    f1: number,
+    type: BiquadFilterType = "lowpass",
+    when = 0,
+    q = 1
+  ) {
     if (!this.ctx) {
       return;
     }
@@ -332,10 +342,14 @@ export class Sfx {
   gem(n = 0) {
     // a soul shard: a falling minor arpeggio of glassy bells
     const base = [587.3, 523.3, 698.5, 659.3][n % 4];
-    // biome-ignore lint/suspicious/useIterableCallbackReturn: pre-existing game code; clean up incrementally
-    [2, 1.5, 1.2, 1].forEach((m, i) =>
-      this.bell(base * m, 0.05, 1.4, 3.01, 1.2, i * 0.07, this.out)
-    );
+    for (const [m, i] of [
+      [2, 0],
+      [1.5, 1],
+      [1.2, 2],
+      [1, 3],
+    ]) {
+      this.bell(base * m, 0.05, 1.4, 3.01, 1.2, i * 0.07, this.out);
+    }
     this.tone(base * 4, base * 4, 0.2, "triangle", 0.02, 0.02);
   }
   splash(k = 1) {
@@ -362,8 +376,12 @@ export class Sfx {
     this.noise(0.28, 0.07, 1500, 450, "bandpass", 0, 1);
   }
   thud(k = 0.5, kind = "crate") {
-    // biome-ignore lint/style/noNestedTernary: pre-existing game code; clean up incrementally
-    const f = kind === "barrel" ? 140 : kind === "hit" ? 200 : 110;
+    let f = 110;
+    if (kind === "barrel") {
+      f = 140;
+    } else if (kind === "hit") {
+      f = 200;
+    }
     this.tone(f, f * 0.5, 0.12, "sine", 0.22 * k);
     this.noise(0.08, 0.16 * k, kind === "barrel" ? 600 : 1200, 200);
   }
@@ -430,10 +448,13 @@ export class Sfx {
     }
   }
   clang() {
-    // biome-ignore lint/suspicious/useIterableCallbackReturn: pre-existing game code; clean up incrementally
-    [1720, 2580, 3460].forEach((f, i) =>
-      this.tone(f, f * 0.98, 0.35 - i * 0.08, "triangle", 0.045 - i * 0.01)
-    );
+    for (const [f, i] of [
+      [1720, 0],
+      [2580, 1],
+      [3460, 2],
+    ]) {
+      this.tone(f, f * 0.98, 0.35 - i * 0.08, "triangle", 0.045 - i * 0.01);
+    }
     this.noise(0.06, 0.12, 5000, 2000, "bandpass", 0, 2);
   }
   splinter() {
@@ -531,10 +552,12 @@ export class Sfx {
   }
   hurt(heavy) {
     this.tone(heavy ? 160 : 230, heavy ? 80 : 120, 0.2, "sawtooth", 0.09);
-    // biome-ignore lint/suspicious/useIterableCallbackReturn: pre-existing game code; clean up incrementally
-    [1300, 1900].forEach((f, i) =>
-      this.tone(f, f * 0.97, 0.22, "triangle", 0.03, i * 0.02)
-    );
+    for (const [f, i] of [
+      [1300, 0],
+      [1900, 1],
+    ]) {
+      this.tone(f, f * 0.97, 0.22, "triangle", 0.03, i * 0.02);
+    }
     this.noise(0.14, 0.2, 1600, 300, "bandpass", 0, 1);
   }
   fall() {
@@ -542,10 +565,15 @@ export class Sfx {
     this.tone(180, 60, 1.4, "triangle", 0.06);
   }
   spell() {
-    // biome-ignore lint/suspicious/useIterableCallbackReturn: pre-existing game code; clean up incrementally
-    [880, 1174.7, 1568, 2093, 2637].forEach((f, i) =>
-      this.bell(f, 0.03, 1.6, 2.4, 1.4, i * 0.05, this.out)
-    );
+    for (const [f, i] of [
+      [880, 0],
+      [1174.7, 1],
+      [1568, 2],
+      [2093, 3],
+      [2637, 4],
+    ]) {
+      this.bell(f, 0.03, 1.6, 2.4, 1.4, i * 0.05, this.out);
+    }
     this.noise(0.6, 0.06, 800, 6000, "bandpass", 0, 1.2);
   }
   sharkCue() {
@@ -577,10 +605,14 @@ export class Sfx {
     this.noise(0.3, 0.05, 1200, 4800, "bandpass", 0, 2);
   }
   heal() {
-    // biome-ignore lint/suspicious/useIterableCallbackReturn: pre-existing game code; clean up incrementally
-    [523.3, 659.3, 784, 1046.5].forEach((f, i) =>
-      this.bell(f, 0.04, 1.2, 2.01, 0.8, i * 0.06, this.out)
-    );
+    for (const [f, i] of [
+      [523.3, 0],
+      [659.3, 1],
+      [784, 2],
+      [1046.5, 3],
+    ]) {
+      this.bell(f, 0.04, 1.2, 2.01, 0.8, i * 0.06, this.out);
+    }
   }
   blip() {
     this.tone(820, 820, 0.025, "square", 0.025);
@@ -591,10 +623,16 @@ export class Sfx {
   }
   fanfare() {
     // every shard found: the bells ring again, in D major for once
-    // biome-ignore lint/suspicious/useIterableCallbackReturn: pre-existing game code; clean up incrementally
-    [293.7, 370, 440, 587.3, 740, 880].forEach((f, i) =>
-      this.bell(f, 0.06, 3, 3.5, 2, i * 0.18, this.out)
-    );
+    for (const [f, i] of [
+      [293.7, 0],
+      [370, 1],
+      [440, 2],
+      [587.3, 3],
+      [740, 4],
+      [880, 5],
+    ]) {
+      this.bell(f, 0.06, 3, 3.5, 2, i * 0.18, this.out);
+    }
     for (let i = 0; i < 4; i += 1) {
       setTimeout(() => this.toll(0.09), 1200 + i * 1400);
     }

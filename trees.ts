@@ -7,29 +7,61 @@ import * as THREE from "three";
 import { mat } from "./ps1.ts";
 import { Builder, bake } from "./level.ts";
 import { RAPIER } from "./physics.ts";
+import type { Physics } from "./physics.ts";
+import type { Sfx } from "./audio.ts";
 
 const SHAPE = {
   //       height, trunk radius, logs (count, length, radius)
-  tree: { h: 2.9, r: 0.24, logs: [2, 1.05, 0.2] },
-  pine: { h: 5.2, r: 0.26, logs: [3, 1.3, 0.22] },
-  dead: { h: 4.2, r: 0.2, logs: [2, 1.2, 0.16] },
+  tree: { h: 2.9, r: 0.24, logs: [2, 1.05, 0.2] as [number, number, number] },
+  pine: { h: 5.2, r: 0.26, logs: [3, 1.3, 0.22] as [number, number, number] },
+  dead: { h: 4.2, r: 0.2, logs: [2, 1.2, 0.16] as [number, number, number] },
 };
 
+type TreeVariant = keyof typeof SHAPE;
+
+export interface TreeEvent {
+  chips?: THREE.Vector3;
+  leaves?: THREE.Vector3;
+  n?: number;
+  wide?: boolean;
+  fell?: THREE.Vector3;
+  along?: THREE.Vector3;
+  heavy?: boolean;
+}
+
+export interface TreeItem {
+  variant: TreeVariant;
+  x: number;
+  z: number;
+  s: number;
+  tree: true;
+  kind: "tree";
+  K: { rad: number };
+  pos: THREE.Vector3;
+  g: number;
+  group: THREE.Group;
+  col: ReturnType<Physics["staticCol"]>;
+  hp: number;
+  wob: number;
+  wobAxis: THREE.Vector3;
+  state: string;
+  h: number;
+  ang?: number;
+  angV?: number;
+  dir?: THREE.Vector3;
+  axis?: THREE.Vector3;
+  landed?: boolean;
+  landT?: number;
+}
+
 export class Trees {
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  cardMat: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  events: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  list: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  phys: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  scene: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  sfx: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  trunkMat: any;
+  cardMat: THREE.ShaderMaterial;
+  events: TreeEvent[];
+  list: TreeItem[];
+  phys: Physics;
+  scene: THREE.Scene;
+  sfx: Sfx | null;
+  trunkMat: THREE.ShaderMaterial;
 
   constructor(scene, level, phys, sfx) {
     this.scene = scene;
@@ -37,9 +69,7 @@ export class Trees {
     this.sfx = sfx;
     this.list = [];
     this.events = [];
-    const W = level.world,
-      // biome-ignore lint/style/useDestructuring: pre-existing game code; clean up incrementally
-      atlas = level.atlas;
+    const { world: W, atlas } = level;
     this.trunkMat = mat({ map: atlas, tiled: true, mode: "prelit" });
     this.cardMat = mat({
       map: atlas,
@@ -49,14 +79,13 @@ export class Trees {
     });
     let seed = 1;
     const rnd = () => {
-      // biome-ignore lint/suspicious/noAssignInExpressions: pre-existing game code; clean up incrementally
-      const v = Math.sin(((seed += 1) - 1) * 91.17) * 43_758.5;
+      seed += 1;
+      const v = Math.sin((seed - 1) * 91.17) * 43_758.5;
       return v - Math.floor(v);
     };
     for (const t of level.trees) {
-      // biome-ignore lint/style/useDestructuring: pre-existing game code; clean up incrementally
-      const s = t.s,
-        S = SHAPE[t.variant],
+      const { s } = t,
+        S = SHAPE[t.variant as TreeVariant],
         g = W.H(t.x, t.z) - (t.variant === "tree" ? 0.1 : 0.15),
         a0 = rnd() * Math.PI;
       const B = new Builder(),
@@ -150,8 +179,7 @@ export class Trees {
     this.phys.world.removeCollider(t.col, false);
     this.sfx?.timber();
     // the stump
-    // biome-ignore lint/style/useDestructuring: pre-existing game code; clean up incrementally
-    const s = t.s,
+    const { s } = t,
       r = (t.variant === "tree" ? 0.25 : 0.24) * s,
       B = new Builder();
     B.prism(0, 0, -0.2, 0.42, r * 1.15, r, 7, {
@@ -215,9 +243,11 @@ export class Trees {
         }
       }
       t.group.quaternion.copy(q.setFromAxisAngle(t.axis, t.ang));
-      // biome-ignore lint/suspicious/noAssignInExpressions: pre-existing game code; clean up incrementally
-      if (t.landed && (t.landT += dt) > 0.5) {
-        this.toLogs(t);
+      if (t.landed) {
+        t.landT = (t.landT ?? 0) + dt;
+        if (t.landT > 0.5) {
+          this.toLogs(t);
+        }
       }
     }
   }
@@ -225,9 +255,8 @@ export class Trees {
   toLogs(t) {
     t.state = "gone";
     this.scene.remove(t.group);
-    const [n, len, r] = SHAPE[t.variant].logs,
-      // biome-ignore lint/style/useDestructuring: pre-existing game code; clean up incrementally
-      s = t.s;
+    const [n, len, r] = SHAPE[t.variant as TreeVariant].logs,
+      { s } = t;
     for (let i = 0; i < n; i += 1) {
       const along = 0.5 * s + i * (len * s + 0.12) + (len * s) / 2,
         p = t.pos.clone().addScaledVector(t.dir, along);

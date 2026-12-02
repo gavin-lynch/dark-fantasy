@@ -4,12 +4,13 @@
 // Things float (buoyancy sampled at points against the same waves the water shader draws), pots shatter into
 // shards when hit hard (contact-force events), and heavy knocks make a thud.
 import * as THREE from "three";
-// biome-ignore lint/style/noExportedImports: pre-existing game code; clean up incrementally
-import * as RAPIER from "@dimforge/rapier3d-compat";
+import { flags } from "./bits.ts";
+import * as RapierNS from "@dimforge/rapier3d-compat";
+import type { MatOpts } from "./ps1.ts";
 import { mat } from "./ps1.ts";
 import { Builder, WATER_Y } from "./level.ts";
 
-export { RAPIER };
+export const RAPIER = RapierNS;
 export const G = {
   STATIC: 1,
   PROP: 2,
@@ -19,8 +20,7 @@ export const G = {
   ENEMY: 32,
 };
 export const groups = (member, filter) =>
-  // biome-ignore lint/suspicious/noBitwiseOperators: pre-existing game code; clean up incrementally
-  ((member & 0xff_ff) << 16) | (filter & 0xff_ff);
+  (member % 65_536) * 65_536 + (filter % 65_536);
 export async function initPhysics() {
   await RAPIER.init();
 }
@@ -41,41 +41,130 @@ const _q = new THREE.Quaternion(),
 const rot = (q, p) =>
   _v.set(p[0], p[1], p[2]).applyQuaternion(_q.set(q.x, q.y, q.z, q.w));
 
+interface PhysicsWorld {
+  n: number;
+  tx0: number;
+  tz0: number;
+  cell: number;
+  hAt: (i: number, j: number) => number;
+  sunlit: (p: number[]) => boolean;
+  boxes: Array<{
+    x0: number;
+    x1: number;
+    y0: number;
+    y1: number;
+    z0: number;
+    z1: number;
+  }>;
+  cyls: Array<{
+    x: number;
+    y0: number;
+    y1: number;
+    z: number;
+    r: number;
+    ri: number;
+    innerTop?: number;
+  }>;
+  slopes: Array<{
+    x0: number;
+    x1: number;
+    z0: number;
+    z1: number;
+    y0: number;
+    y1: number;
+    axis: string;
+  }>;
+  obbs: Array<{
+    c: [number, number, number];
+    h: [number, number, number];
+    yaw: number;
+  }>;
+}
+
+interface PropOpts {
+  float?: { pts: number[][]; k: number; h: number } | null;
+  lin?: number;
+  ang?: number;
+  breakF?: number;
+  thudF?: number;
+  extra?: unknown;
+  hp?: number;
+  shard?: {
+    tile: string;
+    n: number;
+    size: number[];
+    burst?: boolean;
+  } | null;
+  mass?: number;
+  friction?: number;
+  restitution?: number;
+  density?: number;
+  member?: number;
+  filter?: number;
+  events?: number;
+  rotY?: number;
+  ccd?: boolean;
+  tile?: string;
+}
+
+interface Prop {
+  kind: string;
+  body: RapierNS.RigidBody;
+  mesh: THREE.Mesh | null;
+  cols: RapierNS.Collider[];
+  sunK?: { value: number } | null;
+  sunT?: number | null;
+  float: { pts: number[][]; k: number; h: number } | null;
+  lin: number;
+  ang: number;
+  wet: boolean;
+  lastThud: number;
+  breakF: number;
+  thudF: number;
+  extra: unknown;
+  hp: number;
+  shard: {
+    tile: string;
+    n: number;
+    size: number[];
+    burst?: boolean;
+  } | null;
+  joint?: RapierNS.ImpulseJoint;
+}
+
+interface Shard {
+  body: RapierNS.RigidBody;
+  mesh: THREE.Mesh;
+  life: number;
+  col?: RapierNS.Collider;
+}
+
+interface PhysicsSfx {
+  splinter?: () => void;
+  squelch?: () => void;
+  thud?: (v: number, kind?: string) => void;
+  crash?: () => void;
+  plop?: (v: number) => void;
+}
+
 export class Physics {
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  W: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  atlas: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  byCollider: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  events: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  fixed: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  frame: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  lines: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  onBreak: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  onSplash: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  props: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  scene: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  sfx: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  shardGeos: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  shardMat: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  shards: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  t: any;
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  world: any;
+  W: PhysicsWorld;
+  atlas: THREE.Texture;
+  byCollider: Map<number, Prop>;
+  events: RapierNS.EventQueue;
+  fixed: RapierNS.RigidBody;
+  frame: number;
+  lines: Array<() => void>;
+  onBreak?: (tr: { x: number; y: number; z: number }, kind: string) => void;
+  onSplash?: (tr: { x: number; y: number; z: number }) => void;
+  props: Prop[];
+  scene: THREE.Scene;
+  sfx: PhysicsSfx | null;
+  shardGeos: Record<string, THREE.BufferGeometry>;
+  shardMat: THREE.Material | null;
+  shards: Shard[];
+  t: number;
+  world: RapierNS.World;
 
   constructor(W, scene, atlas, sfx) {
     this.W = W;
@@ -91,6 +180,8 @@ export class Physics {
     this.lines = [];
     this.t = 0;
     this.frame = 0;
+    this.shardGeos = {};
+    this.shardMat = null;
     this.fixed = this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
     this.buildStatic();
   }
@@ -101,12 +192,10 @@ export class Physics {
     return this.world.createCollider(desc, this.fixed);
   }
   buildStatic() {
-    // biome-ignore lint/style/useDestructuring: pre-existing game code; clean up incrementally
-    const W = this.W,
-      N = W.n,
+    const { W } = this;
+    const N = W.n,
       verts = new Float32Array((N + 1) * (N + 1) * 3),
-      // biome-ignore lint/suspicious/noEvolvingTypes: pre-existing game code; clean up incrementally
-      idx = [];
+      idx: number[] = [];
     for (let j = 0; j <= N; j += 1) {
       for (let i = 0; i <= N; i += 1) {
         const k = (j * (N + 1) + i) * 3;
@@ -135,11 +224,11 @@ export class Physics {
         idx.push(a, b, c, a, c, d);
       }
     }
-    const flags = RAPIER.TriMeshFlags
+    const triFlags = RAPIER.TriMeshFlags
       ? RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES
       : undefined;
     this.staticCol(
-      RAPIER.ColliderDesc.trimesh(verts, new Uint32Array(idx), flags)
+      RAPIER.ColliderDesc.trimesh(verts, new Uint32Array(idx), triFlags)
     );
     for (const b of W.boxes) {
       this.staticCol(
@@ -210,19 +299,17 @@ export class Physics {
   }
 
   // ---------- props ----------
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  material(sunK, o: any = {}) {
+  material(sunK, o: MatOpts = {}) {
     return mat({ map: this.atlas, tiled: true, amb: 0.3, sunK, ...o });
   }
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  addProp(kind, body, colliders, mesh, o: any = {}) {
-    // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-    const p: any = {
+  addProp(kind, body, colliders, mesh, o: PropOpts = {}) {
+    const matU = mesh?.material as THREE.ShaderMaterial | undefined;
+    const p: Prop = {
       kind,
       body,
       mesh,
       cols: colliders,
-      sunK: mesh?.material?.uniforms?.uSunK,
+      sunK: matU?.uniforms?.uSunK,
       float: o.float ?? null,
       lin: o.lin ?? 0.05,
       ang: o.ang ?? 0.08,
@@ -244,8 +331,7 @@ export class Physics {
     this.props.push(p);
     return p;
   }
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  body(x, y, z, o: any = {}) {
+  body(x, y, z, o: PropOpts = {}) {
     const d = RAPIER.RigidBodyDesc.dynamic()
       .setTranslation(x, y, z)
       .setLinearDamping(o.lin ?? 0.05)
@@ -263,8 +349,7 @@ export class Physics {
     }
     return this.world.createRigidBody(d);
   }
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  col(desc, body, o: any = {}) {
+  col(desc, body, o: PropOpts = {}) {
     desc
       .setFriction(o.friction ?? 0.7)
       .setRestitution(o.restitution ?? 0.1)
@@ -277,10 +362,9 @@ export class Physics {
     }
     return this.world.createCollider(desc, body);
   }
-  // biome-ignore lint/style/useThisInClassMethods: pre-existing game code; clean up incrementally
   boxPoints(hx, hy, hz) {
-    // biome-ignore lint/suspicious/noEvolvingTypes: pre-existing game code; clean up incrementally
-    const p = [];
+    void this;
+    const p: number[][] = [];
     for (const x of [-hx, hx]) {
       for (const y of [-hy, hy]) {
         for (const z of [-hz, hz]) {
@@ -290,10 +374,9 @@ export class Physics {
     }
     return p;
   }
-  // biome-ignore lint/style/useThisInClassMethods: pre-existing game code; clean up incrementally
   ringPoints(r, h, n = 6) {
-    // biome-ignore lint/suspicious/noEvolvingTypes: pre-existing game code; clean up incrementally
-    const p = [];
+    void this;
+    const p: number[][] = [];
     for (const y of [-h, h]) {
       for (let k = 0; k < n; k += 1) {
         const a = (k / n) * Math.PI * 2;
@@ -303,8 +386,7 @@ export class Physics {
     return p;
   }
 
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  crate(x, y, z, s = 1, o: any = {}) {
+  crate(x, y, z, s = 1, o: PropOpts = {}) {
     const h = s / 2,
       b = this.body(x, y + h, z, o),
       mass = o.mass ?? 40 * s * s * s;
@@ -316,16 +398,18 @@ export class Physics {
     const B = new Builder();
     B.box(-h, -h, -h, h, h, h, { tile: "crate", uv: "cell", cell: 9 });
     const m = new THREE.Mesh(B.geometry(), this.material({ value: 1 }));
+    let hp = Number.POSITIVE_INFINITY;
+    if (mass < 100) {
+      hp = s < 0.75 ? 1 : 2;
+    }
     return this.addProp("crate", b, [c], m, {
       float: { pts: this.boxPoints(h, h, h), k: 1.8, h: s },
       thudF: mass * 70,
-      // biome-ignore lint/style/noNestedTernary: pre-existing game code; clean up incrementally
-      hp: mass < 100 ? (s < 0.75 ? 1 : 2) : Number.POSITIVE_INFINITY,
+      hp,
       shard: { tile: "crate", n: 8, size: [0.22 * s, 0.05, 0.02] },
     });
   }
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  barrel(x, y, z, o: any = {}) {
+  barrel(x, y, z, o: PropOpts = {}) {
     const b = this.body(x, y + 0.5, z, o),
       mass = o.mass ?? 26;
     const c = this.col(RAPIER.ColliderDesc.roundCylinder(0.46, 0.34, 0.04), b, {
@@ -536,8 +620,7 @@ export class Physics {
       shard: { tile: "urn", n: 12, size: [0.08, 0.07, 0.012] },
     });
   }
-  // biome-ignore lint/suspicious/noExplicitAny: pre-existing game code; clean up incrementally
-  ball(x, y, z, r, o: any = {}) {
+  ball(x, y, z, r, o: PropOpts = {}) {
     const b = this.body(x, y + r, z, { lin: 0.25, ang: 0.6, ccd: true }),
       mass = o.mass ?? 0.6;
     const c = this.col(RAPIER.ColliderDesc.ball(r), b, {
@@ -547,8 +630,7 @@ export class Physics {
     });
     const g = new THREE.IcosahedronGeometry(r, 1).toNonIndexed();
     const pos = g.attributes.position,
-      // biome-ignore lint/suspicious/noEvolvingTypes: pre-existing game code; clean up incrementally
-      uv = [];
+      uv: number[] = [];
     for (let i = 0; i < pos.count; i += 3) {
       // stripes round the ball: each face picks a band by its longitude
       let ax = 0,
@@ -667,9 +749,8 @@ export class Physics {
       }
     );
   }
-  // biome-ignore lint/suspicious/noShadow: pre-existing game code; clean up incrementally
-  chair(x, y, z, rot = 0) {
-    const b = this.body(x, y + 0.45, z, { rotY: rot }),
+  chair(x, y, z, yaw = 0) {
+    const b = this.body(x, y + 0.45, z, { rotY: yaw }),
       mass = 6;
     const cs = [
       this.col(
@@ -813,8 +894,7 @@ export class Physics {
       density: 14 / (w * h * t),
       friction: 0.5,
       member: G.PROP,
-      // biome-ignore lint/suspicious/noBitwiseOperators: pre-existing game code; clean up incrementally
-      filter: G.CHAR | G.PROP | G.SHARD,
+      filter: flags(G.CHAR, G.PROP, G.SHARD),
     });
     const hx = d.center[0] - d.u[0] * (d.w / 2 - 0.02),
       hz = d.center[2] - d.u[2] * (d.w / 2 - 0.02);
@@ -828,8 +908,12 @@ export class Physics {
       b,
       true
     );
-    j.setLimits(-1.62, 1.62);
-    j.configureMotorPosition(0, 30, 9);
+    const hinge = j as RapierNS.ImpulseJoint & {
+      setLimits: (min: number, max: number) => void;
+      configureMotorPosition: (t: number, s: number, d: number) => void;
+    };
+    hinge.setLimits(-1.62, 1.62);
+    hinge.configureMotorPosition(0, 30, 9);
     const B = new Builder();
     B.fadeId = d.fade ?? 0; // it fades with its wall when the camera is past it
     B.box(-w / 2, -h / 2, -t / 2, w / 2, h / 2, t / 2, {
@@ -894,8 +978,7 @@ export class Physics {
         friction: 0.8,
         restitution: 0.2,
         member: G.SHARD,
-        // biome-ignore lint/suspicious/noBitwiseOperators: pre-existing game code; clean up incrementally
-        filter: G.STATIC | G.PROP | G.PLANK,
+        filter: flags(G.STATIC, G.PROP, G.PLANK),
       });
       const s = 2.2 + Math.random() * 1.8;
       b.setLinvel(
@@ -959,8 +1042,7 @@ export class Physics {
       scale: 1.2,
     });
     const geo = Bp.geometry(),
-      // biome-ignore lint/suspicious/noEvolvingTypes: pre-existing game code; clean up incrementally
-      planks = [];
+      planks: Prop[] = [];
     for (let i = 0; i < n; i += 1) {
       const t = (i + 0.5) / n,
         p = A.clone().lerp(Bv, t);
@@ -979,8 +1061,7 @@ export class Physics {
           density: 4 / (seg * 0.07 * width),
           friction: 0.9,
           member: G.PLANK,
-          // biome-ignore lint/suspicious/noBitwiseOperators: pre-existing game code; clean up incrementally
-          filter: G.CHAR | G.PROP | G.SHARD,
+          filter: flags(G.CHAR, G.PROP, G.SHARD),
         }
       );
       const m = new THREE.Mesh(geo, this.material({ value: 1 }));
@@ -993,8 +1074,7 @@ export class Physics {
         b2,
         true
       );
-    // biome-ignore lint/suspicious/noEvolvingTypes: pre-existing game code; clean up incrementally
-    const ends = [];
+    const ends: THREE.Vector3[] = [];
     for (const s of [-1, 1]) {
       const side = new THREE.Vector3(0, 0, s * zz).applyQuaternion(q);
       const wa = A.clone().add(side),
@@ -1042,8 +1122,7 @@ export class Physics {
     this.scene.add(pm);
     const rope = this.rope(64);
     this.lines.push(() => {
-      // biome-ignore lint/suspicious/noEvolvingTypes: pre-existing game code; clean up incrementally
-      const pts = [];
+      const pts: THREE.Vector3[] = [];
       for (const s of [-1, 1]) {
         const ea = ends[s < 0 ? 0 : 2],
           eb = ends[s < 0 ? 1 : 3];
@@ -1153,8 +1232,7 @@ export class Physics {
     this.lines.push(() => {
       const tr = b.translation(),
         r = b.rotation(),
-        // biome-ignore lint/suspicious/noEvolvingTypes: pre-existing game code; clean up incrementally
-        pts = [];
+        pts: THREE.Vector3[] = [];
       for (const s of [-1, 1]) {
         const top = rot(r, [s * w * 0.4, h / 2, 0])
           .clone()
@@ -1222,8 +1300,7 @@ export class Physics {
       geo,
       mat({ map: this.atlas, tiled: true, amb: 0.4, sunK: { value: 1 } })
     );
-    // biome-ignore lint/suspicious/noEvolvingTypes: pre-existing game code; clean up incrementally
-    const pts = [];
+    const pts: number[][] = [];
     for (const z of [-1.9, -0.65, 0.65, 1.9]) {
       for (const x of [-0.7, 0.7]) {
         pts.push([x, -0.2, z]);
@@ -1269,53 +1346,13 @@ export class Physics {
   }
 
   // ---------- each step ----------
-  // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: pre-existing game code; clean up incrementally
   step(dt, t) {
     this.t = t;
     this.frame += 1;
     // buoyancy: push up at each sample point under the waves, in proportion to how deep it is; water drag
     for (const p of this.props) {
-      const f = p.float;
-      if (!f) {
-        continue;
-      }
-      const b = p.body,
-        tr = b.translation();
-      if (tr.y > 2.5 || (b.isSleeping() && tr.y > 0.8)) {
-        if (p.wet) {
-          b.setLinearDamping(p.lin);
-          b.setAngularDamping(p.ang);
-          p.wet = false;
-        }
-        continue;
-      }
-      const r = b.rotation(),
-        per = (f.k * b.mass() * GRAVITY) / f.pts.length;
-      let sub = 0;
-      for (const pt of f.pts) {
-        const w = rot(r, pt);
-        const wx = w.x + tr.x,
-          wy = w.y + tr.y,
-          wz = w.z + tr.z;
-        const depth = waveY(wx, wz, t) - wy;
-        if (depth > 0) {
-          b.applyImpulseAtPoint(
-            { x: 0, y: per * Math.min(1, (depth / f.h) * 2) * dt, z: 0 },
-            { x: wx, y: wy, z: wz },
-            true
-          );
-          sub += 1;
-        }
-      }
-      const wet = sub > 0;
-      if (wet !== p.wet) {
-        b.setLinearDamping(wet ? 1.1 : p.lin);
-        b.setAngularDamping(wet ? 1.4 : p.ang);
-        if (wet && b.linvel().y < -2.5) {
-          this.sfx?.plop(Math.min(1, -b.linvel().y / 8));
-          this.onSplash?.(tr);
-        }
-        p.wet = wet;
+      if (p.float) {
+        this.floatProp(p, dt, t);
       }
     }
     this.world.step(this.events);
@@ -1324,18 +1361,7 @@ export class Physics {
     this.events.drainContactForceEvents((e) => {
       const f = e.totalForceMagnitude();
       for (const h of [e.collider1(), e.collider2()]) {
-        const p = this.byCollider.get(h);
-        if (!p) {
-          continue;
-        }
-        if (p.breakF) {
-          if (f > p.breakF) {
-            breaks.add(p);
-          }
-        } else if (f > p.thudF && t - p.lastThud > 0.25) {
-          p.lastThud = t;
-          this.sfx?.thud(Math.min(1, f / (p.thudF * 5)), p.kind);
-        }
+        this.contactForce(this.byCollider.get(h), f, t, breaks);
       }
     });
     for (const p of breaks) {
@@ -1350,23 +1376,82 @@ export class Physics {
     }
     // shards fade
     for (let i = this.shards.length - 1; i >= 0; i -= 1) {
-      const s = this.shards[i];
-      s.life -= dt;
-      const tr = s.body.translation(),
-        r = s.body.rotation();
-      s.mesh.position.set(tr.x, tr.y, tr.z);
-      s.mesh.quaternion.set(r.x, r.y, r.z, r.w);
-      s.mesh.scale.setScalar(Math.min(1, s.life));
-      if (s.life <= 0) {
-        this.world.removeRigidBody(s.body);
-        this.scene.remove(s.mesh);
-        this.shards.splice(i, 1);
-      }
+      this.fadeShard(i, dt);
     }
     this.sync();
   }
-  // biome-ignore lint/style/useThisInClassMethods: pre-existing game code; clean up incrementally
+  // one floating prop: buoyancy at each sample point, then water drag
+  floatProp(p, dt, t) {
+    const f = p.float;
+    const b = p.body,
+      tr = b.translation();
+    if (tr.y > 2.5 || (b.isSleeping() && tr.y > 0.8)) {
+      if (p.wet) {
+        b.setLinearDamping(p.lin);
+        b.setAngularDamping(p.ang);
+        p.wet = false;
+      }
+      return;
+    }
+    const r = b.rotation(),
+      per = (f.k * b.mass() * GRAVITY) / f.pts.length;
+    let sub = 0;
+    for (const pt of f.pts) {
+      const w = rot(r, pt);
+      const wx = w.x + tr.x,
+        wy = w.y + tr.y,
+        wz = w.z + tr.z;
+      const depth = waveY(wx, wz, t) - wy;
+      if (depth > 0) {
+        b.applyImpulseAtPoint(
+          { x: 0, y: per * Math.min(1, (depth / f.h) * 2) * dt, z: 0 },
+          { x: wx, y: wy, z: wz },
+          true
+        );
+        sub += 1;
+      }
+    }
+    const wet = sub > 0;
+    if (wet !== p.wet) {
+      b.setLinearDamping(wet ? 1.1 : p.lin);
+      b.setAngularDamping(wet ? 1.4 : p.ang);
+      if (wet && b.linvel().y < -2.5) {
+        this.sfx?.plop(Math.min(1, -b.linvel().y / 8));
+        this.onSplash?.(tr);
+      }
+      p.wet = wet;
+    }
+  }
+  // a contact force on one collider's prop: it breaks, or thuds
+  contactForce(p, f, t, breaks) {
+    if (!p) {
+      return;
+    }
+    if (p.breakF) {
+      if (f > p.breakF) {
+        breaks.add(p);
+      }
+    } else if (f > p.thudF && t - p.lastThud > 0.25) {
+      p.lastThud = t;
+      this.sfx?.thud(Math.min(1, f / (p.thudF * 5)), p.kind);
+    }
+  }
+  fadeShard(i, dt) {
+    const s = this.shards[i];
+    s.life -= dt;
+    const tr = s.body.translation(),
+      r = s.body.rotation();
+    s.mesh.position.set(tr.x, tr.y, tr.z);
+    s.mesh.quaternion.set(r.x, r.y, r.z, r.w);
+    s.mesh.scale.setScalar(Math.min(1, s.life));
+    if (s.life <= 0) {
+      this.world.removeRigidBody(s.body);
+      this.scene.remove(s.mesh);
+      this.shards.splice(i, 1);
+    }
+  }
   syncOne(p) {
+    void this;
     const tr = p.body.translation(),
       r = p.body.rotation();
     p.mesh.position.set(tr.x, tr.y, tr.z);
