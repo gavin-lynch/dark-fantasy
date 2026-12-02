@@ -62,20 +62,47 @@ start, skull pickup, enemy/player damage paths, all 15 skulls → finale → daw
 Corvane's ghost, pause/unpause, `game.go/step/view/toggle/start`, `?play` and
 `?t` params, screenshots clean (in `work/`). It surfaced two pre-existing bugs
 from earlier sessions, both fixed:
+
 - `textures.ts`: placeholder tile rects were removed with `= undefined`, but the
   key stays in `TILES`, so `Object.entries` crashed `makeAtlas` ("tile is not
   iterable"). Fixed by skipping falsy rects in the atlas loop.
 - `far.ts`: the field-rename commit renamed two `b.n` references to `b.normals`
   in `groundQuad` (the vertex factory still returns `n`), which dropped the far
   lands with a TypeError. The loose tsconfig hid both.
-The `state` singleton still lives in main; move it if a future module needs it.
+  The `state` singleton still lives in main; move it if a future module needs it.
 
-## Phase 2 — Split level.ts by concern
+## Phase 2 — Split level.ts by concern — DONE
 
-- `terrain.ts` — heightfield (`hAt`, `H`, `heights`, `originX/Z`), the part
-  physics.ts consumes. Extract first; clearest interface.
-- `structures/` — houses, keep, tower, bridge, via the existing Builder seam.
-- `water.ts` — the mere, ripples, shore.
+level.ts: 6088 → 1481 lines (the remainder is `buildLevel`, the assembly that
+places the village, the jetty, the mere, the trees and the shard spots, bakes,
+and makes the meshes — like main.ts's loop, it is the wiring).
+
+Extraction order, one commit each (all typecheck + biome clean):
+
+| Module | Commit | Contents |
+|---|---|---|
+| world.ts + lights.ts | 01530f1 | the collision world (boxes/cylinders/height field, ground/push/ceiling/sunlit/clearance) and STEP; the sun/sky/dawn light constants |
+| terrain.ts + v3.ts | 1dcdda6 | the land: hill/stair/road/valley shaping into W.heights, ground tiles; the [x,y,z] vector helpers |
+| structures.ts | 89909b6 | the building vocabulary: walls with window/door cells, gables, enterable-house shells, props (crates/barrels/lamps/braziers via resetProps/addProp/allProps), trees, rocks, decals, rbox, cart/statue/wheel, deco |
+| graveyard.ts | eace70d | railings, headstones, the crypt (returns its door), the gibbet |
+| stair.ts | 9fc91b3 | the Grand Stair and the pilgrims' gate |
+| castle.ts | 543008d | Blackspire Keep: curtain walls, towers, gatehouse, west gate, belfry shell, courtyard |
+| hall.ts | 08d9887 | the great hall room (HALL, keepHall) |
+| bridge.ts | 7689aeb | the gorge bridge |
+| houses.ts | 0401048 | the enterable cottages and their furnishing |
+| bake.ts | 243cd33 | per-vertex light baking |
+
+level.ts re-exports the moved public names (World, STEP, SUN/LIGHT/DAWN,
+CY/STAIR/FLIGHTS/STAIR_TOP/bedK/buildTerrain, bake, Builder, the structures
+vocabulary) so existing importers didn't change. Shared mutable state moved
+into accessors: `PROPS` → resetProps/addProp/allProps in structures.ts.
+
+Smoke-tested in a browser after the extractions: boots, plays, skull pickup,
+bridge and courtyard walkable, renders identical to the pre-refactor
+screenshots. (One header fix-up commit: 3d46466, biome's import organize.)
+
+Note: a separate water.ts didn't happen — the mere's surface and bed are woven
+through buildLevel's assembly, not a separable concern.
 
 ## Phase 3 — Data-heavy files (optional, only if they hurt)
 
