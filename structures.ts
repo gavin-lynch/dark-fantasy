@@ -794,3 +794,101 @@ export function decal(Bx, c, out, w, h, tile, hint?) {
     hint,
   });
 }
+
+// a spoked wheel, turning about the x or z axis
+export function wheel(B, c, r, axis = "x") {
+  const n0 = B.count;
+  B.prism(0, 0, -0.07, 0.07, r, r, 10, { tile: "wood", uRep: 2, vRep: 0.2 });
+  for (let v = n0; v < B.count; v += 1) {
+    const k = v * 3,
+      x = B.positions[k],
+      y = B.positions[k + 1],
+      z = B.positions[k + 2];
+    const nx = B.normals[k],
+      ny = B.normals[k + 1],
+      nz = B.normals[k + 2];
+    if (axis === "x") {
+      B.positions[k] = c[0] + y;
+      B.positions[k + 1] = c[1] + z;
+      B.positions[k + 2] = c[2] + x;
+      B.normals[k] = ny;
+      B.normals[k + 1] = nz;
+      B.normals[k + 2] = nx;
+    } else {
+      B.positions[k] = c[0] + x;
+      B.positions[k + 1] = c[1] + z;
+      B.positions[k + 2] = c[2] + y;
+      B.normals[k] = nx;
+      B.normals[k + 1] = nz;
+      B.normals[k + 2] = ny;
+    }
+  }
+}
+
+// a cart with two wheels and a pair of shafts
+export function cart(B, W, x, z, y = 0) {
+  const g = y || W.H(x, z);
+  B.box(x - 0.8, g + 0.55, z - 1.3, x + 0.8, g + 0.65, z + 1.3, {
+    tile: "planks",
+  });
+  for (const s of [-1, 1]) {
+    B.box(
+      x + s * 0.8 - 0.05,
+      g + 0.65,
+      z - 1.3,
+      x + s * 0.8 + 0.05,
+      g + 1.05,
+      z + 1.3,
+      { tile: "wood" }
+    );
+  }
+  B.box(x - 0.8, g + 0.65, z - 1.35, x + 0.8, g + 1.05, z - 1.25, {
+    tile: "wood",
+  });
+  for (const s of [-1, 1]) {
+    wheel(B, [x + s * 0.92, g + 0.5, z + 0.2], 0.5, "x");
+  }
+  rbox(B, [x, g + 0.45, z + 2.0], [0.05, 0.05, 0.8], [0.25, 0, 0], {
+    tile: "wood",
+  });
+  for (const [hx, hz] of [
+    [x - 0.4, z - 0.4],
+    [x + 0.3, z + 0.5],
+  ]) {
+    B.box(hx - 0.35, g + 0.65, hz - 0.3, hx + 0.35, g + 1.15, hz + 0.3, {
+      tile: "hay",
+    });
+  }
+  W.box(x - 0.95, g, z - 1.35, x + 0.95, g + 1.1, z + 1.35);
+}
+
+// a stone knight on a pedestal, sword point resting on the ground
+export function statue(B, W, x, y, z) {
+  B.box(x - 0.75, y, z - 0.75, x + 0.75, y + 1.1, z + 0.75, {
+    tile: "stone",
+    skip: ["bottom"],
+  });
+  B.box(x - 0.85, y + 1.1, z - 0.85, x + 0.85, y + 1.25, z + 0.85, {
+    tile: "stone",
+  });
+  const b = y + 1.25;
+  B.prism(x, z, b, b + 1.5, 0.55, 0.42, 6, { tile: "stone", top: false });
+  B.prism(x, z, b + 1.5, b + 2.3, 0.42, 0.5, 6, { tile: "stone" });
+  B.prism(x, z, b + 2.3, b + 2.75, 0.2, 0.22, 6, { tile: "stone" });
+  B.prism(x, z, b + 2.75, b + 3.0, 0.22, 0.08, 6, { tile: "stone" });
+  for (const s of [-1, 1]) {
+    B.prism(x + s * 0.55, z, b + 2.05, b + 2.35, 0.2, 0.24, 5, {
+      tile: "stone",
+    });
+  }
+  B.box(x - 0.05, b + 0.1, z + 0.5, x + 0.05, b + 1.6, z + 0.56, {
+    tile: "stone",
+  });
+  B.box(x - 0.3, b + 1.55, z + 0.48, x + 0.3, b + 1.65, z + 0.58, {
+    tile: "stone",
+  });
+  B.box(x - 0.12, b + 1.6, z + 0.4, x + 0.12, b + 1.85, z + 0.6, {
+    tile: "stone",
+  });
+  W.box(x - 0.85, y, z - 0.85, x + 0.85, b + 3.0, z + 0.85);
+}
