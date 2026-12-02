@@ -485,14 +485,14 @@ function groundQuad(B, r, a, b, c, d) {
   const cx = (a.p[0] + b.p[0] + c.p[0] + d.p[0]) / 4,
     cz = (a.p[2] + b.p[2] + c.p[2] + d.p[2]) / 4;
   const hm = (a.p[1] + b.p[1] + c.p[1] + d.p[1]) / 4,
-    ny = (a.n[1] + b.normals[1] + c.n[1] + d.n[1]) / 4,
+    ny = (a.n[1] + b.n[1] + c.n[1] + d.n[1]) / 4,
     rv = r();
   const { tile, k2 } = groundTile(hm, ny, cx, cz, rv);
   const sc = groundScale(a.d);
   const uvf = (p) => [p[0] / sc, -p[2] / sc];
   B.tri(a.p, b.p, c.p, uvf(a.p), uvf(b.p), uvf(c.p), tile, {
     want: [0, 1, 0],
-    ns: [a.n, b.normals, c.n],
+    ns: [a.n, b.n, c.n],
     hint: { k: k2 },
   });
   B.tri(a.p, c.p, d.p, uvf(a.p), uvf(c.p), uvf(d.p), tile, {
