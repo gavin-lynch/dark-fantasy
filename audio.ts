@@ -2,45 +2,45 @@
 // crows near the keep, and the score: all made here with WebAudio. The score is a slow minor drone with a bell
 // melody over it and, every so often, a cracked bell tolling somewhere up at the keep.
 export class Sfx {
-  ambK: number;
-  cawT: number;
+  ambientGain: number;
+  cawTimer: number;
   ctx: AudioContext | null;
   dawn: boolean;
-  droneF: BiquadFilterNode | null;
-  droneG: GainNode | null;
+  droneFilter: BiquadFilterNode | null;
+  droneGain: GainNode | null;
   muffle: BiquadFilterNode | null;
   music: GainNode | null;
   musicOn: boolean;
   noiseBuf: AudioBuffer | null;
-  noteT: number;
+  noteTimer: number;
   on: boolean;
-  out: GainNode | null;
+  masterGain: GainNode | null;
   seaGain: GainNode | null;
-  step8: number;
-  tollT: number;
-  windF: BiquadFilterNode | null;
+  stepPhase: number;
+  tollTimer: number;
+  windFilter: BiquadFilterNode | null;
   windGain: GainNode | null;
 
-  // ambK: how loud the sea and wind beds are. main.js lowers it on a touch screen: a phone's small speaker can't play the
+  // ambientGain: how loud the sea and wind beds are. main.js lowers it on a touch screen: a phone's small speaker can't play the
   // low drone, so the noise beds were the loudest thing it played (they came across as static)
   constructor() {
     this.ctx = null;
     this.on = true;
     this.music = null;
     this.musicOn = true;
-    this.ambK = 1;
+    this.ambientGain = 1;
     this.dawn = false;
-    this.droneF = null;
-    this.droneG = null;
+    this.droneFilter = null;
+    this.droneGain = null;
     this.muffle = null;
     this.noiseBuf = null;
-    this.noteT = 0;
-    this.out = null;
+    this.noteTimer = 0;
+    this.masterGain = null;
     this.seaGain = null;
-    this.step8 = 0;
-    this.tollT = 0;
-    this.cawT = 0;
-    this.windF = null;
+    this.stepPhase = 0;
+    this.tollTimer = 0;
+    this.cawTimer = 0;
+    this.windFilter = null;
     this.windGain = null;
   }
   start() {
@@ -62,12 +62,12 @@ export class Sfx {
     }
     this.ctx = new C();
     this.wake();
-    this.out = this.ctx.createGain();
-    this.out.gain.value = 0.9;
+    this.masterGain = this.ctx.createGain();
+    this.masterGain.gain.value = 0.9;
     this.muffle = this.ctx.createBiquadFilter();
     this.muffle.type = "lowpass";
     this.muffle.frequency.value = 20_000;
-    this.out.connect(this.muffle);
+    this.masterGain.connect(this.muffle);
     this.muffle.connect(this.ctx.destination);
     const len = this.ctx.sampleRate * 2,
       buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate),
@@ -91,35 +91,35 @@ export class Sfx {
     src.connect(lp);
     lp.connect(lp2);
     lp2.connect(this.seaGain);
-    this.seaGain.connect(this.out);
+    this.seaGain.connect(this.masterGain);
     src.start();
     // wind: noise through a moving band-pass, swelling and dying
     const ws = this.ctx.createBufferSource();
     ws.buffer = buf;
     ws.loop = true;
     ws.playbackRate.value = 0.7;
-    this.windF = this.ctx.createBiquadFilter();
-    this.windF.type = "bandpass";
-    this.windF.Q.value = 1.4;
-    this.windF.frequency.value = 420;
+    this.windFilter = this.ctx.createBiquadFilter();
+    this.windFilter.type = "bandpass";
+    this.windFilter.Q.value = 1.4;
+    this.windFilter.frequency.value = 420;
     this.windGain = this.ctx.createGain();
     this.windGain.gain.value = 0;
-    ws.connect(this.windF);
-    this.windF.connect(this.windGain);
-    this.windGain.connect(this.out);
+    ws.connect(this.windFilter);
+    this.windFilter.connect(this.windGain);
+    this.windGain.connect(this.masterGain);
     ws.start();
     // the score's bus, and its drone: D and A, detuned, through a dark low-pass
     this.music = this.ctx.createGain();
     this.music.gain.value = this.musicOn ? 1 : 0;
-    this.music.connect(this.out);
-    this.droneF = this.ctx.createBiquadFilter();
-    this.droneF.type = "lowpass";
-    this.droneF.frequency.value = 260;
-    this.droneF.Q.value = 2;
-    this.droneG = this.ctx.createGain();
-    this.droneG.gain.value = 0.0;
-    this.droneF.connect(this.droneG);
-    this.droneG.connect(this.music);
+    this.music.connect(this.masterGain);
+    this.droneFilter = this.ctx.createBiquadFilter();
+    this.droneFilter.type = "lowpass";
+    this.droneFilter.frequency.value = 260;
+    this.droneFilter.Q.value = 2;
+    this.droneGain = this.ctx.createGain();
+    this.droneGain.gain.value = 0.0;
+    this.droneFilter.connect(this.droneGain);
+    this.droneGain.connect(this.music);
     for (const [f, det] of [
       [73.4, -6],
       [73.4, 5],
@@ -130,13 +130,13 @@ export class Sfx {
       o.type = "sawtooth";
       o.frequency.value = f;
       o.detune.value = det;
-      o.connect(this.droneF);
+      o.connect(this.droneFilter);
       o.start();
     }
-    this.noteT = 1.5;
-    this.tollT = 6;
-    this.cawT = 3;
-    this.step8 = 0;
+    this.noteTimer = 1.5;
+    this.tollTimer = 6;
+    this.cawTimer = 3;
+    this.stepPhase = 0;
   }
   // a phone suspends a page's sound when another app takes over (a call, switching apps, the screen locking), and only
   // lets it start again inside a touch or a key press: main.js calls this on every one
@@ -215,43 +215,45 @@ export class Sfx {
     if (!this.ctx) {
       return;
     }
-    if (this.droneG) {
-      this.droneG.gain.value = 0.022 + 0.01 * Math.sin(t * 0.21);
+    if (this.droneGain) {
+      this.droneGain.gain.value = 0.022 + 0.01 * Math.sin(t * 0.21);
     }
-    if (this.droneF) {
-      this.droneF.frequency.value = 220 + 90 * (0.5 + 0.5 * Math.sin(t * 0.13));
+    if (this.droneFilter) {
+      this.droneFilter.frequency.value =
+        220 + 90 * (0.5 + 0.5 * Math.sin(t * 0.13));
     }
     if (this.windGain) {
       this.windGain.gain.value =
-        this.ambK *
+        this.ambientGain *
         (0.024 +
           0.022 * Math.max(0, Math.sin(t * 0.31) * Math.sin(t * 0.11 + 2)));
-      this.windF.frequency.value = 300 + 220 * (0.5 + 0.5 * Math.sin(t * 0.23));
+      this.windFilter.frequency.value =
+        300 + 220 * (0.5 + 0.5 * Math.sin(t * 0.23));
     }
-    this.noteT -= dt;
-    if (this.noteT < 0) {
+    this.noteTimer -= dt;
+    if (this.noteTimer < 0) {
       // a slow phrase in D minor: mostly steps, a fall to the low A now and then
       // after the finale the same phrase comes back in D major
       const scale = this.dawn
           ? [293.7, 370.0, 392.0, 440.0, 554.4, 587.3, 493.9, 220.0]
           : [293.7, 349.2, 392.0, 440.0, 523.3, 587.3, 466.2, 220.0],
         phrase = [0, 2, 3, 1, 0, 4, 3, 6, 5, 3, 2, 7];
-      this.step8 += 1;
-      const f = scale[phrase[(this.step8 - 1) % phrase.length]];
+      this.stepPhase += 1;
+      const f = scale[phrase[(this.stepPhase - 1) % phrase.length]];
       this.bell(f, 0.032, 3.6);
-      if (this.step8 % 3 === 0) {
+      if (this.stepPhase % 3 === 0) {
         this.bell(f / 2, 0.02, 4.5, 2.0, 1.2, 0.02);
       }
-      this.noteT = [2.4, 2.4, 3.6, 4.8][this.step8 % 4];
+      this.noteTimer = [2.4, 2.4, 3.6, 4.8][this.stepPhase % 4];
     }
-    this.tollT -= dt;
-    if (this.tollT < 0) {
-      this.tollT = 24 + Math.random() * 10;
+    this.tollTimer -= dt;
+    if (this.tollTimer < 0) {
+      this.tollTimer = 24 + Math.random() * 10;
       this.toll(keepDist < 50 ? 0.08 : 0.045);
     }
-    this.cawT -= dt;
-    if (this.cawT < 0) {
-      this.cawT = 4 + Math.random() * 9;
+    this.cawTimer -= dt;
+    if (this.cawTimer < 0) {
+      this.cawTimer = 4 + Math.random() * 9;
       if (keepDist < 60) {
         this.caw();
       }
@@ -260,7 +262,7 @@ export class Sfx {
   sea(near, t) {
     if (this.seaGain) {
       this.seaGain.gain.value =
-        this.ambK *
+        this.ambientGain *
         (0.008 + 0.036 * near) *
         (0.65 + 0.35 * Math.sin(t * 0.7) * Math.sin(t * 0.23 + 1));
     }
@@ -285,7 +287,7 @@ export class Sfx {
     g.gain.setValueAtTime(vol, t);
     g.gain.exponentialRampToValueAtTime(0.0005, t + dur);
     o.connect(g);
-    g.connect(this.out);
+    g.connect(this.masterGain);
     o.start(t);
     o.stop(t + dur + 0.02);
   }
@@ -315,7 +317,7 @@ export class Sfx {
     g.gain.exponentialRampToValueAtTime(0.0005, t + dur);
     s.connect(f);
     f.connect(g);
-    g.connect(this.out);
+    g.connect(this.masterGain);
     s.start(t, Math.random());
     s.stop(t + dur + 0.02);
   }
@@ -348,7 +350,7 @@ export class Sfx {
       [1.2, 2],
       [1, 3],
     ]) {
-      this.bell(base * m, 0.05, 1.4, 3.01, 1.2, i * 0.07, this.out);
+      this.bell(base * m, 0.05, 1.4, 3.01, 1.2, i * 0.07, this.masterGain);
     }
     this.tone(base * 4, base * 4, 0.2, "triangle", 0.02, 0.02);
   }
@@ -572,7 +574,7 @@ export class Sfx {
       [2093, 3],
       [2637, 4],
     ]) {
-      this.bell(f, 0.03, 1.6, 2.4, 1.4, i * 0.05, this.out);
+      this.bell(f, 0.03, 1.6, 2.4, 1.4, i * 0.05, this.masterGain);
     }
     this.noise(0.6, 0.06, 800, 6000, "bandpass", 0, 1.2);
   }
@@ -611,7 +613,7 @@ export class Sfx {
       [784, 2],
       [1046.5, 3],
     ]) {
-      this.bell(f, 0.04, 1.2, 2.01, 0.8, i * 0.06, this.out);
+      this.bell(f, 0.04, 1.2, 2.01, 0.8, i * 0.06, this.masterGain);
     }
   }
   blip() {
@@ -631,7 +633,7 @@ export class Sfx {
       [740, 4],
       [880, 5],
     ]) {
-      this.bell(f, 0.06, 3, 3.5, 2, i * 0.18, this.out);
+      this.bell(f, 0.06, 3, 3.5, 2, i * 0.18, this.masterGain);
     }
     for (let i = 0; i < 4; i += 1) {
       setTimeout(() => this.toll(0.09), 1200 + i * 1400);

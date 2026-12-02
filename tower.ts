@@ -198,7 +198,7 @@ export function wizardTower({
       A = lerp(C(i, rm, 0), C(i + 1, rm, 0), s0),
       Bq = lerp(C(i, rm, 0), C(i + 1, rm, 0), s1),
       L = Math.hypot(Bq[0] - A[0], Bq[2] - A[2]);
-    W.obbs.push({
+    W.orientedBoxes.push({
       c: [(A[0] + Bq[0]) / 2, (yLo + yHi) / 2, (A[2] + Bq[2]) / 2],
       h: [L / 2 + 0.12, (yHi - yLo) / 2, (Ro - Ri) / 2],
       yaw: -((i * Math.PI) / 4) + Math.PI / 2,
@@ -796,7 +796,7 @@ export function wizardTower({
         5,
         { tile: "sail", top: false, hint: { k: 1.3 } }
       );
-      W.obbs.push({ c: [x, y0 + 1.3, z], h: [1.05, 1.3, 0.25], yaw });
+      W.orientedBoxes.push({ c: [x, y0 + 1.3, z], h: [1.05, 1.3, 0.25], yaw });
     }
     BI.fadeId = 0;
   };
@@ -842,7 +842,7 @@ export function wizardTower({
         { tile: "wood" }
       );
     }
-    W.obbs.push({
+    W.orientedBoxes.push({
       c: [dk[0], y0 + 0.43, dk[1]],
       h: [0.95, 0.43, 0.45],
       yaw: dyaw,
@@ -964,7 +964,11 @@ export function wizardTower({
         { tile: "planks" }
       );
       BI.fadeId = 0;
-      W.obbs.push({ c: [lx, y0 + 1.3, lz], h: [0.32, 1.3, 0.08], yaw });
+      W.orientedBoxes.push({
+        c: [lx, y0 + 1.3, lz],
+        h: [0.32, 1.3, 0.08],
+        yaw,
+      });
     }
   };
   const rug = () => {

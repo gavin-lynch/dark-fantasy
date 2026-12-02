@@ -1114,9 +1114,9 @@ const STAGGER_POSE: Record<string, number> = {
 };
 
 export class Enemies {
-  W: import("./level.ts").World;
+  world: import("./level.ts").World;
   atlas: unknown;
-  cc: import("@dimforge/rapier3d-compat").KinematicCharacterController;
+  controller: import("@dimforge/rapier3d-compat").KinematicCharacterController;
   debris: Array<
     Record<string, unknown> & {
       m?: THREE.Object3D;
@@ -1141,7 +1141,7 @@ export class Enemies {
   phys: import("./physics.ts").Physics;
   player: {
     pos: THREE.Vector3;
-    down: number;
+    downedT: number;
     swim: boolean;
     hurt: (
       dmg: number,
@@ -1162,9 +1162,9 @@ export class Enemies {
     [key: string]: ((...a: unknown[]) => void) | undefined;
   } | null;
 
-  constructor(scene, { W, phys, player, sfx, atlas }) {
+  constructor(scene, { world, phys, player, sfx, atlas }) {
     this.scene = scene;
-    this.W = W;
+    this.world = world;
     this.phys = phys;
     this.player = player;
     this.sfx = sfx;
@@ -1181,7 +1181,7 @@ export class Enemies {
     cc.enableSnapToGround(0.4);
     cc.setApplyImpulsesToDynamicBodies(false);
     cc.setSlideEnabled(true);
-    this.cc = cc;
+    this.controller = cc;
     this.filter = groups(
       G.ENEMY,
       flags(G.STATIC, G.PROP, G.PLANK, G.CHAR, G.ENEMY)
@@ -1636,7 +1636,7 @@ export class Enemies {
   update(dt, t, active = true) {
     const P = this.player,
       pp = P.pos;
-    const able = active && !(P.down > 0) && !P.swim;
+    const able = active && !(P.downedT > 0) && !P.swim;
     for (const f of this.list) {
       this.updateOne(f, dt, t, active, able, pp);
     }
@@ -1813,14 +1813,14 @@ export class Enemies {
     const { K } = f;
     f.vel.y = f.grounded ? -1 : Math.max(-25, f.vel.y - GRAVITY * dt);
     const mv = { x: f.vel.x * dt, y: f.vel.y * dt, z: f.vel.z * dt };
-    this.cc.computeColliderMovement(
+    this.controller.computeColliderMovement(
       f.col,
       mv,
       RAPIER.QueryFilterFlags.EXCLUDE_SENSORS,
       this.filter
     );
-    const m = this.cc.computedMovement();
-    f.grounded = this.cc.computedGrounded();
+    const m = this.controller.computedMovement();
+    f.grounded = this.controller.computedGrounded();
     f.pos.x += m.x;
     f.pos.y += m.y;
     f.pos.z += m.z;
@@ -2127,7 +2127,7 @@ export class Enemies {
       f.vel.lerp(want, damp(f.state === "swoop" ? 4 : 3, dt));
     }
     f.pos.addScaledVector(f.vel, dt);
-    const floor = this.W.H(f.pos.x, f.pos.z) + 0.7;
+    const floor = this.world.H(f.pos.x, f.pos.z) + 0.7;
     if (f.pos.y < floor) {
       f.pos.y = floor;
       f.vel.y = Math.max(0, f.vel.y);

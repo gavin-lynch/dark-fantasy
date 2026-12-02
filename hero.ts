@@ -2676,14 +2676,14 @@ function groundPose(
 }
 
 export class HeroAnim {
-  actT: number;
+  actionT: number;
   action: HeroIdleAction;
-  airT: number;
+  airTime: number;
   blinkT: number;
-  capA: THREE.Vector2;
-  capV: THREE.Vector2;
+  capeAccel: THREE.Vector2;
+  capeVel: THREE.Vector2;
   celebrate: number;
-  cur: PoseMap;
+  current: PoseMap;
   first: boolean;
   forceExpr: number | null;
   h: Hero;
@@ -2694,8 +2694,8 @@ export class HeroAnim {
   nextAct: number;
   phase: number;
   prevHead: THREE.Vector3;
-  swA: THREE.Vector2;
-  swV: THREE.Vector2;
+  scabbardAccel: THREE.Vector2;
+  scabbardVel: THREE.Vector2;
   t: number;
   takeoff: number;
   trail: boolean;
@@ -2704,24 +2704,24 @@ export class HeroAnim {
   constructor(h: Hero) {
     this.h = h;
     this.phase = 0;
-    this.cur = zero();
+    this.current = zero();
     this.t = 0;
     this.idleT = 0;
     this.action = null;
-    this.actT = 0;
+    this.actionT = 0;
     this.nextAct = 5 + Math.random() * 3;
     this.look = { y: 0, x: 0, ty: 0, tx: 0, next: 1 };
     this.blinkT = 2;
     this.forceExpr = null;
     this.celebrate = 0;
     this.wasGrounded = true;
-    this.airT = 0;
+    this.airTime = 0;
     this.takeoff = 0;
     this.leadLeg = 1;
-    this.capA = new THREE.Vector2();
-    this.capV = new THREE.Vector2();
-    this.swA = new THREE.Vector2();
-    this.swV = new THREE.Vector2();
+    this.capeAccel = new THREE.Vector2();
+    this.capeVel = new THREE.Vector2();
+    this.scabbardAccel = new THREE.Vector2();
+    this.scabbardVel = new THREE.Vector2();
     this.prevHead = new THREE.Vector3();
     this.headVel = new THREE.Vector3();
     this.first = true;
@@ -2792,7 +2792,7 @@ export class HeroAnim {
           null
         >[]
       )[Math.trunc(Math.random() * 5)];
-      this.actT = 0;
+      this.actionT = 0;
     }
     if (this.action) {
       const dur = {
@@ -2802,11 +2802,14 @@ export class HeroAnim {
         gauntlet: 2.0,
         shrug: 1.6,
       }[this.action];
-      this.actT += dt;
+      this.actionT += dt;
       const w = ease(
-        Math.max(0, Math.min(1, this.actT / 0.35, (dur - this.actT) / 0.35))
+        Math.max(
+          0,
+          Math.min(1, this.actionT / 0.35, (dur - this.actionT) / 0.35)
+        )
       );
-      const a = actionPose(this.action, idle, this.actT);
+      const a = actionPose(this.action, idle, this.actionT);
       if (this.action === "stretch") {
         this.forceExpr = EXPR.blink;
       }
@@ -2814,7 +2817,7 @@ export class HeroAnim {
         this.forceExpr = EXPR.determined;
       }
       mix(idle, a, w);
-      if (this.actT >= dur) {
+      if (this.actionT >= dur) {
         this.action = null;
         this.idleT = 0;
         this.nextAct = 4 + Math.random() * 5;
@@ -2829,9 +2832,9 @@ export class HeroAnim {
       this.leadLeg = Math.cos(6.283 * ph) > 0 ? 1 : -1;
     }
     if (st.grounded) {
-      this.airT = 0;
+      this.airTime = 0;
     } else {
-      this.airT += dt;
+      this.airTime += dt;
     }
     this.wasGrounded = st.grounded;
     this.takeoff = Math.max(0, this.takeoff - dt * 5);
@@ -2897,14 +2900,14 @@ export class HeroAnim {
     const fast = animFast(st, sp),
       k = 1 - Math.exp(-fast * dt);
     for (const c of CH) {
-      if (c === "spin.x" && (st.dash >= 0 || this.cur["spin.x"] > 3)) {
-        this.cur[c] = base[c];
+      if (c === "spin.x" && (st.dash >= 0 || this.current["spin.x"] > 3)) {
+        this.current[c] = base[c];
         continue;
       }
-      this.cur[c] += (base[c] - this.cur[c]) * k;
+      this.current[c] += (base[c] - this.current[c]) * k;
     }
-    if (st.dash < 0 && this.cur["spin.x"] > 3) {
-      this.cur["spin.x"] = 0;
+    if (st.dash < 0 && this.current["spin.x"] > 3) {
+      this.current["spin.x"] = 0;
     }
   }
   layerAttack(st: AnimState) {
@@ -2913,10 +2916,10 @@ export class HeroAnim {
       const A = ATTACKS[st.attack.step],
         pose = attackPose(A, st.attack.f);
       for (const c of A.chans) {
-        this.cur[c] += (pose[c] - this.cur[c]) * st.attack.w;
+        this.current[c] += (pose[c] - this.current[c]) * st.attack.w;
       }
-    } else if (Math.abs(this.cur["body.ry"]) > 3) {
-      this.cur["body.ry"] = 0;
+    } else if (Math.abs(this.current["body.ry"]) > 3) {
+      this.current["body.ry"] = 0;
     }
   }
   airPose(st: AnimState, t: number) {
@@ -2939,7 +2942,7 @@ export class HeroAnim {
     a["torso.x"] = -0.1 * rise + 0.08 * fall;
     a["head.x"] = -0.18 * rise + 0.12 * fall;
     a.sq = 1 + 0.05 * this.takeoff;
-    if (this.airT > 0.9 && st.vy < -4) {
+    if (this.airTime > 0.9 && st.vy < -4) {
       const w = t * 12;
       a["shL.x"] = -1.6 + Math.sin(w) * 1.3;
       a["shR.x"] = -1.6 + Math.sin(w + Math.PI) * 1.3;
@@ -3024,7 +3027,7 @@ export class HeroAnim {
     return a;
   }
   apply(dt) {
-    const { h, cur: c } = this;
+    const { h, current: c } = this;
     h.hips.rotation.set(c["hips.x"], c["hips.y"], c["hips.z"]);
     h.torso.rotation.set(c["torso.x"], c["torso.y"], c["torso.z"]);
     h.head.rotation.set(c["head.x"], c["head.y"], c["head.z"]);
@@ -3064,23 +3067,27 @@ export class HeroAnim {
     );
     const ax = clamp(acc.x, -40, 40),
       az = clamp(acc.z, -40, 40);
-    this.capV.x += (-160 * this.capA.x - 12 * this.capV.x - az * 0.8) * dt;
-    this.capA.x += this.capV.x * dt;
-    this.capV.y += (-160 * this.capA.y - 12 * this.capV.y + ax * 0.8) * dt;
-    this.capA.y += this.capV.y * dt;
+    this.capeVel.x +=
+      (-160 * this.capeAccel.x - 12 * this.capeVel.x - az * 0.8) * dt;
+    this.capeAccel.x += this.capeVel.x * dt;
+    this.capeVel.y +=
+      (-160 * this.capeAccel.y - 12 * this.capeVel.y + ax * 0.8) * dt;
+    this.capeAccel.y += this.capeVel.y * dt;
     h.hair.rotation.set(
-      clamp(this.capA.x, -0.3, 0.3),
+      clamp(this.capeAccel.x, -0.3, 0.3),
       0,
-      clamp(this.capA.y, -0.3, 0.3)
+      clamp(this.capeAccel.y, -0.3, 0.3)
     );
-    this.swV.x += (-70 * this.swA.x - 5 * this.swV.x - az * 0.9) * dt;
-    this.swA.x += this.swV.x * dt;
-    this.swV.y += (-70 * this.swA.y - 5 * this.swV.y + ax * 0.9) * dt;
-    this.swA.y += this.swV.y * dt;
+    this.scabbardVel.x +=
+      (-70 * this.scabbardAccel.x - 5 * this.scabbardVel.x - az * 0.9) * dt;
+    this.scabbardAccel.x += this.scabbardVel.x * dt;
+    this.scabbardVel.y +=
+      (-70 * this.scabbardAccel.y - 5 * this.scabbardVel.y + ax * 0.9) * dt;
+    this.scabbardAccel.y += this.scabbardVel.y * dt;
     h.pack.rotation.set(
-      clamp(this.swA.x, -0.5, 0.5) - c["hips.x"],
+      clamp(this.scabbardAccel.x, -0.5, 0.5) - c["hips.x"],
       0,
-      clamp(this.swA.y, -0.5, 0.5) * 0.6 + Math.abs(c["thL.x"]) * 0.22
+      clamp(this.scabbardAccel.y, -0.5, 0.5) * 0.6 + Math.abs(c["thL.x"]) * 0.22
     ); // swings out of the leg's way
   }
   face(dt: number, st: AnimState) {
@@ -3099,7 +3106,7 @@ export class HeroAnim {
     ) {
       e = EXPR.effort;
     } else if (
-      (!(st.grounded || st.swim) && this.airT > 0.9 && st.vy < -4) ||
+      (!(st.grounded || st.swim) && this.airTime > 0.9 && st.vy < -4) ||
       st.surprise > 0
     ) {
       e = EXPR.surprised;

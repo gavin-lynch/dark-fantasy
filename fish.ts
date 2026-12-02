@@ -304,13 +304,13 @@ interface Shark {
 }
 
 export class Fish {
-  W: { H: (x: number, z: number) => number };
+  world: { H: (x: number, z: number) => number };
   carp: FishActor[];
   leapT: number;
   player: {
     pos: THREE.Vector3;
     swim?: boolean;
-    down?: number;
+    downedT?: number;
     hurt: (
       n: number,
       from: THREE.Vector3,
@@ -329,10 +329,10 @@ export class Fish {
   shark: Shark;
   splash: ((p: THREE.Vector3, big: boolean) => void) | null;
 
-  // events: splash(p, big), ripple(p, size); W for the bed's height
-  constructor(scene, { W, player, sfx, splash, ripple }) {
+  // events: splash(p, big), ripple(p, size); world for the bed's height
+  constructor(scene, { world, player, sfx, splash, ripple }) {
     this.scene = scene;
-    this.W = W;
+    this.world = world;
     this.player = player;
     this.sfx = sfx;
     this.splash = splash;
@@ -414,13 +414,13 @@ export class Fish {
   }
   // keep a point in water deep enough for it
   wet(p, depth) {
-    return this.W.H(p.x, p.z) < -depth;
+    return this.world.H(p.x, p.z) < -depth;
   }
 
   update(dt, t) {
     const P = this.player,
       pp = P.pos,
-      inWater = P.swim || (pp.y < 0.3 && this.W.H(pp.x, pp.z) < -0.4);
+      inWater = P.swim || (pp.y < 0.3 && this.world.H(pp.x, pp.z) < -0.4);
     // --- the schools: each follows a leader round a slow loop; scatter from a swimmer ---
     for (const sc of this.schools) {
       this.schoolStep(sc, dt, t, pp, inWater);
@@ -470,7 +470,7 @@ export class Fish {
     if (!this.wet(tgt, 1.1)) {
       tgt.set(sc.cx, -0.9, sc.cz);
     }
-    tgt.y = Math.max(tgt.y, this.W.H(tgt.x, tgt.z) + 0.35);
+    tgt.y = Math.max(tgt.y, this.world.H(tgt.x, tgt.z) + 0.35);
     tgt.y = Math.min(tgt.y, -0.35);
     const want = tgt.sub(f.p),
       L = want.length(),
@@ -527,7 +527,7 @@ export class Fish {
           )
         );
       if (this.wet(q, 1.6)) {
-        q.y = this.W.H(q.x, q.z) + 0.45;
+        q.y = this.world.H(q.x, q.z) + 0.45;
         c.tgt.copy(q);
         break;
       }
@@ -629,7 +629,7 @@ export class Fish {
       0,
       54 + Math.sin(S.th) * 11
     );
-    if (inWater && d < 14 && this.player.down <= 0) {
+    if (inWater && d < 14 && this.player.downedT <= 0) {
       S.state = "stalk";
       S.st = 0;
       this.sfx?.sharkCue?.();

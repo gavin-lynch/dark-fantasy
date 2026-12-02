@@ -485,14 +485,14 @@ function groundQuad(B, r, a, b, c, d) {
   const cx = (a.p[0] + b.p[0] + c.p[0] + d.p[0]) / 4,
     cz = (a.p[2] + b.p[2] + c.p[2] + d.p[2]) / 4;
   const hm = (a.p[1] + b.p[1] + c.p[1] + d.p[1]) / 4,
-    ny = (a.n[1] + b.n[1] + c.n[1] + d.n[1]) / 4,
+    ny = (a.n[1] + b.normals[1] + c.n[1] + d.n[1]) / 4,
     rv = r();
   const { tile, k2 } = groundTile(hm, ny, cx, cz, rv);
   const sc = groundScale(a.d);
   const uvf = (p) => [p[0] / sc, -p[2] / sc];
   B.tri(a.p, b.p, c.p, uvf(a.p), uvf(b.p), uvf(c.p), tile, {
     want: [0, 1, 0],
-    ns: [a.n, b.n, c.n],
+    ns: [a.n, b.normals, c.n],
     hint: { k: k2 },
   });
   B.tri(a.p, c.p, d.p, uvf(a.p), uvf(c.p), uvf(d.p), tile, {
@@ -1368,7 +1368,7 @@ export function buildFar(scene, level) {
       group.add(mesh);
     }
     const water = new THREE.Mesh(
-      BW.geometry({ colors: new Float32Array(BW.p.length).fill(0.95) }),
+      BW.geometry({ colors: new Float32Array(BW.positions.length).fill(0.95) }),
       level.meshes.water.material
     );
     water.renderOrder = 2;
@@ -1385,7 +1385,7 @@ export function buildFar(scene, level) {
       })
     );
     group.add(runeMesh);
-    if (BF.p.length) {
+    if (BF.positions.length) {
       const f = new THREE.Mesh(BF.geometry(), level.fireMat);
       f.renderOrder = 3;
       group.add(f);
@@ -1454,7 +1454,9 @@ export function buildFar(scene, level) {
           want: [-1, 0, 0],
         });
       }
-      return SB2.geometry({ colors: new Float32Array(SB2.p.length).fill(0.8) });
+      return SB2.geometry({
+        colors: new Float32Array(SB2.positions.length).fill(0.8),
+      });
     })();
     const sailMat = mat({
       map: atlas,

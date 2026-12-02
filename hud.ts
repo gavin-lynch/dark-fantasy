@@ -27,23 +27,23 @@ interface PutOpts {
 }
 
 export class Hud {
-  c: HTMLCanvasElement;
+  canvas: HTMLCanvasElement;
   cache: Map<string, HTMLCanvasElement>;
-  g: CanvasRenderingContext2D;
-  H: number;
+  ctx: CanvasRenderingContext2D;
+  height: number;
   tex: ReturnType<typeof texFromCanvas>;
 
   constructor() {
-    this.c = document.createElement("canvas");
-    this.c.width = W;
-    this.c.height = H;
-    this.H = H;
-    const ctx = this.c.getContext("2d");
+    this.canvas = document.createElement("canvas");
+    this.canvas.width = W;
+    this.canvas.height = H;
+    this.height = H;
+    const ctx = this.canvas.getContext("2d");
     if (!ctx) {
       throw new Error("2d context unavailable");
     }
-    this.g = ctx;
-    this.tex = texFromCanvas(this.c);
+    this.ctx = ctx;
+    this.tex = texFromCanvas(this.canvas);
     this.tex.flipY = true;
     this.cache = new Map();
   }
@@ -54,13 +54,13 @@ export class Hud {
   // the HUD stays at the top, prompts and dialogue follow the bottom, the title and pause screens sit in a 4:3 band
   // across the middle
   resize(h) {
-    if (h === this.H) {
+    if (h === this.height) {
       return;
     }
-    this.H = h;
-    this.c.height = h;
+    this.height = h;
+    this.canvas.height = h;
     this.tex.dispose();
-    this.tex = texFromCanvas(this.c);
+    this.tex = texFromCanvas(this.canvas);
     this.tex.flipY = true;
   }
 
@@ -145,12 +145,12 @@ export class Hud {
     if (o.right) {
       px = Math.round(px - c.width);
     }
-    this.g.drawImage(c, Math.round(px), Math.round(y));
+    this.ctx.drawImage(c, Math.round(px), Math.round(y));
     return c.width - 4;
   }
   px(x, y, w, h, col) {
-    this.g.fillStyle = col;
-    this.g.fillRect(x, y, w, h);
+    this.ctx.fillStyle = col;
+    this.ctx.fillRect(x, y, w, h);
   }
 
   // a framed panel: a dark, half-clear fill (B/2 + F/2 style), a bone-white border with a darker inner line,
@@ -162,7 +162,7 @@ export class Hud {
     h,
     { alpha = 0.78, fill = [22, 14, 26], accent = BONE_D } = {}
   ) {
-    const { g } = this;
+    const { ctx: g } = this;
     this.px(x + 2, y + h, w, 2, "rgba(0,0,0,0.55)");
     this.px(x + w, y + 2, 2, h, "rgba(0,0,0,0.55)");
     for (let i = 0; i < h; i += 1) {
@@ -194,7 +194,7 @@ export class Hud {
   }
   // a PlayStation face button: a dark round button with its coloured symbol
   glyph(kind, x, y) {
-    const { g } = this;
+    const { ctx: g } = this;
     const col = { x: "#7ab4ff", o: "#ff6a6a", t: "#6ae09a", s: "#ff8ad8" }[
       kind
     ];
@@ -246,8 +246,8 @@ export class Hud {
     if (d > 4.4) {
       fillCol = i + j < 0 ? "#b8b8c8" : "#4a4a58";
     }
-    this.g.fillStyle = fillCol;
-    this.g.fillRect(x + i, y + j, 1, 1);
+    this.ctx.fillStyle = fillCol;
+    this.ctx.fillRect(x + i, y + j, 1, 1);
   }
   // a little grey key cap ("SPACE", "E")
   keycap(label, x, y) {
@@ -309,7 +309,7 @@ export class Hud {
   }
   // a spinning soul shard
   shard(x, y, t) {
-    const { g } = this;
+    const { ctx: g } = this;
     const f = Math.floor(t * 8) % 8,
       wd = [4, 3, 2, 1, 1, 2, 3, 4][f];
     for (let j = -6; j <= 6; j += 1) {
@@ -467,7 +467,7 @@ export class Hud {
   bossBar(b, _t) {
     const w = 200,
       x = 160 - w / 2,
-      y = this.H - 26;
+      y = this.height - 26;
     this.panel(x - 8, y - 14, w + 16, 30, {
       alpha: 0.8,
       fill: [36, 10, 18],
@@ -487,7 +487,7 @@ export class Hud {
   }
 
   draw(s) {
-    const { g, H: hudH } = this;
+    const { ctx: g, height: hudH } = this;
     const { t } = s;
     const dy = hudH - 240,
       cy = Math.round(dy / 2); // dy: the bottom's offset; cy: the middle's
@@ -546,7 +546,7 @@ export class Hud {
 
   // a cutscene: letterbox bars and a caption
   drawFinale(s) {
-    const hudH = this.H;
+    const hudH = this.height;
     this.px(0, 0, W, 26, "#000000");
     this.px(0, hudH - 26, W, 26, "#000000");
     if (s.caption) {
@@ -560,7 +560,7 @@ export class Hud {
 
   // the red hurt wash and the fade to black when the knight falls
   drawFades(s, cy) {
-    const { g, H: hudH } = this;
+    const { ctx: g, height: hudH } = this;
     if (s.hurtFlash > 0) {
       g.fillStyle = `rgba(200,20,40,${Math.min(0.45, s.hurtFlash)})`;
       g.fillRect(0, 0, W, hudH);
@@ -597,7 +597,7 @@ export class Hud {
       key = s.touch ? "" : s.promptKey || "E"; // on a touch screen: just the button's glyph
     const w = 14 + s.prompt.length * 8 + (key ? 8 + key.length * 8 + 4 : 0);
     const x = 160 - Math.round(w / 2),
-      y = this.H - 32;
+      y = this.height - 32;
     this.panel(x - 6, y - 5, w + 12, 21, { alpha: 0.7 });
     this.glyph(kind, x + 5, y + 5);
     this.put(s.prompt, x + 14, y + 1, { color: BONE });
@@ -620,7 +620,7 @@ export class Hud {
 
   // the place's name slides in on a banner card
   drawAreaCard(a) {
-    const { g } = this;
+    const { ctx: g } = this;
     const k = Math.min(1, (2.8 - a.t) / 0.3, a.t / 0.4),
       c = this.text(a.text, 8, "#ffe8b0", null, null, "#2a0a10");
     const w = c.width + 44,
@@ -641,7 +641,7 @@ export class Hud {
 
   // the dialogue box: a framed panel with the speaker's name on a tab, a blinking arrow when the line is done
   dialogBox(d, t) {
-    const { g } = this;
+    const { ctx: g } = this;
     this.panel(10, 156, 300, 76, { alpha: 0.84 });
     this.tab(18, 156, d.name, GOLD);
     const lines = wrap(d.shown, 34).slice(0, 4);
@@ -659,7 +659,7 @@ export class Hud {
 
   title(s) {
     const { t } = s;
-    const { g } = this;
+    const { ctx: g } = this;
     // a dark band behind the name, so it reads over the moving picture
     for (let y = 30; y < 110; y += 1) {
       const k = 1 - Math.abs(y - 70) / 40;
@@ -758,7 +758,7 @@ export class Hud {
   }
   // the stats panel
   pauseStats(s) {
-    const { g } = this;
+    const { ctx: g } = this;
     // the stats panel
     this.panel(10, 22, 172, 74, { alpha: 0.8 });
     this.put("SIR ALDRIC", 18, 28, { color: BONE });

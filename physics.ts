@@ -43,8 +43,8 @@ const rot = (q, p) =>
 
 interface PhysicsWorld {
   n: number;
-  tx0: number;
-  tz0: number;
+  originX: number;
+  originZ: number;
   cell: number;
   hAt: (i: number, j: number) => number;
   sunlit: (p: number[]) => boolean;
@@ -56,7 +56,7 @@ interface PhysicsWorld {
     z0: number;
     z1: number;
   }>;
-  cyls: Array<{
+  cylinders: Array<{
     x: number;
     y0: number;
     y1: number;
@@ -74,7 +74,7 @@ interface PhysicsWorld {
     y1: number;
     axis: string;
   }>;
-  obbs: Array<{
+  orientedBoxes: Array<{
     c: [number, number, number];
     h: [number, number, number];
     yaw: number;
@@ -148,7 +148,7 @@ interface PhysicsSfx {
 }
 
 export class Physics {
-  W: PhysicsWorld;
+  levelWorld: PhysicsWorld;
   atlas: THREE.Texture;
   byCollider: Map<number, Prop>;
   events: RapierNS.EventQueue;
@@ -167,7 +167,7 @@ export class Physics {
   world: RapierNS.World;
 
   constructor(W, scene, atlas, sfx) {
-    this.W = W;
+    this.levelWorld = W;
     this.scene = scene;
     this.atlas = atlas;
     this.sfx = sfx;
@@ -192,16 +192,16 @@ export class Physics {
     return this.world.createCollider(desc, this.fixed);
   }
   buildStatic() {
-    const { W } = this;
+    const { levelWorld: W } = this;
     const N = W.n,
       verts = new Float32Array((N + 1) * (N + 1) * 3),
       idx: number[] = [];
     for (let j = 0; j <= N; j += 1) {
       for (let i = 0; i <= N; i += 1) {
         const k = (j * (N + 1) + i) * 3;
-        verts[k] = W.tx0 + i * W.cell;
+        verts[k] = W.originX + i * W.cell;
         verts[k + 1] = W.hAt(i, j);
-        verts[k + 2] = W.tz0 + j * W.cell;
+        verts[k + 2] = W.originZ + j * W.cell;
       }
     }
     const vi = (i, j) => j * (N + 1) + i;
@@ -243,7 +243,7 @@ export class Physics {
         )
       );
     }
-    for (const c of W.cyls) {
+    for (const c of W.cylinders) {
       if (c.ri > 0) {
         // a ring (the fountain basin): segments round the rim, and its floor
         const n = 14,
@@ -282,7 +282,7 @@ export class Physics {
         );
       }
     }
-    for (const o of W.obbs) {
+    for (const o of W.orientedBoxes) {
       const q = new THREE.Quaternion().setFromAxisAngle(
         new THREE.Vector3(0, 1, 0),
         o.yaw
@@ -662,7 +662,7 @@ export class Physics {
     g.setAttribute(
       "tile",
       new THREE.Float32BufferAttribute(
-        new Array(pos.count).fill(t.t.slice(0, 4)).flat(),
+        new Array(pos.count).fill(t.tiles.slice(0, 4)).flat(),
         4
       )
     );
@@ -1469,7 +1469,7 @@ export class Physics {
       }
       if (p.sunK && ((check && !asleep) || p.sunT === null)) {
         const tr = p.body.translation();
-        p.sunT = this.W.sunlit([tr.x, tr.y + 0.35, tr.z]) ? 1 : 0.15;
+        p.sunT = this.levelWorld.sunlit([tr.x, tr.y + 0.35, tr.z]) ? 1 : 0.15;
       }
       if (p.sunK) {
         p.sunK.value += ((p.sunT ?? 1) - p.sunK.value) * 0.2;

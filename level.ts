@@ -284,11 +284,11 @@ export class World {
   boxes: CollBox[];
   casters: CollBox[];
   cell: number;
-  cyls: CollCyl[];
-  hts: Float32Array;
+  cylinders: CollCyl[];
+  heights: Float32Array;
   lights: Record<string, unknown>[];
   n: number;
-  obbs: Record<string, unknown>[];
+  orientedBoxes: Record<string, unknown>[];
   rooms: Array<{
     x0?: number;
     x1?: number;
@@ -322,22 +322,22 @@ export class World {
     [key: string]: unknown;
   }>;
   spheres: CollSphere[];
-  tx0: number;
-  tz0: number;
+  originX: number;
+  originZ: number;
 
   constructor() {
     this.boxes = [];
-    this.cyls = [];
+    this.cylinders = [];
     this.casters = [];
     this.spheres = [];
     this.rooms = [];
     this.lights = [];
-    this.obbs = []; // obbs: turned boxes { c, h, yaw } (colliders only)
-    this.tx0 = -72;
-    this.tz0 = -120;
+    this.orientedBoxes = []; // obbs: turned boxes { c, h, yaw } (colliders only)
+    this.originX = -72;
+    this.originZ = -120;
     this.cell = 2;
     this.n = 92;
-    this.hts = new Float32Array((this.n + 1) * (this.n + 1));
+    this.heights = new Float32Array((this.n + 1) * (this.n + 1));
   }
   box(
     x0,
@@ -368,7 +368,7 @@ export class World {
       innerTop: o.innerTop ?? y0,
       house: o.house ?? null,
     };
-    this.cyls.push(c);
+    this.cylinders.push(c);
     if (o.cast !== false) {
       this.casters.push({
         x0: x - r * 0.85,
@@ -389,11 +389,11 @@ export class World {
   hAt(i, j) {
     const ii = clamp(i, 0, this.n);
     const jj = clamp(j, 0, this.n);
-    return this.hts[jj * (this.n + 1) + ii];
+    return this.heights[jj * (this.n + 1) + ii];
   }
   H(x, z) {
-    const fx = (x - this.tx0) / this.cell,
-      fz = (z - this.tz0) / this.cell;
+    const fx = (x - this.originX) / this.cell,
+      fz = (z - this.originZ) / this.cell;
     const i = clamp(Math.floor(fx), 0, this.n - 1),
       j = clamp(Math.floor(fz), 0, this.n - 1);
     const u = clamp(fx - i, 0, 1),
@@ -429,7 +429,7 @@ export class World {
         what = b;
       }
     }
-    for (const c of this.cyls) {
+    for (const c of this.cylinders) {
       const d = Math.hypot(x - c.x, z - c.z);
       if (d > c.r + rr) {
         continue;
@@ -457,7 +457,7 @@ export class World {
         hit = true;
       }
     }
-    for (const c of this.cyls) {
+    for (const c of this.cylinders) {
       if (pushOutOfCyl(c, pos, r, feet, ht, lim)) {
         hit = true;
       }
@@ -479,7 +479,7 @@ export class World {
         c = b.y0;
       }
     }
-    for (const q of this.cyls) {
+    for (const q of this.cylinders) {
       if (
         q.y0 > feet + 0.2 &&
         q.y0 < c &&
@@ -539,7 +539,7 @@ export class World {
           return t - 0.15;
         }
       }
-      for (const q of this.cyls) {
+      for (const q of this.cylinders) {
         if (
           q.ri === 0 &&
           (ignore === null || q.house !== ignore) &&
@@ -822,8 +822,8 @@ function terrainHeights(W) {
     r = rng(5);
   for (let j = 0; j <= N; j += 1) {
     for (let i = 0; i <= N; i += 1) {
-      const x = W.tx0 + i * cell,
-        z = W.tz0 + j * cell;
+      const x = W.originX + i * cell,
+        z = W.originZ + j * cell;
       let h = paved(x, z) ? 1.0 : baseH(x, z);
       if (Math.abs(x) < 10.01 && z > -102.01 && z < -85.99) {
         h = CY - 0.5; // under the great hall's floor: well below it, so the two never touch
@@ -831,7 +831,7 @@ function terrainHeights(W) {
       if (!flatGround(x, z)) {
         h += (r() - 0.5) * 0.22 * (h > 0.5 ? 1 : 0.5);
       }
-      W.hts[j * (N + 1) + i] = h;
+      W.heights[j * (N + 1) + i] = h;
     }
   }
 }
@@ -903,8 +903,8 @@ function meadowTile(cx, cz, hm, rv) {
 }
 function terrainCell(B, W, nAt, tr, i, j) {
   const { cell } = W;
-  const x0 = W.tx0 + i * cell,
-    z0 = W.tz0 + j * cell,
+  const x0 = W.originX + i * cell,
+    z0 = W.originZ + j * cell,
     x1 = x0 + cell,
     z1 = z0 + cell,
     cx = x0 + 1,
@@ -2996,26 +2996,26 @@ function wheel(B, c, r, axis = "x") {
   B.prism(0, 0, -0.07, 0.07, r, r, 10, { tile: "wood", uRep: 2, vRep: 0.2 });
   for (let v = n0; v < B.count; v += 1) {
     const k = v * 3,
-      x = B.p[k],
-      y = B.p[k + 1],
-      z = B.p[k + 2];
-    const nx = B.n[k],
-      ny = B.n[k + 1],
-      nz = B.n[k + 2];
+      x = B.positions[k],
+      y = B.positions[k + 1],
+      z = B.positions[k + 2];
+    const nx = B.normals[k],
+      ny = B.normals[k + 1],
+      nz = B.normals[k + 2];
     if (axis === "x") {
-      B.p[k] = c[0] + y;
-      B.p[k + 1] = c[1] + z;
-      B.p[k + 2] = c[2] + x;
-      B.n[k] = ny;
-      B.n[k + 1] = nz;
-      B.n[k + 2] = nx;
+      B.positions[k] = c[0] + y;
+      B.positions[k + 1] = c[1] + z;
+      B.positions[k + 2] = c[2] + x;
+      B.normals[k] = ny;
+      B.normals[k + 1] = nz;
+      B.normals[k + 2] = nx;
     } else {
-      B.p[k] = c[0] + x;
-      B.p[k + 1] = c[1] + z;
-      B.p[k + 2] = c[2] + y;
-      B.n[k] = nx;
-      B.n[k + 1] = nz;
-      B.n[k + 2] = ny;
+      B.positions[k] = c[0] + x;
+      B.positions[k + 1] = c[1] + z;
+      B.positions[k + 2] = c[2] + y;
+      B.normals[k] = nx;
+      B.normals[k + 1] = nz;
+      B.normals[k + 2] = ny;
     }
   }
 }
@@ -4657,9 +4657,9 @@ function lightAt(W, p, n, mode) {
     : openLight(W, p, n, amb, ao, sunAmt);
 }
 export function bake(B, W) {
-  const P = B.p,
-    N = B.n,
-    Hn = B.h,
+  const P = B.positions,
+    N = B.normals,
+    Hn = B.hints,
     out = new Float32Array(P.length);
   const cache = new Map();
   for (let v = 0; v < P.length / 3; v += 1) {
@@ -5667,7 +5667,9 @@ export function buildLevel(scene) {
       ["water", BW, waterMat],
     ]) {
       const colors =
-        name === "water" ? new Float32Array(b.p.length).fill(0.95) : bake(b, W);
+        name === "water"
+          ? new Float32Array(b.positions.length).fill(0.95)
+          : bake(b, W);
       const mesh = new THREE.Mesh(b.geometry({ colors }), m);
       mesh.matrixAutoUpdate = false;
       if (name === "water") {

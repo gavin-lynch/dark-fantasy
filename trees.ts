@@ -113,7 +113,7 @@ export class Trees {
         [B, this.trunkMat],
         [BD, this.cardMat],
       ]) {
-        if (!b.p.length) {
+        if (!b.positions.length) {
           continue;
         }
         const geo = b.geometry({ colors: bake(b, W) });
@@ -189,7 +189,7 @@ export class Trees {
       vRep: 0.3,
     });
     const stump = new THREE.Mesh(
-      B.geometry({ colors: new Float32Array(B.p.length).fill(0.85) }),
+      B.geometry({ colors: new Float32Array(B.positions.length).fill(0.85) }),
       this.trunkMat
     );
     stump.position.copy(t.pos);

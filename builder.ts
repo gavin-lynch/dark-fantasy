@@ -92,33 +92,33 @@ const tileOf = (name: string): TileUV => {
 };
 
 export class Builder {
-  f: number[];
+  fades: number[];
   fadeId: number;
-  h: number[];
-  n: number[];
-  p: number[];
-  t: number[];
+  hints: number[];
+  normals: number[];
+  positions: number[];
+  tiles: number[];
   uv: number[];
 
   constructor() {
-    this.p = [];
-    this.n = [];
+    this.positions = [];
+    this.normals = [];
     this.uv = [];
-    this.t = [];
-    this.h = [];
-    this.f = [];
+    this.tiles = [];
+    this.hints = [];
+    this.fades = [];
     this.fadeId = 0;
   }
   get count() {
-    return this.p.length / 3;
+    return this.positions.length / 3;
   }
   vert(p, n, uv, tile, hint) {
-    this.p.push(p[0], p[1], p[2]);
-    this.n.push(n[0], n[1], n[2]);
+    this.positions.push(p[0], p[1], p[2]);
+    this.normals.push(n[0], n[1], n[2]);
     this.uv.push(uv[0], uv[1]);
-    this.t.push(tile[0], tile[1], tile[2], tile[3]);
-    this.h.push(hint.mode ?? 0, hint.k ?? 1);
-    this.f.push(this.fadeId);
+    this.tiles.push(tile[0], tile[1], tile[2], tile[3]);
+    this.hints.push(hint.mode ?? 0, hint.k ?? 1);
+    this.fades.push(this.fadeId);
   }
   // a triangle facing `want` (swapped if it doesn't), flat normal unless normals are given
   tri(a, b, c, ua, ub, uc, tileName, { want, hint = {}, ns }: TriOpts = {}) {
@@ -200,7 +200,7 @@ export class Builder {
       top: [[x0, y1, z1], [1, 0, 0], [0, 0, -1], x1 - x0, z1 - z0],
       bottom: [[x0, y0, z0], [1, 0, 0], [0, 0, 1], x1 - x0, z1 - z0],
       s: [[x0, y0, z1], [1, 0, 0], [0, 1, 0], x1 - x0, y1 - y0],
-      n: [[x1, y0, z0], [-1, 0, 0], [0, 1, 0], x1 - x0, y1 - y0],
+      normals: [[x1, y0, z0], [-1, 0, 0], [0, 1, 0], x1 - x0, y1 - y0],
       e: [[x1, y0, z1], [0, 0, -1], [0, 1, 0], z1 - z0, y1 - y0],
       w: [[x0, y0, z0], [0, 0, 1], [0, 1, 0], z1 - z0, y1 - y0],
     };
@@ -333,11 +333,14 @@ export class Builder {
   }
   geometry({ colors }: { colors?: ArrayLike<number> } = {}) {
     const g = new THREE.BufferGeometry();
-    g.setAttribute("position", new THREE.Float32BufferAttribute(this.p, 3));
-    g.setAttribute("normal", new THREE.Float32BufferAttribute(this.n, 3));
+    g.setAttribute(
+      "position",
+      new THREE.Float32BufferAttribute(this.positions, 3)
+    );
+    g.setAttribute("normal", new THREE.Float32BufferAttribute(this.normals, 3));
     g.setAttribute("uv", new THREE.Float32BufferAttribute(this.uv, 2));
-    g.setAttribute("tile", new THREE.Float32BufferAttribute(this.t, 4));
-    g.setAttribute("fade", new THREE.Float32BufferAttribute(this.f, 1));
+    g.setAttribute("tile", new THREE.Float32BufferAttribute(this.tiles, 4));
+    g.setAttribute("fade", new THREE.Float32BufferAttribute(this.fades, 1));
     if (colors) {
       g.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
     }

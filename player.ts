@@ -82,10 +82,10 @@ interface StepInput {
 interface StepCtx {
   dt: number;
   ctrl: StepInput;
-  wx: number;
-  wz: number;
+  wishX: number;
+  wishZ: number;
   mag: number;
-  hs0: number;
+  horizSpeed0: number;
   surf: number;
   depth: number;
 }
@@ -94,7 +94,7 @@ interface BodyMove {
   fallV: number;
   groundPt: { x: number; y: number; z: number } | null;
   sideHit: boolean;
-  hs: number;
+  horizSpeed: number;
   pushed: Set<unknown>;
   dt: number;
   mag: number;
@@ -103,7 +103,7 @@ interface BodyMove {
 export class Player {
   accel: number;
   airDash: boolean;
-  atk: {
+  attack: {
     step: number;
     t: number;
     queued?: boolean;
@@ -117,22 +117,22 @@ export class Player {
   body: import("@dimforge/rapier3d-compat").RigidBody;
   canClimb: boolean;
   carry: THREE.Vector3;
-  cc: import("@dimforge/rapier3d-compat").KinematicCharacterController;
+  controller: import("@dimforge/rapier3d-compat").KinematicCharacterController;
   climbOK: boolean;
   climbProbe: number;
-  col: import("@dimforge/rapier3d-compat").Collider;
+  collider: import("@dimforge/rapier3d-compat").Collider;
   coyote: number;
   dashCD: number;
   dashT: number;
   dive: boolean;
-  down: number;
+  downedT: number;
   drawnT: number;
   events: unknown[];
   facing: number;
   fallFrom: number;
   filter: number;
   foeHit: (...args: unknown[]) => boolean;
-  foes:
+  enemies:
     | (() => Array<
         Record<string, unknown> & {
           pos: THREE.Vector3;
@@ -148,10 +148,10 @@ export class Player {
   hero: ReturnType<typeof makeHero>;
   hp: number;
   hurtT: number;
-  inv: number;
+  invulnT: number;
   jumpBuf: number;
   jumping: boolean;
-  land: number;
+  landT: number;
   lastIn: [number, number, number] | null;
   lookAt: THREE.Vector3 | null;
   mantle: {
@@ -167,7 +167,7 @@ export class Player {
   prevSpeed: number;
   pushing: boolean;
   root: THREE.Object3D;
-  safe: THREE.Vector3;
+  safePos: THREE.Vector3;
   safeT: number;
   sfx: { [k: string]: ((...a: unknown[]) => void) | undefined } | null;
   shadow: THREE.Mesh;
@@ -176,7 +176,7 @@ export class Player {
   stepT: number;
   stroke: number;
   strokeSnd: boolean;
-  sunK: { value: number };
+  sunUniform: { value: number };
   surprise: number;
   swim: boolean;
   t: number;
@@ -195,13 +195,13 @@ export class Player {
     this.grounded = true;
     this.coyote = 0;
     this.jumpBuf = 0;
-    this.land = 0;
+    this.landT = 0;
     this.jumping = false;
     this.dashT = -1;
     this.dashCD = 0;
     this.airDash = true;
     this.pushing = false;
-    this.safe = spawn.clone();
+    this.safePos = spawn.clone();
     this.safeT = 0;
     this.stepT = 0;
     this.fallFrom = spawn.y;
@@ -222,16 +222,16 @@ export class Player {
     this.talking = false;
     this.lookAt = null;
     this.events = [];
-    this.sunK = { value: 1 };
+    this.sunUniform = { value: 1 };
     this.t = 0;
-    this.atk = null;
+    this.attack = null;
     this.drawnT = 0; // the sword: the swing in progress, and how long it stays drawn
     this.maxHp = 8;
     this.hp = 8;
-    this.inv = 0;
+    this.invulnT = 0;
     this.hurtT = 0;
-    this.down = 0; // health; a moment's grace after a hit; knocked down
-    this.foes = null;
+    this.downedT = 0; // health; a moment's grace after a hit; knocked down
+    this.enemies = null;
     this.foeHit = () => false; // () => the enemies the sword can hit, and how a hit lands (enemies.js)
     this.sheathe = false;
     this.strokeSnd = false;
@@ -247,7 +247,7 @@ export class Player {
         spawn.z
       )
     );
-    this.col = world.createCollider(
+    this.collider = world.createCollider(
       RAPIER.ColliderDesc.capsule(HALF, R)
         .setCollisionGroups(groups(G.CHAR, 0xff_ff))
         .setFriction(0),
@@ -261,9 +261,9 @@ export class Player {
     cc.enableSnapToGround(0.35);
     cc.setApplyImpulsesToDynamicBodies(false); // pushing is done by hand below, with a strength limit
     cc.setSlideEnabled(true);
-    this.cc = cc;
+    this.controller = cc;
     this.filter = groups(G.CHAR, 0xff_ff);
-    this.hero = makeHero(scene, { sunK: this.sunK });
+    this.hero = makeHero(scene, { sunK: this.sunUniform });
     this.root = this.hero.root;
     this.shadow = blobShadow(atlas);
     scene.add(this.shadow);
@@ -283,10 +283,10 @@ export class Player {
     this.swim = false;
     this.dive = false;
     this.mantle = null;
-    this.cc?.enableSnapToGround(0.35);
+    this.controller?.enableSnapToGround(0.35);
     this.hurtT = 0;
-    this.down = 0;
-    this.atk = null;
+    this.downedT = 0;
+    this.attack = null;
     this.body.setTranslation({ x: p.x, y: p.y + HALF + R, z: p.z }, true);
     this.body.setNextKinematicTranslation({
       x: p.x,
@@ -304,7 +304,7 @@ export class Player {
       true,
       undefined,
       groups(G.CHAR, flags(G.STATIC, G.PROP, G.PLANK)),
-      this.col
+      this.collider
     );
   }
 
@@ -353,16 +353,16 @@ export class Player {
   // at no health left he goes down
   hurt(dmg, from, knock = 6, up = 4) {
     if (
-      this.inv > 0 ||
+      this.invulnT > 0 ||
       this.dashT >= 0 ||
-      this.down > 0 ||
+      this.downedT > 0 ||
       this.hp <= 0 ||
       this.mantle
     ) {
       return false;
     }
     this.hp = Math.max(0, this.hp - dmg);
-    this.inv = 1.2;
+    this.invulnT = 1.2;
     this.hurtT = 0.42;
     let dx = this.pos.x - from.x,
       dz = this.pos.z - from.z;
@@ -376,10 +376,10 @@ export class Player {
       this.grounded = false;
     }
     this.facing = Math.atan2(-dx, -dz); // turned to face what hit him
-    this.atk = null;
+    this.attack = null;
     this.events.push({ hurt: this.pos.clone(), dmg, heavy: knock > 9 });
     if (this.hp <= 0) {
-      this.down = 2.8;
+      this.downedT = 2.8;
     }
     return true;
   }
@@ -398,7 +398,7 @@ export class Player {
         this.facing = aim.best;
       }
     }
-    this.atk = {
+    this.attack = {
       step,
       t: 0,
       hit: new Set(),
@@ -413,7 +413,7 @@ export class Player {
     }
   }
   aimAtFoes(aim) {
-    for (const f of this.foes?.() ?? []) {
+    for (const f of this.enemies?.() ?? []) {
       // enemies first: turn to the nearest one in front
       const dx = f.pos.x - this.pos.x,
         dz = f.pos.z - this.pos.z,
@@ -454,7 +454,7 @@ export class Player {
     }
   }
   updateAttack(dt) {
-    const a = this.atk,
+    const a = this.attack,
       A = ATTACKS[a.step];
     a.t += dt;
     const f = a.t / A.dur;
@@ -496,10 +496,10 @@ export class Player {
           a.step + 1,
           ...(this.lastIn ?? ([0, 0, 0] as [number, number, number]))
         );
-        this.atk.chain = true;
+        this.attack.chain = true;
       } // flows on from the last pose
       else {
-        this.atk = null;
+        this.attack = null;
       }
     }
   }
@@ -511,7 +511,7 @@ export class Player {
       this.swordHitProp(a, A, p, fx, fz);
     }
     // enemies: each once per swing, inside the same arc (a little more reach for their bodies)
-    for (const fo of this.foes?.() ?? []) {
+    for (const fo of this.enemies?.() ?? []) {
       this.swordHitFoe(a, A, fo, fx, fz);
     }
     // the blade rings off a wall right in front
@@ -628,13 +628,13 @@ export class Player {
   // inp: { x, y } move (camera relative), jump (pressed this step), jumpHeld, dash (pressed), diveHeld
   update(dt, inp, camYaw, t) {
     this.t = t;
-    this.inv = Math.max(0, this.inv - dt);
+    this.invulnT = Math.max(0, this.invulnT - dt);
     this.hurtT = Math.max(0, this.hurtT - dt);
-    if (this.down > 0) {
-      this.down -= dt;
+    if (this.downedT > 0) {
+      this.downedT -= dt;
     }
     const ctrl =
-      this.hurtT > 0 || this.down > 0
+      this.hurtT > 0 || this.downedT > 0
         ? { ...inp, x: 0, y: 0, jump: false, dash: false, attack: false }
         : inp; // reeling, or down
     const fx = -Math.sin(camYaw),
@@ -660,14 +660,23 @@ export class Player {
     this.waterState(depth);
 
     const hs0 = Math.hypot(this.vel.x, this.vel.z);
-    const u: StepCtx = { dt, ctrl, wx, wz, mag, hs0, surf, depth };
+    const u: StepCtx = {
+      dt,
+      ctrl,
+      wishX: wx,
+      wishZ: wz,
+      mag,
+      horizSpeed0: hs0,
+      surf,
+      depth,
+    };
     if (this.swim) {
       this.swimStep(u);
     } else {
       this.walkStep(u);
     }
 
-    if (this.atk) {
+    if (this.attack) {
       this.updateAttack(dt);
     }
     this.drawnT = Math.max(0, this.drawnT - dt);
@@ -678,7 +687,7 @@ export class Player {
 
     // move with the character controller
     const mv = this.moveBody(u);
-    const { wasGrounded, fallV, hs } = mv;
+    const { wasGrounded, fallV, horizSpeed: hs } = mv;
     this.findGroundBody(mv);
     this.climbStep(u, mv.sideHit);
     this.landStep(wasGrounded, fallV);
@@ -696,11 +705,11 @@ export class Player {
       depth < 0 &&
       this.safeT <= 0
     ) {
-      this.safe.copy(this.pos);
+      this.safePos.copy(this.pos);
       this.safeT = 0.3;
     }
     if (this.pos.y < -30) {
-      this.respawn(this.safe);
+      this.respawn(this.safePos);
     }
     this.gait(u, hs);
     return null;
@@ -727,9 +736,9 @@ export class Player {
       this.swim = false;
       this.dive = false;
       this.grounded = true;
-      this.land = 0.5;
+      this.landT = 0.5;
       this.fallFrom = this.pos.y;
-      this.cc.enableSnapToGround(0.35);
+      this.controller.enableSnapToGround(0.35);
       this.climbOK = false;
     }
   }
@@ -738,9 +747,9 @@ export class Player {
     if (!this.swim && depth > 1.2 && !(this.grounded && depth < 1.3)) {
       this.swim = true;
       this.dashT = -1;
-      this.atk = null;
+      this.attack = null;
       this.drawnT = 0;
-      this.cc.disableSnapToGround();
+      this.controller.disableSnapToGround();
       if (this.vel.y < -3) {
         this.events.push({ splash: this.pos.clone(), big: this.vel.y < -7 });
         this.sfx?.splash();
@@ -749,11 +758,20 @@ export class Player {
       this.vel.y *= 0.3;
     } else if (this.swim && depth < 1.1 && this.grounded && this.vel.y < 0.5) {
       this.swim = false;
-      this.cc.enableSnapToGround(0.35);
+      this.controller.enableSnapToGround(0.35);
     }
   }
   swimStep(u: StepCtx) {
-    const { dt, ctrl, wx, wz, mag, hs0, surf, depth } = u;
+    const {
+      dt,
+      ctrl,
+      wishX: wx,
+      wishZ: wz,
+      mag,
+      horizSpeed0: hs0,
+      surf,
+      depth,
+    } = u;
     // stroke-driven swimming: each stroke pushes, the water holds you back
     this.stroke += dt * (mag > 0.1 ? 7.5 : 4.5);
     const surge = 0.55 + 0.9 * Math.max(0, Math.sin(this.stroke));
@@ -806,7 +824,7 @@ export class Player {
     }
   }
   walkStep(u: StepCtx) {
-    const { dt, ctrl, wx, wz, mag } = u;
+    const { dt, ctrl, wishX: wx, wishZ: wz, mag } = u;
     this.startDash(ctrl, wx, wz, mag, dt);
     this.swordInput(ctrl, wx, wz, mag);
     if (this.dashT >= 0) {
@@ -849,15 +867,15 @@ export class Player {
     // in the air it's one spinning slash
     this.lastIn = [wx, wz, mag];
     if (ctrl.attack && !this.mantle && this.dashT < 0) {
-      if (!this.atk) {
+      if (!this.attack) {
         this.startAttack(this.grounded ? 0 : 3, wx, wz, mag);
-      } else if (this.atk.step < 2 && this.atk.t > 0.06) {
-        this.atk.queued = true; // buffered: a click any time in a swing chains the next
+      } else if (this.attack.step < 2 && this.attack.t > 0.06) {
+        this.attack.queued = true; // buffered: a click any time in a swing chains the next
       }
     }
   }
   dashing(u: StepCtx) {
-    const { dt, wx, wz, mag } = u;
+    const { dt, wishX: wx, wishZ: wz, mag } = u;
     this.dashT += dt / DASH_T;
     if (mag > 0.1) {
       this.facing += wrapA(Math.atan2(wx, wz) - this.facing) * damp(3, dt);
@@ -870,10 +888,13 @@ export class Player {
     }
   }
   runAccel(u: StepCtx) {
-    const { dt, wx, wz, mag, hs0, depth } = u;
+    const { dt, wishX: wx, wishZ: wz, mag, horizSpeed0: hs0, depth } = u;
     const wading = depth > 0.2 && this.grounded;
     const top =
-      6.6 * mag * (wading ? 0.55 : 1) * (this.atk && this.grounded ? 0.18 : 1); // you plant your feet to swing
+      6.6 *
+      mag *
+      (wading ? 0.55 : 1) *
+      (this.attack && this.grounded ? 0.18 : 1); // you plant your feet to swing
     // skid: let go or turn hard at a run and the feet slide before you stop
     const reverse =
       mag > 0.3 &&
@@ -902,7 +923,7 @@ export class Player {
       this.vel.x += dvx * k;
       this.vel.z += dvz * k;
     }
-    if (mag > 0.1 && this.skid <= 0 && !this.atk) {
+    if (mag > 0.1 && this.skid <= 0 && !this.attack) {
       this.facing += wrapA(Math.atan2(wx, wz) - this.facing) * damp(14, dt);
     }
   }
@@ -937,29 +958,29 @@ export class Player {
       y: this.vel.y * dt + this.carry.y,
       z: this.vel.z * dt + this.carry.z,
     };
-    this.cc.computeColliderMovement(
-      this.col,
+    this.controller.computeColliderMovement(
+      this.collider,
       want,
       RAPIER.QueryFilterFlags.EXCLUDE_SENSORS,
       this.filter
     );
-    const m = this.cc.computedMovement();
+    const m = this.controller.computedMovement();
     const mv: BodyMove = {
       wasGrounded: this.grounded,
       fallV: this.vel.y,
       groundPt: null,
       sideHit: false,
-      hs: Math.hypot(this.vel.x, this.vel.z),
+      horizSpeed: Math.hypot(this.vel.x, this.vel.z),
       pushed: new Set(),
       dt,
       mag,
     };
-    this.grounded = this.cc.computedGrounded();
+    this.grounded = this.controller.computedGrounded();
     this.groundBody = null;
     this.pushing = false;
     // what we touched: sort contacts by where they are on the body (feet, head, sides)
-    for (let i = 0; i < this.cc.numComputedCollisions(); i += 1) {
-      this.contact(this.cc.computedCollision(i), mv);
+    for (let i = 0; i < this.controller.numComputedCollisions(); i += 1) {
+      this.contact(this.controller.computedCollision(i), mv);
     }
     if (this.vel.y > 0 && m.y < want.y - 1e-3 && !this.grounded && !this.swim) {
       this.vel.y = 0;
@@ -1018,7 +1039,7 @@ export class Player {
     }
     mv.pushed.add(b);
     this.pushing = this.grounded && mv.mag > 0.3 && this.dashT < 0;
-    if (prop?.kind === "pot" && (this.dashT >= 0 || mv.hs > 5.2)) {
+    if (prop?.kind === "pot" && (this.dashT >= 0 || mv.horizSpeed > 5.2)) {
       this.phys.breakPot(prop);
       return;
     }
@@ -1104,7 +1125,7 @@ export class Player {
       }
       if (!wasGrounded) {
         const fall = this.fallFrom - this.pos.y;
-        this.land = Math.min(1, 0.35 + Math.max(0, fall) * 0.18);
+        this.landT = Math.min(1, 0.35 + Math.max(0, fall) * 0.18);
         this.sfx?.land(Math.min(1, Math.max(0.2, -fallV / 14)));
         if (fall > 2.5) {
           this.events.push({ dust: this.pos.clone() });
@@ -1188,7 +1209,7 @@ export class Player {
         this.accel) *
       damp(6, dt);
     this.prevSpeed = hs;
-    this.land = Math.max(0, this.land - dt * 5);
+    this.landT = Math.max(0, this.landT - dt * 5);
     this.surprise = Math.max(0, this.surprise - dt);
   }
 
@@ -1218,7 +1239,7 @@ export class Player {
       speed: hs,
       grounded: this.grounded,
       vy: this.vel.y,
-      land: this.land,
+      land: this.landT,
       dash: this.dashT,
       push: this.pushing,
       skid: this.skid,
@@ -1236,35 +1257,36 @@ export class Player {
       t,
       drawn: this.drawnT > 0 && !this.swim,
       hurt: this.hurtT,
-      down: this.down,
-      attack: this.atk
+      down: this.downedT,
+      attack: this.attack
         ? {
-            step: this.atk.step,
-            f: Math.min(1, this.atk.t / ATTACKS[this.atk.step].dur),
+            step: this.attack.step,
+            f: Math.min(1, this.attack.t / ATTACKS[this.attack.step].dur),
             w:
-              (this.atk.chain ? 1 : Math.min(1, this.atk.t / 0.05)) *
-              (this.atk.queued
+              (this.attack.chain ? 1 : Math.min(1, this.attack.t / 0.05)) *
+              (this.attack.queued
                 ? 1
                 : Math.min(
                     1,
-                    (ATTACKS[this.atk.step].dur - this.atk.t) / 0.12 + 0.15
+                    (ATTACKS[this.attack.step].dur - this.attack.t) / 0.12 +
+                      0.15
                   )),
           }
         : null,
     });
     skinHero(this.hero);
     this.root.visible = !(
-      this.inv > 0 &&
+      this.invulnT > 0 &&
       this.hurtT <= 0 &&
-      this.down <= 0 &&
-      Math.floor(this.inv * 14) % 2 === 0
+      this.downedT <= 0 &&
+      Math.floor(this.invulnT * 14) % 2 === 0
     ); // blink while the grace lasts
 
     const lit =
       this.w.sunlit([this.pos.x, this.pos.y + 1.5, this.pos.z]) && !this.dive
         ? 1
         : 0.15;
-    this.sunK.value += (lit - this.sunK.value) * damp(8, dt);
+    this.sunUniform.value += (lit - this.sunUniform.value) * damp(8, dt);
 
     // what's underneath (anything: the ground, a crate, the boat)
     const hit = this.ray(

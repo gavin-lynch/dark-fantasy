@@ -439,9 +439,9 @@ interface PtrState {
 }
 
 export class Touch {
-  btns: Record<string, HTMLElement>;
-  dx: number;
-  dy: number;
+  buttons: Record<string, HTMLElement>;
+  lookDX: number;
+  lookDY: number;
   h: TouchHandlers;
   held: Record<FaceBtn, boolean>;
   knob: HTMLElement;
@@ -464,8 +464,8 @@ export class Touch {
     this.mode = null;
     this.x = 0;
     this.y = 0;
-    this.dx = 0;
-    this.dy = 0;
+    this.lookDX = 0;
+    this.lookDY = 0;
     this.held = { x: false, o: false, t: false, s: false };
     this.press = { x: false, o: false, t: false, s: false };
     this.ptr = new Map();
@@ -508,7 +508,7 @@ export class Touch {
     this.knob = knob;
     this.probe = probe;
     this.pad = pad;
-    this.btns = Object.fromEntries(
+    this.buttons = Object.fromEntries(
       [...root.querySelectorAll("[data-b]")].flatMap((e) => {
         const el = e as HTMLElement;
         const id = el.dataset.b;
@@ -597,7 +597,7 @@ export class Touch {
       );
     }
     for (const b of ["x", "o", "t", "s", "start", "select"]) {
-      const el = this.btns[b],
+      const el = this.buttons[b],
         down = el.dataset.down === "1";
       let state = "up";
       if (down) {
@@ -641,7 +641,7 @@ export class Touch {
       if (b in this.held) {
         this.hold(b, true);
       } else {
-        this.btns[b].dataset.down = "1";
+        this.buttons[b].dataset.down = "1";
         this.paint();
       }
       this.tick();
@@ -670,8 +670,8 @@ export class Touch {
     if (P.kind === "stick") {
       this.place(P);
     } else if (P.kind === "cam") {
-      this.dx += dx;
-      this.dy += dy;
+      this.lookDX += dx;
+      this.lookDY += dy;
     } else if (P.kind === "btn" && P.b in this.held) {
       // slid onto another button: let go of this one, press that
       const nb = this.nearest(P.x, P.y);
@@ -703,7 +703,7 @@ export class Touch {
       bd = Number.POSITIVE_INFINITY;
     const faces: FaceBtn[] = ["x", "o", "t", "s"];
     for (const b of faces) {
-      const q = this.btns[b].getBoundingClientRect(),
+      const q = this.buttons[b].getBoundingClientRect(),
         d = Math.hypot(x - q.x - q.width / 2, y - q.y - q.height / 2);
       if (d < bd) {
         bd = d;
@@ -717,7 +717,7 @@ export class Touch {
     const down =
       on || [...this.ptr.values()].some((q) => q.kind === "btn" && q.b === b);
     this.held[b] = down;
-    this.btns[b].dataset.down = down ? "1" : "0";
+    this.buttons[b].dataset.down = down ? "1" : "0";
     if (on) {
       this.press[b] = true;
     }
@@ -768,7 +768,7 @@ export class Touch {
       this.hold(P.b, false); // (up unless another finger is still on it)
       return;
     }
-    this.btns[P.b].dataset.down = "0";
+    this.buttons[P.b].dataset.down = "0";
     this.paint();
     if (!cancel && P.b === "start") {
       this.h[this.mode === "paused" ? "resume" : "pause"]?.(); // START and SELECT act on release
@@ -806,8 +806,8 @@ export class Touch {
     const r = {
       x: this.x,
       y: this.y,
-      dx: this.dx,
-      dy: this.dy,
+      lookDX: this.lookDX,
+      lookDY: this.lookDY,
       jump: this.press.x,
       jumpHeld: this.held.x,
       attack: this.press.t,
@@ -815,8 +815,8 @@ export class Touch {
       diveHeld: this.held.o,
       use: this.press.s,
     };
-    this.dx = 0;
-    this.dy = 0;
+    this.lookDX = 0;
+    this.lookDY = 0;
     for (const k of Object.keys(this.press) as FaceBtn[]) {
       this.press[k] = false;
     }
@@ -846,7 +846,7 @@ export class Touch {
       x: S.prompt === "CLIMB" || !!S.dialog,
     };
     for (const b of ["s", "x"]) {
-      this.btns[b].dataset.lit = lit[b] && blink ? "1" : "0";
+      this.buttons[b].dataset.lit = lit[b] && blink ? "1" : "0";
     }
     this.paint();
   }

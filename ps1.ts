@@ -539,44 +539,44 @@ export class Frame {
   blurScene: THREE.Scene;
   brightMat: THREE.ShaderMaterial;
   brightScene: THREE.Scene;
-  cam2: THREE.Camera;
+  blitCamera: THREE.Camera;
   crt: boolean;
-  game: THREE.Vector2;
+  gameSize: THREE.Vector2;
   glowA: THREE.WebGLRenderTarget;
   glowB: THREE.WebGLRenderTarget;
   glowSize: THREE.Vector2;
   hud: THREE.Texture | null;
-  low: boolean;
-  quant: boolean;
+  lowRes: boolean;
+  quantize: boolean;
   quantMat: THREE.ShaderMaterial;
   quantScene: THREE.Scene;
-  r: THREE.WebGLRenderer;
+  renderer: THREE.WebGLRenderer;
   reserve: (() => { top: number; bottom: number }) | null;
   rtOut: THREE.WebGLRenderTarget;
   rtScene: THREE.WebGLRenderTarget;
   size: THREE.Vector2;
   tall: number;
   time: number;
-  under: number;
+  underwater: number;
   view: { x: number; y: number; w: number; h: number };
 
   constructor(canvas) {
-    this.r = new THREE.WebGLRenderer({
+    this.renderer = new THREE.WebGLRenderer({
       canvas,
       antialias: false,
       alpha: false,
       powerPreference: "high-performance",
       preserveDrawingBuffer: true,
     });
-    this.r.outputColorSpace = THREE.LinearSRGBColorSpace;
-    this.r.setPixelRatio(1);
-    this.r.autoClear = true;
-    this.low = true; // 320x240 (off: the window's own resolution, to compare)
-    this.quant = true; // 15-bit colour + dither
+    this.renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+    this.renderer.setPixelRatio(1);
+    this.renderer.autoClear = true;
+    this.lowRes = true; // 320x240 (off: the window's own resolution, to compare)
+    this.quantize = true; // 15-bit colour + dither
     this.crt = true;
     this.hud = null;
     this.time = 0;
-    this.under = 0;
+    this.underwater = 0;
     this.size = new THREE.Vector2(RES.x, RES.y);
     const rt = (filter, depth) =>
       new THREE.WebGLRenderTarget(RES.x, RES.y, {
@@ -667,13 +667,13 @@ export class Frame {
     });
     this.brightScene = fullTri(this.brightMat);
     this.blurScene = fullTri(this.blurMat);
-    this.game = new THREE.Vector2(RES.x, RES.y); // the game's own rows and columns (320 wide), whatever the resolution
+    this.gameSize = new THREE.Vector2(RES.x, RES.y); // the game's own rows and columns (320 wide), whatever the resolution
     this.blitMat = new THREE.ShaderMaterial({
       uniforms: {
         tSrc: { value: this.rtOut.texture },
         tGlow: { value: this.glowA.texture },
         uSrc: { value: this.size },
-        uGame: { value: this.game },
+        uGame: { value: this.gameSize },
         uOut: { value: new THREE.Vector2(1, 1) },
         uOff: { value: new THREE.Vector2() },
         uCrt: { value: 1 },
@@ -734,7 +734,7 @@ export class Frame {
       depthWrite: false,
     });
     this.blitScene = fullTri(this.blitMat);
-    this.cam2 = new THREE.Camera();
+    this.blitCamera = new THREE.Camera();
     this.view = { x: 0, y: 0, w: 1, h: 1 };
     this.tall = 1.0; // held upright (a phone), the picture may grow taller than 4:3, up to this height:width (square;
     // much taller widens the camera's vertical angle so far the picture looks stretched). 0: off
@@ -747,9 +747,9 @@ export class Frame {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const W = Math.max(1, Math.round(window.innerWidth * dpr)),
       H = Math.max(1, Math.round(window.innerHeight * dpr));
-    this.r.setSize(W, H, false);
-    this.r.domElement.style.width = `${window.innerWidth}px`;
-    this.r.domElement.style.height = `${window.innerHeight}px`;
+    this.renderer.setSize(W, H, false);
+    this.renderer.domElement.style.width = `${window.innerWidth}px`;
+    this.renderer.domElement.style.height = `${window.innerHeight}px`;
     // the largest 4:3 picture that fits, centred (black bars, like a 4:3 TV picture)
     let w = W,
       h = Math.round((W * 3) / 4);
@@ -774,50 +774,50 @@ export class Frame {
     }
     this.view = { x: Math.floor((W - w) / 2), y, w, h }; // (y counts up from the bottom, as GL's viewport does)
     this.aspect = w / h;
-    this.setLow(this.low);
+    this.setLow(this.lowRes);
   }
 
   setLow(on) {
-    this.low = on;
+    this.lowRes = on;
     const w = on ? RES.x : Math.min(this.view.w, 1600),
       h = Math.round(w / this.aspect); // 320x240 at 4:3; taller upright
     this.size.set(w, h);
     U.uRes.value.set(w, h);
     this.rtScene.setSize(w, h);
     this.rtOut.setSize(w, h);
-    this.game.set(RES.x, RES.x / this.aspect);
+    this.gameSize.set(RES.x, RES.x / this.aspect);
     this.glowSize.set(160, Math.round(160 / this.aspect));
     this.glowA.setSize(this.glowSize.x, this.glowSize.y);
     this.glowB.setSize(this.glowSize.x, this.glowSize.y);
   }
 
   render(scene, camera) {
-    const { r } = this;
+    const { renderer: r } = this;
     r.setRenderTarget(this.rtScene);
     r.setClearColor(0x00_00_00, 1);
     r.render(scene, camera);
-    this.quantMat.uniforms.uQuant.value = this.quant ? 1 : 0;
-    this.quantMat.uniforms.uUnder.value = this.under || 0;
+    this.quantMat.uniforms.uQuant.value = this.quantize ? 1 : 0;
+    this.quantMat.uniforms.uUnder.value = this.underwater || 0;
     this.quantMat.uniforms.uTime.value = this.time || 0;
     this.quantMat.uniforms.tHud.value = this.hud;
     this.quantMat.uniforms.uHud.value = this.hud ? 1 : 0;
     r.setRenderTarget(this.rtOut);
-    r.render(this.quantScene, this.cam2);
+    r.render(this.quantScene, this.blitCamera);
     if (this.crt) {
       // the glow: bright parts at half size, blurred across, then down
       const b = this.blurMat.uniforms;
       r.setRenderTarget(this.glowA);
-      r.render(this.brightScene, this.cam2);
+      r.render(this.brightScene, this.blitCamera);
       b.tSrc.value = this.glowA.texture;
       b.uDir.value.set(1, 0);
       b.uSig.value = 1.8;
       r.setRenderTarget(this.glowB);
-      r.render(this.blurScene, this.cam2);
+      r.render(this.blurScene, this.blitCamera);
       b.tSrc.value = this.glowB.texture;
       b.uDir.value.set(0, 1);
       b.uSig.value = 1.35;
       r.setRenderTarget(this.glowA);
-      r.render(this.blurScene, this.cam2);
+      r.render(this.blurScene, this.blitCamera);
     }
     r.setRenderTarget(null);
     r.setScissorTest(false);
@@ -830,7 +830,7 @@ export class Frame {
     this.blitMat.uniforms.uOff.value.set(v.x, v.y);
     this.blitMat.uniforms.uCrt.value = this.crt ? 1 : 0;
     r.autoClear = false;
-    r.render(this.blitScene, this.cam2);
+    r.render(this.blitScene, this.blitCamera);
     r.autoClear = true;
   }
 
@@ -838,7 +838,7 @@ export class Frame {
   readFrame() {
     const { x: w, y: h } = this.size,
       px = new Uint8Array(w * h * 4);
-    this.r.readRenderTargetPixels(this.rtOut, 0, 0, w, h, px);
+    this.renderer.readRenderTargetPixels(this.rtOut, 0, 0, w, h, px);
     return { w, h, px };
   }
 }

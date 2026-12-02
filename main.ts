@@ -10,17 +10,8 @@ import {
   setFog,
   canvasTex,
 } from "./ps1.ts";
-import {
-  buildLevel,
-  SUN,
-  LIGHT,
-  WATER_Y,
-  DAWN_SUN,
-  DAWN,
-  CY,
-  HALL,
-} from "./level.ts";
-import { FOG_COLOR, DAWN_FOG } from "./textures.ts";
+import { buildLevel, SUN, LIGHT, WATER_Y, CY, HALL } from "./level.ts";
+import { FOG_COLOR } from "./textures.ts";
 import { Player, blobShadow } from "./player.ts";
 import { FollowCam } from "./follow-cam.ts";
 import { tintHero, SWORD, ATTACKS } from "./hero.ts";
@@ -35,6 +26,7 @@ import { Banner } from "./cloth.ts";
 import { Trees } from "./trees.ts";
 import { Fish } from "./fish.ts";
 import { Touch } from "./touch.ts";
+import { createFinale, ease } from "./finale.ts";
 
 interface FogTail {
   a: number;
@@ -127,18 +119,6 @@ interface GameState {
   tipHurt?: unknown;
   touch?: unknown;
 }
-interface FinaleSpark {
-  m: THREE.Mesh;
-  i: number;
-  p0: THREE.Vector3;
-}
-interface FinaleState {
-  t: number;
-  sparks: FinaleSpark[];
-  cutA: number | null;
-  rang?: boolean;
-  scatter?: boolean;
-}
 interface FoeOpts {
   buried?: boolean;
   feet?: number;
@@ -160,7 +140,7 @@ type BitMesh = THREE.Mesh & {
 
 await initPhysics();
 
-const Q = new URLSearchParams(location.search);
+const params = new URLSearchParams(location.search);
 const canvas = document.querySelector<HTMLCanvasElement>("#c");
 const frame = new Frame(canvas);
 const scene = new THREE.Scene();
@@ -176,7 +156,7 @@ const FOG: FogArgs = [FOG_COLOR, 26, 170, { a: 0.55, near: 160, far: 1150 }];
 setFog(...FOG);
 
 const level = buildLevel(scene);
-const W = level.world;
+const { world } = level;
 const far = buildFar(scene, level); // the lands beyond the valley, out to the horizon
 const sfx = new Sfx();
 const hud = new Hud();
@@ -341,7 +321,7 @@ const gems: Gem[] = level.gemSpots.map((pos, i) => {
   const sh = blobShadow(level.atlas);
   sh.scale.setScalar(0.55);
   scene.add(sh);
-  const g = W.ground(pos.x, pos.z, pos.y - 0.3, 0.05).y;
+  const g = world.ground(pos.x, pos.z, pos.y - 0.3, 0.05).y;
   sh.position.set(pos.x, g + 0.03, pos.z);
   return {
     mesh: m,
@@ -427,7 +407,7 @@ const at = (m, x, y, z) => {
   m.position.set(x, y, z);
   return m;
 };
-const sunAt = (p) => ({ value: W.sunlit([p.x, p.y + 1.4, p.z]) ? 1 : 0.2 });
+const sunAt = (p) => ({ value: world.sunlit([p.x, p.y + 1.4, p.z]) ? 1 : 0.2 });
 {
   const b = level.npcSpots.baker;
   const p = makePerson(scene, 31, {
@@ -516,7 +496,9 @@ const sunAt = (p) => ({ value: W.sunlit([p.x, p.y + 1.4, p.z]) ? 1 : 0.2 });
   ]);
   scene.add(new THREE.Line(lg, mat({ color: "#a8b0c0", unlit: true })));
   const tamRod = { rod, lg, p };
-  W.cyl(f.pos.x - 0.1, f.pos.z, 0.38, f.pos.y, f.pos.y + 1.0, { cast: false });
+  world.cyl(f.pos.x - 0.1, f.pos.z, 0.38, f.pos.y, f.pos.y + 1.0, {
+    cast: false,
+  });
   npcs.push({
     p,
     name: "OLD TAM",
@@ -780,7 +762,7 @@ const wizard = (() => {
   );
   flare.renderOrder = 3;
   staff.add(flare);
-  W.cyl(c.x, c.z, 0.4, c.y, c.y + 1.9, { cast: false });
+  world.cyl(c.x, c.z, 0.4, c.y, c.y + 1.9, { cast: false });
   const n: Npc = {
     p,
     name: "OSRIC THE STARGAZER",
@@ -806,10 +788,10 @@ const wizard = (() => {
     cheer: "Splendid! Do go and look at the fountain, sir knight!",
   };
   n.onTalk = () => {
-    if (S.t - n.healT > 30) {
-      n.healT = S.t;
+    if (state.t - n.healT > 30) {
+      n.healT = state.t;
       player.hp = player.maxHp;
-      S.lifeFlash = 1;
+      state.lifeFlash = 1;
       sfx.spell();
       fx(player.pos.clone().add(new THREE.Vector3(0, 1.2, 0)), "#b8a0ff", 18, {
         speed: 2,
@@ -1300,7 +1282,7 @@ const magic = (() => {
   };
 })();
 
-const phys = new Physics(W, scene, level.atlas, sfx);
+const phys = new Physics(world, scene, level.atlas, sfx);
 for (const p of level.props) {
   if (p.kind === "crate") {
     phys.crate(p.x, p.y, p.z, p.s ?? 1, { mass: p.mass });
@@ -1384,14 +1366,14 @@ phys.onBreak = (p, kind) => {
 }
 const player = new Player(
   scene,
-  W,
+  world,
   phys,
   level.atlas,
   level.spawn,
   level.spawnYaw,
   sfx
 );
-const cam = new FollowCam(camera, W);
+const cam = new FollowCam(camera, world);
 
 // ---------- villagers stroll a little ----------
 // Between a few spots each, pausing a while (some turning to face their stall or the stair); they stop and turn
@@ -1441,7 +1423,7 @@ const wrapAng = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 function walkNpc(n, dt, d) {
   const w = n.walk,
     pos = n.p.root.position;
-  if (d < 4.2 || S.dialog?.npc === n || S.mode !== "play") {
+  if (d < 4.2 || state.dialog?.npc === n || state.mode !== "play") {
     return 0; // stop for you
   }
   if (w.wait > 0) {
@@ -1463,7 +1445,7 @@ function walkNpc(n, dt, d) {
   const sp = Math.min(n.name === "THE LAST WARDEN" ? 1.0 : 0.85, L * 3);
   pos.x += (dx / L) * sp * dt;
   pos.z += (dz / L) * sp * dt;
-  pos.y = W.ground(pos.x, pos.z, pos.y + 0.4).y;
+  pos.y = world.ground(pos.x, pos.z, pos.y + 0.4).y;
   n.p.root.rotation.y +=
     wrapAng(Math.atan2(dx, dz) - n.p.root.rotation.y) * (1 - Math.exp(-dt * 6));
   n.body.setNextKinematicTranslation({ x: pos.x, y: pos.y + 0.9, z: pos.z });
@@ -1472,7 +1454,7 @@ function walkNpc(n, dt, d) {
 
 // ---------- life in the mere: schools of little fish, big carp, and a shark further out (fish.js) ----------
 const fish = new Fish(scene, {
-  W,
+  world,
   player,
   sfx,
   splash: (p, big) => splash(p, big ? 16 : 7),
@@ -1483,7 +1465,7 @@ const fish = new Fish(scene, {
 // (in the keep's courtyard, a pair either side of the way in, so the view to the hall stays open)
 const banners = [
   new Banner(scene, phys, {
-    pos: new THREE.Vector3(0, W.H(0, -12), -12),
+    pos: new THREE.Vector3(0, world.H(0, -12), -12),
     yaw: 0,
     sfx,
   }),
@@ -1507,7 +1489,7 @@ const windAt = (t) => {
 
 // ---------- the dead: grave thralls, gloom bats and barrow brutes across the land (none in the village) ----------
 const enemies = new Enemies(scene, {
-  W,
+  world,
   phys,
   player,
   sfx,
@@ -1515,10 +1497,10 @@ const enemies = new Enemies(scene, {
 });
 // the valley's trees, each one fellable (trees.js); the sword finds them as it finds the dead
 const trees = new Trees(scene, level, phys, sfx);
-player.foes = (() => [
+player.enemies = (() => [
   ...enemies.targets(),
   ...trees.targets(),
-]) as typeof player.foes;
+]) as typeof player.enemies;
 player.foeHit = ((f, dir, power, dmg, hitStep) =>
   (f as { tree?: boolean }).tree
     ? trees.hit(f, dir, power, dmg)
@@ -1553,7 +1535,7 @@ for (const [kind, x, z, o = {}] of FOES) {
   enemies.spawn(
     kind,
     x,
-    W.ground(x, z, o.feet ?? 99).y + (kind === "bat" ? (o.alt ?? 3) : 0),
+    world.ground(x, z, o.feet ?? 99).y + (kind === "bat" ? (o.alt ?? 3) : 0),
     z,
     o
   );
@@ -1564,18 +1546,18 @@ for (const [kind, x, z, o = {}] of FOES) {
 function revive() {
   const p = level.spawn;
   player.respawn(
-    new THREE.Vector3(p.x, W.ground(p.x, p.z, 99).y, p.z),
+    new THREE.Vector3(p.x, world.ground(p.x, p.z, 99).y, p.z),
     level.spawnYaw
   );
   player.hp = player.maxHp;
-  player.inv = 2.5;
+  player.invulnT = 2.5;
   cam.snap(player);
   enemies.calm();
-  S.dying = null;
-  const lost = F.t < 0 ? returnSkulls() : 0;
+  state.dying = null;
+  const lost = finale.t() < 0 ? returnSkulls() : 0;
   toast(lost ? `${lost} SKULL${lost > 1 ? "S" : ""} LOST` : "YOU RISE AGAIN"); // short: it sits top right, clear of the soul meter
   if (lost) {
-    S.toastT = 4; // long enough to read
+    state.toastT = 4; // long enough to read
   }
 }
 function returnSkulls() {
@@ -1590,7 +1572,7 @@ function returnSkulls() {
     }
   }
   gotCount = 0;
-  S.gems = 0;
+  state.gems = 0;
   return n;
 }
 // life embers: dropped by the dead and now and then by smashed pots and urns; each gives back three. Come near
@@ -1630,8 +1612,8 @@ function spawnEmber(p) {
 }
 
 // ---------- state ----------
-const S: GameState = {
-  mode: Q.has("play") ? "play" : "title",
+const state: GameState = {
+  mode: params.has("play") ? "play" : "title",
   t: 0,
   gems: 0,
   total: gems.length,
@@ -1656,18 +1638,18 @@ const S: GameState = {
   dying: null,
   boss: null,
 };
-let fps30 = Q.get("fps") !== "60";
+let fps30 = params.get("fps") !== "60";
 const toggleList = () => [
   ["1", "VERTEX SNAP", U.uSnap.value > 0.5],
   ["2", "AFFINE TEXTURES", U.uAffine.value > 0.5],
-  ["3", "15-BIT + DITHER", frame.quant],
-  ["4", "320 X 240", frame.low],
+  ["3", "15-BIT + DITHER", frame.quantize],
+  ["4", "320 X 240", frame.lowRes],
   ["5", "30 FPS", fps30],
   ["6", "CRT", frame.crt],
 ];
 function toast(msg) {
-  S.toast = msg;
-  S.toastT = 2.2;
+  state.toast = msg;
+  state.toastT = 2.2;
 }
 
 // ---------- the night's small motions: crows round the keep, smoke from the chimneys ----------
@@ -1839,7 +1821,8 @@ function updateNight(dt, t) {
   }
   // wisps: little lights drifting over the graveyard, the gorge and the shore
   for (const w of wisps) {
-    const k = Math.max(0, Math.sin(t * 1.7 + w.ph)) * (1 - dawnK * 0.8);
+    const k =
+      Math.max(0, Math.sin(t * 1.7 + w.ph)) * (1 - finale.dawnK() * 0.8);
     w.m.position.set(
       w.base.x + Math.sin(t * 0.45 + w.ph) * 1.3,
       w.base.y + Math.sin(t * 0.9 + w.ph * 2) * 0.35,
@@ -2325,8 +2308,8 @@ const bloom = (() => {
       if (S0.t < 0) {
         // waiting: the bells must have rung, and you must be back in the square
         if (
-          !(F.t > 1e8) ||
-          S.mode !== "play" ||
+          !(finale.t() > 1e8) ||
+          state.mode !== "play" ||
           Math.hypot(player.pos.x - FX, player.pos.z - FZ) > 30
         ) {
           return;
@@ -2406,7 +2389,7 @@ const wisps: { m: THREE.Mesh; base: THREE.Vector3; ph: number }[] = [];
         m,
         base: new THREE.Vector3(
           x,
-          Math.max(W.H(x, z), WATER_Y) + 0.8 + Math.random() * 1.6,
+          Math.max(world.H(x, z), WATER_Y) + 0.8 + Math.random() * 1.6,
           z
         ),
         ph: Math.random() * 6.3,
@@ -2518,9 +2501,9 @@ function swordHit(e) {
     grav: 10,
   });
   if (e.foe) {
-    S.hitstop = e.broke ? 0.11 : 0.075;
+    state.hitstop = e.broke ? 0.11 : 0.075;
   } else {
-    S.hitstop = e.broke ? 0.07 : 0.05;
+    state.hitstop = e.broke ? 0.07 : 0.05;
   }
   let shakeAmt = 0.08;
   if (e.power > 1.5) {
@@ -2528,7 +2511,7 @@ function swordHit(e) {
   } else if (e.foe) {
     shakeAmt = 0.12;
   }
-  S.shake = Math.max(S.shake, shakeAmt);
+  state.shake = Math.max(state.shake, shakeAmt);
   sfx.slashHit(e.kind, e.broke);
 }
 const OUCH = {
@@ -2546,8 +2529,8 @@ const OUCH_DAWN = {
   "THE LAST WARDEN": "Ha! Still a good arm. Rest it now, the dark is gone.",
 };
 function swingAtVillagers() {
-  const a = player.atk as
-    | (NonNullable<typeof player.atk> & { warned?: boolean })
+  const a = player.attack as
+    | (NonNullable<typeof player.attack> & { warned?: boolean })
     | null;
   if (!a || a.warned) {
     return;
@@ -2569,9 +2552,9 @@ function swingAtVillagers() {
       continue;
     }
     a.warned = true;
-    S.bark = {
+    state.bark = {
       name: n.name,
-      text: (F.t >= 0 && OUCH_DAWN[n.name]) || OUCH[n.name],
+      text: (finale.t() >= 0 && OUCH_DAWN[n.name]) || OUCH[n.name],
       t: 3.0,
     };
     n.p.root.rotation.y = Math.atan2(-dx, -dz);
@@ -2581,222 +2564,14 @@ function swingAtVillagers() {
   }
 }
 
-// ---------- the finale: every shard found ----------
-// The spirits of the skulls rise from the knight in a spiral and fly up to the keep's spire; the camera cuts to the keep as the
-// cracked bell swings and rings, a beam of light climbs from the spire, the crows scatter; a flash, and the sky
-// turns to dawn; then the camera cuts into the courtyard as the great doors of the keep swing open; then back
-// to the knight. Afterwards it stays dawn, the beam stands over the keep, and Lord Corvane's ghost waits on his
-// throne in the great hall.
-const F: FinaleState = { t: -1, sparks: [], cutA: null };
-let dawnK = 0,
-  dawnT = -1;
-const sparkMats = GEM_COLS.map((c) =>
-  mat({
-    color: c,
-    mode: "unlit",
-    blend: "add",
-    intensity: 1.2,
-    side: THREE.DoubleSide,
-    depthWrite: false,
-  })
-);
-function startFinale() {
-  if (F.t >= 0) {
-    return;
-  }
-  F.t = 0;
-  S.mode = "finale";
-  S.dialog = null;
-  S.prompt = null;
-  S.flash = 1.0;
-  sfx.fanfare();
-  player.hero.anim.cheer();
-  if (document.pointerLockElement) {
-    document.exitPointerLock();
-  }
-  const p0 = player.pos.clone().add(new THREE.Vector3(0, 1.0, 0));
-  for (let i = 0; i < gems.length; i += 1) {
-    const m = new THREE.Mesh(GEM_GEO, sparkMats[i % sparkMats.length]);
-    m.scale.setScalar(0.22);
-    m.renderOrder = 4;
-    scene.add(m);
-    F.sparks.push({ m, i, p0 });
-  }
-}
-const ease = (x) => {
-  const t = Math.max(0, Math.min(1, x));
-  return t * t * (3 - 2 * t);
-};
-const lerpC = (a, b, k) => new THREE.Color(a).lerp(new THREE.Color(b), k);
-function applyDawn(k) {
-  FOG[0] = `#${lerpC(FOG_COLOR, DAWN_FOG, k).getHexString()}`;
-  FOG[2] = 170 + 40 * k;
-  if (!under) {
-    setFog(...FOG);
-  }
-  setLight(
-    0,
-    SUN.clone().lerp(DAWN_SUN, k).normalize(),
-    lerpC(LIGHT.sun, DAWN.sun, k),
-    LIGHT.sunK + (DAWN.sunK - LIGHT.sunK) * k
-  );
-  setLight(
-    1,
-    LIGHT.fillDir,
-    lerpC(LIGHT.fill, DAWN.fill, k),
-    LIGHT.fillK + 0.08 + (DAWN.fillK - LIGHT.fillK) * k
-  );
-  setAmbient(
-    lerpC(LIGHT.sky, DAWN.sky, k),
-    (LIGHT.skyK + (DAWN.skyK - LIGHT.skyK) * k) * 0.9
-  );
-  for (const name of ["level", "foliage", "decals"]) {
-    level.meshes[name].material.uniforms.uColor.value.set(
-      1 + 0.12 * k,
-      1 + 0.05 * k,
-      1 - 0.06 * k
-    );
-  }
-  level.meshes.water.material.uniforms.uColor.value.set(
-    1 + 0.18 * k,
-    1 + 0.14 * k,
-    1 + 0.06 * k
-  );
-}
-function runFinale(dt) {
-  F.t += dt;
-  const { t } = F;
-  // the shards: a spiral round the knight, then up to the spire
-  for (let i = F.sparks.length - 1; i >= 0; i -= 1) {
-    finaleSpark(F.sparks[i], i, t, dt);
-  }
-  finaleCamera(t, dt);
-  // the bell rings
-  if (t > 2.2 && !F.rang) {
-    F.rang = true;
-    bellAmp = 0.6;
-  }
-  // the beam climbs from the spire
-  if (t > 2.6) {
-    const k = ease((t - 2.6) / 1.6);
-    beam.visible = true;
-    beam.scale.set(1, Math.max(0.01, k), 1);
-    beam.position.set(level.beamAt.x, level.beamAt.y + 80 * k, level.beamAt.z);
-    beam.material.setColor(
-      "#ffe8a8",
-      0.35 + 0.45 * (1 - k) + 0.1 * Math.sin(t * 6)
-    );
-  }
-  if (t > 2.2 && !F.scatter) {
-    F.scatter = true;
-    for (const c of crows) {
-      c.flee = new THREE.Vector3(
-        Math.cos(c.ph) * 6,
-        3 + Math.random() * 3,
-        Math.sin(c.ph) * 6
-      );
-    }
-  }
-  // dawn
-  if (t > 4.0 && dawnT < 0) {
-    dawnT = 0;
-    S.flash = 0.9;
-    level.sky.material.uniforms.map.value = level.dawnSky;
-    sfx.dawn = true;
-    enemies.dawn();
-  }
-  finaleDoors(t);
-  if (t > 2.2 && t < 6.4) {
-    S.caption = "THE BELLS OF BLACKSPIRE RING AGAIN";
-  } else if (t > 6.6 && t < 9.5) {
-    S.caption = "THE GREAT DOORS OPEN";
-  } else {
-    S.caption = null;
-  }
-  if (t >= 9.6) {
-    S.mode = "play";
-    S.caption = null;
-    cam.snap(player);
-    S.allDone = 7;
-    ghost.hidden = false;
-    ghost.p.root.visible = true;
-    S.area = { text: "THE GREAT HALL IS OPEN", t: 2.8 };
-    F.t = 1e9;
-  }
-}
-// the great doors
-function finaleDoors(t) {
-  if (t > 6.8) {
-    if (doorCol) {
-      phys.world.removeCollider(doorCol, true);
-      doorCol = null;
-    }
-    const k = ease((t - 6.8) / 2.0);
-    for (const l of leaves) {
-      l.pivot.rotation.y = -l.s * 1.75 * k;
-    }
-  }
-}
-function finaleSpark(s, i, t, dt) {
-  const u = t - s.i * 0.06;
-  if (u < 1.7) {
-    const a = u * 5 + s.i * 0.42,
-      r = 1.1 + u * 0.4;
-    s.m.position.set(
-      s.p0.x + Math.cos(a) * r,
-      s.p0.y + u * 1.8,
-      s.p0.z + Math.sin(a) * r
-    );
-  } else {
-    if (!s.from) {
-      s.from = s.m.position.clone();
-    }
-    const k = ease((u - 1.7) / 1.3);
-    s.m.position.lerpVectors(s.from, level.beamAt, k);
-    s.m.position.y += Math.sin(k * Math.PI) * 12;
-  }
-  s.m.rotation.y += dt * 8;
-  if (u > 3.0) {
-    scene.remove(s.m);
-    F.sparks.splice(i, 1);
-    if (!F.sparks.length) {
-      burst(level.beamAt, "#fff0b0");
-    }
-  }
-}
-// the camera: hold on the knight, cut to the keep from the terrace, cut into the courtyard, cut back
-function finaleCamera(t, dt) {
-  const shot = (a, b, look, k) => {
-    camera.position.lerpVectors(a, b, ease(k));
-    camera.lookAt(look);
-    camera.fov = 56;
-    camera.updateProjectionMatrix();
-  };
-  if (t < 2.0) {
-    cam.update(dt, player, NONE);
-  } else if (t < 6.5) {
-    shot(
-      new THREE.Vector3(22, CY + 8, -18),
-      new THREE.Vector3(12, CY + 12, -28),
-      new THREE.Vector3(0, CY + 30, -94),
-      (t - 2) / 4.5
-    );
-  } else if (t < 9.6) {
-    shot(
-      new THREE.Vector3(3.5, CY + 3.0, -72),
-      new THREE.Vector3(0.6, CY + 3.3, -76.5),
-      new THREE.Vector3(0, CY + 3.2, -85),
-      (t - 6.5) / 3.1
-    );
-  }
-}
+// the finale itself now lives in finale.ts; it is built just below, after NONE
 
-if (Q.has("at")) {
-  const [x, z] = Q.get("at").split(",").map(Number);
-  player.respawn(new THREE.Vector3(x, W.ground(x, z, 99).y, z), undefined);
+if (params.has("at")) {
+  const [x, z] = params.get("at").split(",").map(Number);
+  player.respawn(new THREE.Vector3(x, world.ground(x, z, 99).y, z), undefined);
 }
-if (Q.has("yaw")) {
-  player.facing = (Number(Q.get("yaw")) * Math.PI) / 180;
+if (params.has("yaw")) {
+  player.facing = (Number(params.get("yaw")) * Math.PI) / 180;
 }
 cam.snap(player);
 
@@ -2811,25 +2586,25 @@ let jumpPress = false,
   dragging = false;
 const padPrev: boolean[] = [];
 function startGame() {
-  if (S.mode !== "title") {
+  if (state.mode !== "title") {
     return;
   }
   sfx.start();
   sfx.select();
-  S.mode = "play";
+  state.mode = "play";
   cam.snap(player);
 }
 function togglePause() {
-  if (S.mode === "play") {
-    S.mode = "paused";
-    S.page = 0;
-    S.dialog = null;
+  if (state.mode === "play") {
+    state.mode = "paused";
+    state.page = 0;
+    state.dialog = null;
     sfx.select();
     if (document.pointerLockElement) {
       document.exitPointerLock();
     }
-  } else if (S.mode === "paused") {
-    S.mode = "play";
+  } else if (state.mode === "paused") {
+    state.mode = "play";
     sfx.blip();
   }
   jumpPress = false;
@@ -2837,7 +2612,7 @@ function togglePause() {
   dashPress = false;
 }
 function flipPage() {
-  S.page = 1 - S.page;
+  state.page = 1 - state.page;
   sfx.blip();
 }
 // touch controls (phones and tablets): touch.js. Starting from a tap also goes full screen where the browser allows
@@ -2848,22 +2623,22 @@ const touch = new Touch({
     fullScreen();
   },
   pause: () => {
-    if (S.mode === "play") {
+    if (state.mode === "play") {
       togglePause();
     }
   },
   resume: () => {
-    if (S.mode === "paused") {
+    if (state.mode === "paused") {
       togglePause();
     }
   },
   page: () => {
-    if (S.mode === "paused") {
+    if (state.mode === "paused") {
       flipPage();
     }
   },
   tap: () => {
-    if (S.mode === "play") {
+    if (state.mode === "play") {
       usePress = true;
     }
   },
@@ -2882,7 +2657,7 @@ function fullScreen() {
     });
 }
 addEventListener("visibilitychange", () => {
-  if (document.hidden && touch.on && S.mode === "play") {
+  if (document.hidden && touch.on && state.mode === "play") {
     togglePause();
   }
 }); // switched away on a phone: wait paused
@@ -2892,7 +2667,7 @@ for (const t of ["touchend", "pointerup", "keydown"]) {
   addEventListener(
     t,
     () => {
-      if (!sfx.ctx && touch.on && S.mode === "title") {
+      if (!sfx.ctx && touch.on && state.mode === "title") {
         sfx.start();
       } else {
         sfx.wake();
@@ -2911,12 +2686,12 @@ function toggle(n) {
     toast(`AFFINE TEXTURES ${U.uAffine.value > 0.5 ? "ON" : "OFF"}`);
   }
   if (n === 3) {
-    frame.quant = !frame.quant;
-    toast(`15-BIT DITHER ${frame.quant ? "ON" : "OFF"}`);
+    frame.quantize = !frame.quantize;
+    toast(`15-BIT DITHER ${frame.quantize ? "ON" : "OFF"}`);
   }
   if (n === 4) {
-    frame.setLow(!frame.low);
-    toast(frame.low ? "320 X 240" : "FULL RES");
+    frame.setLow(!frame.lowRes);
+    toast(frame.lowRes ? "320 X 240" : "FULL RES");
   }
   if (n === 5) {
     fps30 = !fps30;
@@ -2933,7 +2708,7 @@ addEventListener("keydown", (e) => {
   }
   keys.add(e.code);
   if (
-    S.mode === "title" &&
+    state.mode === "title" &&
     (e.code === "Enter" || e.code === "Space" || e.code === "KeyE")
   ) {
     startGame();
@@ -2943,7 +2718,7 @@ addEventListener("keydown", (e) => {
     togglePause();
   }
   if (
-    S.mode === "paused" &&
+    state.mode === "paused" &&
     ["ArrowLeft", "ArrowRight", "KeyQ", "KeyE", "KeyA", "KeyD"].includes(e.code)
   ) {
     flipPage();
@@ -2963,8 +2738,8 @@ addEventListener("keydown", (e) => {
     attackPress = true;
   }
   if (e.code === "KeyM") {
-    S.music = sfx.toggleMusic();
-    toast(`MUSIC ${S.music ? "ON" : "OFF"}`);
+    state.music = sfx.toggleMusic();
+    toast(`MUSIC ${state.music ? "ON" : "OFF"}`);
   }
   const d = /^Digit(?<n>[1-6])$/.exec(e.code);
   if (d?.groups) {
@@ -2975,11 +2750,11 @@ addEventListener("keyup", (e) => keys.delete(e.code));
 addEventListener("blur", () => keys.clear());
 canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 canvas.addEventListener("mousedown", (e) => {
-  if (S.mode === "title") {
+  if (state.mode === "title") {
     startGame();
     return;
   }
-  if (S.mode === "paused") {
+  if (state.mode === "paused") {
     togglePause();
     return;
   }
@@ -3057,9 +2832,9 @@ function readInput() {
   if (touch.on) {
     readTouch(r);
   }
-  S.touch = touch.on;
-  touch.sync(S);
-  sfx.ambK = touch.on ? 0.45 : 1; // the sea and wind, softer on a phone's speaker
+  state.touch = touch.on;
+  touch.sync(state);
+  sfx.ambientGain = touch.on ? 0.45 : 1; // the sea and wind, softer on a phone's speaker
   jumpPress = false;
   usePress = false;
   dashPress = false;
@@ -3145,8 +2920,8 @@ function readTouch(r: RawInput) {
   const T = touch.read();
   r.x += T.x;
   r.y += T.y;
-  mdx += T.dx * 1.6;
-  mdy += T.dy * 1.6;
+  mdx += T.lookDX * 1.6;
+  mdy += T.lookDY * 1.6;
   r.jump ||= T.jump;
   r.jumpHeld ||= T.jumpHeld;
   r.attack ||= T.attack;
@@ -3250,8 +3025,8 @@ function updateRooms(dt) {
       bw = r.w;
       best = r;
     }
-    if (inside && !r.inside && S.mode === "play") {
-      S.area = { text: r.name, t: 2.8 };
+    if (inside && !r.inside && state.mode === "play") {
+      state.area = { text: r.name, t: 2.8 };
     }
     r.inside = inside;
     fadeRoom(r, c, head, dt);
@@ -3322,8 +3097,8 @@ function regionCard(p) {
         "y0" in g &&
         p.y > g.y0
     ) || null;
-  if (reg && reg !== lastRegion && S.mode === "play" && !S.area) {
-    S.area = { text: reg.name, t: 2.8 };
+  if (reg && reg !== lastRegion && state.mode === "play" && !state.area) {
+    state.area = { text: reg.name, t: 2.8 };
   }
   if (reg) {
     lastRegion = reg;
@@ -3372,18 +3147,53 @@ const NONE = {
   mouseY: 0,
   attack: false,
 };
+
+// the finale (see finale.ts): every shard found
+const finale = createFinale({
+  scene,
+  camera,
+  cam,
+  player,
+  sfx,
+  level,
+  enemies,
+  state,
+  gemCount: gems.length,
+  gemGeo: GEM_GEO,
+  gemCols: GEM_COLS,
+  fog: FOG,
+  under: () => under,
+  burst,
+  beam,
+  crows,
+  leaves,
+  ringBell: () => {
+    bellAmp = 0.6;
+  },
+  removeDoorCollider: () => {
+    if (doorCol) {
+      phys.world.removeCollider(doorCol, true);
+      doorCol = null;
+    }
+  },
+  onFinaleEnd: () => {
+    ghost.hidden = false;
+    ghost.p.root.visible = true;
+  },
+  camNone: NONE,
+});
 function step(dt) {
-  S.t += dt;
+  state.t += dt;
   const inp = readInput();
   modeInput(inp);
-  const playing = S.mode === "play";
+  const playing = state.mode === "play";
   if (playing) {
-    S.playT += dt;
+    state.playT += dt;
   }
-  S.gotFlash = Math.max(0, S.gotFlash - dt * 2.5);
+  state.gotFlash = Math.max(0, state.gotFlash - dt * 2.5);
 
   // talk
-  S.prompt = null;
+  state.prompt = null;
   const near = nearestNpc();
   const talked = talkStep(dt, inp, playing, near);
   if (playing && !near && inp.use && navigator.getGamepads?.()[0]) {
@@ -3391,21 +3201,21 @@ function step(dt) {
   }
 
   const ctl =
-    playing && !S.dialog && !talked
+    playing && !state.dialog && !talked
       ? inp
       : {
           ...NONE,
           mouseX: playing ? inp.mouseX : 0,
           mouseY: playing ? inp.mouseY : 0,
         };
-  if (S.mode === "paused") {
+  if (state.mode === "paused") {
     pausedPose(dt);
   } else {
     playStep(dt, ctl);
   }
   cameraStep(dt, ctl);
 
-  far.update(dt, S.t);
+  far.update(dt, state.t);
 
   // gems
   for (const g of gems) {
@@ -3414,7 +3224,7 @@ function step(dt) {
   updateBits(dt);
   updateRings(dt);
 
-  bloom.update(dt, S.t);
+  bloom.update(dt, state.t);
 
   // villagers
   for (const n of npcs) {
@@ -3429,16 +3239,16 @@ function step(dt) {
 // start, pause, and the condition screen's page flip
 function modeInput(inp) {
   if (inp.start) {
-    if (S.mode === "title") {
+    if (state.mode === "title") {
       startGame();
     } else {
       togglePause();
     }
   }
-  if (S.mode === "title" && (inp.jump || inp.use)) {
+  if (state.mode === "title" && (inp.jump || inp.use)) {
     startGame();
   }
-  if (S.mode === "paused" && inp.shoulder) {
+  if (state.mode === "paused" && inp.shoulder) {
     flipPage();
   }
 }
@@ -3464,20 +3274,20 @@ function nearestNpc() {
 // the dialog box and the TALK/CLIMB prompts; true while the knight is busy talking
 function talkStep(dt, inp, playing, near) {
   let talked = false;
-  if (playing && S.dialog) {
+  if (playing && state.dialog) {
     talked = true;
     advanceDialog(dt, inp);
   } else if (playing && player.canClimb) {
-    S.prompt = "CLIMB";
-    S.promptKey = "SPACE";
+    state.prompt = "CLIMB";
+    state.promptKey = "SPACE";
   } else if (playing && near) {
-    S.prompt = "TALK";
-    S.promptKey = "E";
+    state.prompt = "TALK";
+    state.promptKey = "E";
     if (inp.use) {
-      S.dialog = {
+      state.dialog = {
         npc: near,
         name: near.name,
-        lines: pages(F.t >= 0 && near.happy ? near.happy : near.lines),
+        lines: pages(finale.t() >= 0 && near.happy ? near.happy : near.lines),
         i: 0,
         chars: 0,
         done: false,
@@ -3491,7 +3301,7 @@ function talkStep(dt, inp, playing, near) {
   return talked;
 }
 function advanceDialog(dt, inp) {
-  const d = S.dialog,
+  const d = state.dialog,
     line = d.lines[d.i];
   if (!d.done) {
     const before = Math.floor(d.chars);
@@ -3518,7 +3328,7 @@ function advanceDialog(dt, inp) {
       d.shown = "";
       sfx.blip();
     } else {
-      S.dialog = null;
+      state.dialog = null;
     }
   }
 }
@@ -3531,21 +3341,21 @@ function pausedPose(dt) {
   player.vel.set(0, 0, 0);
   player.grounded = true;
   player.swim = false;
-  player.animate(dt, S.t);
+  player.animate(dt, state.t);
   player.vel.copy(v);
   player.grounded = gr;
   player.swim = sw;
 }
 function playStep(dt, ctl) {
-  player.talking = !!S.dialog;
+  player.talking = !!state.dialog;
   player.lookAt = lookTarget();
   steadyMoveYaw(ctl);
   // hit-stop: a hit freezes the world for a few frames, so it lands
   // (events are only read on a step the knight actually moved, or the same hit would fire again as it ends)
-  const frozen = S.hitstop > 0;
+  const frozen = state.hitstop > 0;
   if (frozen) {
-    S.hitstop -= dt;
-    player.animate(0, S.t);
+    state.hitstop -= dt;
+    player.animate(0, state.t);
   } else {
     simStep(dt, ctl);
   }
@@ -3561,7 +3371,7 @@ function playStep(dt, ctl) {
     }
   }
   if (!frozen) {
-    player.animate(dt, S.t);
+    player.animate(dt, state.t);
   }
   updateTrail();
   swingAtVillagers();
@@ -3581,9 +3391,9 @@ function steadyMoveYaw(ctl) {
 }
 // the world a step: the knight, physics, enemies, banners, trees, magic, fish
 function simStep(dt, ctl) {
-  player.update(dt, ctl, moveYaw, S.t);
-  phys.step(dt, S.t);
-  enemies.update(dt, S.t, S.mode === "play" && !S.dialog);
+  player.update(dt, ctl, moveYaw, state.t);
+  phys.step(dt, state.t);
+  enemies.update(dt, state.t, state.mode === "play" && !state.dialog);
   {
     const sw = player.hero.sword;
     let blade: [THREE.Vector3, THREE.Vector3] | null = null;
@@ -3592,9 +3402,9 @@ function simStep(dt, ctl) {
       blade = [sw.localToWorld(SWB.clone()), sw.localToWorld(SWT.clone())];
     }
     const body = { pos: player.pos, vel: player.vel, r: 0.42, h: 1.75 },
-      wind = windAt(S.t);
+      wind = windAt(state.t);
     for (const b of banners) {
-      b.update(dt, S.t, body, blade, wind);
+      b.update(dt, state.t, body, blade, wind);
     }
   }
   for (const e of enemies.events) {
@@ -3604,10 +3414,10 @@ function simStep(dt, ctl) {
   trees.update(dt);
   magic.update(
     dt,
-    S.t,
-    S.dialog?.npc === wizard || player.pos.distanceTo(TW.osric) < 3.6
+    state.t,
+    state.dialog?.npc === wizard || player.pos.distanceTo(TW.osric) < 3.6
   );
-  fish.update(dt, S.t);
+  fish.update(dt, state.t);
   for (const e of trees.events) {
     treeEvent(e);
   }
@@ -3645,7 +3455,7 @@ function enemyEvent(e) {
       grav: 6,
     });
     ripple(e.slam, 2.8);
-    S.shake = Math.max(S.shake, 0.32);
+    state.shake = Math.max(state.shake, 0.32);
     sfx.slam();
   }
   if (e.rise) {
@@ -3658,7 +3468,7 @@ function enemyEvent(e) {
       grav: 9,
     });
     dust(e.rise);
-    S.shake = Math.max(S.shake, 0.06);
+    state.shake = Math.max(state.shake, 0.06);
   }
   if (e.drop) {
     spawnEmber(e.drop);
@@ -3697,7 +3507,7 @@ function treeEvent(e) {
       add: false,
       grav: 6,
     });
-    S.shake = Math.max(S.shake, e.heavy ? 0.28 : 0.18);
+    state.shake = Math.max(state.shake, e.heavy ? 0.28 : 0.18);
     sfx.thud(1, "barrel");
   }
 }
@@ -3705,14 +3515,14 @@ function playerEvent(e) {
   if (e.hit) {
     swordHit(e);
   }
-  if (e.hurt && !S.tipHurt) {
-    S.tipHurt = true;
+  if (e.hurt && !state.tipHurt) {
+    state.tipHurt = true;
     toast("ROLL TO DODGE!");
   }
   if (e.hurt) {
-    S.hurtFlash = e.heavy ? 0.7 : 0.5;
-    S.shake = Math.max(S.shake, e.heavy ? 0.3 : 0.15);
-    S.hitstop = 0.06;
+    state.hurtFlash = e.heavy ? 0.7 : 0.5;
+    state.shake = Math.max(state.shake, e.heavy ? 0.3 : 0.15);
+    state.hitstop = 0.06;
     sfx.hurt(e.heavy);
     fx(e.hurt.clone().add(new THREE.Vector3(0, 1.2, 0)), "#ff5060", 10, {
       speed: 2.6,
@@ -3731,7 +3541,7 @@ function playerEvent(e) {
       grav: 8,
     });
     sfx.clang();
-    S.shake = Math.max(S.shake, 0.06);
+    state.shake = Math.max(state.shake, 0.06);
   }
   if (e.slam) {
     dust(e.slam);
@@ -3743,7 +3553,7 @@ function playerEvent(e) {
       add: false,
       grav: 5,
     });
-    S.shake = Math.max(S.shake, 0.16);
+    state.shake = Math.max(state.shake, 0.16);
     sfx.thud(0.8, "hit");
   }
   if (e.splash) {
@@ -3768,30 +3578,30 @@ function playerEvent(e) {
   }
 }
 function cameraStep(dt, ctl) {
-  if (S.mode === "title") {
+  if (state.mode === "title") {
     // attract mode: a slow orbit over the plaza
-    const a = Math.sin(S.t * 0.07) * 0.55;
+    const a = Math.sin(state.t * 0.07) * 0.55;
     camera.position.set(
       Math.sin(a) * 26,
-      7.5 + Math.sin(S.t * 0.3) * 1.0,
+      7.5 + Math.sin(state.t * 0.3) * 1.0,
       14 + Math.cos(a) * 8
     );
     camera.lookAt(0, 12, -34);
-  } else if (S.mode === "play") {
+  } else if (state.mode === "play") {
     updateRooms(dt);
     cam.update(dt, player, ctl);
-    if (S.shake > 0) {
+    if (state.shake > 0) {
       camera.position.add(
         new THREE.Vector3(
           Math.random() - 0.5,
           Math.random() - 0.5,
           Math.random() - 0.5
-        ).multiplyScalar(S.shake)
+        ).multiplyScalar(state.shake)
       );
-      S.shake = Math.max(0, S.shake - dt * 0.9);
+      state.shake = Math.max(0, state.shake - dt * 0.9);
     }
-  } else if (S.mode === "finale") {
-    runFinale(dt);
+  } else if (state.mode === "finale") {
+    finale.runFinale(dt);
   }
 }
 function updateGem(g, dt, playing) {
@@ -3799,9 +3609,9 @@ function updateGem(g, dt, playing) {
     return;
   }
   g.mesh.rotation.y += dt * 1.1;
-  g.mesh.rotation.z = Math.sin(S.t * 1.7 + g.i) * 0.12;
+  g.mesh.rotation.z = Math.sin(state.t * 1.7 + g.i) * 0.12;
   {
-    const k = 0.5 + 0.5 * Math.sin(S.t * 3 + g.i);
+    const k = 0.5 + 0.5 * Math.sin(state.t * 3 + g.i);
     g.mesh.userData.halo.scale.setScalar(1 + 0.25 * k);
     g.mesh.userData.halo.material.setColor(
       GEM_COLS[g.i % GEM_COLS.length],
@@ -3822,7 +3632,7 @@ function updateGem(g, dt, playing) {
     g.mesh.position.z = g.base.z;
     g.shadow.visible = false;
   }
-  g.mesh.position.y = g.base.y + Math.sin(S.t * 2.2 + g.i) * 0.1;
+  g.mesh.position.y = g.base.y + Math.sin(state.t * 2.2 + g.i) * 0.1;
   const dx = g.base.x - player.pos.x,
     dy = g.base.y - (player.pos.y + 0.9),
     dz = g.base.z - player.pos.z;
@@ -3833,16 +3643,16 @@ function updateGem(g, dt, playing) {
     scene.remove(g.beam);
     burst(g.base, GEM_COLS[g.i % GEM_COLS.length]);
     gotCount += 1;
-    S.gems = gotCount;
+    state.gems = gotCount;
     sfx.gem(gotCount);
-    S.gotFlash = 1;
+    state.gotFlash = 1;
     player.hp = Math.min(player.maxHp, player.hp + 2); // a freed soul mends you a little
     player.hero.anim.cheer();
     if (player.grounded) {
       player.vel.y = Math.max(player.vel.y, 3.2);
     }
     if (gotCount === gems.length) {
-      startFinale();
+      finale.startFinale();
     }
   }
 }
@@ -3872,7 +3682,7 @@ function updateRings(dt) {
     r.m.visible = true;
     const k = r.t / 1.3;
     r.m.scale.setScalar(0.25 + k * r.size);
-    r.m.position.y = waveY(r.m.position.x, r.m.position.z, S.t) + 0.02;
+    r.m.position.y = waveY(r.m.position.x, r.m.position.z, state.t) + 0.02;
     r.m.material.setColor("#a8d8f0", Math.max(0, 1 - k) * 0.8);
     if (k >= 1) {
       scene.remove(r.m);
@@ -3888,7 +3698,12 @@ function updateVillager(n, dt) {
     d = Math.hypot(dx, dz);
   const speed = n.walk && !n.hidden ? walkNpc(n, dt, d) : 0;
   p.wave =
-    n.face && speed === 0 && d > 3 && d < 9 && !S.dialog && S.mode === "play";
+    n.face &&
+    speed === 0 &&
+    d > 3 &&
+    d < 9 &&
+    !state.dialog &&
+    state.mode === "play";
   if (n.face && speed === 0 && (d < 6 || !n.walk || n.walk.face !== null)) {
     let want: number;
     if (d < 6) {
@@ -3905,7 +3720,7 @@ function updateVillager(n, dt) {
       ) *
       (1 - Math.exp(-dt * 4));
   }
-  animatePerson(p, speed, dt, S.t);
+  animatePerson(p, speed, dt, state.t);
   if (n.wizard) {
     wizardPose(n, p, d);
   }
@@ -3922,24 +3737,24 @@ function updateVillager(n, dt) {
 }
 function wizardPose(n, p, d) {
   // Osric: casting, staff high, the other hand weaving; at rest when you come near
-  const busy = d < 3.6 || S.dialog?.npc === n,
+  const busy = d < 3.6 || state.dialog?.npc === n,
     k = busy ? 0 : 1;
   p.fixed.arm0 = [
-    -0.35 - 1.75 * k + 0.15 * k * Math.sin(S.t * 1.3),
+    -0.35 - 1.75 * k + 0.15 * k * Math.sin(state.t * 1.3),
     -0.5 + 0.2 * k,
   ];
   p.fixed.arm1 = [
-    -0.4 - 1.0 * k + 0.35 * k * Math.sin(S.t * 2.1 + 1),
-    -0.6 - 0.5 * k * (0.5 + 0.5 * Math.sin(S.t * 1.7)),
+    -0.4 - 1.0 * k + 0.35 * k * Math.sin(state.t * 2.1 + 1),
+    -0.6 - 0.5 * k * (0.5 + 0.5 * Math.sin(state.t * 1.7)),
   ];
   n.staff.rotation.x = -(p.fixed.arm0[0] + p.fixed.arm0[1]) - 0.45 * k; // the staff stays upright in his hand (raised a little forward as he casts)
 }
 function rodPose(n, p) {
   // Old Tam: the rod nods, and now and then he tugs it
-  const q = (S.t * 0.13 + 0.3) % 1,
+  const q = (state.t * 0.13 + 0.3) % 1,
     tug = q < 0.08 ? Math.sin((q / 0.08) * Math.PI) : 0,
     R = n.rod;
-  R.rod.rotation.x = 0.95 - 0.28 * tug + Math.sin(S.t * 0.9) * 0.04;
+  R.rod.rotation.x = 0.95 - 0.28 * tug + Math.sin(state.t * 0.9) * 0.04;
   p.fixed.arm0 = [-1.0 - 0.45 * tug, -0.5 - 0.2 * tug];
   p.fixed.arm1 = p.fixed.arm0;
   R.p.root.updateMatrixWorld(true);
@@ -3952,64 +3767,60 @@ function rodPose(n, p) {
     ),
     a = R.lg.attributes.position;
   a.setXYZ(0, tip.x, tip.y, tip.z);
-  a.setXYZ(1, tip.x + 0.3, WATER_Y + Math.sin(S.t * 1.3) * 0.03, tip.z);
+  a.setXYZ(1, tip.x + 0.3, WATER_Y + Math.sin(state.t * 1.3) * 0.03, tip.z);
   a.needsUpdate = true;
 }
 // once the bells have rung, each villager calls out to you the first time you come near
 function villagerCheer(n, p, d) {
   if (
-    F.t > 1e8 &&
+    finale.t() > 1e8 &&
     n.cheer &&
     !n.cheered &&
     d < 8 &&
     Math.abs(player.pos.y - p.root.position.y) < 3 &&
-    !S.dialog &&
-    !S.bark &&
-    S.mode === "play"
+    !state.dialog &&
+    !state.bark &&
+    state.mode === "play"
   ) {
     n.cheered = true;
-    S.bark = { name: n.name, text: n.cheer, t: 3.5 };
+    state.bark = { name: n.name, text: n.cheer, t: 3.5 };
     sfx.blip();
   }
 }
 function worldStep(dt) {
   // the world moving
   level.sails.rotation.z -= dt * 0.35;
-  updateNight(dt, S.t);
-  if (dawnT >= 0 && dawnK < 1) {
-    dawnT += dt;
-    dawnK = Math.min(1, dawnT / 3);
-    applyDawn(dawnK);
-  }
-  if (beam.visible && F.t > 50) {
-    beam.material.setColor("#ffe8a8", 0.3 + 0.06 * Math.sin(S.t * 2));
+  updateNight(dt, state.t);
+  finale.stepDawn(dt);
+  if (beam.visible && finale.t() > 50) {
+    beam.material.setColor("#ffe8a8", 0.3 + 0.06 * Math.sin(state.t * 2));
   }
   level.fireMat.setColor(
     "#ffffff",
     0.78 +
-      0.14 * Math.sin(S.t * 17.3) * Math.sin(S.t * 6.1) +
-      0.08 * Math.sin(S.t * 31)
+      0.14 * Math.sin(state.t * 17.3) * Math.sin(state.t * 6.1) +
+      0.08 * Math.sin(state.t * 31)
   );
-  if (S.area) {
-    S.area.t -= dt;
-    if (S.area.t <= 0) {
-      S.area = null;
+  if (state.area) {
+    state.area.t -= dt;
+    if (state.area.t <= 0) {
+      state.area = null;
     }
   }
-  U.uTime.value = S.t;
-  sfx.sea(Math.max(0, Math.min(1, (player.pos.z - 2) / 16)), S.t);
+  U.uTime.value = state.t;
+  sfx.sea(Math.max(0, Math.min(1, (player.pos.z - 2) / 16)), state.t);
   sfx.tick(
     dt,
-    S.t,
+    state.t,
     Math.hypot(player.pos.x - level.keepTop.x, player.pos.z - level.keepTop.z)
   );
-  S.flash = Math.max(0, S.flash - dt * 2.2);
-  S.toastT -= dt;
-  S.allDone = Math.max(0, S.allDone - dt);
-  if (S.bark) {
-    S.bark.t -= dt;
-    if (S.bark.t <= 0) {
-      S.bark = null;
+  state.flash = Math.max(0, state.flash - dt * 2.2);
+  state.toastT -= dt;
+  state.allDone = Math.max(0, state.allDone - dt);
+  if (state.bark) {
+    state.bark.t -= dt;
+    if (state.bark.t <= 0) {
+      state.bark = null;
     }
   }
 }
@@ -4030,15 +3841,15 @@ function updateEmber(em, i, dt, chest) {
   if (!em.pull) {
     em.g.position.set(
       em.base.x,
-      em.base.y + Math.sin(S.t * 3 + i) * 0.12,
+      em.base.y + Math.sin(state.t * 3 + i) * 0.12,
       em.base.z
     );
     em.g.rotation.y += dt * 2.4;
     em.g.visible = em.t < 26 || Math.floor(em.t * 8) % 2 === 0;
     if (
       em.t > 0.5 &&
-      player.down <= 0 &&
-      S.mode === "play" &&
+      player.downedT <= 0 &&
+      state.mode === "play" &&
       em.g.position.distanceTo(chest) < 4.5
     ) {
       const to = chest.clone().sub(em.g.position).setY(0).normalize(),
@@ -4082,8 +3893,8 @@ function updateEmber(em, i, dt, chest) {
   }
   if (d < 0.5 || P.t > 2.2) {
     player.hp = Math.min(player.maxHp, player.hp + 3);
-    S.lifeFlash = 1;
-    S.hurtFlash = 0;
+    state.lifeFlash = 1;
+    state.hurtFlash = 0;
     sfx.heal();
     fx(chest.clone(), "#ff6a80", 14, {
       speed: 2.6,
@@ -4105,23 +3916,23 @@ function updateEmber(em, i, dt, chest) {
 }
 function dyingStep(dt) {
   // falling: the knight sinks to one knee, the picture goes dark red, and he rises again in the square (revive())
-  if (S.dying === null && player.down > 0) {
-    S.dying = 0;
+  if (state.dying === null && player.downedT > 0) {
+    state.dying = 0;
     sfx.fall();
   }
-  if (S.dying === null) {
-    S.downFade = Math.max(0, S.downFade - dt * 1.4);
+  if (state.dying === null) {
+    state.downFade = Math.max(0, state.downFade - dt * 1.4);
   } else {
-    S.dying += dt;
-    S.downFade = Math.min(1, Math.max(0, (S.dying - 1.1) / 0.9));
-    if (S.dying > 2.5) {
+    state.dying += dt;
+    state.downFade = Math.min(1, Math.max(0, (state.dying - 1.1) / 0.9));
+    if (state.dying > 2.5) {
       revive();
     }
   }
-  S.hurtFlash = Math.max(0, S.hurtFlash - dt * 1.6);
-  S.lifeFlash = Math.max(0, (S.lifeFlash ?? 0) - dt * 1.8);
-  S.hp = player.hp;
-  S.maxHp = player.maxHp;
+  state.hurtFlash = Math.max(0, state.hurtFlash - dt * 1.6);
+  state.lifeFlash = Math.max(0, (state.lifeFlash ?? 0) - dt * 1.8);
+  state.hp = player.hp;
+  state.maxHp = player.maxHp;
 }
 function updateBoss() {
   // a brute you're fighting puts its name up
@@ -4136,8 +3947,8 @@ function updateBoss() {
       boss = f;
     }
   }
-  S.boss =
-    boss && S.mode === "play"
+  state.boss =
+    boss && state.mode === "play"
       ? { name: "BARROW BRUTE", hp: Math.max(0, boss.hp), max: boss.K.hp }
       : null;
 }
@@ -4199,7 +4010,7 @@ const backdrop = (() => {
 }
 function pauseView() {
   const P = player.pos,
-    a = player.facing + 0.45 + Math.sin(S.t * 0.35) * 0.4;
+    a = player.facing + 0.45 + Math.sin(state.t * 0.35) * 0.4;
   const dx = Math.sin(a),
     dz = Math.cos(a),
     right = new THREE.Vector3(dz, 0, -dx);
@@ -4218,7 +4029,7 @@ let under = false;
 let boot = document.querySelector<HTMLElement>("#boot"); // NOW LOADING (index.html), until the first frame is drawn
 function render() {
   camera.aspect = frame.aspect;
-  const paused = S.mode === "paused",
+  const paused = state.mode === "paused",
     keep = paused && {
       pos: camera.position.clone(),
       q: camera.quaternion.clone(),
@@ -4232,7 +4043,7 @@ function render() {
   // under water: blue-green tint, a wavy picture, close murky fog, muffled sound
   const u =
     !paused &&
-    camera.position.y < waveY(camera.position.x, camera.position.z, S.t);
+    camera.position.y < waveY(camera.position.x, camera.position.z, state.t);
   if (u !== under) {
     under = u;
     if (u) {
@@ -4242,10 +4053,10 @@ function render() {
     }
     sfx.underwater(u);
   }
-  frame.under = u ? 1 : 0;
-  frame.time = S.t;
-  S.toggles = toggleList();
-  hud.draw(S);
+  frame.underwater = u ? 1 : 0;
+  frame.time = state.t;
+  state.toggles = toggleList();
+  hud.draw(state);
   hud.tex.needsUpdate = true;
   frame.hud = hud.tex;
   const f = camera.fov;
@@ -4274,13 +4085,13 @@ const DT = 1 / 60;
 let last = performance.now(),
   acc = DT,
   racc = 1; // acc starts at one step, so the first frame drawn has had an update (the title camera in place)
-const fixedT = Q.has("t") ? Number(Q.get("t")) : null;
+const fixedT = params.has("t") ? Number(params.get("t")) : null;
 function loop(now) {
   requestAnimationFrame(loop);
   const dt = Math.max(0, Math.min(0.1, (now - last) / 1000));
   last = now;
   if (fixedT !== null) {
-    S.t = fixedT;
+    state.t = fixedT;
     render();
     return;
   }
@@ -4308,14 +4119,14 @@ requestAnimationFrame(loop);
 
 // for poking at it from the console
 (window as unknown as { game: Record<string, unknown> }).game = {
-  S,
+  state,
   player,
   cam,
   camera,
   frame,
   level,
   U,
-  W,
+  world,
   gems,
   npcs,
   sfx,
@@ -4338,19 +4149,19 @@ requestAnimationFrame(loop);
   render,
   start: startGame,
   view(x, y, z, tx, ty, tz) {
-    S.mode = "shot";
+    state.mode = "shot";
     camera.position.set(x, y, z);
     camera.lookAt(tx, ty, tz);
     render();
   },
   go(x, z, yaw) {
-    S.dying = null;
+    state.dying = null;
     player.respawn(
-      new THREE.Vector3(x, W.ground(x, z, 99).y, z),
+      new THREE.Vector3(x, world.ground(x, z, 99).y, z),
       yaw === null ? null : (yaw * Math.PI) / 180
     );
     cam.snap(player);
-    S.mode = "play";
+    state.mode = "play";
     render();
   },
 };

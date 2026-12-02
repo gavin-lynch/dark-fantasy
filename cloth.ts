@@ -169,14 +169,14 @@ interface BladeSweep {
 let TEX: THREE.Texture | null = null;
 
 export class Banner {
-  L: Float32Array;
+  restLengths: Float32Array;
   blade: [THREE.Vector3, THREE.Vector3] | null;
   brushT: number;
-  gB: THREE.BufferGeometry;
-  gF: THREE.BufferGeometry;
+  backGeo: THREE.BufferGeometry;
+  frontGeo: THREE.BufferGeometry;
   h: number;
-  nrm: THREE.Vector3;
-  p: Float32Array;
+  normal: THREE.Vector3;
+  points: Float32Array;
   pin: Uint8Array;
   pos: THREE.Vector3;
   sfx: { cloth?: (k: number) => void } | null;
@@ -197,13 +197,13 @@ export class Banner {
     this.w = w;
     this.h = h;
     const ax = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw)); // along the crossbar
-    this.nrm = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)); // the way the cloth faces
+    this.normal = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)); // the way the cloth faces
     const N = NX * NY;
     this.x = new Float32Array(N * 3);
-    this.p = new Float32Array(N * 3);
+    this.points = new Float32Array(N * 3);
     this.pin = new Uint8Array(N);
     this.initPoints(ax);
-    this.L = new Float32Array(this.buildLinks());
+    this.restLengths = new Float32Array(this.buildLinks());
     this.buildMesh(scene);
     this.buildFrame(scene, phys, ax, yaw);
     this.blade = null;
@@ -222,7 +222,7 @@ export class Banner {
           Y = pos.y + top - d * h,
           Z = pos.z + ax.z * s * w;
         this.x.set([X, Y, Z], k);
-        this.p.set([X, Y, Z], k);
+        this.points.set([X, Y, Z], k);
         if (j === 0) {
           this.pin[clothId(i, j)] = 1;
         }
@@ -289,10 +289,10 @@ export class Banner {
       g.setIndex(idx);
       return g;
     };
-    this.gF = mk(front);
-    this.gB = mk(back);
+    this.frontGeo = mk(front);
+    this.backGeo = mk(back);
     const M = mat({ map: TEX, mode: "lit", amb: 0.5, alphaTest: 0.5 });
-    for (const g of [this.gF, this.gB]) {
+    for (const g of [this.frontGeo, this.backGeo]) {
       const m = new THREE.Mesh(g, M);
       m.frustumCulled = false;
       scene.add(m);
@@ -375,13 +375,13 @@ export class Banner {
       this.sfx?.cloth(0.4);
     }
     this.normals();
-    this.gF.attributes.position.needsUpdate = true;
+    this.frontGeo.attributes.position.needsUpdate = true;
   }
 
   // gravity, the wind's push on the cloth (by how squarely it meets it), damping
   moveFree(h: number, t: number, nrm: ArrayLike<number>, wind) {
     const X = this.x,
-      Pv = this.p;
+      Pv = this.points;
     for (let n = 0; n < NX * NY; n += 1) {
       if (this.pin[n]) {
         continue;
@@ -419,7 +419,7 @@ export class Banner {
 
   // the links
   solveLinks() {
-    const { L } = this;
+    const { restLengths: L } = this;
     for (let it = 0; it < ITER; it += 1) {
       for (let c = 0; c < L.length; c += 4) {
         this.solveLink(L[c], L[c + 1], L[c + 2], L[c + 3]);
@@ -461,7 +461,7 @@ export class Banner {
   // the knight's body: a capsule the cloth slides round, dragged along a little by his speed
   collideBody(body, h: number) {
     const X = this.x,
-      Pv = this.p;
+      Pv = this.points;
     const cx = body.pos.x,
       cz = body.pos.z,
       y0 = body.pos.y + 0.25,
@@ -494,7 +494,7 @@ export class Banner {
   // the blade: points near it are swept along at its speed
   collideBlade({ B0, B1, V0, V1 }: BladeSweep, h: number) {
     const X = this.x,
-      Pv = this.p;
+      Pv = this.points;
     let struck = 0;
     for (let n = 0; n < NX * NY; n += 1) {
       if (this.pin[n]) {
@@ -534,8 +534,8 @@ export class Banner {
   }
   normals() {
     const X = this.x,
-      nF = this.gF.attributes.normal.array,
-      nB = this.gB.attributes.normal.array,
+      nF = this.frontGeo.attributes.normal.array,
+      nB = this.backGeo.attributes.normal.array,
       id = (i, j) => j * NX + i;
     for (let j = 0; j < NY; j += 1) {
       for (let i = 0; i < NX; i += 1) {
@@ -565,8 +565,8 @@ export class Banner {
         nB[k + 2] = nz;
       }
     }
-    this.gF.attributes.normal.needsUpdate = true;
-    this.gB.attributes.normal.needsUpdate = true;
+    this.frontGeo.attributes.normal.needsUpdate = true;
+    this.backGeo.attributes.normal.needsUpdate = true;
     return nF;
   }
 }
