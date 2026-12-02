@@ -79,18 +79,18 @@ and makes the meshes — like main.ts's loop, it is the wiring).
 
 Extraction order, one commit each (all typecheck + biome clean):
 
-| Module | Commit | Contents |
-|---|---|---|
-| world.ts + lights.ts | 01530f1 | the collision world (boxes/cylinders/height field, ground/push/ceiling/sunlit/clearance) and STEP; the sun/sky/dawn light constants |
-| terrain.ts + v3.ts | 1dcdda6 | the land: hill/stair/road/valley shaping into W.heights, ground tiles; the [x,y,z] vector helpers |
-| structures.ts | 89909b6 | the building vocabulary: walls with window/door cells, gables, enterable-house shells, props (crates/barrels/lamps/braziers via resetProps/addProp/allProps), trees, rocks, decals, rbox, cart/statue/wheel, deco |
-| graveyard.ts | eace70d | railings, headstones, the crypt (returns its door), the gibbet |
-| stair.ts | 9fc91b3 | the Grand Stair and the pilgrims' gate |
-| castle.ts | 543008d | Blackspire Keep: curtain walls, towers, gatehouse, west gate, belfry shell, courtyard |
-| hall.ts | 08d9887 | the great hall room (HALL, keepHall) |
-| bridge.ts | 7689aeb | the gorge bridge |
-| houses.ts | 0401048 | the enterable cottages and their furnishing |
-| bake.ts | 243cd33 | per-vertex light baking |
+| Module               | Commit  | Contents                                                                                                                                                                                                          |
+| -------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| world.ts + lights.ts | 01530f1 | the collision world (boxes/cylinders/height field, ground/push/ceiling/sunlit/clearance) and STEP; the sun/sky/dawn light constants                                                                               |
+| terrain.ts + v3.ts   | 1dcdda6 | the land: hill/stair/road/valley shaping into W.heights, ground tiles; the [x,y,z] vector helpers                                                                                                                 |
+| structures.ts        | 89909b6 | the building vocabulary: walls with window/door cells, gables, enterable-house shells, props (crates/barrels/lamps/braziers via resetProps/addProp/allProps), trees, rocks, decals, rbox, cart/statue/wheel, deco |
+| graveyard.ts         | eace70d | railings, headstones, the crypt (returns its door), the gibbet                                                                                                                                                    |
+| stair.ts             | 9fc91b3 | the Grand Stair and the pilgrims' gate                                                                                                                                                                            |
+| castle.ts            | 543008d | Blackspire Keep: curtain walls, towers, gatehouse, west gate, belfry shell, courtyard                                                                                                                             |
+| hall.ts              | 08d9887 | the great hall room (HALL, keepHall)                                                                                                                                                                              |
+| bridge.ts            | 7689aeb | the gorge bridge                                                                                                                                                                                                  |
+| houses.ts            | 0401048 | the enterable cottages and their furnishing                                                                                                                                                                       |
+| bake.ts              | 243cd33 | per-vertex light baking                                                                                                                                                                                           |
 
 level.ts re-exports the moved public names (World, STEP, SUN/LIGHT/DAWN,
 CY/STAIR/FLIGHTS/STAIR_TOP/bedK/buildTerrain, bake, Builder, the structures
@@ -104,12 +104,18 @@ screenshots. (One header fix-up commit: 3d46466, biome's import organize.)
 Note: a separate water.ts didn't happen — the mere's surface and bed are woven
 through buildLevel's assembly, not a separable concern.
 
-## Phase 3 — Data-heavy files (optional, only if they hurt)
+## Phase 3 — Data-heavy files (partial)
 
-- hero.ts: split mesh construction from HeroAnim pose tables
-  (`hero-poses.ts` as a data file with no imports).
+- hero.ts → hero-poses.ts: DONE (bccd617). The pose data now lives in a
+  423-line import-free file: the joint channels (CH), the walk/run cycles, the
+  sword's ATTACKS choreography, and the hurt/down/guard poses, with the
+  PoseMap/AttackDef types. hero.ts keeps the animation logic (cyc/zero/mix,
+  locoPose/idlePose, HeroAnim) and re-exports ATTACKS for player.ts/sword.ts.
+  Verified in the browser: the walk cycle advances and the sword swing runs
+  identically (a phase-stuck scare turned out to be the test harness's
+  synthetic input, not the game — the pre-change build behaves the same).
 - textures.ts / people.ts / enemies.ts: split by theme only if we keep
-  editing them. Big-but-stable files are cheap.
+  editing them. Big-but-stable files are cheap; left alone for now.
 
 ## Phase 4 — Architecture polish
 
