@@ -10,12 +10,11 @@ import {
   setFog,
   canvasTex,
 } from "./ps1.ts";
-import { buildLevel, SUN, LIGHT, WATER_Y, CY, HALL } from "./level.ts";
+import { buildLevel, SUN, LIGHT, WATER_Y, CY } from "./level.ts";
 import { FOG_COLOR } from "./textures.ts";
 import { Player } from "./player.ts";
 import { FollowCam } from "./follow-cam.ts";
 import { makePerson, seat, animate as animatePerson } from "./people.ts";
-import { Builder } from "./level.ts";
 import { Hud, wrap } from "./hud.ts";
 import { Sfx } from "./audio.ts";
 import { initPhysics, Physics, waveY, RAPIER, G, groups } from "./physics.ts";
@@ -31,6 +30,8 @@ import { createFx } from "./fx.ts";
 import { createSkulls } from "./skulls.ts";
 import { createSword, HIT_COL } from "./sword.ts";
 import { createBloom } from "./crystal.ts";
+import { createAmbient } from "./ambient.ts";
+import { createKeep } from "./keep.ts";
 
 interface FogTail {
   a: number;
@@ -1418,330 +1419,19 @@ function toast(msg) {
   state.toastT = 2.2;
 }
 
-// ---------- the night's small motions: crows round the keep, smoke from the chimneys ----------
-const crows: {
-  root: THREE.Group;
-  L: THREE.Mesh;
-  R: THREE.Mesh;
-  r: number;
-  h: number;
-  sp: number;
-  ph: number;
-  flap: number;
-  flee?: THREE.Vector3;
-}[] = [];
-{
-  const body = new THREE.BufferGeometry(),
-    wing = new THREE.BufferGeometry();
-  body.setAttribute(
-    "position",
-    new THREE.Float32BufferAttribute(
-      [
-        0, 0, 0.22, -0.05, 0, -0.1, 0.05, 0, -0.1, 0, 0.05, 0, 0, 0, 0.22, 0,
-        0.05, 0, -0.05, 0, -0.1, 0, 0, 0.22, 0, -0.1, -0.24, 0.08, 0, -0.1,
-        -0.08, 0, -0.1,
-      ],
-      3
-    )
-  );
-  wing.setAttribute(
-    "position",
-    new THREE.Float32BufferAttribute(
-      [
-        0, 0, 0.08, 0.36, 0, 0.02, 0.3, 0, -0.1, 0, 0, 0.08, 0.3, 0, -0.1, 0, 0,
-        -0.08,
-      ],
-      3
-    )
-  );
-  for (const g of [body, wing]) {
-    g.setAttribute(
-      "normal",
-      new THREE.Float32BufferAttribute(
-        new Array(g.attributes.position.count * 3).fill(0),
-        3
-      )
-    );
-    g.setAttribute(
-      "uv",
-      new THREE.Float32BufferAttribute(
-        new Array(g.attributes.position.count * 2).fill(0),
-        2
-      )
-    );
-  }
-  const cm = mat({ color: "#121016", mode: "unlit", side: THREE.DoubleSide });
-  for (let i = 0; i < 7; i += 1) {
-    const root = new THREE.Group(),
-      L = new THREE.Mesh(wing, cm),
-      Rw = new THREE.Mesh(wing, cm);
-    Rw.scale.x = -1;
-    root.add(new THREE.Mesh(body, cm), L, Rw);
-    root.scale.setScalar(1.6 + Math.random() * 0.6);
-    scene.add(root);
-    crows.push({
-      root,
-      L,
-      R: Rw,
-      r: 7 + Math.random() * 9,
-      h: -10 + Math.random() * 16,
-      sp: (0.25 + Math.random() * 0.2) * (i % 2 ? 1 : -1),
-      ph: Math.random() * 6.3,
-      flap: 7 + Math.random() * 3,
-    });
-  }
-}
-// chimney smoke, PS1 style: billboards of a chunky 4-shade puff, four frames (dense, billowing, thinning,
-// breaking up), growing in steps, drawn solid with dithered holes as they thin
-const smoke: {
-  m: THREE.Mesh;
-  age: number;
-  roll: number;
-  v: THREE.Vector3;
-}[] = [];
-const SMOKE_GEO = [0, 1, 2, 3].map((f) => {
-  const B = new Builder();
-  B.patch([-0.5, -0.5, 0], [0.5, -0.5, 0], [0.5, 0.5, 0], [-0.5, 0.5, 0], {
-    tile: "smoke",
-    nu: 1,
-    nv: 1,
-    uRep: 0.5,
-    vRep: 0.5,
-    uOff: (f % 2) * 0.5,
-    vOff: 0.5 - Math.floor(f / 2) * 0.5,
-    want: [0, 0, 1],
-  });
-  return B.geometry();
+// ---------- the night's small motions, and the keep's furniture ----------
+// the crows, smoke and wisps now live in ambient.ts; the bell, great doors,
+// beam and ghost in keep.ts
+const ambient = createAmbient({
+  scene,
+  level,
+  world,
+  camera,
+  gemGeo: GEM_GEO,
+  dawnK: () => finale.dawnK(),
 });
-const SMOKE_MAT = mat({
-  map: level.atlas,
-  tiled: true,
-  mode: "unlit",
-  color: "#9a92ac",
-  fog: true,
-  side: THREE.DoubleSide,
-}); // solid cut-out puffs, dithered as they thin, like the era's sprites
-let smokeT = 0;
-function updateNight(dt, t) {
-  const c = level.keepTop;
-  for (const k of crows) {
-    if (k.flee) {
-      k.root.position.addScaledVector(k.flee, dt);
-      k.flee.y += dt * 0.5;
-      k.L.rotation.z = Math.sin(t * 14 + k.ph);
-      k.R.rotation.z = -k.L.rotation.z;
-      if (k.root.position.y > 140) {
-        k.root.visible = false;
-      }
-      continue;
-    }
-    const a = k.ph + t * k.sp;
-    k.root.position.set(
-      c.x + Math.cos(a) * k.r,
-      c.y + k.h + Math.sin(t * 0.7 + k.ph) * 1.2,
-      c.z + Math.sin(a) * k.r
-    );
-    k.root.rotation.set(
-      0,
-      -a + (k.sp > 0 ? 0 : Math.PI),
-      Math.sin(t * 0.9 + k.ph) * 0.3 * Math.sign(k.sp)
-    );
-    const f = Math.sin(t * k.flap + k.ph),
-      glide = Math.sin(t * 0.5 + k.ph) > 0.4 ? 0.15 : 1;
-    k.L.rotation.z = f * 0.8 * glide;
-    k.R.rotation.z = -f * 0.8 * glide;
-  }
-  smokeT -= dt;
-  if (smokeT < 0) {
-    smokeT = 0.35;
-    for (const ch of level.chimneys) {
-      const m = new THREE.Mesh(SMOKE_GEO[0], SMOKE_MAT);
-      m.position.set(ch[0], ch[1], ch[2]);
-      m.renderOrder = 2;
-      scene.add(m);
-      smoke.push({
-        m,
-        age: 0,
-        roll: (Math.trunc(Math.random() * 4) * Math.PI) / 2,
-        v: new THREE.Vector3(
-          0.3 + Math.random() * 0.15,
-          0.6 + Math.random() * 0.2,
-          (Math.random() - 0.5) * 0.12
-        ),
-      });
-    }
-  }
-  for (let i = smoke.length - 1; i >= 0; i -= 1) {
-    const s = smoke[i];
-    s.age += dt;
-    s.m.position.addScaledVector(s.v, dt);
-    s.v.x += dt * 0.05;
-    s.m.geometry = SMOKE_GEO[Math.min(3, Math.floor(s.age / 1.0))];
-    s.m.quaternion.copy(camera.quaternion);
-    s.m.rotateZ(s.roll);
-    s.m.scale.setScalar(0.7 + Math.floor(s.age / 0.5) * 0.24); // grows in steps, not smoothly
-    if (s.age > 4) {
-      scene.remove(s.m);
-      smoke.splice(i, 1);
-    }
-  }
-  // wisps: little lights drifting over the graveyard, the gorge and the shore
-  for (const w of wisps) {
-    const k =
-      Math.max(0, Math.sin(t * 1.7 + w.ph)) * (1 - finale.dawnK() * 0.8);
-    w.m.position.set(
-      w.base.x + Math.sin(t * 0.45 + w.ph) * 1.3,
-      w.base.y + Math.sin(t * 0.9 + w.ph * 2) * 0.35,
-      w.base.z + Math.cos(t * 0.38 + w.ph) * 1.3
-    );
-    w.m.scale.setScalar(0.05 + 0.06 * k);
-    w.m.rotation.y += dt * 3;
-  }
-  // the bell: a slow creak while it hangs silent, a full swing when it rings
-  bell.rotation.x = Math.sin(t * 0.7) * 0.025 + bellAmp * Math.sin(t * 2.6);
-  bellAmp = Math.max(0, bellAmp - dt * 0.035);
-}
+const keep = createKeep({ scene, level, phys, npcs });
 
-// ---------- the bell, the keep's great doors, the ghost on the throne, the beam, the wisps ----------
-const bell = new THREE.Group();
-bell.position.copy(level.bell);
-scene.add(bell);
-let bellAmp = 0;
-{
-  const B = new Builder();
-  B.box(-0.1, -0.12, -0.1, 0.1, 0.0, 0.1, { tile: "iron" });
-  for (const [y0, y1, r0, r1] of [
-    [-0.32, -0.1, 0.16, 0.14],
-    [-0.58, -0.32, 0.36, 0.24],
-    [-1.25, -0.58, 0.5, 0.36],
-    [-1.6, -1.25, 0.82, 0.5],
-    [-1.72, -1.6, 0.88, 0.82],
-  ]) {
-    B.prism(0, 0, y0, y1, r0, r1, 12, {
-      tile: "bronze",
-      top: false,
-      uRep: 3,
-      vRep: 0.4,
-    });
-  }
-  B.prism(0, 0, -1.7, -1.69, 0.82, 0.82, 12, {
-    tile: "iron",
-    top: false,
-    bottom: true,
-  });
-  B.prism(0, 0, -1.65, -1.3, 0.1, 0.07, 6, { tile: "iron", bottom: true });
-  bell.add(
-    new THREE.Mesh(
-      B.geometry(),
-      mat({ map: level.atlas, tiled: true, amb: 0.55, side: THREE.DoubleSide })
-    )
-  );
-}
-const leaves: { pivot: THREE.Group; s: number }[] = [];
-{
-  const B = new Builder();
-  B.box(0, 0, -0.12, HALL.door, 6.0, 0.12, {
-    tiles: { s: "gateLeaf", n: "gateLeaf", side: "wood" },
-    uv: "cell",
-    cell: 9,
-    skip: ["bottom", "top"],
-  });
-  const g = B.geometry(),
-    m = mat({
-      map: level.atlas,
-      tiled: true,
-      amb: 0.55,
-      side: THREE.DoubleSide,
-    });
-  for (const s of [-1, 1]) {
-    const pivot = new THREE.Group();
-    pivot.position.set(s * HALL.door, CY, HALL.z1 - 0.45);
-    const leaf = new THREE.Mesh(g, m);
-    if (s > 0) {
-      leaf.scale.x = -1;
-    }
-    pivot.add(leaf);
-    scene.add(pivot);
-    leaves.push({ pivot, s });
-  }
-}
-let doorCol = phys.staticCol(
-  RAPIER.ColliderDesc.cuboid(HALL.door, 3.1, 0.35).setTranslation(
-    0,
-    CY + 3.1,
-    HALL.z1 - 0.5
-  )
-);
-const beam = new THREE.Mesh(
-  new THREE.CylinderGeometry(2.4, 1.3, 160, 8, 1, true),
-  mat({
-    color: "#ffe8a8",
-    mode: "unlit",
-    blend: "add",
-    fog: false,
-    side: THREE.DoubleSide,
-    depthWrite: false,
-    intensity: 0.7,
-  })
-);
-beam.visible = false;
-beam.renderOrder = 5;
-scene.add(beam);
-let ghost: Npc;
-{
-  const g = level.npcSpots.ghost;
-  const p = makePerson(scene, 13, {
-    outfit: "robe",
-    hood: false,
-    umb: "none",
-    noBag: true,
-    female: false,
-    mask: false,
-    amb: 0.5,
-    look: {
-      glasses: false,
-      stubble: false,
-      hair: "#e8ecf4",
-      skin: "#dce6f4",
-      necklace: false,
-      watch: false,
-    },
-    sunK: { value: 1 },
-  });
-  seat(p, { legs: -1.45, knees: 1.45, arms: [-0.5, -0.9] });
-  p.root.position.set(g.pos.x, CY + 1.25 - 0.94 * p.scale, g.pos.z);
-  p.root.rotation.y = g.yaw;
-  p.root.traverse((o) => {
-    if (o.isMesh) {
-      const map = o.material.uniforms?.map?.value;
-      o.material = mat({
-        map,
-        mode: "unlit",
-        blend: "add",
-        color: "#8ac8ff",
-        intensity: 0.75,
-        side: THREE.DoubleSide,
-        depthWrite: false,
-      });
-      o.renderOrder = 4;
-    }
-  });
-  p.root.visible = false;
-  ghost = {
-    p,
-    name: "LORD CORVANE",
-    home: g.yaw,
-    face: false,
-    hidden: true,
-    lines: [
-      "You rang them. After all this time... you rang the bells.",
-      "I am Corvane, last lord of Blackspire. When the dark came I barred my doors and rang the bells until they cracked, and the dusk swallowed us all.",
-      "Each skull you gathered was one of my people, lost in the long night. Now their spirits rest, and the sun remembers Hollowmere.",
-      "The keep is open, Sir Aldric, and the valley is yours to guard. Thank you.",
-    ],
-  };
-  npcs.push(ghost);
-}
 // ---------- the dawn crystal (crystal.ts): it grows the first time you come back to the square after dawn ----------
 const bloom = createBloom({
   scene,
@@ -1754,44 +1444,6 @@ const bloom = createBloom({
   fx,
   finaleT: () => finale.t(),
 });
-
-const wisps: { m: THREE.Mesh; base: THREE.Vector3; ph: number }[] = [];
-{
-  const cols = ["#8affd8", "#fff08a", "#c8a0ff", "#8ad8ff"].map((c) =>
-    mat({
-      color: c,
-      mode: "unlit",
-      blend: "add",
-      intensity: 1.0,
-      side: THREE.DoubleSide,
-      depthWrite: false,
-    })
-  );
-  const r = (a) => (Math.random() - 0.5) * a;
-  for (const [cx, cz, rad, n] of [
-    [-35, -7, 4.5, 12],
-    [-40, -45, 7, 14],
-    [0, 13.5, 14, 12],
-    [-56, -40, 5, 6],
-  ]) {
-    for (let i = 0; i < n; i += 1) {
-      const x = cx + r(rad * 2),
-        z = cz + r(rad * 2),
-        m = new THREE.Mesh(GEM_GEO, cols[i % cols.length]);
-      m.renderOrder = 3;
-      scene.add(m);
-      wisps.push({
-        m,
-        base: new THREE.Vector3(
-          x,
-          Math.max(world.H(x, z), WATER_Y) + 0.8 + Math.random() * 1.6,
-          z
-        ),
-        ph: Math.random() * 6.3,
-      });
-    }
-  }
-}
 
 // ---------- the sword: its trail, what a hit looks and sounds like, villagers' opinions of it ----------
 // the sword now lives in sword.ts (HIT_COL is shared with the enemies' death bursts)
@@ -1956,21 +1608,13 @@ const finale = createFinale({
   fog: FOG,
   under: () => under,
   burst,
-  beam,
-  crows,
-  leaves,
-  ringBell: () => {
-    bellAmp = 0.6;
-  },
-  removeDoorCollider: () => {
-    if (doorCol) {
-      phys.world.removeCollider(doorCol, true);
-      doorCol = null;
-    }
-  },
+  beam: keep.beam,
+  crows: ambient.crows,
+  openDoors: keep.openDoors,
+  ringBell: keep.ringBell,
   onFinaleEnd: () => {
-    ghost.hidden = false;
-    ghost.p.root.visible = true;
+    keep.ghost.hidden = false;
+    keep.ghost.p.root.visible = true;
   },
   camNone: NONE,
 });
@@ -2512,10 +2156,11 @@ function villagerCheer(n, p, d) {
 function worldStep(dt) {
   // the world moving
   level.sails.rotation.z -= dt * 0.35;
-  updateNight(dt, state.t);
+  ambient.updateNight(dt, state.t);
+  keep.update(dt, state.t);
   finale.stepDawn(dt);
-  if (beam.visible && finale.t() > 50) {
-    beam.material.setColor("#ffe8a8", 0.3 + 0.06 * Math.sin(state.t * 2));
+  if (keep.beam.visible && finale.t() > 50) {
+    keep.beam.material.setColor("#ffe8a8", 0.3 + 0.06 * Math.sin(state.t * 2));
   }
   level.fireMat.setColor(
     "#ffffff",
@@ -2752,7 +2397,7 @@ let boot = document.querySelector<HTMLElement>("#boot"); // NOW LOADING (index.h
 function render() {
   camera.aspect = frame.aspect;
   const paused = state.mode === "paused",
-    keep = paused && {
+    heldCam = paused && {
       pos: camera.position.clone(),
       q: camera.quaternion.clone(),
       fov: camera.fov,
@@ -2795,9 +2440,9 @@ function render() {
   } // the first frame is up: NOW LOADING fades
   if (paused) {
     camera.layers.set(0);
-    camera.position.copy(keep.pos);
-    camera.quaternion.copy(keep.q);
-    camera.fov = keep.fov;
+    camera.position.copy(heldCam.pos);
+    camera.quaternion.copy(heldCam.q);
+    camera.fov = heldCam.fov;
     camera.updateProjectionMatrix();
   }
 }

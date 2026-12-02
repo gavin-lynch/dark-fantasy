@@ -67,9 +67,9 @@ export interface FinaleDeps {
   burst: (pos: THREE.Vector3, color: string) => void;
   beam: THREE.Mesh;
   crows: { ph: number; flee?: THREE.Vector3 }[];
-  leaves: { pivot: THREE.Group; s: number }[];
+  /** the great doors swinging, 0 to 1 (their collider goes too) */
+  openDoors: (k: number) => void;
   ringBell: () => void;
-  removeDoorCollider: () => void;
   onFinaleEnd: () => void;
   camNone: Record<string, number | boolean>;
 }
@@ -89,7 +89,6 @@ export function createFinale(deps: FinaleDeps) {
     fog,
     beam,
     crows,
-    leaves,
   } = deps;
 
   const finale: FinaleState = { t: -1, sparks: [], cutA: null };
@@ -255,11 +254,7 @@ export function createFinale(deps: FinaleDeps) {
   // the great doors
   function finaleDoors(t) {
     if (t > 6.8) {
-      deps.removeDoorCollider();
-      const k = ease((t - 6.8) / 2.0);
-      for (const l of leaves) {
-        l.pivot.rotation.y = -l.s * 1.75 * k;
-      }
+      deps.openDoors(ease((t - 6.8) / 2.0));
     }
   }
 
