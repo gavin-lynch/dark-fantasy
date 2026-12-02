@@ -12,7 +12,7 @@ import {
 } from "./ps1.ts";
 import { buildLevel, SUN, LIGHT, WATER_Y, CY, HALL } from "./level.ts";
 import { FOG_COLOR } from "./textures.ts";
-import { Player, blobShadow } from "./player.ts";
+import { Player } from "./player.ts";
 import { FollowCam } from "./follow-cam.ts";
 import { SWORD, ATTACKS } from "./hero.ts";
 import { makePerson, seat, animate as animatePerson } from "./people.ts";
@@ -28,6 +28,8 @@ import { Fish } from "./fish.ts";
 import { createFinale, ease } from "./finale.ts";
 import { createInput } from "./input.ts";
 import { createRooms } from "./rooms.ts";
+import { createFx } from "./fx.ts";
+import { createSkulls } from "./skulls.ts";
 
 interface FogTail {
   a: number;
@@ -35,20 +37,6 @@ interface FogTail {
   far: number;
 }
 type FogArgs = [string, number, number, FogTail];
-type Vec3Tuple = [number, number, number];
-type GemFollow = {
-  body: { translation: () => { x: number; y: number; z: number } };
-  local: THREE.Vector3;
-} | null;
-interface Gem {
-  mesh: THREE.Group;
-  beam: THREE.Mesh;
-  shadow: THREE.Object3D;
-  base: THREE.Vector3;
-  got: boolean;
-  i: number;
-  follow: GemFollow;
-}
 interface NpcWalk {
   pts: number[][];
   i: number;
@@ -129,15 +117,6 @@ interface FoeOpts {
   yaw?: number;
 }
 type FoeEntry = [string, number, number, FoeOpts?];
-type BitMesh = THREE.Mesh & {
-  userData: {
-    v: THREE.Vector3;
-    life: number;
-    life0: number;
-    size: number;
-    grav: number;
-  };
-};
 
 await initPhysics();
 
@@ -177,219 +156,19 @@ document.fonts
     /* no-op */
   });
 
-// ---------- skulls (the collectables): the bone-white skulls of the lost, eyes glowing, a ghostly halo ----------
-const GEM_COLS = ["#8affd8", "#7ae0ff", "#b8ffc8", "#c8f0ff", "#9ab8ff"];
-const SKULL = (() => {
-  const flat = (g) => {
-    const n = g.toNonIndexed();
-    n.computeVertexNormals();
-    return n;
-  };
-  return {
-    cranium: flat(
-      new THREE.IcosahedronGeometry(0.3, 0)
-        .scale(1, 0.9, 1.1)
-        .translate(0, 0.07, -0.03)
-    ),
-    face: flat(new THREE.BoxGeometry(0.36, 0.2, 0.26).translate(0, -0.1, 0.1)),
-    jaw: flat(new THREE.BoxGeometry(0.28, 0.1, 0.22).translate(0, -0.24, 0.1)),
-    socket: new THREE.BoxGeometry(0.13, 0.11, 0.03),
-    eye: new THREE.BoxGeometry(0.06, 0.05, 0.03),
-    nose: new THREE.BoxGeometry(0.06, 0.08, 0.03),
-    teeth: new THREE.BoxGeometry(0.22, 0.045, 0.03),
-    halo: flat(new THREE.IcosahedronGeometry(0.42, 0)),
-  };
-})();
-const BONE = mat({ color: "#f2e8cc", amb: 0.85, intensity: 1.15 }),
-  SOCKET = mat({ color: "#1a1420", mode: "unlit" });
-// a soft beam of light standing over each skull, bright at the bottom and fading out 14 m up (added on, B + F)
-const BEAM_GEO = (() => {
-  const g = new THREE.CylinderGeometry(0.14, 0.28, 14, 6, 4, true).translate(
-      0,
-      7,
-      0
-    ),
-    pos = g.attributes.position,
-    c: number[] = [];
-  for (let i = 0; i < pos.count; i += 1) {
-    const k = (1 - pos.getY(i) / 14) ** 1.6;
-    c.push(k, k, k);
-  }
-  g.setAttribute("color", new THREE.Float32BufferAttribute(c, 3));
-  return g;
-})();
-function makeSkull(col) {
-  const g = new THREE.Group(),
-    at2 = (m, x, y, z) => {
-      m.position.set(x, y, z);
-      g.add(m);
-      return m;
-    };
-  at2(new THREE.Mesh(SKULL.cranium, BONE), 0, 0, 0);
-  at2(new THREE.Mesh(SKULL.face, BONE), 0, 0, 0);
-  at2(new THREE.Mesh(SKULL.jaw, BONE), 0, 0, 0);
-  const glow = mat({ color: col, mode: "unlit", intensity: 1.2 });
-  for (const s of [-1, 1]) {
-    at2(new THREE.Mesh(SKULL.socket, SOCKET), s * 0.085, -0.03, 0.232);
-    at2(new THREE.Mesh(SKULL.eye, glow), s * 0.085, -0.03, 0.245);
-  }
-  at2(new THREE.Mesh(SKULL.nose, SOCKET), 0, -0.11, 0.235);
-  at2(
-    new THREE.Mesh(SKULL.teeth, mat({ color: "#d8ccb0", mode: "unlit" })),
-    0,
-    -0.2,
-    0.215
-  );
-  const halo = at2(
-    new THREE.Mesh(
-      SKULL.halo,
-      mat({
-        color: col,
-        mode: "unlit",
-        blend: "add",
-        intensity: 0.16,
-        side: THREE.DoubleSide,
-        depthWrite: false,
-      })
-    ),
-    0,
-    0,
-    0
-  );
-  halo.renderOrder = 3;
-  g.scale.setScalar(1.6);
-  g.userData = { halo, glow };
-  return g;
-}
-function gemGeometry() {
-  const n = 6,
-    r = 0.27,
-    top = [0, 0.44, 0],
-    bot = [0, -0.42, 0],
-    ring: Vec3Tuple[] = [];
-  for (let i = 0; i < n; i += 1) {
-    const a = (i / n) * Math.PI * 2;
-    ring.push([Math.cos(a) * r, 0.07, Math.sin(a) * r]);
-  }
-  const p: number[] = [],
-    nm: number[] = [];
-  const tri = (a: number[], b: number[], c: number[]) => {
-    const cx = (a[0] + b[0] + c[0]) / 3,
-      cy = (a[1] + b[1] + c[1]) / 3,
-      cz = (a[2] + b[2] + c[2]) / 3,
-      l = Math.hypot(cx, cy, cz);
-    for (const v of [a, b, c]) {
-      p.push(...v);
-      nm.push(cx / l, cy / l, cz / l);
-    }
-  };
-  for (let i = 0; i < n; i += 1) {
-    const a = ring[i],
-      b = ring[(i + 1) % n];
-    tri(top, b, a);
-    tri(bot, a, b);
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3));
-  g.setAttribute("normal", new THREE.Float32BufferAttribute(nm, 3));
-  g.setAttribute(
-    "uv",
-    new THREE.Float32BufferAttribute(new Array((p.length / 3) * 2).fill(0), 2)
-  );
-  return g;
-}
-const GEM_GEO = gemGeometry();
-const gems: Gem[] = level.gemSpots.map((pos, i) => {
-  const col = GEM_COLS[i % GEM_COLS.length],
-    m = makeSkull(col);
-  m.position.copy(pos);
-  m.rotation.y = i * 1.3;
-  scene.add(m);
-  const beam = new THREE.Mesh(
-    BEAM_GEO,
-    mat({
-      color: col,
-      mode: "prelit",
-      blend: "add",
-      intensity: 0.45,
-      side: THREE.DoubleSide,
-      depthWrite: false,
-    })
-  );
-  beam.position.set(pos.x, pos.y - 0.6, pos.z);
-  beam.renderOrder = 3;
-  scene.add(beam);
-  const sh = blobShadow(level.atlas);
-  sh.scale.setScalar(0.55);
-  scene.add(sh);
-  const g = world.ground(pos.x, pos.z, pos.y - 0.3, 0.05).y;
-  sh.position.set(pos.x, g + 0.03, pos.z);
-  return {
-    mesh: m,
-    beam,
-    shadow: sh,
-    base: pos.clone(),
-    got: false as boolean,
-    i,
-    follow: null as GemFollow,
-  };
+// ---------- skulls (the collectables) and the particle bits ----------
+// the particles now live in fx.ts, the skulls in skulls.ts
+const { GEM_GEO, fx, burst, splash, dust, updateBits } = createFx({ scene });
+const skulls = createSkulls({
+  scene,
+  world,
+  level,
+  sfx,
+  gemGeo: GEM_GEO,
+  burst,
+  onAllGems: () => finale.startFinale(),
 });
-let gotCount = 0;
-const bits: BitMesh[] = [];
-// little particle bursts: gem sparkles (B + F), splashes and clay dust
-function fx(
-  pos,
-  color,
-  n,
-  { speed = 3, up = 3, size = 0.3, life = 0.7, add = true, grav = 9 } = {}
-) {
-  const m = mat({
-    color,
-    blend: add ? "add" : null,
-    mode: "unlit",
-    side: THREE.DoubleSide,
-    intensity: add ? 1.2 : 1,
-  });
-  for (let k = 0; k < n; k += 1) {
-    const b = new THREE.Mesh(GEM_GEO, m);
-    b.position.copy(pos);
-    b.scale.setScalar(size);
-    const a = (k / n) * Math.PI * 2 + Math.random() * 0.5,
-      sp = speed * (0.6 + Math.random() * 0.6);
-    b.userData = {
-      v: new THREE.Vector3(
-        Math.cos(a) * sp,
-        up * (0.6 + Math.random() * 0.8),
-        Math.sin(a) * sp
-      ),
-      life,
-      life0: life,
-      size,
-      grav,
-    };
-    scene.add(b);
-    bits.push(b);
-  }
-}
-const burst = (pos, color) => fx(pos, color, 12);
-const splash = (p, n = 10) =>
-  fx(new THREE.Vector3(p.x, WATER_Y + 0.05, p.z), "#9ab0c8", n, {
-    speed: 1.6,
-    up: 4.5,
-    size: 0.2,
-    life: 0.75,
-    add: false,
-    grav: 14,
-  });
-const dust = (p) =>
-  fx(new THREE.Vector3(p.x, p.y, p.z), "#8a7a68", 8, {
-    speed: 1.4,
-    up: 1.6,
-    size: 0.18,
-    life: 0.5,
-    add: false,
-    grav: 4,
-  });
+const { gems, GEM_COLS, update: updateSkulls, returnSkulls } = skulls;
 
 // ---------- villagers ----------
 const npcs: Npc[] = [];
@@ -1555,26 +1334,11 @@ function revive() {
   cam.snap(player);
   enemies.calm();
   state.dying = null;
-  const lost = finale.t() < 0 ? returnSkulls() : 0;
+  const lost = finale.t() < 0 ? returnSkulls(state) : 0;
   toast(lost ? `${lost} SKULL${lost > 1 ? "S" : ""} LOST` : "YOU RISE AGAIN"); // short: it sits top right, clear of the soul meter
   if (lost) {
     state.toastT = 4; // long enough to read
   }
-}
-function returnSkulls() {
-  let n = 0;
-  for (const g of gems) {
-    if (g.got) {
-      g.got = false;
-      scene.add(g.mesh);
-      scene.add(g.beam);
-      scene.add(g.shadow);
-      n += 1;
-    }
-  }
-  gotCount = 0;
-  state.gems = 0;
-  return n;
 }
 // life embers: dropped by the dead and now and then by smashed pots and urns; each gives back three. Come near
 // and one comes to you, the way a gem flies to a little dragon (you can take them at full health too)
@@ -2764,9 +2528,7 @@ function step(dt) {
   far.update(dt, state.t);
 
   // gems
-  for (const g of gems) {
-    updateGem(g, dt, playing);
-  }
+  updateSkulls(dt, playing, state, player);
   updateBits(dt);
   updateRings(dt);
 
@@ -3148,74 +2910,6 @@ function cameraStep(dt, ctl) {
     }
   } else if (state.mode === "finale") {
     finale.runFinale(dt);
-  }
-}
-function updateGem(g, dt, playing) {
-  if (g.got) {
-    return;
-  }
-  g.mesh.rotation.y += dt * 1.1;
-  g.mesh.rotation.z = Math.sin(state.t * 1.7 + g.i) * 0.12;
-  {
-    const k = 0.5 + 0.5 * Math.sin(state.t * 3 + g.i);
-    g.mesh.userData.halo.scale.setScalar(1 + 0.25 * k);
-    g.mesh.userData.halo.material.setColor(
-      GEM_COLS[g.i % GEM_COLS.length],
-      0.12 + 0.12 * k
-    );
-  }
-  if (g.follow) {
-    g.beam.position.set(g.base.x, g.base.y - 0.6, g.base.z);
-  }
-  if (g.follow) {
-    const tr = g.follow.body.translation(),
-      q = g.follow.body.rotation();
-    g.base
-      .copy(g.follow.local)
-      .applyQuaternion(new THREE.Quaternion(q.x, q.y, q.z, q.w))
-      .add(new THREE.Vector3(tr.x, tr.y, tr.z));
-    g.mesh.position.x = g.base.x;
-    g.mesh.position.z = g.base.z;
-    g.shadow.visible = false;
-  }
-  g.mesh.position.y = g.base.y + Math.sin(state.t * 2.2 + g.i) * 0.1;
-  const dx = g.base.x - player.pos.x,
-    dy = g.base.y - (player.pos.y + 0.9),
-    dz = g.base.z - player.pos.z;
-  if (playing && dx * dx + dy * dy + dz * dz < 1.05) {
-    g.got = true;
-    scene.remove(g.mesh);
-    scene.remove(g.shadow);
-    scene.remove(g.beam);
-    burst(g.base, GEM_COLS[g.i % GEM_COLS.length]);
-    gotCount += 1;
-    state.gems = gotCount;
-    sfx.gem(gotCount);
-    state.gotFlash = 1;
-    player.hp = Math.min(player.maxHp, player.hp + 2); // a freed soul mends you a little
-    player.hero.anim.cheer();
-    if (player.grounded) {
-      player.vel.y = Math.max(player.vel.y, 3.2);
-    }
-    if (gotCount === gems.length) {
-      finale.startFinale();
-    }
-  }
-}
-function updateBits(dt) {
-  for (let i = bits.length - 1; i >= 0; i -= 1) {
-    const b = bits[i];
-    b.userData.life -= dt;
-    b.userData.v.y -= b.userData.grav * dt;
-    b.position.addScaledVector(b.userData.v, dt);
-    b.rotation.y += dt * 9;
-    b.scale.setScalar(
-      b.userData.size * Math.max(0, b.userData.life / b.userData.life0)
-    );
-    if (b.userData.life <= 0) {
-      scene.remove(b);
-      bits.splice(i, 1);
-    }
   }
 }
 function updateRings(dt) {
