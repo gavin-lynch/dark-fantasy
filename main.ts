@@ -32,6 +32,7 @@ import { createSword, HIT_COL } from "./sword.ts";
 import { createBloom } from "./crystal.ts";
 import { createAmbient } from "./ambient.ts";
 import { createKeep } from "./keep.ts";
+import type { GameState, Npc, FoeEntry } from "./types.ts";
 
 interface FogTail {
   a: number;
@@ -39,86 +40,6 @@ interface FogTail {
   far: number;
 }
 type FogArgs = [string, number, number, FogTail];
-interface NpcWalk {
-  pts: number[][];
-  i: number;
-  wait: number;
-  face: number | null;
-}
-interface Npc {
-  p: ReturnType<typeof makePerson>;
-  name: string;
-  home: number;
-  face: boolean;
-  lines: string[];
-  happy?: string[];
-  cheer?: string;
-  wizard?: boolean;
-  staff?: THREE.Object3D;
-  flare?: THREE.Object3D;
-  healT?: number;
-  onTalk?: () => void;
-  rod?: {
-    rod: THREE.Object3D;
-    lg: THREE.BufferGeometry;
-    p: ReturnType<typeof makePerson>;
-  };
-  hidden?: boolean;
-  walk?: NpcWalk;
-  body?: import("@dimforge/rapier3d-compat").RigidBody;
-  flinch?: number;
-  cheered?: boolean;
-}
-interface GameDialog {
-  npc: Npc;
-  name: string;
-  lines: string[];
-  i: number;
-  chars: number;
-  done: boolean;
-  shown: string;
-}
-interface GameState {
-  mode: string;
-  t: number;
-  gems: number;
-  total: number;
-  flash: number;
-  allDone: number;
-  prompt: string | null;
-  promptKey: string;
-  dialog: GameDialog | null;
-  toast: string | null;
-  toastT: number;
-  music: boolean;
-  toggles: unknown[];
-  page: number;
-  playT: number;
-  gotFlash: number;
-  hitstop: number;
-  shake: number;
-  hp: number;
-  maxHp: number;
-  hurtFlash: number;
-  downFade: number;
-  dying: number | null;
-  boss: { name: string; hp: number; max: number } | null;
-  area?: { text: string; t: number } | null;
-  lifeFlash?: number;
-  bark?: { name: string; text: string; t: number } | null;
-  caption?: string | null;
-  tipHurt?: unknown;
-  touch?: unknown;
-}
-interface FoeOpts {
-  buried?: boolean;
-  feet?: number;
-  helm?: boolean;
-  shield?: boolean;
-  alt?: number;
-  yaw?: number;
-}
-type FoeEntry = [string, number, number, FoeOpts?];
 
 await initPhysics();
 
