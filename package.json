@@ -1,0 +1,19 @@
+{
+  "scripts": {
+    "start": "bun serve.ts",
+    "lan": "bun serve.ts --lan",
+    "check": "ultracite check",
+    "fix": "ultracite fix",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.serve.json"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "^0.21.0",
+    "three": "^0.180.0"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.9",
+    "@types/bun": "^1.4.5",
+    "typescript": "^7.0.2",
+    "ultracite": "^8.3.2"
+  }
+}

@@ -10,29 +10,30 @@ The renderer follows David Colson's "Building a PS1 style retro 3D renderer" (ht
 
 ## Run it
 
-It's plain HTML and JavaScript with no build step; three.js and Rapier load from a CDN. Run `python3 serve.py 8181` (a small server with caching off) and open http://localhost:8181. Add `?play=1` to skip the title screen.
+It's TypeScript with no build step: `bun start` (or `bun serve.ts 8181`) serves the folder with caching off and transpiles `.ts` modules on the fly. three.js and Rapier load from a CDN. Open http://localhost:8181. Add `?play=1` to skip the title screen. `bun run typecheck` runs the TypeScript checker.
 
-To play on a phone or tablet, run `python3 serve.py 8181 --lan` instead. It prints an address to open on any device on the same Wi-Fi. Without `--lan` the server only answers this computer, and even with it, only this computer can save test pictures.
+To play on a phone or tablet, run `bun run lan` (or `bun serve.ts 8181 --lan`) instead. It prints an address to open on any device on the same Wi-Fi. Without `--lan` the server only answers this computer, and even with it, only this computer can save test pictures.
 
-| Input | Keys | Gamepad | Touch |
-|---|---|---|---|
-| Move | WASD | left stick / d-pad | thumb anywhere on the left half: a stick appears under it |
-| Jump (hold for higher); in water, climb out when CLIMB shows | Space | × (Cross) | ✕ JUMP |
-| Dash roll (once more in the air; you can't be hit while rolling); in water, hold to dive | Shift or K | ○ (Circle) | ○ ROLL (hold to dive) |
-| Camera | mouse (click to lock, or drag) / arrow keys | right stick, L1 / R1 | drag on the right half |
-| Sword: click again to chain a three-hit combo; in the air, a spin slash | left click, F or J | △ (Triangle), or □ when nobody is near to talk to | △ SWORD |
-| Talk | E | □ (Square) | □ TALK, or a quick tap on the picture (also turns to the next line) |
-| Pause (the Knight's Condition screen) | Esc / P | Start | START key cap, top right (again to go back) |
-| Flip pause pages | ← → (or A / D, Q / E) | L1 / R1 | SELECT (shows while paused) |
-| Music | M | | |
+| Input                                                                                    | Keys                                        | Gamepad                                           | Touch                                                               |
+| ---------------------------------------------------------------------------------------- | ------------------------------------------- | ------------------------------------------------- | ------------------------------------------------------------------- |
+| Move                                                                                     | WASD                                        | left stick / d-pad                                | thumb anywhere on the left half: a stick appears under it           |
+| Jump (hold for higher); in water, climb out when CLIMB shows                             | Space                                       | × (Cross)                                         | ✕ JUMP                                                              |
+| Dash roll (once more in the air; you can't be hit while rolling); in water, hold to dive | Shift or K                                  | ○ (Circle)                                        | ○ ROLL (hold to dive)                                               |
+| Camera                                                                                   | mouse (click to lock, or drag) / arrow keys | right stick, L1 / R1                              | drag on the right half                                              |
+| Sword: click again to chain a three-hit combo; in the air, a spin slash                  | left click, F or J                          | △ (Triangle), or □ when nobody is near to talk to | △ SWORD                                                             |
+| Talk                                                                                     | E                                           | □ (Square)                                        | □ TALK, or a quick tap on the picture (also turns to the next line) |
+| Pause (the Knight's Condition screen)                                                    | Esc / P                                     | Start                                             | START key cap, top right (again to go back)                         |
+| Flip pause pages                                                                         | ← → (or A / D, Q / E)                       | L1 / R1                                           | SELECT (shows while paused)                                         |
+| Music                                                                                    | M                                           |                                                   |                                                                     |
 
-**On a phone or tablet** (`touch.js`):
+**On a phone or tablet** (`touch.ts`):
+
 - The touch controls appear by themselves on a touch screen. Add `?touch` to the address to try them with a mouse.
 - They're drawn like the HUD, as hard-edged pixel art scaled up without smoothing:
   - the face buttons are dark caps in bevelled grey rims with the glyphs in their colours;
   - the stick is a grey thumbstick in a dithered, see-through well;
   - START and SELECT are the HUD's grey key caps.
-  Pressed, a button sinks a pixel and its bevel flips.
+    Pressed, a button sinks a pixel and its bevel flips.
 - The buttons are easy to hit by feel:
   - They're about 60 px across on a typical phone, above the 44-point minimum.
   - The whole diamond is live: a touch between buttons goes to the nearest one.
@@ -86,14 +87,14 @@ The number keys switch each PS1 feature on and off, so you can compare (listed o
   - **The courtyard:** two grand stairs up to the wall-walk. Each has two flights and a landing with a brazier; a smooth masonry side runs from the courtyard up to a coping that follows the steps; a blind arch sits under the first flight; and a top landing, level with the wall-walk and open to it, has a parapet across its end. Also in the courtyard: a bell tower with the cracked bell hanging in its open belfry, a well, braziers, a hay cart, a weapon rack and a training dummy.
   - **The keep:** 24 × 21 m and 24 m to its battlements, with corner turrets, a spire tower, lit lancets, a stained-glass rose window and banners. Stone knights flank its great doors, which stay shut until the end.
   - **The great hall inside:** six pillars with torches, a carpet up to a dais and a high-backed throne, braziers, a chandelier of candles, banners and a long table. It's a room like the cottages, so the camera looks in from above while the keep's upper body fades away.
-- **The villagers** (built in `people.js` like the era's segmented people, now dressed for Hollowmere):
+- **The villagers** (built in `people.ts` like the era's segmented people, now dressed for Hollowmere):
   - Mira the baker: a linen coif, a cream chemise with rolled sleeves, a laced red bodice, a floury apron over a long plum skirt. She strolls round her stall in the square.
   - Old Tam: a red knitted cap, a grey beard, a belted wool tunic with a patch. He sits fishing off the jetty and tugs his rod now and then.
   - Bram the digger: a dark cowl, a patched tunic and a mud-caked leather apron, his spade held upright in his hand like a staff. He walks the graveyard fence and in through its gate.
   - The Last Warden: a steel kettle hat, mail sleeves, a crimson tabard with Hollowmere's gold bell, a spear. He paces the terrace at the top of the stair.
   - Osric the Stargazer, out on the landing before his tower (below): a tall starry pointed hat, a long white beard, a robe of night with silver stars and gold trim, a gnarled staff with a crystal. He practises magic in the open where you can see him, and stops to talk when you come near.
   - The walkers pause at their stops (turning to their stall or down the stair), stop and turn to you when you come within 4 m, and are moving capsules you bump into.
-- **Banners of cloth:** Hollowmere's gonfalon hangs between two posts in the square, on the way from the fountain to the avenue, and a pair flank the way in just inside the keep's gate, one to each side, so the courtyard stays in view (`cloth.js`).
+- **Banners of cloth:** Hollowmere's gonfalon hangs between two posts in the square, on the way from the fountain to the avenue, and a pair flank the way in just inside the keep's gate, one to each side, so the courtyard stays in view (`cloth.ts`).
   - It's a verlet cloth of about 200 points with stretch, shear and bend links, stepped twice a frame, in a gusty breeze off the mere. Each bit of cloth feels the wind by how squarely it meets it, plus a ripple that runs down it.
   - Walk or roll through it and it slides round you. Swing at it and the blade sweeps it along at its own speed, so it whips and swings, with a soft fwump.
   - It's lit on both faces, so its folds catch the moonlight. Crimson and gold, a silver bell under a crescent moon, a swallowtail hem with gold tassels.
@@ -104,7 +105,8 @@ The number keys switch each PS1 feature on and off, so you can compare (listed o
 
 ## The Stargazer's Tower
 
-`tower.js`. Out in the shallows below the mill terrace stands an old tower that is nothing like the timber houses. A path from the mill runs down to the terrace's edge, where a bench looks out at the tower, and a stone bridge carries you out from there over the beach and the water to a landing at its door.
+`tower.ts`. Out in the shallows below the mill terrace stands an old tower that is nothing like the timber houses. A path from the mill runs down to the terrace's edge, where a bench looks out at the tower, and a stone bridge carries you out from there over the beach and the water to a landing at its door.
+
 - **Outside:**
   - **The bridge:** an abutment in the terrace, three piers with cutwaters standing in the water, and round arches between them. Its parapets and their copings run unbroken along the bridge, across the front of a wide paved landing at the door, and down the landing's sides to the tower. There are lanterns at the bridge's head and on the landing's front corners. A skull waits on the deck over the middle arch (Osric owns up to it).
   - An eight-sided stone drum, 9 m across, on a tall foundation rising out of the water. The foundation has a ledge round it and rocks at the waterline. The drum is buttressed, with tall lit lancets, an arched oak door with a stone sill, and a glowing star over the door.
@@ -114,7 +116,7 @@ The number keys switch each PS1 feature on and off, so you can compare (listed o
   - Glowing crystals (cyan and rose) crowd the ledge round its foot.
 - **Inside** (walk in through the door, a physics leaf like the cottages'): flagstones, a beamed ceiling, two bookcases with candles, a shelf of glowing potions, a desk under the east window (an open book, candles, a skull, a stool, a rug), a cauldron on three legs over a little fire, a crystal ball on a pedestal, a ladder up to a hatch.
 - **Lighting:** it's baked apart from the valley. The outside is lit like everything else; the inside only by its own candle-gold, cauldron-green and crystal-blue light, on a violet ambient. Its walls fade like the cottages' when the camera looks in (fade groups 16 to 20; the PS1 shader now has 24).
-- **Osric's magic** (main.js):
+- **Osric's magic** (main.ts):
   - Out on the landing, a rune circle turns and pulses under his feet, inked in violet-magenta over a dark outline so it shows on the pale paving; three orbs (cyan, rose and gold) circle him, shedding sparks; three open books drift round him, their covers flapping.
   - Inside, a small brass orrery turns over the room round a glowing sun; candles float under the ceiling; the cauldron glows green and bubbles; the potions and the crystal ball glow.
   - Every few seconds he casts: his staff's crystal flares, sparks spiral up, the circle flashes and a chime rings.
@@ -122,7 +124,8 @@ The number keys switch each PS1 feature on and off, so you can compare (listed o
 
 ## Beyond the valley
 
-`far.js` builds a backdrop that runs out to about 900 m all round, so the world never stops at the cliffs or the edge of the mere. None of it can be reached. It's built the way PS1 games built their backdrops: big flat-shaded triangles, texture windows, light baked into vertex colours, and a long fog tail that fades it in layers.
+`far.ts` builds a backdrop that runs out to about 900 m all round, so the world never stops at the cliffs or the edge of the mere. None of it can be reached. It's built the way PS1 games built their backdrops: big flat-shaded triangles, texture windows, light baked into vertex colours, and a long fog tail that fades it in layers.
+
 - **The ground:** a ring mesh round the valley's own height field (23 rings by 256 steps, about 11,000 triangles). The first ring tucks just under the valley's edge, then it blends out into the far landscape over 70 m. About 2,000 low-poly firs stand on it, five triangles each.
 - **North, behind the keep:** a wooded valley. The gorge runs on up it to a tarn under the Weeping Falls, a bright scrolling waterfall pouring off a ridged rock massif, with mist at its foot. Snow-capped peaks stand behind.
 - **North-east:** Duskmourne, a far castle on a rock spire, with lit windows, verdigris roofs and a violet beacon burning on its tallest tower.
@@ -139,7 +142,8 @@ The number keys switch each PS1 feature on and off, so you can compare (listed o
 
 ## The dead
 
-`enemies.js`: the dead have risen in the long dusk. There are none in the village; they wait outside it.
+`enemies.ts`: the dead have risen in the long dusk. There are none in the village; they wait outside it.
+
 - **Grave thralls:** skeletons with notched swords, some with a rusty kettle helm, a buckler or a teal grave-shroud. They wander near home and rattle when they spot you. They shamble over with a free hand reaching for you, then raise the sword with their eyes flaring (your cue to roll) and cut. Three hits. In the graveyard, three lie under the turf and claw their way up when you come close.
 - **Gloom bats:** big purple bats that hang in the air, circle you, then swoop. One hit.
   - Their wings are a real bat's frame (upper arm, forearm, three fingers) with the membrane stretched between, rebuilt every frame. The bones are thin fins standing out of the membrane.
@@ -177,6 +181,7 @@ Fifteen bone-white low-poly skulls with dark sockets and glowing eyes, each turn
 ## When every skull is found
 
 A short cutscene, letterboxed and captioned:
+
 - **The bells:** the skulls' spirits spiral up from the knight and fly to the keep's spire. The camera cuts to the keep as the cracked bell swings and tolls. A beam of light climbs from the spire, and the crows scatter.
 - **Dawn:** a flash, and the sky turns to dawn. A sun rises in the east, the fog turns warm, and the lighting and tint shift to morning over three seconds.
 - **The doors:** the camera cuts into the courtyard as the keep's great doors swing open onto the lit hall.
@@ -187,13 +192,15 @@ A short cutscene, letterboxed and captioned:
 ## Colour and light
 
 Dark fantasy, but bright and readable. The mood comes from the shapes, the colours and the glow, not from darkness:
+
 - The sky is a dusk gradient (deep blue to violet to a magenta and peach glow at the horizon) with stars, a big silver moon, thin clouds and two ranges of mountains (a second, dawn sky is swapped in at the finale). The fog is a lifted violet, pushed far back (55% by 170 m, then a long tail out to 1,150 m), so the keep stands out against the sky from the square and the far lands fade in layers.
 - The bake lights everything strongly. The moon comes from the north-west with ray-cast shadows, a blue sky light fills in, and a peach afterglow from the south lights faces turned away from the moon. Every lantern, brazier, torch and the crypt candles leave warm pools on the ground round them (`W.lights`). Windows glow full-bright.
 - The textures stay in the mid-to-bright range with saturated hues: teal moss grass with heather, warm cobbles, cream plaster between oxblood beams, slate-blue castle stone, crimson and gold banners, verdigris spires, teal water.
 
 ## The knight
 
-`hero.js`. Sir Aldric is about 1.84 m tall, in dark steel plate with gold trim. He wears a faceted great helm with a proud brow, an eye slit his eyes glow through, and a pointed visor coming to a prow. A red horsehair crest runs over the top, and a plume streams back from it. He has layered pauldrons, gauntlets, tassets, knee cops, pointed sabatons, a cream scarf, a teal cloak with a gold border, and a longsword at his left hip.
+`hero.ts`. Sir Aldric is about 1.84 m tall, in dark steel plate with gold trim. He wears a faceted great helm with a proud brow, an eye slit his eyes glow through, and a pointed visor coming to a prow. A red horsehair crest runs over the top, and a plume streams back from it. He has layered pauldrons, gauntlets, tassets, knee cops, pointed sabatons, a cream scarf, a teal cloak with a gold border, and a longsword at his left hip.
+
 - **The mesh:** one low-poly mesh (about 1,600 triangles) on 17 bones. Every vertex is tied to exactly one bone with no blending, skinned on the CPU, and the plate is flat shaded so every facet catches the light. Two hand-painted 256×256 pages: one for the armour and cloth, one for the helm, crest, plume and eyes.
 - **Eyes:** a separate unlit plate in the slit, with six moods (neutral, blink, determined, surprised, joy, effort) swapped by uv.
 - **Cloth and springs:** the plume is three stiff verlet hanks that arc back and stream when he runs. The scarf tails and the cloak (a 7×9 verlet cloth) collide with his body. The scabbard swings on a spring and kicks out of the leg's way.
@@ -210,17 +217,18 @@ Dark fantasy, but bright and readable. The mood comes from the shapes, the colou
 - **Hitting things:** every prop in the blade's arc is hit once per swing. Breakables lose hit points and burst into shards with their own sound; the rest are knocked flying, harder for light things. The blade rings off walls with sparks.
 - **Feel:** a short hit-stop on every hit (50 ms, 70 ms when something breaks), camera shake, sparks and coloured chips, and a ribbon of blade light along the swing. The sword comes out of the scabbard when he swings and goes back after three quiet seconds.
 - **Villagers:** swing near one and they call out to you in a speech panel (they don't take damage).
-- **Trees:** every tree in the valley can be felled (`trees.js`). A swing makes it shudder and spit wood chips and leaves; three hits (the overhead chop counts double) and it creaks and topples away from you, speeding up as it leans. It lands with a thud and a shake, and breaks into logs: rolling, floating physics props you can push and knock about. A stump stays. The sword's auto-aim finds trees too, but always prefers an enemy.
+- **Trees:** every tree in the valley can be felled (`trees.ts`). A swing makes it shudder and spit wood chips and leaves; three hits (the overhead chop counts double) and it creaks and topples away from you, speeding up as it leans. It lands with a thud and a shake, and breaks into logs: rolling, floating physics props you can push and knock about. A stump stays. The sword's auto-aim finds trees too, but always prefers an enemy.
 - **Breakables:** pots, sacks and small crates (1 hit), stools and mid-sized crates (2), barrels (3), and pumpkins (round the village, in the graveyard and by the mill) and glazed urns (on the stair landings, in the courtyard and great hall, and by the crypt), 1 hit each. Big crates don't break, but you can knock them about.
 
 ## Water
 
 The mere is physical for the knight and for props.
+
 - **Swimming:** he floats chest-deep with the helm out, and rides higher and flatter once he's swimming along. Each stroke gives a push, and drag holds him back.
 - **Diving:** hold dive to go under. The picture tints teal and sways, fog closes in, sound goes muffled, and bubbles rise.
 - **Climbing out:** a CLIMB prompt shows when a ledge is in reach (the jetty, the boat, a stone), and jump pulls him up. On land he pulls up onto ledges he just misses.
 - **The water's surface:** one sheet out to the horizon, in 4 m cells round the valley that grow a little each step outward, so the texture never jumps from fine to smeared at a seam. The bed under it is the same mossy rock in the valley and beyond, darkening with depth, so there's no line where one ends.
-- **Fish** (`fish.js`):
+- **Fish** (`fish.ts`):
   - Seven schools of little silver fish with an orange stripe circle the shallows round the jetty. Each follows a leader, scatters from a swimmer, and keeps to water deep enough for it. Now and then one leaps clear with a splash going out and coming back in.
   - Three big golden carp drift from spot to spot near the bed.
 - **The shark:** it circles further out, its dorsal fin cutting the surface and leaving a wake of rings. Swim within 14 m and a low pulse sounds as it starts to stalk you, circling closer; then it charges, jaw open, and bites (one point), and backs off for a few seconds before it comes round again.
@@ -237,7 +245,8 @@ The mere is physical for the knight and for props.
 
 ## Interface
 
-`hud.js`, styled after late-90s PlayStation RPG and action menus:
+`hud.ts`, styled after late-90s PlayStation RPG and action menus:
+
 - **In play:** a MediEvil-like soul meter (a bone skull, a gold-and-iron bar that fills with cold light, and the count), the life embers under it (they pulse when you're down to two), and a brute's name and life bar along the bottom while you fight one. During the finale: letterbox bars and a caption.
 - **Prompts and dialogue:** prompts use PlayStation face-button glyphs next to the keyboard key (on a touch screen, just the glyph of the matching on-screen button). Dialogue sits in a framed panel with the speaker's name on a tab; villagers' remarks when you swing near them use the same panel without stopping play.
 - **Pause:** a "Knight's Condition" screen in the style of the era's status pages. It has a stats panel, a Profile panel on its own tab, skulls and play time along the bottom, and L1 / R1 tabs. The knight himself turns slowly on the right: he and a leather-and-swirl backdrop are rendered on their own layer. The second page, System, lists the controls and the PS1 switches.
@@ -246,13 +255,15 @@ The mere is physical for the knight and for props.
 
 ## Sound
 
-All synthesised in `audio.js`:
+All synthesised in `audio.ts`:
+
 - **Score:** a slow D-minor drone, FM bells picking out a phrase over it, and a cracked bell tolling up at the keep every half minute. After the finale the score plays in D major.
 - **Ambience and effects:** wind, water near the shore, crows near the keep, and glassy chimes for each skull. The sword has a whoosh pitched for each swing, hits by material (splinter, squelch, crash, thud), a clang off stone and a sheathing scrape. The dead: a bone rattle, a hiss when a thrall spots you, a brute's growl, a bat's screech, their swings, the scrape of one clawing out of a grave, bones clattering, the maul's slam. The knight hurt, falling (a toll), and the chime of a life ember. (`audio/music.mp3` from the harbour version is no longer used.)
 
 ## Physics
 
-Rapier 0.19.3 (`@dimforge/rapier3d-compat`, loaded from jsDelivr) runs at 60 Hz under the 30 fps picture, in `physics.js` and `player.js`:
+Rapier 0.21.0 (`@dimforge/rapier3d-compat`, loaded from jsDelivr) runs at 60 Hz under the 30 fps picture, in `physics.ts` and `player.ts`:
+
 - **The world:** the terrain height field (184 m square) is a triangle mesh. Every wall, merlon, step, post and tree trunk is a fixed box or cylinder.
 - **The knight:** a capsule (1.74 m) on Rapier's kinematic character controller, 80 kg. Steps up to 0.45 m, slopes up to 50°, pushing by speed and mass ratio, and riding on moving things.
 - **Props:** crates, barrels, a 9-crate stack, earthenware pots, pumpkins and urns, a leather ball, loaves, stools, chairs, cups and sacks. Props carry hit points and a shard type, and `breakProp` bursts any of them into cached shards (it also runs when something lands on them hard enough).
@@ -262,6 +273,7 @@ Rapier 0.19.3 (`@dimforge/rapier3d-compat`, loaded from jsDelivr) runs at 60 Hz 
 ## How the PS1 look is made
 
 Most of this is in `ps1.js`:
+
 - **Picture:** a 320×240 render target (up to 320×320 on a phone held upright) with sharp-bilinear upscaling. Vertices snap to the pixel grid.
 - **Textures and colour:** affine texture mapping via `uv × w`, a real depth buffer, per-vertex fog, and a 15-bit frame with the PS1's 4×4 dither table.
 - **Light:** the level is pre-lit, with light baked into vertex colours. Moving things are lit like the GTE: an ambient plus three directional lights (the moon, the afterglow, warm bounce).
@@ -273,22 +285,22 @@ Most of this is in `ps1.js`:
 ## Files
 
 - `ps1.js`: the material, the CLUT texture cut, and `Frame`.
-- `textures.js`: the atlas painters (including the three slate colours and verdigris), the dusk sky, and `FOG_COLOR`.
-- `level.js`: the geometry builder; the terrain (the hill, the Grand Stair's cut, the gorge, the bluff and its road); the half-timbered houses with arched doorways; the graveyard and gibbet; `grandStair`, `castle` (walls, towers, both gatehouses, the courtyard stairs, the bell tower), `keepHall` and `bridge`; the enterable houses and their furniture; the light bake (moon, sky, afterglow, lantern and fire pools); and the collision world. `CY`, `HALL`, `KEEP`, `BRIDGE`, `STAIR`, `DAWN` are exported for main.js.
-- `player.js`: the knight on the character controller, the sword attacks and their hit tests, the blob shadow and the follow camera.
-- `hero.js`: the knight's mesh, pages, skinning, animation (including the sword swings) and cloth, and the sword.
-- `physics.js`: the Rapier world and props.
-- `enemies.js`: the dead: their painted page, segmented models, state machines, poses, hits and falling bones.
-- `tower.js`: the Stargazer's Tower: its stone drums, roof, balcony, door, inside and furniture, colliders, room record and the spots main.js hangs the magic on.
-- `trees.js`: the fellable trees: each built and baked on its own, shudder, fall, logs and stump.
-- `fish.js`: the schools, the carp and the shark.
-- `cloth.js`: the cloth banners: the verlet cloth, the wind, the knight and the blade pushing it, the painted banner.
-- `far.js`: the lands beyond the valley: the ring terrain, the lake bed, the firs, and the landmarks (with their beacons, the Lantern Bearer's fire, sails, ships and the falls).
-- `people.js`: segmented PS1 people (with `baker`, `fisher`, `peasant`, `robe` and `guard` outfits for the villagers).
-- `hud.js`: the interface.
-- `touch.js`: the touch controls (the stick, the camera drag, the face buttons, START and SELECT) and their pixel art.
-- `audio.js`: the score, ambience and effects.
-- `main.js`: setup, input, where the dead are placed, life embers, falling (and rising again in the square), the skulls, villagers and their lines, crows, chimney smoke and wisps, the bell, the keep's doors, the ghost, the finale (and the dawn it brings), place cards, the pause view, and the loop.
+- `textures.ts`: the atlas painters (including the three slate colours and verdigris), the dusk sky, and `FOG_COLOR`.
+- `level.ts`: the geometry builder; the terrain (the hill, the Grand Stair's cut, the gorge, the bluff and its road); the half-timbered houses with arched doorways; the graveyard and gibbet; `grandStair`, `castle` (walls, towers, both gatehouses, the courtyard stairs, the bell tower), `keepHall` and `bridge`; the enterable houses and their furniture; the light bake (moon, sky, afterglow, lantern and fire pools); and the collision world. `CY`, `HALL`, `KEEP`, `BRIDGE`, `STAIR`, `DAWN` are exported for main.ts.
+- `player.ts`: the knight on the character controller, the sword attacks and their hit tests, the blob shadow and the follow camera.
+- `hero.ts`: the knight's mesh, pages, skinning, animation (including the sword swings) and cloth, and the sword.
+- `physics.ts`: the Rapier world and props.
+- `enemies.ts`: the dead: their painted page, segmented models, state machines, poses, hits and falling bones.
+- `tower.ts`: the Stargazer's Tower: its stone drums, roof, balcony, door, inside and furniture, colliders, room record and the spots main.ts hangs the magic on.
+- `trees.ts`: the fellable trees: each built and baked on its own, shudder, fall, logs and stump.
+- `fish.ts`: the schools, the carp and the shark.
+- `cloth.ts`: the cloth banners: the verlet cloth, the wind, the knight and the blade pushing it, the painted banner.
+- `far.ts`: the lands beyond the valley: the ring terrain, the lake bed, the firs, and the landmarks (with their beacons, the Lantern Bearer's fire, sails, ships and the falls).
+- `people.ts`: segmented PS1 people (with `baker`, `fisher`, `peasant`, `robe` and `guard` outfits for the villagers).
+- `hud.ts`: the interface.
+- `touch.ts`: the touch controls (the stick, the camera drag, the face buttons, START and SELECT) and their pixel art.
+- `audio.ts`: the score, ambience and effects.
+- `main.ts`: setup, input, where the dead are placed, life embers, falling (and rising again in the square), the skulls, villagers and their lines, crows, chimney smoke and wisps, the bell, the keep's doors, the ghost, the finale (and the dawn it brings), place cards, the pause view, and the loop.
 - `media/title.png`: the title screen at the top of this README (the game's own 320×240 frame, scaled up 4× with square pixels).
 - `work/`: contact sheets of test views and the demo-video build (kept out of the repo).
 

@@ -2,5 +2,6 @@
 work/
 # a music track from a library, which the game doesn't use and which isn't cleared for publishing
 audio/
+node_modules/
 .DS_Store
 __pycache__/
