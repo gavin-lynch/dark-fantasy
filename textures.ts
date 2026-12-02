@@ -2172,6 +2172,9 @@ export function makeAtlas() {
   const g = c.getContext("2d", { willReadFrequently: true });
   let seed = 11;
   for (const [name, tile] of Object.entries(TILES)) {
+    if (!tile) {
+      continue;
+    } // placeholder rects, split further down
     const [x, y, w, h] = tile;
     const t = document.createElement("canvas");
     t.width = w;
