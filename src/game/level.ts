@@ -185,10 +185,20 @@ export async function buildLevel(
   compiled: "auto" | "never" = "auto"
 ) {
   const { world: W, atlas } = await loadWorld(spec);
-  const B = new Builder(),
-    BD = new Builder(),
-    BW = new Builder(),
-    BDec = new Builder();
+  // roadmap 3b: the compiled level decides the builders BEFORE they run.
+  // When the bake is served, the six static builders are made idle — the
+  // whole build sequence below still runs for its side effects (collision,
+  // rooms, doors, lights, fires, props, anchors) but emits no geometry; the
+  // static layer comes from the file instead. Any miss (no bake, torn file,
+  // 404) leaves `loaded` null and the builders paint exactly as they always
+  // did, so the fallback is the same picture from the other source.
+  const loaded = compiled === "never" ? null : await loadCompiledMeshes(atlas);
+  const files = loaded && Object.keys(loaded).length > 0 ? loaded : null;
+  const idle = files !== null;
+  const B = new Builder(idle),
+    BD = new Builder(idle),
+    BW = new Builder(idle),
+    BDec = new Builder(idle);
   const r = rng(2024);
   resetProps();
   CHIMNEYS.length = 0;
@@ -951,8 +961,8 @@ export async function buildLevel(
   const { TREES } = trees();
   const wizTower = () => {
     // --- the Stargazer's tower on the mill terrace (tower.js): its own builders, baked outside / inside apart ---
-    const TB = new Builder(),
-      TI = new Builder();
+    const TB = new Builder(idle),
+      TI = new Builder(idle);
     const tower = wizardTower({
       B: TB,
       BI: TI,
@@ -1057,18 +1067,17 @@ export async function buildLevel(
     return { levelMat, dsMat, decalMat, waterMat, meshes };
   };
   const { levelMat, dsMat, decalMat, waterMat, meshes } = mats();
-  const meshing = async () => {
-    if (compiled !== "never") {
-      const loaded = await loadCompiledMeshes(atlas);
-      if (loaded) {
-        for (const [name, mesh] of Object.entries(loaded)) {
-          scene.add(mesh);
-          meshes[name] = mesh;
-        }
-        return; // the files carry the static layer; the builders above
-        // still ran (collision, rooms) — their quads simply go unbaked,
-        // which is exactly the boot time this export exists to save
+  const meshing = () => {
+    if (files) {
+      for (const [name, mesh] of Object.entries(files)) {
+        scene.add(mesh);
+        meshes[name] = mesh;
       }
+      // the builders above ran idle: the whole build sequence kept its
+      // books (collision, rooms, doors, lights, fires, props) and emitted
+      // no geometry — the file carries the static layer, every float32 of
+      // it, materials shared by identity as the code shares them
+      return;
     }
     for (const [name, b, m] of [
       ["level", B, levelMat],
@@ -1115,7 +1124,7 @@ export async function buildLevel(
       }
     }
   };
-  await meshing();
+  meshing();
   const flames = () => {
     // --- flames in the oven, the fireplace, the braziers and the torches: crossed cards of the fire tile, added on, scrolling up ---
     const fireMat = mat({

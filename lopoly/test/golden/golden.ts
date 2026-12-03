@@ -836,7 +836,12 @@ setAmbient(LIGHT.sky, LIGHT.skyK * 0.9);
 setFog(FOG_COLOR, 26, 170, { a: 0.55, near: 160, far: 1150 });
 
 const scene = new THREE.Scene();
+// boot-time number (roadmap 3b's acceptance): this page's own buildLevel,
+// timed — "never" pays the terrain bake + geometry build, "auto" pays the
+// 16 MB file fetch + parse instead; printed as info after the verdicts
+const t0 = performance.now();
 const level = await buildLevel(scene, HOLLOWMERE, ${mode});
+const ms = Math.round(performance.now() - t0);
 U.uTime.value = 4.2;
 frame.time = 4.2;
 const camera = new THREE.PerspectiveCamera(56, 4 / 3, 0.15, 1600);
@@ -846,7 +851,12 @@ frame.render(scene, camera);
 
 const { w, h, px } = frame.readFrame();
 fetch(
-  "http://localhost:${COLLECT}/pix?key=${key}&w=" + w + "&h=" + h,
+  "http://localhost:${COLLECT}/pix?key=${key}&w=" +
+    w +
+    "&h=" +
+    h +
+    "&ms=" +
+    ms,
   { method: "POST", body: px }
 );
 `;
@@ -954,6 +964,7 @@ for (const key of pageKeys) {
 // ---------- collector: the pages POST their pixels here ----------
 const pix = new Map<string, Uint8Array>();
 const meta = new Map<string, string>();
+const ms = new Map<string, number>();
 const errs = new Map<string, string[]>();
 const cors = { "access-control-allow-origin": "*" };
 Bun.serve({
@@ -966,6 +977,10 @@ Bun.serve({
       const m = url.searchParams.get("meta");
       if (m !== null) {
         meta.set(key, m);
+      }
+      const t = url.searchParams.get("ms");
+      if (t !== null) {
+        ms.set(key, Number(t));
       }
       return new Response("ok", { headers: cors });
     }
@@ -1204,4 +1219,11 @@ const verdicts = [
 if (haveLegacy) {
   verdicts.push(identical("p3new", "p3old", "game adapter"));
 }
+// the boot-time number (roadmap 3b's acceptance): both pages in this very
+// run, same server, same machine — one built the level in code, one let
+// the idle builders stand down and read the files. Info, not a verdict:
+// timings jitter by nature.
+console.log(
+  `golden: level boot — ${ms.get("lvlcode") ?? "?"} ms built in code, ${ms.get("lvlfile") ?? "?"} ms from files`
+);
 process.exit(verdicts.every(Boolean) ? 0 : 1);

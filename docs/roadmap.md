@@ -80,6 +80,22 @@ this file is only _what, in what order, and how we'll know it's done_.
     16×8 module constants) are registrable sprites too, but their painters
     are entangled with look-derivation and module-init timing; they move
     when item 3b refactors the builders, not before.
+- **Roadmap item 3b — idle builders (2026-12-03):** the compiled load now
+  happens BEFORE the build sequence; when the files serve, the six static
+  builders are constructed `idle` — `vert()` (the one write choke point of
+  `Builder`) returns without pushing, so a thousand lines of build calls
+  run purely for their side effects: collision, rooms, doors, lights,
+  fires, props, anchors all register, no geometry accumulates. Read-backs
+  (`wheel`'s vertex reorder, which reads `B.count`/`B.positions`) no-op
+  naturally — nothing was emitted to reorder. Golden pair six stays
+  byte-identical with the builders idle (76,800 px — the acceptance), and
+  the boot-time number the item asked for, measured by the harness's own
+  pages in the same run: **509 ms built in code → 163 ms from files**
+  (3.1×, file fetch and 16.6 MB parse included). Live boot verified: the
+  village, props and HUD all present. What 3b did NOT do: full file-sourced
+  boot (`parseWorldState`) — still gated on moving doors/fires/props
+  registration into data (new item 3c), and with it the people/umbrella
+  sprite bakes; the analytic `W.ground` question stays open until then.
 - Everything pushed to origin.
 
 ## The queue
@@ -97,15 +113,25 @@ interchange formats (PNG, glTF), hand-roll only the game-semantic data.
    above; the honest boundary is recorded there (files replace the bake
    and the upload; the builder calls still run because they also carry
    collision, rooms and the dynamic content).
-   3b. **Split static from dynamic in `level.ts`.** The follow-up the export
-   exposed: today the builder calls serve both the compiled static layer
-   and the live content (doors, props, flames), so boot still runs them
-   all. Give the static builders a mode that emits nothing when the
-   compiled layer is loaded — then `parseWorldState` can become the
-   world's boot path, the analytic `W.ground` question (open question 2)
-   decides itself, and boot time drops to file IO. Acceptance: same
-   golden pair six green with the builders idle, plus a boot-time
-   before/after number.
+   3b. ~~Split static from dynamic in `level.ts`~~ **done (2026-12-03)** —
+   see Done above: idle builders, pair six green with emission skipped,
+   509→163 ms boot. The split it was aiming for turned out to be finer than
+   static/dynamic — the build calls are now split by EFFECT (geometry vs
+   books), which is what the files actually replace.
+   3c. **Data-sourced dynamic content, then full-file boot.** The real
+   remainder of 3b's ambition: doors, fires and prop placements are outputs
+   of the builder functions, so boot still runs them all (cheaply now, but
+   the level's _content_ lives in code). Export them as data (they are
+   game-semantic, like `level.json`'s rooms — hand-rolled JSON: door
+   placements + names, fire points + dirs + sizes, prop kinds + positions +
+   scales), let boot build the dynamic content from the file and skip the
+   builder calls entirely — `parseWorldState` then becomes the world's boot
+   path and the analytic `W.ground` question (open question 2) decides
+   itself. The people pages (seeded `makePerson` paints) and the umbrella
+   set finally bake too: with builders gone, their paints become registrable
+   sprites keyed by seed. Acceptance: pair six green with the builders
+   never run; boot-time number again; fallback (no files) still the same
+   picture.
 4. **TSL spike (D2 gate).** Now unblocked — the dogfood it was waiting on
    (item: phase 1) is done. Port the three hardest chunks (affine `uv·w`
    varying, per-vertex GTE with 3 dir lights, FADE's `flat` stipple) to

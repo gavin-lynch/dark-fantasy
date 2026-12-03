@@ -95,12 +95,18 @@ export class Builder {
   fades: number[];
   fadeId: number;
   hints: number[];
+  /** an idle builder emits no geometry (roadmap 3b): the build passes run
+   * for their side effects — collision, rooms, doors, lights, fires, props,
+   * anchors — while the static layer comes from the compiled file. Every
+   * method writes through vert(), so one guard quiets them all; read-backs
+   * (wheel's reorder) see count 0 and no-op naturally. */
+  idle: boolean;
   normals: number[];
   positions: number[];
   tiles: number[];
   uv: number[];
 
-  constructor() {
+  constructor(idle = false) {
     this.positions = [];
     this.normals = [];
     this.uv = [];
@@ -108,11 +114,15 @@ export class Builder {
     this.hints = [];
     this.fades = [];
     this.fadeId = 0;
+    this.idle = idle;
   }
   get count() {
     return this.positions.length / 3;
   }
   vert(p, n, uv, tile, hint) {
+    if (this.idle) {
+      return;
+    }
     this.positions.push(p[0], p[1], p[2]);
     this.normals.push(n[0], n[1], n[2]);
     this.uv.push(uv[0], uv[1]);
