@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { createPSXGui, PSXContext } from "../src/index.ts";
+import { PSXContext } from "../src/index.ts";
+import { createPSXGui } from "../src/gui.ts";
 
 // Ported from three-psx's neon-rain example: same scene, same values,
 // drawn through lopoly.

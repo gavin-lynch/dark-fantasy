@@ -43,6 +43,9 @@ export interface PSXSharedUniforms {
   gteDirs: { value: THREE.Vector3[] };
   gteCols: { value: THREE.Vector3[] };
   sunK: { value: number };
+  /** the game's runtime affine switch (U.uAffine): 1 = the GTE's warped
+   * uv, 0 = perspective-correct — both live in the compiled shader */
+  affine: { value: number };
   /** one level per fade group (0..23): 0 solid .. 1 fully dissolved */
   fade: { value: number[] };
 }
@@ -87,6 +90,16 @@ export interface PSXMaterialOptions {
   /** Use the uniform cutout threshold instead of three-psx's fixed 0.3
    * (the game's "colour 0 is see-through", authored per material). */
   alphaTest?: number;
+  /** The game's per-material sun: a live { value } the day/night cycle
+   * drives, for materials that track it; default is the shared sunK. */
+  sunK?: { value: number };
+  /** false: this material samples perspective-correct even under the
+   * game model (the game's per-material affine opt-out). */
+  affine?: boolean;
+  /** false: trust the texture's own filtering (the game authors CLUT
+   * pages with ClampToEdge skies and hand-set nearest; default true
+   * forces the PS1's nearest+repeat). */
+  filter?: boolean;
   /** Per-material uv offset [u, v], added under the scroll term. Given, it
    * switches on the uvOff chunk; mutate `uniforms.uUvOff.value` per frame. */
   uvOff?: [number, number];
@@ -251,6 +264,7 @@ export class PSXContext {
         value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()],
       },
       sunK: { value: 1 },
+      affine: { value: 1 },
       fade: { value: new Array<number>(24).fill(0) },
     };
 
@@ -429,7 +443,6 @@ export class PSXContext {
       // the GTE path's state (harmless when the chunk is compiled out)
       uGteDir: s.gteDirs,
       uGteCol: s.gteCols,
-      uSunK: s.sunK,
       uFade: s.fade,
     };
   }
@@ -453,8 +466,11 @@ export class PSXContext {
       vertexColors = false,
       alphaTest,
       uvOff,
+      sunK,
+      affine,
+      filter = true,
     } = o;
-    if (map) {
+    if (map && filter) {
       // the PS1 filtered nothing and did not decode colour: nearest texels,
       // no mipmaps, no sRGB (the blit pass does no re-encode either)
       map.magFilter = THREE.NearestFilter;
@@ -494,6 +510,10 @@ export class PSXContext {
         uPrelit: { value: prelit ? 1 : 0 },
         uAlphaTest: { value: alphaTest ?? 0.5 },
         uUvOff: { value: new THREE.Vector2(...(uvOff ?? [0, 0])) },
+        // the game's per-material sun (its own { value } handle, driven by
+        // the day/night cycle) and the runtime affine switch
+        uSunK: sunK ?? this.shared.sunK,
+        uAffine: affine === false ? { value: 0 } : this.shared.affine,
         // shared by reference — context updates propagate to every material
         ...this.contextUniforms(),
       },

@@ -169,6 +169,39 @@ test("uvOff nudges the affine uv under the scroll term", () => {
   expect(vs.match(/vAffineUv = vec3\(/g)?.length).toBe(1);
 });
 
+test("the game model does its own uv arithmetic", () => {
+  const vs = norm(composeVertex(withOn({ affineLight: true })));
+  expect(vs).toContain("vec2 uv2 = uv + uScroll * uTime + uUvOff;");
+  expect(vs).toContain("vUvP = uv2;");
+  // the game bakes uv scale into its geometry: no repeat term at all
+  expect(vs).not.toContain("uv * uRepeat");
+  // and the nudge uniform is declared once, even with the uvOff feature on
+  expect(
+    composeVertex(withOn({ affineLight: true, uvOff: true })).match(
+      /uniform vec2 uUvOff;/g
+    )?.length
+  ).toBe(1);
+
+  const fs = norm(composeFragment(withOn({ affineLight: true })));
+  expect(fs).toContain(
+    "vec2 uv = uAffine > 0.5 ? vAffineUv.xy / vAffineUv.z : vUvP;"
+  );
+  // the model carries 2x lighting headroom: the clamp is part of the look
+  expect(fs).toContain("color = clamp(color, 0.0, 1.0);");
+  expect(fs.indexOf("clamp(color")).toBeLessThan(fs.indexOf("color != color"));
+});
+
+test("the game snaps binary, with the behind-camera guard", () => {
+  const vs = norm(composeVertex(withOn({ affineLight: true })));
+  expect(vs).toContain("if (uJitter > 0.5 && clip.w > 0.0)");
+  // the three-psx mix form is gone, replaced — not stacked
+  expect(vs).not.toContain("clip.xy = mix(clip.xy, snapped, uJitter);");
+  // and the default path keeps the mix, untouched
+  expect(composeVertex(DEFAULT_FEATURES)).toContain(
+    "clip.xy = mix(clip.xy, snapped, uJitter);"
+  );
+});
+
 test("instancing aliases modelMatrix through the instance transform", () => {
   expect(composeVertex(DEFAULT_FEATURES)).not.toContain("instanceMatrix");
   const vs = composeVertex(withOn({ instancing: true }));

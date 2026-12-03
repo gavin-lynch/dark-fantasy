@@ -196,6 +196,7 @@ vec4 clip = projectionMatrix * viewMatrix * worldPos;`,
   },
   {
     when: "snap",
+    unless: "affineLight",
     stmt: `
 if (uJitter > 0.0) {
   vec2 grid = uResolution * 0.5;
@@ -203,10 +204,21 @@ if (uJitter > 0.0) {
   clip.xy = mix(clip.xy, snapped, uJitter);
 }`,
   },
+  {
+    // the game's snap: binary (uSnap is 0 or 1, never a mix), and guarded
+    // against clip.w <= 0 — vertices behind the camera must not divide
+    when: "snap",
+    also: "affineLight",
+    stmt: `
+if (uJitter > 0.5 && clip.w > 0.0) {
+  vec2 grid = uResolution * 0.5;
+  clip.xy = floor(clip.xy / clip.w * grid + 0.5) / grid * clip.w;
+}`,
+  },
   { stmt: "gl_Position = clip;" },
   {
     when: "affine",
-    unless: "uvOff",
+    unless: ["uvOff", "affineLight"],
     stmt: "vAffineUv = vec3((uv * uRepeat + uScroll * uTime) * clip.w, clip.w);",
   },
   {
@@ -214,9 +226,24 @@ if (uJitter > 0.0) {
     // the flicker shoves the whole torchlit wall a texel, nothing moves
     when: "affine",
     also: "uvOff",
+    unless: "affineLight",
     decl: "uniform vec2 uUvOff;",
     stmt: `
 vAffineUv = vec3((uv * uRepeat + uScroll * uTime + uUvOff) * clip.w, clip.w);`,
+  },
+  {
+    // the game's own uv arithmetic: no uRepeat (its geometry bakes uv scale
+    // in the DCC tool), the nudge term always present, and the raw uv2
+    // shipped alongside as the perspective-correct fallback for uAffine = 0
+    when: "affine",
+    also: "affineLight",
+    decl: `
+uniform vec2 uUvOff;
+varying vec2 vUvP;`,
+    stmt: `
+vec2 uv2 = uv + uScroll * uTime + uUvOff;
+vAffineUv = vec3(uv2 * clip.w, clip.w);
+vUvP = uv2;`,
   },
   {
     when: "gouraud",
@@ -385,7 +412,21 @@ if (vFade > 0.0) {
   if (vFade * 16.0 > float(m[q.x + q.y * 4]) + 0.5) discard;
 }`,
   },
-  { when: "affine", stmt: "vec2 uv = vAffineUv.xy / vAffineUv.z;" },
+  {
+    when: "affine",
+    unless: "affineLight",
+    stmt: "vec2 uv = vAffineUv.xy / vAffineUv.z;",
+  },
+  {
+    // the game's divide, at runtime: uAffine is a uniform (U.uAffine is
+    // switched globally), so both sampling paths live in one shader
+    when: "affine",
+    also: "affineLight",
+    decl: `
+uniform float uAffine;
+varying vec2 vUvP;`,
+    stmt: "vec2 uv = uAffine > 0.5 ? vAffineUv.xy / vAffineUv.z : vUvP;",
+  },
   {
     when: "tile",
     decl: "flat in vec4 vTile;",
@@ -470,10 +511,12 @@ color = uFogToBlack > 0.5
     stmt: "gl_FragColor = vec4(color, uOut);",
   },
   {
-    // the game's output: the NaN guard (thin triangles squeezed by the
+    // the game's output: the clamp to display range (the model carries 2x
+    // lighting headroom), the NaN guard (thin triangles squeezed by the
     // snap) and the fixed blend alpha
     when: "affineLight",
     stmt: `
+color = clamp(color, 0.0, 1.0);
 if (color != color) color = vec3(0.0);
 gl_FragColor = vec4(color, uOut);`,
   },
