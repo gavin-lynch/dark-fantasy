@@ -53,6 +53,12 @@ export interface PSXMaterialOptions {
   scroll?: [number, number];
   /** Render both faces (cutout foliage, flags). */
   doubleSide?: boolean;
+  /**
+   * PS1 semi-transparency, ported from the game's hardware model:
+   * 'half' = B/2+F/2, 'add' = B+F, 'sub' = B-F. Implies transparent with
+   * no depth write; 'add'/'sub' fog toward black (nothing to haze against).
+   */
+  blend?: "half" | "add" | "sub" | null;
   /** Compile the material without features (defaults: all of them). */
   features?: Partial<Features>;
 }
@@ -263,6 +269,7 @@ export class PSXContext {
     opacity = 1.0,
     scroll = [0, 0],
     doubleSide = false,
+    blend = null,
     features,
   }: PSXMaterialOptions = {}): THREE.ShaderMaterial {
     if (map) {
@@ -277,11 +284,15 @@ export class PSXContext {
       map.needsUpdate = true;
     }
 
-    const active: Features = { ...DEFAULT_FEATURES, ...features };
-    return new THREE.ShaderMaterial({
+    const active: Features = {
+      ...DEFAULT_FEATURES,
+      ...(blend ? { blend: true } : {}),
+      ...features,
+    };
+    const m = new THREE.ShaderMaterial({
       vertexShader: composeVertex(active),
       fragmentShader: composeFragment(active),
-      transparent: opacity < 1,
+      transparent: opacity < 1 || blend !== null,
       side: doubleSide ? THREE.DoubleSide : THREE.FrontSide,
       uniforms: {
         uMap: { value: map },
@@ -294,6 +305,10 @@ export class PSXContext {
         uRepeat: {
           value: map ? map.repeat.clone() : new THREE.Vector2(1, 1),
         },
+        // the blend-mode pair: B/2+F/2 writes 0.5 into the fixed output
+        // alpha; add/sub tint toward black instead of toward the haze
+        uOut: { value: blend === "half" ? 0.5 : 1 },
+        uFogToBlack: { value: blend === "add" || blend === "sub" ? 1 : 0 },
         // shared by reference — context updates propagate to every material
         uTime: this.shared.time,
         uResolution: this.shared.resolution,
@@ -311,6 +326,21 @@ export class PSXContext {
         uFogFar: this.shared.fogFar,
       },
     });
+    if (blend) {
+      // the hardware drew these straight onto the framebuffer: no depth
+      // writes (transparent things never occluded), and B-F as
+      // dst - src — the PS1's own subtraction order
+      m.depthWrite = false;
+      if (blend === "add") {
+        m.blending = THREE.AdditiveBlending;
+      } else if (blend === "sub") {
+        m.blending = THREE.CustomBlending;
+        m.blendEquation = THREE.ReverseSubtractEquation;
+        m.blendSrc = THREE.OneFactor;
+        m.blendDst = THREE.OneFactor;
+      }
+    }
+    return m;
   }
 
   /**

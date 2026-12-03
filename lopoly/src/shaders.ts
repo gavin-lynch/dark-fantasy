@@ -20,6 +20,9 @@ export interface Features {
   pointLight: boolean;
   /** per-vertex depth fog */
   fog: boolean;
+  /** PS1 semi-transparency: the B/2+F/2 / B+F / B-F hardware modes (the
+   * final alpha becomes uOut and fog can fall to black instead of colour) */
+  blend: boolean;
 }
 
 export const DEFAULT_FEATURES: Features = {
@@ -30,6 +33,7 @@ export const DEFAULT_FEATURES: Features = {
   gouraud: true,
   pointLight: true,
   fog: true,
+  blend: false,
 };
 
 export interface BlitFeatures {
@@ -47,6 +51,11 @@ export const DEFAULT_BLIT: BlitFeatures = {
 interface Fragment {
   /** the feature that includes this fragment (always, when absent) */
   when?: keyof Features | keyof BlitFeatures;
+  /** excluded when this feature is on (the variant below takes its place) */
+  unless?: keyof Features | keyof BlitFeatures;
+  /** included only when this *second* feature is on too (a variant of the
+   * `when` fragment: fog behaves differently once the blend modes are in) */
+  also?: keyof Features | keyof BlitFeatures;
   /** top-of-shader text: uniforms, varyings, helper functions */
   decl?: string;
   /** one slice of the main body */
@@ -158,6 +167,10 @@ const FRAGMENT: Fragment[] = [
   { decl: "varying vec3 vAffineUv;" },
   { when: "gouraud", decl: "varying vec3 vLight;" },
   { when: "fog", decl: "varying float vFog;" },
+  {
+    when: "blend",
+    decl: "uniform float uOut;\nuniform float uFogToBlack;",
+  },
   { when: "affine", stmt: "vec2 uv = vAffineUv.xy / vAffineUv.z;" },
   {
     stmt: `
@@ -170,9 +183,28 @@ if (tex.a < 0.3) discard;`,
   },
   {
     when: "fog",
+    unless: "blend",
     stmt: "if (!uNoFog) color = mix(color, uFogColor, vFog);",
   },
-  { stmt: "gl_FragColor = vec4(color, uOpacity * tex.a);" },
+  {
+    // the semi-transparency modes blend against what is already in the
+    // framebuffer, so fog must darken toward black, not tint toward haze
+    when: "fog",
+    also: "blend",
+    stmt: `
+if (!uNoFog)
+  color = uFogToBlack > 0.5
+    ? color * (1.0 - vFog)
+    : mix(color, uFogColor, vFog);`,
+  },
+  {
+    unless: "blend",
+    stmt: "gl_FragColor = vec4(color, uOpacity * tex.a);",
+  },
+  {
+    when: "blend",
+    stmt: "gl_FragColor = vec4(color, uOut);",
+  },
 ];
 
 const BLIT_VERTEX = `
@@ -258,7 +290,10 @@ function assemble(
   fragments: Fragment[],
   features: Features | BlitFeatures
 ): string {
-  const on = (f: Fragment) => !f.when || features[f.when];
+  const on = (f: Fragment) =>
+    (!f.when || features[f.when]) &&
+    !(f.unless && features[f.unless]) &&
+    (!f.also || features[f.also]);
   const chosen = fragments.filter(on);
   const head = [declsHead, ...chosen.map((f) => f.decl ?? "")]
     .filter((s) => s !== "")
