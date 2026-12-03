@@ -35,7 +35,7 @@ import { createFinale } from "./finale.ts";
 import { createInput } from "../engine/input.ts";
 import { createRooms } from "../std/rooms.ts";
 import { createFx } from "../std/fx.ts";
-import { createSkulls } from "../std/skulls.ts";
+import { createSkulls } from "./skulls.ts";
 import { createSword, HIT_COL } from "../std/sword.ts";
 import { createBloom } from "./crystal.ts";
 import { createAmbient } from "./ambient.ts";

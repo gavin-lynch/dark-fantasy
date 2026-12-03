@@ -3,8 +3,8 @@
 // the finale begins; lose the knight and the freed skulls return to their resting places.
 import * as THREE from "three";
 import { mat } from "../engine/ps1.ts";
-import { blobShadow } from "./player.ts";
-import type { Player } from "./player.ts";
+import { blobShadow } from "../std/player.ts";
+import type { Player } from "../std/player.ts";
 import type { World } from "../engine/world.ts";
 import type { Sfx } from "../engine/audio.ts";
 
