@@ -5,6 +5,7 @@
 export {
   PSXContext,
   applyDrawFlags,
+  renameAuthoredSlots,
   type PSXMaterialOptions,
   type PSXOptions,
   type PSXSharedUniforms,

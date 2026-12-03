@@ -149,8 +149,10 @@ function blendFlag(toks: Set<string>): "half" | "add" | "sub" | null {
 
 // authored glTF slots back to the names the chunks read: TEXCOORD_1 vec4
 // is the tile window; TEXCOORD_2 vec2 carries the fade group in x (the
-// spec gives texture coordinates no scalar form, so it ships padded)
-function renameAuthoredSlots(g: THREE.BufferGeometry): void {
+// spec gives texture coordinates no scalar form, so it ships padded).
+// Exported for loaders that rebind materials themselves (the game's level
+// loader) rather than going through applyToGLTF's name flags.
+export function renameAuthoredSlots(g: THREE.BufferGeometry): void {
   const t = g.getAttribute("uv1");
   if (t && t.itemSize === 4) {
     g.setAttribute("tile", t);

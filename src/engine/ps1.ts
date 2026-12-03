@@ -16,6 +16,9 @@ import { PSXContext, PSXFrame, RES } from "../../lopoly/src/index.ts";
 THREE.ColorManagement.enabled = false; // work in plain 0..1 display values, like the hardware
 
 export { CRT, RES, ps1Texture, rng } from "../../lopoly/src/index.ts";
+// lopoly's glTF-slot renamer, bridged for the level loader (the one auditable
+// src→lopoly door stays this file)
+export { renameAuthoredSlots } from "../../lopoly/src/index.ts";
 
 export function hash(n: number) {
   const s = Math.sin(n * 127.1 + 311.7) * 43_758.5453;
@@ -176,6 +179,12 @@ export function mat(o: MatOpts = {}) {
     features: { affineLight: true },
   });
   m.side = o.side ?? THREE.FrontSide;
+  // keep the options the material was minted with: the level export
+  // (tools/bake-level.ts) files them in the glb's material extras, and
+  // loading one back rebuilds the very same material — the lossless
+  // channel for the game's own authored content (name flags stay the
+  // convention for DCC files, see lopoly's applyToGLTF)
+  m.userData.psx = { ...o, map: undefined };
   m.setColor = (c: THREE.ColorRepresentation, kk = 1) => {
     const q = new THREE.Color(c);
     m.uniforms.uColor.value.set(q.r * kk, q.g * kk, q.b * kk);
