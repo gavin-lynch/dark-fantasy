@@ -18,8 +18,8 @@ import {
   DEFAULT_BLIT,
   DEFAULT_FEATURES,
 } from "./shaders.ts";
-import type { DitherMode, ScaleMode } from "./presets.ts";
-import { DITHER_MODES } from "./presets.ts";
+import type { DitherMode, Look, ScaleMode } from "./presets.ts";
+import { DITHER_MODES, LOOKS } from "./presets.ts";
 
 /** Per-instance uniforms shared by every material created from one context. */
 export interface PSXSharedUniforms {
@@ -129,7 +129,11 @@ export interface PSXOptions {
   ditherMode?: DitherMode;
   colorBits?: number;
   scaleMode?: ScaleMode;
-  /** Vertex-wobble update rate ("hold frames"), default 15. */
+  /** The look to boot with (default LOOKS.hollowmere): composes the snap,
+   * affine-uv and wobble settings below into one data record. Explicit
+   * `wobbleHoldFps` still wins over the look's. */
+  look?: Look;
+  /** Vertex-wobble update rate ("hold frames"); the look's is 15. */
   wobbleHoldFps?: number;
   bloom?: number;
   bloomThreshold?: number;
@@ -255,7 +259,8 @@ export class PSXContext {
     ditherMode = DITHER_MODES["Bayer 4x4"],
     colorBits = 5,
     scaleMode = "fit",
-    wobbleHoldFps = 15,
+    look = LOOKS.hollowmere,
+    wobbleHoldFps = look.wobble.holdFps,
     bloom = 0,
     bloomThreshold = 0.6,
     contrast = 1.0,
@@ -283,8 +288,10 @@ export class PSXContext {
       resolution: { value: new THREE.Vector2(width, height) },
       time: { value: 0 },
       wobbleTime: { value: 0 },
-      wobbleAmp: { value: new THREE.Vector3(0, 0, 0) },
-      jitter: { value: 1.0 },
+      // the look's picture knobs: snap and affine are the runtime 1/0 the
+      // shaders branch on; the wobble amp is the hold-frame crackle
+      wobbleAmp: { value: new THREE.Vector3(...look.wobble.amp) },
+      jitter: { value: look.snap ? 1 : 0 },
       ambient: { value: new THREE.Color(0x40_40_50) },
       lightColor: { value: new THREE.Color(0xff_ff_ff) },
       lightDir: { value: new THREE.Vector3(-0.5, -1, -0.3).normalize() },
@@ -308,7 +315,7 @@ export class PSXContext {
         value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()],
       },
       sunK: { value: 1 },
-      affine: { value: 1 },
+      affine: { value: look.affine ? 1 : 0 },
       fade: { value: new Array<number>(24).fill(0) },
     };
 
@@ -460,6 +467,21 @@ export class PSXContext {
    * how the game dissolves whole occluding walls as the player walks. */
   setFade(i: number, v: number): this {
     this.shared.fade.value[i] = v;
+    return this;
+  }
+
+  /**
+   * Switch the context's picture knobs to a named look (LOOKS): snap,
+   * affine uv and the hold-frame wobble, all live — shared uniforms reach
+   * every material minted from this context. The look's fog SHAPE is boot
+   * data for the consumer (it owns the fog colour and calls setFog); the
+   * frame's CRT/quantise/low-res half is applied by PSXFrame.setLook.
+   */
+  setLook(look: Look): this {
+    this.shared.jitter.value = look.snap ? 1 : 0;
+    this.shared.affine.value = look.affine ? 1 : 0;
+    this.shared.wobbleAmp.value.set(...look.wobble.amp);
+    this.wobbleHoldFps = look.wobble.holdFps;
     return this;
   }
 

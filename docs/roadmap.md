@@ -153,6 +153,30 @@ this file is only _what, in what order, and how we'll know it's done_.
   is the WebGPU y-down convention, so the dither table (indexed by the
   GLSL chunks' y-up `gl_FragCoord`) needs a `viewportSize.y −` flip that
   is identical on both builders.
+- **Roadmap item 5 — look presets as data (D5) (2026-12-03):** the
+  picture's knobs left the code they were hardcoded in and became the
+  `LOOKS` table (`lopoly/src/presets.ts`): a `Look` record composes the
+  CRT blit constants (the 9-value `CRT` object moved here from frame.ts,
+  re-exported where it always was), the switches (low-res size, quantise,
+  CRT on/off), the context's snap/affine/wobble settings, and the fog's
+  depth SHAPE (colour stays scene weather). Three named looks ship:
+  `period` (hardware faithful: 320×240, 15-bit dither, snap, affine,
+  plain linear fog, no CRT dressing), `hollowmere` (the shipped game —
+  every value exactly what the code hardcoded before the table existed,
+  which the golden suite re-proved byte-identical: frame graph 215680 px,
+  game adapter 76800 px, all pairs green), and `clean-hd` (nothing on).
+  Application: `PSXFrame` takes `look` (constructor + `setLook` — the
+  switches, blit uniforms and internal size move together), `PSXContext`
+  likewise (`setLook` mutates the shared uniforms, so live materials
+  follow), and the game's `Frame(canvas, look)` wires both through the
+  one adapter door. `?look=period|clean-hd` in the URL boots a named
+  look (unknown names fall back to hollowmere); the game's `FOG` tuple
+  now reads its shape from the look. Live-boot verified: the three looks
+  render visibly distinct (scanline dressing on/off, fog bands, swim vs
+  perspective-correct uv) with zero console errors. Deliberately NOT in
+  a look: the finale's dawn fog-lift (a scripted cinematic value authored
+  to the shipped valley, not a default) and the blur sigmas inside the
+  glow pass (pass-graph internals, not knobs).
 - Everything pushed to origin.
 
 ## The queue
@@ -189,10 +213,8 @@ interchange formats (PNG, glTF), hand-roll only the game-semantic data.
    path's binary snap) port to TSL byte-identical to the GLSL composer on
    the same WebGL2 GPU, and render on native WebGPU with a 55/307200 px
    (0.018%) raster-backend delta.
-5. **Look presets as data (D5).** CRT constants, fog-tail defaults, wobble
-   settings compose into named looks ("period", "hollowmere", "clean-hd");
-   tuning a look becomes editing data, which is how every construct in
-   this repo has worked. Small; can land alongside any lopoly item.
+5. ~~Look presets as data (D5)~~ **done (2026-12-03)** — see Done above;
+   the game boots its look from the table and `?look=` switches it live.
 6. **Retire `src/engine/bits.ts`.** The adapter no longer imports it; only
    the golden harness's vendored _legacy_ copy does, and that copy is
    self-contained. A deliberate deletion commit once nothing references it.

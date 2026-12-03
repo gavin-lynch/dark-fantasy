@@ -11,11 +11,13 @@
 // shaders, the CLUT maths and the pass graph are each proven byte-identical
 // to what this file used to contain (lopoly/test: parity, clut, golden).
 import * as THREE from "three";
-import { PSXContext, PSXFrame, RES } from "../../lopoly/src/index.ts";
+import { PSXContext, PSXFrame, RES, LOOKS } from "../../lopoly/src/index.ts";
+import type { Look } from "../../lopoly/src/index.ts";
 
 THREE.ColorManagement.enabled = false; // work in plain 0..1 display values, like the hardware
 
-export { CRT, RES, ps1Texture, rng } from "../../lopoly/src/index.ts";
+export { CRT, RES, LOOKS, ps1Texture, rng } from "../../lopoly/src/index.ts";
+export type { Look } from "../../lopoly/src/index.ts";
 // lopoly's glTF-slot renamer, bridged for the level loader (the one auditable
 // src→lopoly door stays this file)
 export { renameAuthoredSlots } from "../../lopoly/src/index.ts";
@@ -222,10 +224,14 @@ export function texFromCanvas(c: HTMLCanvasElement, repeat = false) {
 // ---------- the frame: 320x240 scene -> 15-bit dither + HUD -> scaled to the window ----------
 // the pass graph lives in lopoly (proven byte-identical by the golden
 // harness); this keeps the game's lifecycle: a canvas in, window-driven
-// resize, the same field names the debug keys flip.
+// resize, the same field names the debug keys flip. The look (LOOKS) is
+// data: the frame switches, the blit constants, and the context's snap/
+// affine/wobble all move together — `?look=` in main.ts picks the name.
 export class Frame extends PSXFrame {
-  constructor(canvas: HTMLCanvasElement) {
-    super({ canvas, context: core() });
+  constructor(canvas: HTMLCanvasElement, look: Look = LOOKS.hollowmere) {
+    const context = core();
+    context.setLook(look);
+    super({ canvas, context, look });
     this.resize();
   }
 

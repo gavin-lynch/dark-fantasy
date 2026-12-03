@@ -1,7 +1,15 @@
 // Hollowmere: a small dark-fantasy PS1-style game. A knight in a village stuck in endless dusk under Blackspire
 // Keep: run, jump, climb, swim, and gather the fifteen soul shards.
 import * as THREE from "three";
-import { Frame, U, mat, setLight, setAmbient, setFog } from "../engine/ps1.ts";
+import {
+  Frame,
+  LOOKS,
+  U,
+  mat,
+  setLight,
+  setAmbient,
+  setFog,
+} from "../engine/ps1.ts";
 import { spriteTex } from "../engine/textures.ts";
 import { buildLevel, SUN, LIGHT, WATER_Y, CY } from "./level.ts";
 import { FOG_COLOR } from "./texture-painters.ts";
@@ -56,13 +64,16 @@ interface FogTail {
   near: number;
   far: number;
 }
-type FogArgs = [string, number, number, FogTail];
+type FogArgs = [string, number, number, FogTail | null];
 
 await initPhysics();
 
 const params = new URLSearchParams(location.search);
+// the picture is data: ?look=period|clean-hd picks a named look from
+// lopoly's LOOKS table (default: hollowmere, the shipped tuning)
+const look = LOOKS[params.get("look") ?? "hollowmere"] ?? LOOKS.hollowmere;
 const canvas = document.querySelector<HTMLCanvasElement>("#c");
-const frame = new Frame(canvas);
+const frame = new Frame(canvas, look);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(56, 4 / 3, 0.15, 1600);
 
@@ -72,7 +83,8 @@ setLight(1, LIGHT.fillDir, LIGHT.fill, LIGHT.fillK + 0.08);
 setLight(2, new THREE.Vector3(0, -1, 0), new THREE.Color("#8a5a3a"), 0.16);
 setAmbient(LIGHT.sky, LIGHT.skyK * 0.9);
 // a near depth cue, then a long thin tail so the far lands fade in layers out to the horizon
-const FOG: FogArgs = [FOG_COLOR, 26, 170, { a: 0.55, near: 160, far: 1150 }];
+// — the shape comes from the look; the colour is the valley's weather
+const FOG: FogArgs = [FOG_COLOR, look.fog.near, look.fog.far, look.fog.tail];
 setFog(...FOG);
 
 // ?lvl=code forces the old path: the builders paint the static layer and

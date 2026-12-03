@@ -11,22 +11,8 @@
 // optional context link propagates the display resolution to materials the
 // way the game's single shared uniform table used to.
 import * as THREE from "three";
-
-/** The CRT look (the game's key 6, on by default), as in its demo video's
- * final cut: a bright row swelling over each scanline gap, colour smearing
- * sideways more than brightness and a hair right, glow off the lights,
- * darker corners, a gently curved tube, whites easing off at the knee. */
-export const CRT = {
-  lines: 0.46,
-  glow: 0.34,
-  vig: 0.22,
-  thr: 0.7,
-  sat: 1.14,
-  smear: 0.93,
-  curve: 0.0225,
-  knee: 0.78,
-  white: 0.93,
-};
+import type { Look } from "./presets.ts";
+import { CRT, LOOKS } from "./presets.ts";
 
 /** The hardware's internal picture: 320 wide, 4:3. */
 export const RES = new THREE.Vector2(320, 240);
@@ -126,13 +112,17 @@ void main() {
 export interface FrameOptions {
   /** Borrow a renderer (the game's, an R3F one); PSXFrame then never owns it. */
   renderer?: THREE.WebGLRenderer;
-  /** Internal picture width when low-res is on (default 320). */
+  /** Internal picture width when low-res is on (default: the look's). */
   width?: number;
-  /** Internal picture height when low-res is on (default 240). */
+  /** Internal picture height when low-res is on (default: the look's). */
   height?: number;
   /** The context whose materials this frame draws: the internal resolution
    * propagates to its shared uResolution, the way the game's global U did. */
   context?: { shared: { resolution: { value: THREE.Vector2 } } };
+  /** The look to boot with: the switches (low-res, quantise, CRT) and the
+   * blit constants read from this data record (default LOOKS.hollowmere —
+   * exactly the numbers every caller hardcoded before the table existed). */
+  look?: Look;
 }
 
 export interface FrameView {
@@ -187,9 +177,10 @@ export class PSXFrame {
   constructor({
     renderer,
     canvas,
-    width = RES.x,
-    height = RES.y,
+    width,
+    height,
     context,
+    look = LOOKS.hollowmere,
   }: FrameOptions & { canvas?: HTMLCanvasElement } = {}) {
     this.renderer =
       renderer ??
@@ -204,22 +195,27 @@ export class PSXFrame {
     r.outputColorSpace = THREE.LinearSRGBColorSpace;
     r.setPixelRatio(1);
     r.autoClear = true;
-    this.width = width;
+    // the look's internal size unless the caller names one; the CRT
+    // constants when the look wears them (the gate is the uCrt flag)
+    const size = look.lowRes;
+    const w = width ?? size?.[0] ?? RES.x;
+    const h = height ?? size?.[1] ?? RES.y;
+    this.width = w;
     this.context = context;
-    this.lowRes = true;
-    this.quantize = true;
-    this.crt = true;
+    this.lowRes = size !== null;
+    this.quantize = look.quantize;
+    this.crt = look.crt !== null;
     this.hud = null;
     this.time = 0;
     this.underwater = 0;
     this.tall = 1.0;
     this.reserve = null;
     this.aspect = 4 / 3;
-    this.size = new THREE.Vector2(width, height);
-    this.gameSize = new THREE.Vector2(width, width / this.aspect);
+    this.size = new THREE.Vector2(w, h);
+    this.gameSize = new THREE.Vector2(w, w / this.aspect);
 
     const rt = (filter: THREE.TextureFilter, depth: boolean) =>
-      new THREE.WebGLRenderTarget(width, height, {
+      new THREE.WebGLRenderTarget(w, h, {
         minFilter: filter,
         magFilter: filter,
         depthBuffer: depth,
@@ -245,7 +241,7 @@ export class PSXFrame {
     });
     this.quantScene = fullTri(this.quantMat);
 
-    this.glowSize = new THREE.Vector2(width / 2, height / 2);
+    this.glowSize = new THREE.Vector2(w / 2, h / 2);
     const grt = () =>
       new THREE.WebGLRenderTarget(this.glowSize.x, this.glowSize.y, {
         minFilter: THREE.LinearFilter,
@@ -256,11 +252,14 @@ export class PSXFrame {
       });
     this.glowA = grt();
     this.glowB = grt();
+    // the CRT constants from the look (when the look wears no CRT, the
+    // defaults ride in the uniforms inert: the uCrt flag gates them)
+    const crt = look.crt ?? CRT;
     this.brightMat = new THREE.ShaderMaterial({
       uniforms: {
         tSrc: { value: this.rtOut.texture },
         uRes: { value: this.glowSize },
-        uThr: { value: CRT.thr },
+        uThr: { value: crt.thr },
       },
       vertexShader: FULL_VS,
       fragmentShader: BRIGHT_FS,
@@ -291,14 +290,14 @@ export class PSXFrame {
         uOut: { value: new THREE.Vector2(1, 1) },
         uOff: { value: new THREE.Vector2() },
         uCrt: { value: 1 },
-        uLines: { value: CRT.lines },
-        uGlow: { value: CRT.glow },
-        uKnee: { value: CRT.knee },
-        uWhite: { value: CRT.white },
-        uVig: { value: CRT.vig },
-        uSat: { value: CRT.sat },
-        uSmear: { value: CRT.smear },
-        uCurve: { value: CRT.curve },
+        uLines: { value: crt.lines },
+        uGlow: { value: crt.glow },
+        uKnee: { value: crt.knee },
+        uWhite: { value: crt.white },
+        uVig: { value: crt.vig },
+        uSat: { value: crt.sat },
+        uSmear: { value: crt.smear },
+        uCurve: { value: crt.curve },
       },
       vertexShader: FULL_VS,
       fragmentShader: BLIT_FS,
@@ -355,6 +354,29 @@ export class PSXFrame {
     this.renderer.domElement.style.width = `${window.innerWidth}px`;
     this.renderer.domElement.style.height = `${window.innerHeight}px`;
     return this.setSize(w, h);
+  }
+
+  /** Switch the whole picture to a named look (LOOKS): the three switches,
+   * the blit constants and the internal size all move together — tuning
+   * and A/B-ing a look is editing the table, never this code path. */
+  setLook(look: Look): this {
+    const crt = look.crt ?? CRT;
+    this.quantize = look.quantize;
+    this.crt = look.crt !== null;
+    const q = this.quantMat.uniforms;
+    q.uQuant.value = this.quantize ? 1 : 0;
+    const b = this.blitMat.uniforms;
+    b.uThr.value = crt.thr;
+    b.uLines.value = crt.lines;
+    b.uGlow.value = crt.glow;
+    b.uKnee.value = crt.knee;
+    b.uWhite.value = crt.white;
+    b.uVig.value = crt.vig;
+    b.uSat.value = crt.sat;
+    b.uSmear.value = crt.smear;
+    b.uCurve.value = crt.curve;
+    this.brightMat.uniforms.uThr.value = crt.thr;
+    return this.setLow(look.lowRes !== null);
   }
 
   /** Low-res: the internal picture is the fixed width (320) whatever the
