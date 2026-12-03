@@ -11,7 +11,15 @@ import { mat, ps1Texture, texFromCanvas } from "../engine/ps1.ts";
 import { ATTACKS, CH, DOWN, GUARD, HURT, RUN, WALK } from "./hero-poses.ts";
 import type { PoseMap } from "./hero-poses.ts";
 import { lerpV } from "../engine/motion.ts";
-import { clamp } from "../engine/v3.ts";
+import {
+  add,
+  clamp,
+  cross as crs,
+  dot,
+  mul,
+  norm as nrm,
+  sub,
+} from "../engine/v3.ts";
 export { ATTACKS } from "./hero-poses.ts";
 
 type Vec3 = [number, number, number];
@@ -221,19 +229,6 @@ const cen = (r) =>
     ],
     [0, 0, 0]
   );
-const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
-const mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
-const crs = (a, b) => [
-  a[1] * b[2] - a[2] * b[1],
-  a[2] * b[0] - a[0] * b[2],
-  a[0] * b[1] - a[1] * b[0],
-];
-const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const nrm = (a) => {
-  const l = Math.hypot(...a) || 1;
-  return [a[0] / l, a[1] / l, a[2] / l];
-};
 const edgeK = (y, y0, y1, k0, k1, mid = 1) => {
   if (y === y0) {
     return k0;
