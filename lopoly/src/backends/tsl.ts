@@ -272,11 +272,30 @@ const VERTEX_CHUNKS: TslChunk[] = [
     // affine stream carries uv·w — no perspective-correct twin (that
     // alternative lives only in the game model's runtime switch)
     when: "affine",
-    unless: "affineLight",
+    unless: ["uvOff", "affineLight"],
     vs: (m) => {
       m.v.vAffineUv.assign(
         vec3(
           uv().mul(m.u.uRepeat).add(m.u.uScroll.mul(m.u.uTime)).mul(m.s.clip.w),
+          m.s.clip.w
+        )
+      );
+    },
+  },
+  {
+    // the nudge variant of the classic chain: the decal slide and the
+    // torchlit wall-shove, under the same multiply-add
+    when: "affine",
+    also: "uvOff",
+    unless: "affineLight",
+    vs: (m) => {
+      m.v.vAffineUv.assign(
+        vec3(
+          uv()
+            .mul(m.u.uRepeat)
+            .add(m.u.uScroll.mul(m.u.uTime))
+            .add(m.u.uUvOff)
+            .mul(m.s.clip.w),
           m.s.clip.w
         )
       );
@@ -791,7 +810,7 @@ export function psxTslMaterial(
     // is irrelevant there, but a classic material asking for an
     // un-ported chunk still THROWS — a silent fallback would make the
     // golden pair prove nothing
-    for (const k of ["gte3", "blend", "uvOff"] as const) {
+    for (const k of ["gte3", "blend"] as const) {
       if (eff[k]) {
         throw new Error(
           `@psx/tsl: the classic-path ${k} chunk is not ported yet (roadmap item 9, later family)`

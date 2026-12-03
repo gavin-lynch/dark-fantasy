@@ -1367,7 +1367,9 @@ const floorTex = checker("#3a5", "#294");
 floorTex.repeat.set(12, 12);
 const floor = new THREE.Mesh(
   new THREE.PlaneGeometry(30, 30, 10, 10),
-  MAT({ map: floorTex })
+  // the classic uv nudge: the wall-shove term under the same
+  // multiply-add, on the repeat-scaled floor so it lands every texel
+  MAT({ map: floorTex, uvOff: [0.02, -0.03] })
 );
 floor.rotation.x = -Math.PI / 2;
 scene.add(floor);
