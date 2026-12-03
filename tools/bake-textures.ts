@@ -43,6 +43,7 @@ const html = (key: string) => `<!doctype html>
       {
         "imports": {
           "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/",
           "@dimforge/rapier3d-compat": "https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.21.0/dist/rapier.mjs"
         }
       }
@@ -98,6 +99,7 @@ import "/src/game/texture-painters.ts";
 import "/src/game/enemies.ts";
 import "/src/game/fish.ts";
 import "/src/game/banner-art.ts";
+import "/src/game/people.ts";
 
 const names = spriteNames();
 await fetch("http://localhost:${COLLECT}/list", {

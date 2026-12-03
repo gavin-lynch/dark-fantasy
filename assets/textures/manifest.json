@@ -52,6 +52,78 @@
       "colors": 15,
       "bytes": 1374,
       "repeat": false
+    },
+    "umbrella-clear": {
+      "file": "sprites/umbrella-clear.png",
+      "w": 16,
+      "h": 8,
+      "mode": "indexed",
+      "colors": 2,
+      "bytes": 91,
+      "repeat": true
+    },
+    "umbrella-1a1a20": {
+      "file": "sprites/umbrella-1a1a20.png",
+      "w": 16,
+      "h": 8,
+      "mode": "indexed",
+      "colors": 4,
+      "bytes": 101,
+      "repeat": true
+    },
+    "umbrella-2a2a6a": {
+      "file": "sprites/umbrella-2a2a6a.png",
+      "w": 16,
+      "h": 8,
+      "mode": "indexed",
+      "colors": 4,
+      "bytes": 101,
+      "repeat": true
+    },
+    "umbrella-c02a3a": {
+      "file": "sprites/umbrella-c02a3a.png",
+      "w": 16,
+      "h": 8,
+      "mode": "indexed",
+      "colors": 4,
+      "bytes": 101,
+      "repeat": true
+    },
+    "umbrella-e05aa0": {
+      "file": "sprites/umbrella-e05aa0.png",
+      "w": 16,
+      "h": 8,
+      "mode": "indexed",
+      "colors": 4,
+      "bytes": 101,
+      "repeat": true
+    },
+    "umbrella-2a6a4a": {
+      "file": "sprites/umbrella-2a6a4a.png",
+      "w": 16,
+      "h": 8,
+      "mode": "indexed",
+      "colors": 4,
+      "bytes": 101,
+      "repeat": true
+    },
+    "umbrella-e0c040": {
+      "file": "sprites/umbrella-e0c040.png",
+      "w": 16,
+      "h": 8,
+      "mode": "indexed",
+      "colors": 4,
+      "bytes": 101,
+      "repeat": true
+    },
+    "umbrella-3a3a3a": {
+      "file": "sprites/umbrella-3a3a3a.png",
+      "w": 16,
+      "h": 8,
+      "mode": "indexed",
+      "colors": 4,
+      "bytes": 101,
+      "repeat": true
     }
   }
 }

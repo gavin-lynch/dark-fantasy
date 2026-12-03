@@ -880,6 +880,14 @@ const spriteList7 = [
   "fish-carp",
   "fish-shark",
   "banner",
+  "umbrella-clear",
+  "umbrella-1a1a20",
+  "umbrella-2a2a6a",
+  "umbrella-c02a3a",
+  "umbrella-e05aa0",
+  "umbrella-2a6a4a",
+  "umbrella-e0c040",
+  "umbrella-3a3a3a",
 ];
 const spritePair = (key: string, load: boolean) => /* ts */ `
 const report = (m) =>
@@ -904,6 +912,7 @@ import "/src/game/texture-painters.ts";
 import "/src/game/enemies.ts";
 import "/src/game/fish.ts";
 import "/src/game/banner-art.ts";
+import "/src/game/people.ts";
 
 if (${load}) {
   await loadBakedSprites("/assets/textures/manifest.json");
@@ -1227,7 +1236,7 @@ const verdicts = [
   viaIs("lvlfile", "data"),
   viaIs("lvlcode", "code"),
   identical("spritesb", "spritesc", "baked sprites"),
-  bakedFrom("spritesb", 5),
+  bakedFrom("spritesb", 13),
   bakedFrom("spritesc", 0),
   census("glbcode", 24),
   census("lvlcode", 24),
