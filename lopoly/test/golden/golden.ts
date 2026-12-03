@@ -149,12 +149,201 @@ writeFileSync(
   join(golden, "page-lopoly.ts"),
   page("lopoly", "PSXContext", "/lopoly/src/index.ts")
 );
-for (const key of ["psx", "lopoly"]) {
+
+// ---------- the game-model smoke: every gated chunk, one real GPU ----------
+// three-psx cannot render this scene (the chunks are the game's own model),
+// so this page proves the other half of the port: the game-mode GLSL
+// compiles and draws on real hardware, not just as strings in a test.
+// A chunk that fails to compile makes three skip the mesh; one that fails
+// at runtime leaves black — the census verdict below catches both.
+const gamePage = /* ts */ `
+import * as THREE from "three";
+import { PSXContext } from "/lopoly/src/index.ts";
+
+// anything the GPU or runtime complains about goes to the collector: a
+// single failed chunk must not hide behind the meshes that did draw
+const say = (msg: string) =>
+  fetch("http://localhost:${COLLECT}/err?k=game", {
+    method: "POST",
+    body: msg.slice(0, 400),
+  }).catch(() => {});
+const origError = console.error;
+console.error = (...a: unknown[]) => {
+  say(String(a[0]));
+  origError(...a);
+};
+window.addEventListener("error", (e) => say(e.message));
+
+function checker(a: string, b: string): THREE.Texture {
+  const c = document.createElement("canvas");
+  c.width = 64;
+  c.height = 64;
+  const g = c.getContext("2d")!;
+  for (let y = 0; y < 8; y += 1)
+    for (let x = 0; x < 8; x += 1) {
+      g.fillStyle = (x + y) % 2 ? a : b;
+      g.fillRect(x * 8, y * 8, 8, 8);
+    }
+  return new THREE.CanvasTexture(c);
+}
+
+// a per-vertex attribute filled from a repeating pattern
+function attr(
+  geo: THREE.BufferGeometry,
+  name: string,
+  item: number,
+  pattern: number[]
+): void {
+  const n = geo.attributes.position.count;
+  const a = new Float32Array(n * item);
+  for (let i = 0; i < a.length; i += 1) a[i] = pattern[i % item];
+  geo.setAttribute(name, new THREE.BufferAttribute(a, item));
+}
+
+const canvas = document.createElement("canvas");
+canvas.width = ${W};
+canvas.height = ${H};
+document.body.appendChild(canvas);
+const renderer = new THREE.WebGLRenderer({
+  canvas,
+  antialias: false,
+  preserveDrawingBuffer: true,
+});
+renderer.setPixelRatio(1);
+const psx = new PSXContext({ renderer, width: 320, height: 240 });
+psx.setSize(${W}, ${H});
+psx.setFog(0x101018, 4, 30, { a: 0.6, near: 25, far: 60 });
+psx.setGteAmbient(0x404050);
+psx.setGteLight(0, [-0.5, -1, -0.3], 0xfff0d0, 1);
+psx.setGteLight(1, [1, 0.2, 0], 0x304060);
+psx.setGteLight(2, [0, 0.6, 1], 0x201520);
+psx.shared.sunK.value = 0.9;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x101018);
+const camera = new THREE.PerspectiveCamera(60, psx.viewAspect, 0.1, 100);
+
+// the game model with its two attribute chunks: fade groups + atlas window
+const floorTex = checker("#3a5", "#294");
+floorTex.repeat.set(12, 12);
+const floor = new THREE.Mesh(
+  new THREE.PlaneGeometry(30, 30, 1, 1),
+  psx.material({
+    map: floorTex,
+    fade: true,
+    tile: true,
+    features: { affineLight: true },
+  })
+);
+attr(floor.geometry, "fade", 1, [2]);
+attr(floor.geometry, "tile", 4, [0.1, 0.1, 0.5, 0.5]);
+floor.rotation.x = -Math.PI / 2;
+scene.add(floor);
+psx.setFade(2, 0.35); // part of the floor stipple-dissolves
+
+// affine light + wave: the cube swims, tints and swells at once
+const cube = new THREE.Mesh(
+  new THREE.BoxGeometry(2, 2, 2),
+  psx.material({
+    map: checker("#d84", "#a52"),
+    wave: 0.4,
+    features: { affineLight: true },
+  })
+);
+cube.position.y = 1.6;
+scene.add(cube);
+
+// prelit: the vertex colours *are* the light
+const wall = new THREE.Mesh(
+  new THREE.BoxGeometry(6, 3, 0.3),
+  psx.material({ prelit: true, features: { affineLight: true } })
+);
+attr(wall.geometry, "color", 3, [0.9, 0.45, 0.8]);
+wall.position.set(0, 1.5, -4);
+scene.add(wall);
+
+// the GTE path proper with the fogTail bands (no affineLight subsumption)
+const pillar = new THREE.Mesh(
+  new THREE.BoxGeometry(1, 4, 1),
+  psx.material({
+    map: checker("#99a", "#556"),
+    features: { gte3: true, fogTail: true },
+  })
+);
+pillar.position.set(4, 2, -2);
+scene.add(pillar);
+
+// blend against the framebuffer, with the cutout, the nudge and the scroll
+const flame = new THREE.Mesh(
+  new THREE.PlaneGeometry(2, 2),
+  psx.material({
+    map: checker("#f80", "#f00"),
+    blend: "add",
+    alphaTest: 0.1,
+    uvOff: [0.1, 0.05],
+    scroll: [0.5, 0.2],
+    features: { gte3: true, fogTail: true },
+  })
+);
+flame.position.set(-4, 1.5, -1);
+scene.add(flame);
+
+// instancing: the modelMatrix alias, expanding under three's define
+const rocks = new THREE.InstancedMesh(
+  new THREE.BoxGeometry(0.7, 0.7, 0.7),
+  psx.material({
+    color: 0x8877aa,
+    features: { instancing: true, gte3: true, fogTail: true },
+  }),
+  3
+);
+const mats = [-2, 0, 2];
+for (const [i, x] of mats.entries()) {
+  rocks.setMatrixAt(i, new THREE.Matrix4().makeTranslation(x, 0.4, 3));
+}
+rocks.instanceMatrix.needsUpdate = true;
+scene.add(rocks);
+
+// decal: polygon-offset onto the pillar's face, unfogged, cutout edges
+const sticker = new THREE.Mesh(
+  new THREE.PlaneGeometry(0.8, 0.8),
+  psx.material({
+    map: checker("#0ff", "#0aa"),
+    decal: 2,
+    alphaTest: 0.2,
+    features: { gte3: true, fog: false },
+  })
+);
+sticker.position.set(4, 2.2, -1.49);
+scene.add(sticker);
+
+const T = 4.2;
+cube.rotation.y = T * 0.6;
+(flame.material as THREE.ShaderMaterial).uniforms.uUvOff.value.set(
+  Math.sin(T) * 0.2,
+  0
+);
+camera.position.set(Math.sin(T * 0.25) * 7, 3, Math.cos(T * 0.25) * 7);
+camera.lookAt(0, 1.2, 0);
+psx.render(scene, camera, T);
+
+const gl = renderer.getContext();
+const px = new Uint8Array(${W} * ${H} * 4);
+gl.readPixels(0, 0, ${W}, ${H}, gl.RGBA, gl.UNSIGNED_BYTE, px);
+fetch("http://localhost:${COLLECT}/pix?key=game", {
+  method: "POST",
+  body: px,
+});
+`;
+writeFileSync(join(golden, "page-game.ts"), gamePage);
+for (const key of ["psx", "lopoly", "game"]) {
   writeFileSync(join(golden, `page-${key}.html`), html(key));
 }
 
 // ---------- collector: the pages POST their pixels here ----------
 const pix = new Map<string, Uint8Array>();
+const errs = new Map<string, string[]>();
+const cors = { "access-control-allow-origin": "*" };
 Bun.serve({
   port: COLLECT,
   async fetch(req) {
@@ -162,14 +351,14 @@ Bun.serve({
     if (req.method === "POST" && url.pathname === "/pix") {
       const key = url.searchParams.get("key") ?? "?";
       pix.set(key, new Uint8Array(await req.arrayBuffer()));
-      return new Response("ok", {
-        headers: { "access-control-allow-origin": "*" },
-      });
+      return new Response("ok", { headers: cors });
     }
-    return new Response("nope", {
-      status: 404,
-      headers: { "access-control-allow-origin": "*" },
-    });
+    if (req.method === "POST" && url.pathname === "/err") {
+      const key = url.searchParams.get("k") ?? "?";
+      errs.set(key, [...(errs.get(key) ?? []), await req.text()]);
+      return new Response("ok", { headers: cors });
+    }
+    return new Response("nope", { status: 404, headers: cors });
   },
 });
 
@@ -236,12 +425,52 @@ async function shootAll(keys: string[]): Promise<boolean> {
   return (await shoot(key)) && (await shootAll(rest));
 }
 
-if (!(await shootAll(["psx", "lopoly"]))) {
+if (!(await shootAll(["psx", "lopoly", "game"]))) {
   console.log("golden: a page produced no pixels (Chrome failed?)");
   serve.kill("SIGKILL");
   process.exit(1);
 }
 serve.kill("SIGKILL");
+
+// let any console.error POSTs racing the pixels land before the verdicts
+await Bun.sleep(400);
+const gameErrs = errs.get("game") ?? [];
+if (gameErrs.length > 0) {
+  console.log(`golden: game page logged ${gameErrs.length} error(s):`);
+  for (const e of gameErrs) {
+    console.log("  ", e.slice(0, 300));
+  }
+  process.exit(1);
+}
+
+// ---------- the game-model census ----------
+// no upstream counterpart exists for the game's chunks, so the demand is
+// honesty of a different kind: the frame must be a real PS1 picture —
+// enough distinct colours that textured, lit, blended geometry actually
+// drew (a shader that failed to compile would leave mostly background)
+const game = pix.get("game");
+if (!game) {
+  console.log("golden: no game pixels");
+  process.exit(1);
+}
+const seen = new Set<number>();
+let bright = 0;
+for (let i = 0; i < game.length; i += 4) {
+  seen.add(game[i] * 65_536 + game[i + 1] * 256 + game[i + 2]);
+  if (game[i] + game[i + 1] + game[i + 2] > 150) {
+    bright += 1;
+  }
+}
+const fracBright = bright / (W * H);
+if (seen.size < 24 || fracBright < 0.01) {
+  console.log(
+    `golden: game scene looks dead (${seen.size} colours, ${(fracBright * 100).toFixed(1)}% lit px) — a chunk failed to compile or draw`
+  );
+  process.exit(1);
+}
+console.log(
+  `golden: game model drew for real (${seen.size} colours, ${(fracBright * 100).toFixed(1)}% lit px)`
+);
 
 // ---------- the verdict ----------
 const a = pix.get("lopoly");
