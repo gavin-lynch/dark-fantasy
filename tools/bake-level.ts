@@ -16,9 +16,11 @@
 //                 TEXCOORD_3 padded, the prelit bake in COLOR_0 — every
 //                 TEXCOORD a VEC2, the shape Blender's importer assumes).
 //   level.json    the world's data half: collision primitives, rooms with
-//                 their doors, lights, the height grid's parameters, spawn
-//                 and the named regions — hand-rolled JSON, because this
-//                 is game semantics, not graphics interchange.
+//                 their doors, lights, the height grid's parameters, spawn,
+//                 the named regions — and the content graph (fires, props,
+//                 trees, chimneys, signs, gem spots: roadmap 3c's export
+//                 half) — hand-rolled JSON, because this is game semantics,
+//                 not graphics interchange.
 //   heights.bin   W.heights, the Float32Array the analytic terrain bakes
 //                 into a grid: the ground as data.
 //
@@ -135,6 +137,21 @@ const state = {
   spawn: HOLLOWMERE.spawn,
   spawnYaw: HOLLOWMERE.spawnYaw,
   regions: level.regions,
+  // roadmap 3c, export half: the level's CONTENT — the pure-data output of
+  // the build passes. Fires, props, trees, chimneys, sign pivots and gem
+  // spots are placements, not geometry: the boot half will build them from
+  // here and stand the content builders down (the live mechanisms — the
+  // orrery, the vane, the bell — stay code's, like the boat and the sails;
+  // and no builder that MUTATES W may re-run, since the fields above
+  // already carry its collision, rooms, doors and lights).
+  content: {
+    fires: level.fires,
+    props: level.props,
+    trees: level.trees,
+    chimneys: level.chimneys,
+    signs: level.signs,
+    gemSpots: level.gemSpots.map((v) => v.toArray()),
+  },
 };
 
 const post = (name, body) =>

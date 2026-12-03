@@ -1426,6 +1426,7 @@ export async function buildLevel(
     sky,
     dawnSky,
     gemSpots,
+    fires,
     props: allProps(),
     trees: TREES,
     tower,

@@ -119,18 +119,27 @@ interchange formats (PNG, glTF), hand-roll only the game-semantic data.
    static/dynamic — the build calls are now split by EFFECT (geometry vs
    books), which is what the files actually replace.
    3c. **Data-sourced dynamic content, then full-file boot.** The real
-   remainder of 3b's ambition: doors, fires and prop placements are outputs
-   of the builder functions, so boot still runs them all (cheaply now, but
-   the level's _content_ lives in code). Export them as data (they are
-   game-semantic, like `level.json`'s rooms — hand-rolled JSON: door
-   placements + names, fire points + dirs + sizes, prop kinds + positions +
-   scales), let boot build the dynamic content from the file and skip the
-   builder calls entirely — `parseWorldState` then becomes the world's boot
-   path and the analytic `W.ground` question (open question 2) decides
-   itself. The people pages (seeded `makePerson` paints) and the umbrella
-   set finally bake too: with builders gone, their paints become registrable
-   sprites keyed by seed. Acceptance: pair six green with the builders
-   never run; boot-time number again; fallback (no files) still the same
+   remainder of 3b's ambition. **Export half done (2026-12-03):**
+   `level.json` carries a `content` graph now — 49 fires, 122 props, 54
+   trees, 6 chimneys, 3 sign pivots, 15 gem spots — the pure-data output
+   of the build passes, deterministic across double bakes, pair six
+   untouched. The survey reshaped what "skip the builders" must mean:
+   (a) builders MUTATE `W` (walls push collision, `enterable` registers
+   rooms and door records) and the file's `W` already contains those
+   mutations — so the data boot may run NO builder that touches `W`;
+   collision/rooms/doors/lights come from `parseWorldState`, content
+   placements from `content`; (b) some builder outputs are live mechanism
+   objects, not data — the tower's orrery, vane and windows, the keep
+   bell, the hall — and those stay code's, like the boat, the sails and
+   the fish: mechanisms are gameplay, not level content. The boot half
+   therefore needs a W-free construction path for the mechanisms (their
+   pure-data anchors — cauldron, ball, centre, bottles, crystals — join
+   `content` when it does); (c) `W.ground` decides itself then:
+   `heights.bin` serves, the analytic bake never runs. The people pages
+   (seeded `makePerson` paints) and the umbrella set finally bake too.
+   Boot-half acceptance: pair six green with the content builders never
+   run — a `via: "data" | "code"` meta on the harness pages proves which
+   path drew — the boot-time number again, fallback (no files) the same
    picture.
 4. **TSL spike (D2 gate).** Now unblocked — the dogfood it was waiting on
    (item: phase 1) is done. Port the three hardest chunks (affine `uv·w`
