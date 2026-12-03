@@ -32,7 +32,7 @@ import { createSword, HIT_COL } from "../std/sword.ts";
 import { createBloom } from "./crystal.ts";
 import { createAmbient } from "./ambient.ts";
 import { createKeep } from "./keep.ts";
-import type { GameState, Npc, FoeEntry } from "../engine/types.ts";
+import type { GameState, Npc, FoeEntry } from "./types.ts";
 
 interface FogTail {
   a: number;
