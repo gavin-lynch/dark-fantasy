@@ -80,6 +80,10 @@ export interface PSXMaterialOptions {
   /** This surface participates in the occlusion fade: it needs a `fade`
    * attribute (the group index per face) and `features.fade`. */
   fade?: boolean;
+  /** This surface windows its uv into an atlas tile: it needs a `tile`
+   * attribute vec4 (offset, size) per face. Implies `features.tile`
+   * (and affine uv, which the tile chunk itself forces on). */
+  tile?: boolean;
   /** Compile the material without features (defaults: all of them). */
   features?: Partial<Features>;
 }
@@ -359,6 +363,7 @@ export class PSXContext {
     prelit = false,
     vertexColors = false,
     fade = false,
+    tile = false,
     features,
   }: PSXMaterialOptions = {}): THREE.ShaderMaterial {
     if (map) {
@@ -378,6 +383,7 @@ export class PSXContext {
       ...(blend ? { blend: true } : {}),
       ...(wave > 0 ? { wave: true } : {}),
       ...(fade ? { fade: true } : {}),
+      ...(tile ? { tile: true } : {}),
       ...features,
     };
     const m = new THREE.ShaderMaterial({

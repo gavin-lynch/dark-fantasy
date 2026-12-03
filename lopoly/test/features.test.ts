@@ -123,3 +123,25 @@ test("fade dissolves stippled groups when on, absent when off", () => {
   // the dissolve decides before the texture read — that is the point
   expect(fs.indexOf("vFade * 16.0")).toBeLessThan(fs.indexOf("texture2D"));
 });
+
+test("tile windows uv into the atlas rect when on, absent when off", () => {
+  expect(composeVertex(DEFAULT_FEATURES)).not.toContain("vTile");
+  expect(composeFragment(DEFAULT_FEATURES)).not.toContain("fract(uv)");
+
+  const vs = norm(composeVertex(withOn({ tile: true })));
+  expect(vs).toContain("attribute vec4 tile;");
+  expect(vs).toContain("flat out vec4 vTile;");
+  expect(vs).toContain("vTile = tile;");
+
+  const fs = norm(composeFragment(withOn({ tile: true })));
+  expect(fs).toContain("flat in vec4 vTile;");
+  expect(fs).toContain("uv = vTile.xy + fract(uv) * vTile.zw;");
+  // the window happens after the affine divide, before the sample
+  expect(fs.indexOf("vec2 uv =")).toBeLessThan(fs.indexOf("fract(uv)"));
+  expect(fs.indexOf("fract(uv)")).toBeLessThan(fs.indexOf("texture2D"));
+});
+
+test("tile implies affine uv", () => {
+  const vs = composeVertex(withOn({ tile: true, affine: false }));
+  expect(vs).toContain("vAffineUv = vec3(");
+});

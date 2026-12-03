@@ -41,6 +41,10 @@ export interface Features {
    * array rises for a group, those faces stipple-dissolve — the game's
    * occluding walls and roofs vanishing as the player walks behind them */
   fade: boolean;
+  /** texture-window the uv into an atlas tile: the `tile` attribute
+   * vec4 (offset, size) per face, so one CLUT page serves a whole level;
+   * implies affine (it windows the affine uv) */
+  tile: boolean;
 }
 
 export const DEFAULT_FEATURES: Features = {
@@ -57,6 +61,7 @@ export const DEFAULT_FEATURES: Features = {
   affineLight: false,
   wave: false,
   fade: false,
+  tile: false,
 };
 
 export interface BlitFeatures {
@@ -284,6 +289,16 @@ flat out float vFade;`,
     stmt: "vFade = fade > 0.5 ? uFade[int(fade + 0.5)] : 0.0;",
   },
   {
+    // the game's atlas window: each face carries its tile's rect — vec4
+    // (offset, size) inside the one combined CLUT page — as a `tile`
+    // attribute; flat because all four corners of a tile are the same rect
+    when: "tile",
+    decl: `
+attribute vec4 tile;
+flat out vec4 vTile;`,
+  },
+  { when: "tile", stmt: "vTile = tile;" },
+  {
     when: "fog",
     unless: "fogTail",
     stmt: `
@@ -334,6 +349,16 @@ if (vFade > 0.0) {
 }`,
   },
   { when: "affine", stmt: "vec2 uv = vAffineUv.xy / vAffineUv.z;" },
+  {
+    when: "tile",
+    decl: "flat in vec4 vTile;",
+  },
+  {
+    // the window: fractional uv repetition stays inside this face's tile,
+    // so a 1x1 floor quad with repeat 12 tiles within one atlas rect
+    when: "tile",
+    stmt: "uv = vTile.xy + fract(uv) * vTile.zw;",
+  },
   {
     stmt: `
 vec4 tex = uUseMap ? texture2D(uMap, uv) : vec4(1.0);
@@ -492,19 +517,23 @@ function assemble(
   // the game model subsumes the paths it rewrites: affine uv is the same
   // hardware truth (the GTE divided nothing), and its own fragments carry
   // the lighting, fog and output the separate chunks would have provided
-  const eff: Features | BlitFeatures =
-    (features as Features).affineLight === true
-      ? {
-          ...features,
-          affine: true,
-          gouraud: false,
-          gte3: false,
-          pointLight: false,
-          fog: false,
-          fogTail: false,
-          blend: false,
-        }
-      : features;
+  let eff: Features | BlitFeatures = features;
+  if ((features as Features).affineLight === true) {
+    eff = {
+      ...features,
+      affine: true,
+      gouraud: false,
+      gte3: false,
+      pointLight: false,
+      fog: false,
+      fogTail: false,
+      blend: false,
+    };
+  }
+  if ((features as Features).tile === true) {
+    // the window rewrites the `uv` variable, which only the affine path has
+    eff = { ...eff, affine: true };
+  }
   const on = (f: Fragment) =>
     (!f.when || eff[f.when]) &&
     !(Array.isArray(f.unless)
