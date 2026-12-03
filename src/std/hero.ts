@@ -1070,7 +1070,7 @@ const bladeCol = (d, e) => {
 };
 const mixc = (a, b, t) =>
   "#" +
-  new THREE.Color(a).lerpV(new THREE.Color(b), clamp(t, 0, 1)).getHexString();
+  new THREE.Color(a).lerp(new THREE.Color(b), clamp(t, 0, 1)).getHexString();
 function painter(g, seed = 1) {
   let sd = seed;
   const rnd = () => {
