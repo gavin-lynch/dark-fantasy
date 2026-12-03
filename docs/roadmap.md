@@ -1,0 +1,84 @@
+# Roadmap
+
+**Living queue — update it when items land, get added, or change order.**
+The design rationale lives in [psx-engine-design.md](./psx-engine-design.md);
+this file is only _what, in what order, and how we'll know it's done_.
+
+## Done (milestones, not a diary)
+
+- **Phase 1 — the migration (2026-12-03):** lopoly absorbed both codebases;
+  `src/engine/ps1.ts` is a thin adapter; the game boots, plays, and renders
+  through lopoly. Acceptance bar met with byte proofs, not eyeballs:
+  golden pair one (cube, lopoly vs three-psx, 307200 px, 0 diff), pair two
+  (frame graph, 215680 px, 0 diff), pair three (game adapter vs the
+  pre-adapter engine vendored from git, 76800 px, 0 diff).
+- **Region cards (2026-12-03):** all eight fire (`y0` is an optional floor
+  line, not a membership test); browser-verified live.
+- Everything pushed to origin.
+
+## The queue
+
+Ordered by dependency; each item is one mechanical change per commit,
+`bun run verify` green throughout, and its own acceptance proof. Items 1–3
+are the "assets out of code" arc agreed 2026-12-03: rely on three.js for
+interchange formats (PNG, glTF), hand-roll only the game-semantic data.
+
+1. **Texture bake → indexed PNG.** A bake tool runs the _existing_ painters
+   - `ps1Texture` and writes the static atlas/texture canvases out as
+     indexed PNGs (palette = CLUT, so bytes are identical by construction).
+     The game then loads them with three.js `TextureLoader` — no custom
+     loader. Dynamic textures (notice boards, HUD redraw via
+     `tex.userData.g`) stay in code; they're canvases _because_ they mutate.
+     Bonus: Aseprite becomes a valid authoring tool for tiles.
+     _Acceptance: baked PNG bytes == runtime canvas bytes; golden pair three
+   stays green with the loaded textures swapped in._
+2. **`applyToGLTF` in lopoly (D5).** Port three-psx's name-flag convention
+   (`*_unlit/*_nofog/*_cutout`) and extend it for our attributes: `COLOR_0`
+   for prelit bakes, `TEXCOORD_1` for the tile window, a custom attribute
+   for fade groups. The PS1 look lives in materials, so the loader's whole
+   job is rebinding meshes onto `PSXContext.material`. Use
+   `GLTFLoader` (three/examples/jsm) — never write a parser. Optional
+   purist pass: quantize positions to the fixed-point grid at export.
+   _Acceptance: a `.glb` mesh loaded and rebound renders pixel-identical
+   to the same geometry built in code (new golden pair)._
+3. **Level export — builder as compiler.** `level.ts` stays the authoring
+   tool but gains an export step: render geometry → `level.glb` (consumed
+   via item 2), game-semantic data → hand-rolled `level.json` (rooms,
+   regions, doors, lights, spawn — already nearly JSON; three.js has
+   nothing for these because they're gameplay, not interchange), terrain
+   height → binary `Float32Array` (backs `W.ground` at runtime; the
+   analytic function stays as the authoring source). The game boots from
+   files. Depends on 1 and 2.
+   _Acceptance: the game boots from the exported files and renders
+   pixel-identical to the code-built level (golden pair four)._
+4. **TSL spike (D2 gate).** Now unblocked — the dogfood it was waiting on
+   (item: phase 1) is done. Port the three hardest chunks (affine `uv·w`
+   varying, per-vertex GTE with 3 dir lights, FADE's `flat` stipple) to
+   TSL; the verdict decides whether `@psx/tsl` is a backend or a someday.
+   Reorderable — no dependency on 1–3.
+5. **Look presets as data (D5).** CRT constants, fog-tail defaults, wobble
+   settings compose into named looks ("period", "hollowmere", "clean-hd");
+   tuning a look becomes editing data, which is how every construct in
+   this repo has worked. Small; can land alongside any lopoly item.
+6. **Retire `src/engine/bits.ts`.** The adapter no longer imports it; only
+   the golden harness's vendored _legacy_ copy does, and that copy is
+   self-contained. A deliberate deletion commit once nothing references it.
+
+## On hold — do not start without an explicit go
+
+- **hon-meo-murders integration** (user instruction, 2026-12-03): keep it
+  as a design target only. Everything above is built to stay compatible
+  with it _without touching it_: multi-context (D1) for its two-canvas
+  story, pass-graph consumers (D4) for its sky/water/postfx, the
+  backend-neutral API + TSL (D2) for its WebGPU projection, authored
+  assets (items 2–3) for its glTF pipeline. When the go comes, the work is
+  swapping its `src/game/render` onto lopoly — not a redesign.
+
+## Maintenance notes
+
+- Golden pair three's legacy oracle pins commit `8e9cbe1^` (`git show` of
+  the pre-adapter `ps1.ts`). If that history is ever rewritten, update the
+  rev in `lopoly/test/golden/golden.ts`.
+- Door glow peaks at 0.55 against the region-card gate of `bw < 0.5`:
+  standing in a doorway suppresses region cards on purpose (rooms outrank
+  valley places). Don't "fix" it without deciding the semantics first.

@@ -128,6 +128,10 @@ three-psx faithfully; the game proves we absorbed `ps1.ts`. Neither is a
 throwaway harness — they are the library's two regression eyes, browser-
 checked at every port step.
 
+> **Met (2026-12-03):** the adapter flip landed (`8e9cbe1`) and golden
+> pairs one/two/three are byte-identical (cube, frame graph, game adapter —
+> see [roadmap.md](./roadmap.md) for the live queue).
+
 - **dark-fantasy (dogfood gate):** `engine/ps1.ts` shrinks to an adapter —
   create one context at boot, `mat(o)` maps `MatOpts` onto feature unions,
   `U` references become `ctx.u`, the 1–6 toggles call `setFeature`. Every
@@ -191,7 +195,19 @@ of the brief ("lo-fi" + "low-poly"). Considered and passed over: `lolpoly`
 - **TSL/WebGPU gate:** after dark-fantasy dogfoods on GL — the dogfood proves
   the feature model; the WebGPU adapter then reuses it, proving the
   backend-neutral API. (2026-12-03)
+- **Asset formats:** textures bake to indexed PNG (palette = CLUT; three.js
+  `TextureLoader`, no custom loader), meshes are glTF (three.js `GLTFLoader`
+  - an `applyToGLTF` rebind — the look lives in materials, not geometry),
+    level _semantics_ (rooms/regions/doors/lights) are hand-rolled JSON and
+    the builder stays a compiler that exports. Rely on three.js for
+    interchange; hand-roll only game data. (2026-12-03; queue: roadmap 1–3)
+- **hon-meo-murders: on hold.** A design target, not a work item — nothing
+  starts there without an explicit go; the queue above stays compatible
+  with it by construction. (2026-12-03)
 
 ## Open questions
 
-1. Name and home of the new repo — shortlist above, awaiting pick.
+1. ~~Name and home of the new repo~~ — name chosen (`lopoly`); home:
+   in-repo package until it's published.
+2. Does the level export (roadmap item 3) keep the analytic `W.ground`
+   alongside the baked height field, or retire it once the grid is proven?
