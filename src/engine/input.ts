@@ -5,6 +5,8 @@
 import { U } from "./ps1.ts";
 import type { Frame } from "./ps1.ts";
 import { Touch } from "./touch.ts";
+import { DEFAULT_KEYS, KeyActions } from "./bindings.ts";
+import type { Bindings } from "./bindings.ts";
 import type { Audio } from "./audio.ts";
 
 // what input needs of the camera, the HUD and the player, typed structurally so
@@ -55,16 +57,14 @@ export interface InputDeps {
     get: () => boolean;
     set: (v: boolean) => void;
   };
+  /** the key map, if the game's differs from the third-person defaults */
+  bindings?: Bindings;
 }
 
 export function createInput(deps: InputDeps) {
   const { state, sfx, cam, player, frame, hud, canvas } = deps;
-  const keys = new Set();
-  let jumpPress = false,
-    usePress = false,
-    dashPress = false,
-    attackPress = false,
-    mdx = 0,
+  const keys = new KeyActions(deps.bindings ?? DEFAULT_KEYS);
+  let mdx = 0,
     mdy = 0,
     dragging = false;
   const padPrev: boolean[] = [];
@@ -92,9 +92,7 @@ export function createInput(deps: InputDeps) {
       state.mode = "play";
       sfx.blip();
     }
-    jumpPress = false;
-    usePress = false;
-    dashPress = false;
+    keys.drop(["jump", "use", "dash"]);
   }
 
   function flipPage() {
@@ -126,7 +124,7 @@ export function createInput(deps: InputDeps) {
     },
     tap: () => {
       if (state.mode === "play") {
-        usePress = true;
+        keys.tap("use");
       }
     },
     layout: () => layout(),
@@ -211,49 +209,26 @@ export function createInput(deps: InputDeps) {
     deps.toast(t.label());
   }
 
-  // the menu keys (title start, pause, the pause pages); true when the key was for the menus
+  // the menu keys (title start, pause, the pause pages) come off the
+  // bindings table now; true when the key was for the menus
   function menuKey(e) {
-    if (
-      state.mode === "title" &&
-      (e.code === "Enter" || e.code === "Space" || e.code === "KeyE")
-    ) {
+    const cmd = keys.menuCmd(e.code, state.mode);
+    if (cmd === "start") {
       startGame();
       return true;
     }
-    if (e.code === "Escape" || e.code === "KeyP") {
-      togglePause();
-    }
-    if (
-      state.mode === "paused" &&
-      ["ArrowLeft", "ArrowRight", "KeyQ", "KeyE", "KeyA", "KeyD"].includes(
-        e.code
-      )
-    ) {
+    if (cmd === "page") {
       flipPage();
       return true;
+    }
+    if (cmd === "pause") {
+      togglePause();
     }
     return false;
   }
 
-  // the keys that press an action: jump, use, dash, attack, music, and the toggles
-  function actionKey(e) {
-    if (e.code === "Space") {
-      jumpPress = true;
-      e.preventDefault();
-    }
-    if (e.code === "KeyE" || e.code === "Enter") {
-      usePress = true;
-    }
-    if (
-      e.code === "ShiftLeft" ||
-      e.code === "ShiftRight" ||
-      e.code === "KeyK"
-    ) {
-      dashPress = true;
-    }
-    if (e.code === "KeyF" || e.code === "KeyJ") {
-      attackPress = true;
-    }
+  // the keys that mean a command the instant they go down: music, the toggles
+  function commandKey(e) {
     if (e.code === "KeyM") {
       state.music = sfx.toggleMusic();
       deps.toast(`MUSIC ${state.music ? "ON" : "OFF"}`);
@@ -268,13 +243,19 @@ export function createInput(deps: InputDeps) {
     if (e.repeat) {
       return;
     }
-    keys.add(e.code);
+    const b = keys.down(e.code);
     if (menuKey(e)) {
       return;
     }
-    actionKey(e);
+    if (b?.press) {
+      keys.tap(b.press);
+    }
+    if (b?.stop) {
+      e.preventDefault();
+    }
+    commandKey(e);
   });
-  addEventListener("keyup", (e) => keys.delete(e.code));
+  addEventListener("keyup", (e) => keys.release(e.code));
   addEventListener("blur", () => keys.clear());
   canvas.addEventListener("contextmenu", (e) => e.preventDefault());
   canvas.addEventListener("mousedown", (e) => {
@@ -287,7 +268,7 @@ export function createInput(deps: InputDeps) {
       return;
     }
     if (e.button === 0) {
-      attackPress = true; // left click swings the sword
+      keys.tap("attack"); // left click swings the sword
     }
     dragging = e.button !== 0 || !document.pointerLockElement;
     if (!document.pointerLockElement && canvas.requestPointerLock) {
@@ -322,29 +303,25 @@ export function createInput(deps: InputDeps) {
   layout();
   addEventListener("resize", layout);
 
-  // the held keys on the keyboard fill the base input
+  // the held keys on the keyboard fill the base input, read as actions
   function readKeys(r: RawInput) {
-    const k = (c) => keys.has(c);
-    r.x = (k("KeyD") ? 1 : 0) - (k("KeyA") ? 1 : 0);
-    r.y = (k("KeyW") ? 1 : 0) - (k("KeyS") ? 1 : 0);
-    r.camX = (k("ArrowRight") ? 1 : 0) - (k("ArrowLeft") ? 1 : 0);
-    r.camY = (k("ArrowDown") ? 1 : 0) - (k("ArrowUp") ? 1 : 0);
-    r.jumpHeld = k("Space");
-    r.jump = jumpPress;
-    r.use = usePress;
-    r.dash = dashPress;
-    r.attack = attackPress;
+    r.x = keys.axis("x");
+    r.y = keys.axis("y");
+    r.camX = keys.axis("camX");
+    r.camY = keys.axis("camY");
+    r.jumpHeld = keys.held("jump");
+    r.jump = keys.hit("jump");
+    r.use = keys.hit("use");
+    r.dash = keys.hit("dash");
+    r.attack = keys.hit("attack");
     r.start = false;
-    r.diveHeld = k("ShiftLeft") || k("ShiftRight") || k("KeyK") || k("KeyC");
+    r.diveHeld = keys.held("dive");
     r.shoulder = false;
   }
 
   // clear the edge-triggered presses and fold the mouse look into one frame's worth
   function endFrame(r: RawInput) {
-    jumpPress = false;
-    usePress = false;
-    dashPress = false;
-    attackPress = false;
+    keys.clearHits();
     const l = Math.hypot(r.x, r.y);
     if (l > 1) {
       r.x /= l;
