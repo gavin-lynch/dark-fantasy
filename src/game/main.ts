@@ -75,7 +75,14 @@ setAmbient(LIGHT.sky, LIGHT.skyK * 0.9);
 const FOG: FogArgs = [FOG_COLOR, 26, 170, { a: 0.55, near: 160, far: 1150 }];
 setFog(...FOG);
 
-const level = await buildLevel(scene, HOLLOWMERE);
+// ?lvl=code forces the old path: the builders paint the static layer and
+// the compiled files are never fetched (the debug switch for telling a
+// file-side artefact from an engine-side one)
+const level = await buildLevel(
+  scene,
+  HOLLOWMERE,
+  params.get("lvl") === "code" ? "never" : "auto"
+);
 const { world } = level;
 const far = buildFar(scene, level); // the lands beyond the valley, out to the horizon
 const sfx = new Sfx();
