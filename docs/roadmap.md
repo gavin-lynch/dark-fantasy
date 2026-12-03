@@ -22,6 +22,14 @@ this file is only _what, in what order, and how we'll know it's done_.
   atlas lands **truecolour** — every tile carries its own 16-colour CLUT, so
   the whole page exceeds a 256-entry palette; per-tile indexed PNGs would be
   the purist artefact, the pixels are exact either way.
+- **Roadmap item 2 — applyToGLTF (2026-12-03):** the name-flag rebind grew
+  the game model (`prelit`/`tile`/`fade`/`half`/`add`/`sub` as whole `_`
+  tokens, three-psx's `unlit`/`nofog`/`cutout` kept); authored attributes
+  ride documented glTF slots (TEXCOORD_1 vec4 = tile, TEXCOORD_2 vec2 =
+  fade, COLOR_0 = prelit bake) and `applyToGLTF` renames them back.
+  `tools/bake-gltf.ts` exports the authored scene (GLTFExporter, in-page,
+  deterministic bytes); golden pair five proves the loaded + rebound file
+  renders byte-identical to the code oracle (76,800 px).
 - Everything pushed to origin.
 
 ## The queue
@@ -34,15 +42,7 @@ interchange formats (PNG, glTF), hand-roll only the game-semantic data.
 1. ~~Texture bake → PNG~~ **done (2026-12-03)** — see Done above. The same
    pattern (bake, decode-identity, GPU pair, boot from file with fallback)
    is the template items 2–3 follow.
-2. **`applyToGLTF` in lopoly (D5).** Port three-psx's name-flag convention
-   (`*_unlit/*_nofog/*_cutout`) and extend it for our attributes: `COLOR_0`
-   for prelit bakes, `TEXCOORD_1` for the tile window, a custom attribute
-   for fade groups. The PS1 look lives in materials, so the loader's whole
-   job is rebinding meshes onto `PSXContext.material`. Use
-   `GLTFLoader` (three/examples/jsm) — never write a parser. Optional
-   purist pass: quantize positions to the fixed-point grid at export.
-   _Acceptance: a `.glb` mesh loaded and rebound renders pixel-identical
-   to the same geometry built in code (new golden pair)._
+2. ~~`applyToGLTF` in lopoly (D5)~~ **done (2026-12-03)** — see Done above.
 3. **Level export — builder as compiler.** `level.ts` stays the authoring
    tool but gains an export step: render geometry → `level.glb` (consumed
    via item 2), game-semantic data → hand-rolled `level.json` (rooms,
