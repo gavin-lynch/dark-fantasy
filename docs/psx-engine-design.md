@@ -169,9 +169,11 @@ SDK-command round of candidates was rejected). All npm-checked FREE:
 (Excluded — taken on npm: `gte`, `pu2`, `mode2`, `clut`, `crackle`, `lowpoly`,
 `polyflat`-adjacent generics.)
 
-Recommendation: **lopoly** — the one word that contains both halves of the
-brief ("lo-fi" + "low-poly"), three syllables, impossible to misspell on
-third hearing. Working title in the layout below becomes `lopoly`.
+**Chosen: `lopoly`** (2026-12-03) — the one word that contains both halves
+of the brief ("lo-fi" + "low-poly"). Considered and passed over: `lolpoly`
+(funnier, but the low-poly reading hides behind the LOL), `polycrawl`,
+`polyhaze`, `ditherfall`. Repo layout below is `lopoly`; npm scope
+`@lopoly/*`.
 
 ## Decisions taken
 
