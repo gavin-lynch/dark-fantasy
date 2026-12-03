@@ -118,6 +118,11 @@ interchange formats (PNG, glTF), hand-roll only the game-semantic data.
 6. **Retire `src/engine/bits.ts`.** The adapter no longer imports it; only
    the golden harness's vendored _legacy_ copy does, and that copy is
    self-contained. A deliberate deletion commit once nothing references it.
+7. **Fix `?at=<x>,<z>` respawn** (known bug from session notes): respawn
+   culls or NaNs — the query-param camera/position override never lands on
+   the target. Small; worth it the next time the world needs remote
+   viewing. Acceptance: `?at=` puts the player at the named spot, verified
+   live.
 
 ## On hold — do not start without an explicit go
 
@@ -137,3 +142,29 @@ interchange formats (PNG, glTF), hand-roll only the game-semantic data.
 - Door glow peaks at 0.55 against the region-card gate of `bw < 0.5`:
   standing in a doorway suppresses region cards on purpose (rooms outrank
   valley places). Don't "fix" it without deciding the semantics first.
+- **Harness law (all headless Chrome launches):** no
+  `--virtual-time-budget` (it races `createImageBitmap` completions —
+  internal tasks, not pending network — and ends pages mid-decode); drain
+  stderr from spawn (Chrome's display spam fills the 64 KB pipe and wedges
+  the page); one user-data-dir per page; `await chrome.exited` after the
+  kill; tools that collect POSTs must `process.exit(0)` explicitly (the
+  collector holds the loop). Two consecutive green suites is the bar after
+  touching any of this.
+- `bun run fix` before `bun run verify`; check verify's exit code
+  DIRECTLY — piping it through `tail`/`grep` masks failures.
+- Ultracite quirks that bit us: no bitwise operators (node:zlib `crc32` and
+  arithmetic packing instead), no `type` aliases (use interfaces), no
+  non-null `!` and no empty blocks (comments or `=> undefined`), `any`
+  forbidden in tool files (narrow interfaces). Template strings escape lint
+  entirely — lifted-out code suddenly doesn't, budget for that.
+- Biome formats markdown and JSON too: `assets/` is excluded (generated
+  files are outputs, not source); roadmap/doc edits pass through fix.
+- GLTFExporter facts: normals quantize to int16 (the 15-bit pipeline
+  absorbs it — pairs stayed green); images encode PNG unless
+  `map.userData.mimeType` says jpeg; `flipY` is handled on export;
+  non-POT is safe on WebGL2. Canvas textures upload **premultiplied**, PNGs
+  **straight** — so partial-alpha pixels cannot round-trip (the rune's
+  refusal); alphas in {0, 255} can, which is why everything baked passes.
+- Live game testing: `bun serve.ts 8185` (dev server), Space leaves the
+  title; movement probes drift (camera-relative W) — poll state via a
+  temporary `globalThis.__dbg` hook, don't drive by keypress.
