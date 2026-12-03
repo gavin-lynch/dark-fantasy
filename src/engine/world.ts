@@ -2,10 +2,9 @@
 // queries everything else uses — ground underfoot, pushing out of walls, ceilings, sun/shadow rays,
 // camera clearance — plus STEP, the highest ledge you walk up without jumping.
 import * as THREE from "three";
+import { clamp } from "./v3.ts";
 
 export const STEP = 0.48;
-
-const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
 export interface CollBox {
   x0: number;

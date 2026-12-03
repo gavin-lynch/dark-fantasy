@@ -10,6 +10,8 @@ import * as THREE from "three";
 import { mat, ps1Texture, texFromCanvas } from "../engine/ps1.ts";
 import { ATTACKS, CH, DOWN, GUARD, HURT, RUN, WALK } from "./hero-poses.ts";
 import type { PoseMap } from "./hero-poses.ts";
+import { lerpV } from "../engine/motion.ts";
+import { clamp } from "../engine/v3.ts";
 export { ATTACKS } from "./hero-poses.ts";
 
 type Vec3 = [number, number, number];
@@ -232,12 +234,6 @@ const nrm = (a) => {
   const l = Math.hypot(...a) || 1;
   return [a[0] / l, a[1] / l, a[2] / l];
 };
-const lerp = (a, b, t) => [
-  a[0] + (b[0] - a[0]) * t,
-  a[1] + (b[1] - a[1]) * t,
-  a[2] + (b[2] - a[2]) * t,
-];
-const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const edgeK = (y, y0, y1, k0, k1, mid = 1) => {
   if (y === y0) {
     return k0;
@@ -357,7 +353,7 @@ function loft(
   for (let r = 0; r < rings.length - 1; r += 1) {
     const R0 = rings[r],
       R1 = rings[r + 1],
-      inside = insideAt || lerp(cen(R0.pts), cen(R1.pts), 0.5);
+      inside = insideAt || lerpV(cen(R0.pts), cen(R1.pts), 0.5);
     for (let k = 0; k < n; k += 1) {
       const k1 = (k + 1) % n,
         a = R0.pts[k],
@@ -413,10 +409,10 @@ function fin(M, base, dir, len, w, th, bend, bone, reg) {
     add(base, mul(thick, th)),
   ];
   const mid = B.map((p) =>
-    add(lerp(p, base, 0.2), add(mul(d, len * 0.5), mul(bend, 0.5)))
+    add(lerpV(p, base, 0.2), add(mul(d, len * 0.5), mul(bend, 0.5)))
   );
   const tip = add(base, add(mul(d, len), bend)),
-    inside = lerp(base, tip, 0.3);
+    inside = lerpV(base, tip, 0.3);
   for (let k = 0; k < 3; k += 1) {
     const k1 = (k + 1) % 3,
       u0 = k / 3,
@@ -842,7 +838,7 @@ function buildModel() {
     const lo = Hr(rows[i]),
       hi = Hr(rows[i + 1]),
       f = (rel - rows[i]) / (rows[i + 1] - rows[i]);
-    return lerp(lerp(lo[0], lo[kn], t), lerp(hi[0], hi[kn], t), f);
+    return lerpV(lerpV(lo[0], lo[kn], t), lerpV(hi[0], hi[kn], t), f);
   };
   const C0 = [0, HB + 0.18, 0];
   const quad = (M, A, B, C, D, reg, u0, u1, v0, v1, inside = C0) => {
@@ -1074,7 +1070,7 @@ const bladeCol = (d, e) => {
 };
 const mixc = (a, b, t) =>
   "#" +
-  new THREE.Color(a).lerp(new THREE.Color(b), clamp(t, 0, 1)).getHexString();
+  new THREE.Color(a).lerpV(new THREE.Color(b), clamp(t, 0, 1)).getHexString();
 function painter(g, seed = 1) {
   let sd = seed;
   const rnd = () => {

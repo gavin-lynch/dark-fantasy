@@ -10,6 +10,7 @@ import type { World } from "../engine/world.ts";
 import { tintHero } from "./hero.ts";
 import type { FollowCam } from "./follow-cam.ts";
 import type { Player } from "./player.ts";
+import { sm as smooth } from "../engine/v3.ts";
 
 // the slice of the level rooms reads, typed structurally (the game's buildLevel
 // result satisfies it)
@@ -42,11 +43,6 @@ export interface RoomsDeps {
 
 export function createRooms(deps: RoomsDeps) {
   const { state, level, player, camera, cam } = deps;
-
-  const smooth = (a, b, x) => {
-    const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
-    return t * t * (3 - 2 * t);
-  };
 
   function fadeTo(id, target, dt) {
     const v = U.uFade.value,

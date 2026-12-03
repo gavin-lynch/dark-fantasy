@@ -8,6 +8,8 @@ import { tileUV } from "../engine/textures.ts";
 import { RAPIER, G, groups, GRAVITY, waveY } from "../engine/physics.ts";
 import { flags } from "../engine/bits.ts";
 import { makeHero, skinHero, updateScarf, ATTACKS } from "./hero.ts";
+import { damp, wrapA } from "../engine/motion.ts";
+import { clamp } from "../engine/v3.ts";
 
 const JUMP_V = 7.8,
   _RUN = 6.6,
@@ -21,9 +23,6 @@ const DASH_T = 0.4,
   DASH_V = 11.5,
   PUSH_F = 900;
 const FLOAT_D = 1.3; // floats this deep (feet below the surface): chest in the water, helm out
-const damp = (k, dt) => 1 - Math.exp(-k * dt);
-const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const _w = new THREE.Vector3();
 
 // a flat quad on the ground with the blob-shadow tile, drawn as B - F (the PS1's subtractive mode)

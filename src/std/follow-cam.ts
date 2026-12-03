@@ -2,10 +2,8 @@
 import * as THREE from "three";
 import { waveY } from "../engine/physics.ts";
 import type { World } from "../engine/world.ts";
-
-const damp = (k, dt) => 1 - Math.exp(-k * dt);
-const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+import { damp, wrapA } from "../engine/motion.ts";
+import { clamp } from "../engine/v3.ts";
 
 // The camera. Outdoors it trails behind and swings round as you run; in the water it sits lower and further
 // back; under water it drops level with you. Indoors (a room weight from 0 to 1, so it blends as you walk in
