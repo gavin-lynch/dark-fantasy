@@ -41,6 +41,7 @@ import { createFx } from "../std/fx.ts";
 import { createSkulls } from "./skulls.ts";
 import { Feedback } from "../std/feedback.ts";
 import { EventRouter } from "../engine/events.ts";
+import { Waypath } from "../engine/paths.ts";
 import { Scheduler } from "../engine/scheduler.ts";
 import { gemGeometry } from "./gem.ts";
 import { bannerTexture } from "./banner-art.ts";
@@ -1109,22 +1110,22 @@ const cam = new FollowCam(camera, world);
 // to you when you come near. They're moving capsules, so you bump into them rather than walk through.
 const WALKS = {
   "MIRA THE BAKER": [
-    [-7.0, -7.2, 0, 6],
-    [-9.8, -8.4],
-    [-10.0, -3.6, 0.5, 3],
-    [-9.8, -8.4],
-    [-4.0, -9.2, 2.6, 2.5],
+    { x: -7.0, z: -7.2, face: 0, wait: 6 },
+    { x: -9.8, z: -8.4 },
+    { x: -10.0, z: -3.6, face: 0.5, wait: 3 },
+    { x: -9.8, z: -8.4 },
+    { x: -4.0, z: -9.2, face: 2.6, wait: 2.5 },
   ],
   "BRAM THE DIGGER": [
-    [-29.0, -10.6, 1.97, 5],
-    [-29.4, -8.0],
-    [-32.6, -8.0, -1.4, 4],
-    [-29.4, -8.0],
-    [-28.2, -5.2, 0.6, 3],
+    { x: -29.0, z: -10.6, face: 1.97, wait: 5 },
+    { x: -29.4, z: -8.0 },
+    { x: -32.6, z: -8.0, face: -1.4, wait: 4 },
+    { x: -29.4, z: -8.0 },
+    { x: -28.2, z: -5.2, face: 0.6, wait: 3 },
   ],
   "THE LAST WARDEN": [
-    [3.0, -55.6, 0, 5],
-    [-3.0, -55.6, 0, 5],
+    { x: 3.0, z: -55.6, face: 0, wait: 5 },
+    { x: -3.0, z: -55.6, face: 0, wait: 5 },
   ],
 };
 for (const n of npcs) {
@@ -1133,7 +1134,7 @@ for (const n of npcs) {
     continue;
   }
   const pos = n.p.root.position;
-  n.walk = { pts, i: 1, wait: pts[0][3] ?? 2, face: pts[0][2] ?? null };
+  n.walk = new Waypath(pts);
   n.body = phys.world.createRigidBody(
     RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(
       pos.x,
@@ -1154,29 +1155,19 @@ function walkNpc(n, dt, d) {
   if (d < 4.2 || state.dialog?.npc === n || state.mode !== "play") {
     return 0; // stop for you
   }
-  if (w.wait > 0) {
-    w.wait -= dt;
-    return 0;
+  // the circuit itself is the engine's Waypath; what's left here is the
+  // villager's pose: turn into the walk, and keep the physics body in step
+  const { sp, heading } = w.step(
+    pos,
+    dt,
+    n.name === "THE LAST WARDEN" ? 1.0 : 0.85,
+    (x, z, y) => world.ground(x, z, y).y
+  );
+  if (sp > 0) {
+    n.p.root.rotation.y +=
+      wrapA(heading - n.p.root.rotation.y) * (1 - Math.exp(-dt * 6));
+    n.body.setNextKinematicTranslation({ x: pos.x, y: pos.y + 0.9, z: pos.z });
   }
-  const [tx, tz] = w.pts[w.i],
-    dx = tx - pos.x,
-    dz = tz - pos.z,
-    L = Math.hypot(dx, dz);
-  if (L < 0.12) {
-    const pt = w.pts[w.i];
-    w.face = pt[2] ?? null;
-    w.wait = pt[3] ?? 1.2 + Math.random() * 2;
-    w.i = (w.i + 1) % w.pts.length;
-    return 0;
-  }
-  w.face = null;
-  const sp = Math.min(n.name === "THE LAST WARDEN" ? 1.0 : 0.85, L * 3);
-  pos.x += (dx / L) * sp * dt;
-  pos.z += (dz / L) * sp * dt;
-  pos.y = world.ground(pos.x, pos.z, pos.y + 0.4).y;
-  n.p.root.rotation.y +=
-    wrapA(Math.atan2(dx, dz) - n.p.root.rotation.y) * (1 - Math.exp(-dt * 6));
-  n.body.setNextKinematicTranslation({ x: pos.x, y: pos.y + 0.9, z: pos.z });
   return sp;
 }
 

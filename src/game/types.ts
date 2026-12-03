@@ -2,14 +2,8 @@
 // GameState object the game step reads and writes. Type-only module — no
 // runtime code, so it can be imported from anywhere without cycles.
 import type * as THREE from "three";
+import type { Waypath } from "../engine/paths.ts";
 import type { makePerson } from "../game/people.ts";
-
-export interface NpcWalk {
-  pts: number[][];
-  i: number;
-  wait: number;
-  face: number | null;
-}
 
 export interface Npc {
   p: ReturnType<typeof makePerson>;
@@ -30,7 +24,7 @@ export interface Npc {
     p: ReturnType<typeof makePerson>;
   };
   hidden?: boolean;
-  walk?: NpcWalk;
+  walk?: Waypath;
   body?: import("@dimforge/rapier3d-compat").RigidBody;
   flinch?: number;
   cheered?: boolean;

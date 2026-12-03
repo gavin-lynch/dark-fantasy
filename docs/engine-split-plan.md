@@ -243,7 +243,11 @@ Remaining from the scan, in order: SkySpec (the
 dusk palette as data); G path follower; H dialogue file; and the big one,
 the character contract (knight rig vs pose runtime).
 Deferred honestly: enemy FSM (big-but-stable), object pooling (no evidence),
-asset cache (fine as-is), registries (still waiting for a consumer).
+asset cache (fine as-is), registries (still waiting for a consumer), and
+SkySpec — the dusk/dawn palette is `dawn: boolean` branches inside ~8 painter
+functions in game/texture-painters.ts, which is stable game CONTENT; the
+engine already takes its sky data (sun on WorldSpec, fog args from main), so
+a SkySpec would have no consumer.
 
 ## Cost / honesty
 
