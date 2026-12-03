@@ -53,6 +53,60 @@
       "bytes": 1374,
       "repeat": false
     },
+    "person-baker": {
+      "file": "sprites/person-baker.png",
+      "w": 128,
+      "h": 128,
+      "mode": "truecolor",
+      "colors": -1,
+      "bytes": 30698,
+      "repeat": true
+    },
+    "person-fisher": {
+      "file": "sprites/person-fisher.png",
+      "w": 128,
+      "h": 128,
+      "mode": "truecolor",
+      "colors": -1,
+      "bytes": 27801,
+      "repeat": true
+    },
+    "person-digger": {
+      "file": "sprites/person-digger.png",
+      "w": 128,
+      "h": 128,
+      "mode": "truecolor",
+      "colors": -1,
+      "bytes": 22771,
+      "repeat": true
+    },
+    "person-warden": {
+      "file": "sprites/person-warden.png",
+      "w": 128,
+      "h": 128,
+      "mode": "truecolor",
+      "colors": -1,
+      "bytes": 28854,
+      "repeat": true
+    },
+    "person-wizard": {
+      "file": "sprites/person-wizard.png",
+      "w": 128,
+      "h": 128,
+      "mode": "truecolor",
+      "colors": -1,
+      "bytes": 27269,
+      "repeat": true
+    },
+    "person-ghost": {
+      "file": "sprites/person-ghost.png",
+      "w": 128,
+      "h": 128,
+      "mode": "truecolor",
+      "colors": -1,
+      "bytes": 23603,
+      "repeat": true
+    },
     "umbrella-clear": {
       "file": "sprites/umbrella-clear.png",
       "w": 16,

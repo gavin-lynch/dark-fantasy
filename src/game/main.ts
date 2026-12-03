@@ -8,7 +8,12 @@ import { FOG_COLOR } from "./texture-painters.ts";
 import type { PlayerEvent } from "../std/player.ts";
 import { Player } from "../std/player.ts";
 import { FollowCam } from "../std/follow-cam.ts";
-import { makePerson, seat, animate as animatePerson } from "./people.ts";
+import {
+  makePerson,
+  seat,
+  animate as animatePerson,
+  villager,
+} from "./people.ts";
 import { Hud, wrap } from "../std/hud.ts";
 import { Sfx } from "./sfx.ts";
 import {
@@ -134,24 +139,10 @@ const at = (m, x, y, z) => {
 const sunAt = (p) => ({ value: world.sunlit([p.x, p.y + 1.4, p.z]) ? 1 : 0.2 });
 {
   const b = level.npcSpots.baker;
-  const p = makePerson(scene, 31, {
-    outfit: "baker",
-    hood: true,
-    umb: "none",
-    noBag: true,
-    female: true,
-    hairStyle: "bun",
-    mask: false,
-    amb: 0.34,
-    look: {
-      glasses: false,
-      hair: "#5a3018",
-      skin: "#e0b896",
-      hoodCol: "#f2eadc",
-      lipstick: false,
-      necklace: false,
-      watch: false,
-    },
+  const v = villager("baker");
+  const p = makePerson(scene, v.seed, {
+    ...v.o,
+    page: v.name,
     sunK: sunAt(b.pos),
   });
   p.root.position.copy(b.pos);
@@ -166,25 +157,10 @@ const sunAt = (p) => ({ value: world.sunlit([p.x, p.y + 1.4, p.z]) ? 1 : 0.2 });
 }
 {
   const f = level.npcSpots.fisher;
-  const p = makePerson(scene, 58, {
-    outfit: "fisher",
-    umb: "none",
-    noBag: true,
-    female: false,
-    hairStyle: "knit",
-    mask: false,
-    amb: 0.34,
-    look: {
-      glasses: false,
-      stubble: false,
-      beard: true,
-      beardCol: "#d8d0c6",
-      hat: "#9a3a2a",
-      hair: "#c8c0b6",
-      skin: "#c89a78",
-      necklace: false,
-      watch: false,
-    },
+  const v = villager("fisher");
+  const p = makePerson(scene, v.seed, {
+    ...v.o,
+    page: v.name,
     sunK: { value: 1 },
   });
   seat(p, { legs: -1.4, knees: 1.5, arms: [-1.0, -0.5] });
@@ -221,23 +197,10 @@ const sunAt = (p) => ({ value: world.sunlit([p.x, p.y + 1.4, p.z]) ? 1 : 0.2 });
 }
 {
   const d = level.npcSpots.digger;
-  const p = makePerson(scene, 77, {
-    outfit: "digger",
-    hood: true,
-    umb: "none",
-    noBag: true,
-    female: false,
-    mask: false,
-    amb: 0.34,
-    look: {
-      glasses: false,
-      stubble: true,
-      skin: "#b8987a",
-      hair: "#4a4038",
-      hoodCol: "#3a3026",
-      necklace: false,
-      watch: false,
-    },
+  const v = villager("digger");
+  const p = makePerson(scene, v.seed, {
+    ...v.o,
+    page: v.name,
     sunK: sunAt(d.pos),
   });
   p.root.position.copy(d.pos);
@@ -291,28 +254,10 @@ const sunAt = (p) => ({ value: world.sunlit([p.x, p.y + 1.4, p.z]) ? 1 : 0.2 });
 }
 {
   const w = level.npcSpots.warden;
-  const p = makePerson(scene, 91, {
-    outfit: "guard",
-    helmet: true,
-    umb: "none",
-    noBag: true,
-    female: false,
-    mask: false,
-    amb: 0.34,
-    look: {
-      glasses: false,
-      stubble: true,
-      moustache: true,
-      beardCol: "#5a3a24",
-      hair: "#5a3a24",
-      skin: "#c8a080",
-      hat: "#a0a6b2",
-      kettle: true,
-      mail: true,
-      collarCol: "#8a8e9a",
-      necklace: false,
-      watch: false,
-    },
+  const v = villager("warden");
+  const p = makePerson(scene, v.seed, {
+    ...v.o,
+    page: v.name,
     sunK: sunAt(w.pos),
   });
   p.root.position.copy(w.pos);
@@ -356,28 +301,10 @@ const sunAt = (p) => ({ value: world.sunlit([p.x, p.y + 1.4, p.z]) ? 1 : 0.2 });
 const TW = level.tower;
 const wizard = (() => {
   const c = TW.osric;
-  const p = makePerson(scene, 222, {
-    outfit: "wizard",
-    umb: "none",
-    noBag: true,
-    female: false,
-    hairStyle: "wizard",
-    mask: false,
-    amb: 0.55,
-    headScale: 1.12,
-    look: {
-      glasses: false,
-      stubble: false,
-      beard: true,
-      beardCol: "#eceff4",
-      longBeard: true,
-      hair: "#eceff4",
-      hat: "#3a2a7e",
-      skin: "#e2c2a2",
-      iris: "#2a4a8a",
-      necklace: false,
-      watch: false,
-    },
+  const v = villager("wizard");
+  const p = makePerson(scene, v.seed, {
+    ...v.o,
+    page: v.name,
     sunK: { value: 0.25 },
   });
   p.root.position.copy(c);

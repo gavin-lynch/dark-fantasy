@@ -112,6 +112,24 @@ this file is only _what, in what order, and how we'll know it's done_.
   px). Boot: **531 ms → 85 ms (6.2×)**, fetch and parse included; live
   boot zero errors; the bake re-run is byte-identical (the tree-spot
   arrays lifted to module data as part of the same change).
+- **Roadmap item 3d — people pages and umbrellas bake (2026-12-03):**
+  the assets arc's last tail. The eight umbrella canopy paints (clear +
+  seven colours, 16×8) left their module constants for registered
+  sprites, asked lazily inside `umbUse` so the manifest load always wins
+  the race. The six named people — baker, fisher, digger, warden,
+  wizard, ghost (the roadmap said seven; six is what the game has) —
+  moved their identity (seed + look options) into `VILLAGERS` module
+  data, the look pipeline was split out as `deriveLook` so the bake runs
+  it without a scene, and each page (128×128) is a registered sprite:
+  `makePerson` paints always (so `r` advances identically) and swaps in
+  the file's texture when `spriteIsBaked` says it served. All 14 decode
+  byte-identical, zero partial-alpha px — no seeded villager rolled the
+  glasses `strokeRect` (the one antialiased path in the painter). Pair
+  seven grew to 19 sprites and the harness's row-of-quads layout was
+  fixed to a 5-wide grid: at the old single row, sprites past ~3 sat
+  outside the camera frustum — the umbrella pixels had been compared by
+  nothing. The census (3580 colours) says the village still draws for
+  real; live boot zero errors.
 - Everything pushed to origin.
 
 ## The queue
@@ -136,16 +154,13 @@ interchange formats (PNG, glTF), hand-roll only the game-semantic data.
    books), which is what the files actually replace.
    3c. ~~Data-sourced dynamic content, then full-file boot~~ **done
     (2026-12-03)** — both halves landed as specced; see Done above for
-    the scratch-world mechanism graft, the `via` proof and the 6.2x
-    number. The mechanism builders (tower only, in practice) proved the
-    right seam: gameplay objects stay code's, level content is data.
-    3d. **People pages and umbrellas bake.** The last tail of the assets
-    arc, independent of 3c: the seven seeded villager pages (128×128
-    paints inside `makePerson`, keyed by hardcoded seed + look) and the
-    eight umbrella textures (16×8 module constants in people.ts) become
-    registered sprites — painters lifted so the bake can run them
-    without a scene. Acceptance: bake decode-identity per file, pair
-    seven's sprite list grows, boot serves them.
+   the scratch-world mechanism graft, the `via` proof and the 6.2x
+   number. The mechanism builders (tower only, in practice) proved the
+   right seam: gameplay objects stay code's, level content is data.
+   3d. ~~People pages and umbrellas bake~~ **done (2026-12-03)** — see
+   Done above; the assets-out-of-code arc is closed. What remains of
+   "everything in files" is by nature code's: the mechanisms (orrery,
+   vane, bell), the fish, the dynamic content.
 4. **TSL spike (D2 gate).** Now unblocked — the dogfood it was waiting on
    (item: phase 1) is done. Port the three hardest chunks (affine `uv·w`
    varying, per-vertex GTE with 3 dir lights, FADE's `flat` stipple) to

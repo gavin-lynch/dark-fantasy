@@ -888,6 +888,12 @@ const spriteList7 = [
   "umbrella-2a6a4a",
   "umbrella-e0c040",
   "umbrella-3a3a3a",
+  "person-baker",
+  "person-fisher",
+  "person-digger",
+  "person-warden",
+  "person-wizard",
+  "person-ghost",
 ];
 const spritePair = (key: string, load: boolean) => /* ts */ `
 const report = (m) =>
@@ -922,17 +928,23 @@ document.body.appendChild(canvas);
 const frame = new Frame(canvas);
 const scene = new THREE.Scene();
 const names = ${JSON.stringify(spriteList7)};
+// a 5-wide grid: the row of 19 quads marched out of the camera's view
+// (a sprite never drawn is a sprite never compared), and coplanar
+// overlap z-fights — the grid keeps every quad on-screen and whole.
+// Half-frustum at z=7.2 is about 3.4 x 4.5 world units; the grid spans 5.6 x 4.2
 names.forEach((n, i) => {
   const q = new THREE.Mesh(
     new THREE.PlaneGeometry(1.2, 1.2),
     mat({ map: spriteTex(n), mode: "unlit", alphaTest: 0.5 })
   );
-  q.position.set((i - (names.length - 1) / 2) * 1.4, 0, 0);
+  const col = i % 5;
+  const row = Math.floor(i / 5);
+  q.position.set((col - 2) * 1.4, (1.5 - row) * 1.4, 0);
   scene.add(q);
 });
 frame.time = 4.2;
 const camera = new THREE.PerspectiveCamera(50, frame.aspect, 0.1, 50);
-camera.position.set(0, 0, 5.6);
+camera.position.set(0, 0, 7.2);
 frame.render(scene, camera);
 
 const { w, h, px } = frame.readFrame();
@@ -1236,7 +1248,7 @@ const verdicts = [
   viaIs("lvlfile", "data"),
   viaIs("lvlcode", "code"),
   identical("spritesb", "spritesc", "baked sprites"),
-  bakedFrom("spritesb", 13),
+  bakedFrom("spritesb", 19),
   bakedFrom("spritesc", 0),
   census("glbcode", 24),
   census("lvlcode", 24),

@@ -7,7 +7,7 @@ import { mat } from "../engine/ps1.ts";
 import { Builder } from "./level.ts";
 import { CY, HALL } from "./level.ts";
 import { RAPIER } from "../engine/physics.ts";
-import { makePerson, seat } from "./people.ts";
+import { makePerson, seat, villager } from "./people.ts";
 import type { Physics } from "../engine/physics.ts";
 
 export interface GhostNpc {
@@ -141,22 +141,10 @@ export function createKeep(deps: KeepDeps) {
   let ghost: GhostNpc;
   {
     const g = level.npcSpots.ghost;
-    const p = makePerson(scene, 13, {
-      outfit: "robe",
-      hood: false,
-      umb: "none",
-      noBag: true,
-      female: false,
-      mask: false,
-      amb: 0.5,
-      look: {
-        glasses: false,
-        stubble: false,
-        hair: "#e8ecf4",
-        skin: "#dce6f4",
-        necklace: false,
-        watch: false,
-      },
+    const v = villager("ghost");
+    const p = makePerson(scene, v.seed, {
+      ...v.o,
+      page: v.name,
       sunK: { value: 1 },
     });
     seat(p, { legs: -1.45, knees: 1.45, arms: [-0.5, -0.9] });

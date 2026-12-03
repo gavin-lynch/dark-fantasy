@@ -5,7 +5,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { mat, rng, canvasTex } from "../engine/ps1.ts";
-import { defineSprite, spriteTex } from "../engine/textures.ts";
+import { defineSprite, spriteIsBaked, spriteTex } from "../engine/textures.ts";
 
 const TW = 64; // atlas layout units; the canvas is drawn at 2x (128 px) for finer detail
 const TEX = 128;
@@ -1545,6 +1545,7 @@ interface PersonOpts {
   backpack?: boolean;
   noBag?: boolean;
   seated?: boolean;
+  page?: string;
   amb?: number;
   sunK?: { value: number };
   headScale?: number;
@@ -1659,7 +1660,9 @@ function finishLook(
   look.wizardHat = look.hairStyle === "wizard";
 }
 
-export function makePerson(parent, seed, o: PersonOpts = {}) {
+// the look pipeline, split out of makePerson so the bake can run it
+// without a scene: same seed, same rng call order, same pixels out
+function deriveLook(seed: number, o: PersonOpts) {
   const r = rng(seed * 7919 + 13);
   const pick = (a) => (Array.isArray(a) ? a[Math.trunc(r() * a.length)] : a);
   const kind = o.outfit || pick(STREET_OUTFITS);
@@ -1676,7 +1679,17 @@ export function makePerson(parent, seed, o: PersonOpts = {}) {
         rf < 0.45));
   const look = rollLook(o, r, pick, kind, F, top, female);
   finishLook(look, o, r, pick, kind, F, top, female);
-  const tex = paint(look, r);
+  return { r, kind, F, female, look };
+}
+
+export function makePerson(parent, seed, o: PersonOpts = {}) {
+  const { r, kind, F, female, look } = deriveLook(seed, o);
+  // named people (the page option) take their texture from the sprite
+  // register when the files served one — the bake proves those bytes are
+  // the canvas's. The paint always runs, so r advances exactly as it
+  // always did and the rest of the body never notices the swap.
+  const painted = paint(look, r);
+  const tex = o.page && spriteIsBaked(o.page) ? spriteTex(o.page) : painted;
   const M = mat({ map: tex, amb: o.amb ?? 0.22, sunK: o.sunK });
   const M2 = mat({
     map: tex,
@@ -1946,6 +1959,185 @@ export function makePerson(parent, seed, o: PersonOpts = {}) {
   smoke();
   parent.add(root);
   return p;
+}
+
+// the named people of Hollowmere: who exists and how they look is
+// content, so it lives in data (roadmap 3d), and the bake ships each
+// page as a PNG (registered below; sites add only what runtime owns —
+// the sun factor where they stand, and where they stand). The ghost is
+// here too: the keep paints her like the rest and re-dresses her
+// materials after.
+export interface PersonSite {
+  name: string;
+  seed: number;
+  o: PersonOpts;
+}
+export const VILLAGERS: PersonSite[] = [
+  {
+    name: "baker",
+    seed: 31,
+    o: {
+      outfit: "baker",
+      hood: true,
+      umb: "none",
+      noBag: true,
+      female: true,
+      hairStyle: "bun",
+      mask: false,
+      amb: 0.34,
+      look: {
+        glasses: false,
+        hair: "#5a3018",
+        skin: "#e0b896",
+        hoodCol: "#f2eadc",
+        lipstick: false,
+        necklace: false,
+        watch: false,
+      },
+    },
+  },
+  {
+    name: "fisher",
+    seed: 58,
+    o: {
+      outfit: "fisher",
+      umb: "none",
+      noBag: true,
+      female: false,
+      hairStyle: "knit",
+      mask: false,
+      amb: 0.34,
+      look: {
+        glasses: false,
+        stubble: false,
+        beard: true,
+        beardCol: "#d8d0c6",
+        hat: "#9a3a2a",
+        hair: "#c8c0b6",
+        skin: "#c89a78",
+        necklace: false,
+        watch: false,
+      },
+    },
+  },
+  {
+    name: "digger",
+    seed: 77,
+    o: {
+      outfit: "digger",
+      hood: true,
+      umb: "none",
+      noBag: true,
+      female: false,
+      mask: false,
+      amb: 0.34,
+      look: {
+        glasses: false,
+        stubble: true,
+        skin: "#b8987a",
+        hair: "#4a4038",
+        hoodCol: "#3a3026",
+        necklace: false,
+        watch: false,
+      },
+    },
+  },
+  {
+    name: "warden",
+    seed: 91,
+    o: {
+      outfit: "guard",
+      helmet: true,
+      umb: "none",
+      noBag: true,
+      female: false,
+      mask: false,
+      amb: 0.34,
+      look: {
+        glasses: false,
+        stubble: true,
+        moustache: true,
+        beardCol: "#5a3a24",
+        hair: "#5a3a24",
+        skin: "#c8a080",
+        hat: "#a0a6b2",
+        kettle: true,
+        mail: true,
+        collarCol: "#8a8e9a",
+        necklace: false,
+        watch: false,
+      },
+    },
+  },
+  {
+    name: "wizard",
+    seed: 222,
+    o: {
+      outfit: "wizard",
+      umb: "none",
+      noBag: true,
+      female: false,
+      hairStyle: "wizard",
+      mask: false,
+      amb: 0.55,
+      headScale: 1.12,
+      look: {
+        glasses: false,
+        stubble: false,
+        beard: true,
+        beardCol: "#eceff4",
+        longBeard: true,
+        hair: "#eceff4",
+        hat: "#3a2a7e",
+        skin: "#e2c2a2",
+        iris: "#2a4a8a",
+        necklace: false,
+        watch: false,
+      },
+    },
+  },
+  {
+    name: "ghost",
+    seed: 13,
+    o: {
+      outfit: "robe",
+      hood: false,
+      umb: "none",
+      noBag: true,
+      female: false,
+      mask: false,
+      amb: 0.5,
+      look: {
+        glasses: false,
+        stubble: false,
+        hair: "#e8ecf4",
+        skin: "#dce6f4",
+        necklace: false,
+        watch: false,
+      },
+    },
+  },
+];
+export function villager(name: string): PersonSite {
+  const v = VILLAGERS.find((p) => p.name === name);
+  if (!v) {
+    throw new Error(`villager: no such person "${name}"`);
+  }
+  return v;
+}
+// pages registered for the bake: the site's own look pipeline run from
+// the table, so the file carries exactly the pixels the site would paint
+for (const v of VILLAGERS) {
+  defineSprite(
+    `person-${v.name}`,
+    TEX,
+    TEX,
+    (g) => {
+      const d = deriveLook(v.seed, v.o);
+      paintPerson(g, d.look, d.r);
+    },
+    true
+  );
 }
 
 // umbrella canopy paints: a 16×8 strip of ribs with a crown band and a
