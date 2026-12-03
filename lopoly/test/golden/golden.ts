@@ -673,7 +673,80 @@ if (haveLegacy) {
   );
 }
 
-const pageKeys = ["psx", "lopoly", "game", "fpsx", "fpsm", "fpgame"];
+// ---------- golden pair four: the baked atlas ----------
+// roadmap item 1's GPU proof: one scene, one fixed time, the atlas sampled
+// through the game's own materials — once painted by the game's code (the
+// oracle), once loaded from assets/textures/atlas.png the way the bake will
+// be served. readFrame() demands the pixels agree: the file is the canvas,
+// all the way through upload and sampling.
+const atlasPair = (key: string, tex: string) => /* ts */ `
+import * as THREE from "three";
+import { Frame, mat } from "/src/engine/ps1.ts";
+${tex}
+
+const canvas = document.createElement("canvas");
+document.body.appendChild(canvas);
+const frame = new Frame(canvas);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x101018);
+// an unlit wall: straight texels, the sampling path with nothing else in it
+const wall = new THREE.Mesh(
+  new THREE.BoxGeometry(8, 9, 0.5),
+  mat({ map: atlas, mode: "unlit" })
+);
+wall.position.set(0, 4.5, -2);
+scene.add(wall);
+// and a lit ground: the atlas through the GTE bake path as the level uses it
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(12, 12),
+  mat({ map: atlas, amb: 0.3 })
+);
+ground.rotation.x = -Math.PI / 2;
+ground.position.set(0, 0, 3);
+scene.add(ground);
+frame.time = 4.2;
+const camera = new THREE.PerspectiveCamera(60, frame.aspect, 0.1, 200);
+camera.position.set(0, 3.4, 8);
+camera.lookAt(0, 3, -1);
+frame.render(scene, camera);
+const { w, h, px } = frame.readFrame();
+fetch(
+  "http://localhost:${COLLECT}/pix?key=${key}&w=" + w + "&h=" + h,
+  { method: "POST", body: px }
+);
+`;
+
+writeFileSync(
+  join(golden, "page-atlascode.ts"),
+  atlasPair(
+    "atlascode",
+    `import { atlasSpec } from "/src/game/texture-painters.ts";
+import { makeAtlas } from "/src/engine/textures.ts";
+const atlas = makeAtlas(atlasSpec());`
+  )
+);
+writeFileSync(
+  join(golden, "page-atlaspng.ts"),
+  atlasPair(
+    "atlaspng",
+    `const atlas = await new THREE.TextureLoader().loadAsync("/assets/textures/atlas.png");
+atlas.magFilter = THREE.NearestFilter;
+atlas.minFilter = THREE.NearestFilter;
+atlas.generateMipmaps = false;
+atlas.colorSpace = THREE.NoColorSpace;`
+  )
+);
+
+const pageKeys = [
+  "psx",
+  "lopoly",
+  "game",
+  "fpsx",
+  "fpsm",
+  "fpgame",
+  "atlascode",
+  "atlaspng",
+];
 if (haveLegacy) {
   pageKeys.push("p3old", "p3new");
 }
@@ -869,6 +942,7 @@ function identical(key: string, oracle: string, label: string): boolean {
 const verdicts = [
   identical("lopoly", "psx", "cube materials"),
   identical("fpsm", "fpsx", "frame graph"),
+  identical("atlaspng", "atlascode", "baked atlas"),
   census("game", 24),
   census("fpgame", 24),
 ];
