@@ -4,6 +4,7 @@
 // the fanfare is a note list. The effects — steps, shards, sword, bones,
 // spells — compose the engine's primitives (see engine/audio.ts).
 import { Audio } from "../engine/audio.ts";
+import { Timer } from "../engine/motion.ts";
 import { SongPlayer, startDrone, strikeBell } from "../engine/song.ts";
 import type { BellPartial, BellVoice, Song } from "../engine/song.ts";
 
@@ -56,10 +57,8 @@ export class Sfx extends Audio {
   seaGain: GainNode | null;
   windFilter: BiquadFilterNode | null;
   windGain: GainNode | null;
-  noteTimer: number;
-  tollTimer: number;
-  cawTimer: number;
-  stepPhase: number;
+  tollTimer = new Timer([24, 34], 6);
+  cawTimer = new Timer([4, 13], 3);
   songPlayer: SongPlayer | null;
 
   constructor() {
@@ -70,10 +69,6 @@ export class Sfx extends Audio {
     this.seaGain = null;
     this.windFilter = null;
     this.windGain = null;
-    this.noteTimer = 0;
-    this.tollTimer = 0;
-    this.cawTimer = 0;
-    this.stepPhase = 0;
     this.songPlayer = null;
   }
 
@@ -121,10 +116,6 @@ export class Sfx extends Audio {
     this.droneFilter = d.filter;
     this.droneGain = d.gain;
     this.songPlayer = new SongPlayer(this, DUSK_SONG);
-    this.noteTimer = 1.5;
-    this.tollTimer = 6;
-    this.cawTimer = 3;
-    this.stepPhase = 0;
   }
 
   // the cracked bell at the keep: its partials are data, its voice is a bell
@@ -153,17 +144,11 @@ export class Sfx extends Audio {
     }
     this.songPlayer.song = this.dawn ? DAWN_SONG : DUSK_SONG;
     this.songPlayer.tick(dt);
-    this.tollTimer -= dt;
-    if (this.tollTimer < 0) {
-      this.tollTimer = 24 + Math.random() * 10;
+    if (this.tollTimer.tick(dt)) {
       this.toll(keepDist < 50 ? 0.08 : 0.045);
     }
-    this.cawTimer -= dt;
-    if (this.cawTimer < 0) {
-      this.cawTimer = 4 + Math.random() * 9;
-      if (keepDist < 60) {
-        this.caw();
-      }
+    if (this.cawTimer.tick(dt) && keepDist < 60) {
+      this.caw();
     }
   }
   caw() {
