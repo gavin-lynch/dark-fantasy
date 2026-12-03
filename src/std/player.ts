@@ -290,7 +290,11 @@ export class Player {
   respawn(p, yaw?) {
     this.pos.copy(p);
     this.vel.set(0, 0, 0);
-    if (yaw !== null) {
+    // only an actual number claims the facing; null/undefined means
+    // "keep looking where you looked" (the fall-respawn and the ?at=
+    // override both arrive without one — a loose !== null let undefined
+    // through, NaN'd the camera and culled the world)
+    if (typeof yaw === "number") {
       this.facing = yaw;
     }
     this.grounded = true;

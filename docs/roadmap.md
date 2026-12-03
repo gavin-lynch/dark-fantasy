@@ -190,6 +190,23 @@ this file is only _what, in what order, and how we'll know it's done_.
   the pre-adapter `bits.ts` from git history (`git show 8e9cbe1^`), not the
   working tree. Verify green (117 files, one fewer); golden byte-identical
   across all pairs and the village still draws for real (3580 colours).
+- **Roadmap item 7 — fix `?at=<x>,<z>` respawn (2026-12-03):** the known
+  "culls or NaNs" bug was a loose guard in `Player.respawn(p, yaw?)`. The
+  optional `yaw` is a number to claim the facing, or null/undefined to
+  leave it alone — but the check was `if (yaw !== null)`, and `undefined
+  !== null` is true, so every caller that omitted yaw wrote `facing =
+  undefined`. `?at=` did exactly that (passing `undefined` explicitly),
+  and `cam.snap(player)` then fed the undefined facing into the view math:
+  NaN camera → the world culled and the override "never landed". The fall
+  respawn (`this.respawn(this.safePos)`, y < -30) hit the same path — a
+  second, latent instance of the bug. Fixed at the source: the guard is
+  now `typeof yaw === "number"`, so only a real number claims the facing
+  and null/undefined both mean "keep looking". The `?at=` call site
+  dropped its explicit `undefined`. Behaviour for the two callers that
+  pass a number (`revive()` with `spawnYaw`, the debug `go(x,z,yaw)`) is
+  unchanged. Verified live: `?at=10,-6` and `?at=-9,3` put the player on
+  the named spot with a valid facing (π) and a rendered world; golden
+  byte-identical across all 7 pairs.
 - Everything pushed to origin.
 
 ## The queue
@@ -230,11 +247,9 @@ interchange formats (PNG, glTF), hand-roll only the game-semantic data.
    the game boots its look from the table and `?look=` switches it live.
 6. ~~Retire `src/engine/bits.ts`~~ **done (2026-12-03)** — see Done above;
    `flags` moved to physics.ts and the old bit-helper file is deleted.
-7. **Fix `?at=<x>,<z>` respawn** (known bug from session notes): respawn
-   culls or NaNs — the query-param camera/position override never lands on
-   the target. Small; worth it the next time the world needs remote
-   viewing. Acceptance: `?at=` puts the player at the named spot, verified
-   live.
+7. ~~Fix `?at=<x>,<z>` respawn~~ **done (2026-12-03)** — see Done above;
+   `?at=` lands the player on the named spot with a live camera, verified
+   live at two coordinates.
 
 ## On hold — do not start without an explicit go
 

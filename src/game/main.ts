@@ -1263,7 +1263,7 @@ const {
 
 if (params.has("at")) {
   const [x, z] = params.get("at").split(",").map(Number);
-  player.respawn(new THREE.Vector3(x, world.ground(x, z, 99).y, z), undefined);
+  player.respawn(new THREE.Vector3(x, world.ground(x, z, 99).y, z));
 }
 if (params.has("yaw")) {
   player.facing = (Number(params.get("yaw")) * Math.PI) / 180;
