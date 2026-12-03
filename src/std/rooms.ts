@@ -11,6 +11,7 @@ import { tintHero } from "./hero.ts";
 import type { FollowCam } from "./follow-cam.ts";
 import type { Player } from "./player.ts";
 import { sm as smooth } from "../engine/v3.ts";
+import { VolumeTracker } from "../engine/volumes.ts";
 
 // the slice of the level rooms reads, typed structurally (the game's buildLevel
 // result satisfies it)
@@ -66,8 +67,6 @@ export function createRooms(deps: RoomsDeps) {
     }
     return false;
   }
-
-  let lastRegion: (typeof level.regions)[number] | null = null;
 
   function insideRoom(r, p) {
     return (
@@ -125,23 +124,18 @@ export function createRooms(deps: RoomsDeps) {
     fadeTo(r.ids.roof, Math.max(fr, occl ? 0.7 : 0), dt);
   }
 
-  // the valley's named places get a card too
+  // the valley's named places get a card too: the regions are trigger
+  // volumes, and the card rides the enter edge (only the bounded ones —
+  // a region without a floor line is open sky, not a place you walk into)
+  const regionTracker = new VolumeTracker(
+    level.regions.filter((g) => g.y0 !== undefined)
+  );
+
   function regionCard(p) {
-    const reg =
-      level.regions.find(
-        (g) =>
-          p.x > g.x0 &&
-          p.x < g.x1 &&
-          p.z > g.z0 &&
-          p.z < g.z1 &&
-          "y0" in g &&
-          p.y > g.y0
-      ) || null;
-    if (reg && reg !== lastRegion && state.mode === "play" && !state.area) {
+    const { entered } = regionTracker.update(p);
+    const reg = entered[0] ?? null;
+    if (reg && state.mode === "play" && !state.area) {
       state.area = { text: reg.name, t: 2.8 };
-    }
-    if (reg) {
-      lastRegion = reg;
     }
   }
 
