@@ -128,16 +128,44 @@ registry's schema.
 Same discipline as before: one mechanical change per commit; both tsconfigs +
 biome green; browser boot + walk + swing green at each phase boundary.
 
-1. **Sort-and-move (pure renames).** Create `engine/`, `std/`, `game/`; `git mv`
-   every module per the tables above (hybrids temporarily whole). Serve.ts's
-   `src/` fallback gains subdirectory awareness (or the root becomes the tier
-   root — decide at execution; renames stay pure either way). Typecheck; boot.
-2. **Enforce the direction.** tsconfig project references or path-based checks
-   so `engine/` importing `game/` is a compile error. Expect violations to
-   surface — that's the point. Each subsequent commit resolves one.
+1. **Sort-and-move (pure renames).** DONE (411c7bd). `src/engine/` (13
+   files), `src/std/` (8), `src/game/` (22), `globals.d.ts` at `src/`. All
+   151 relative imports rewritten mechanically by tier; `index.html` loads
+   `src/game/main.ts`; serve.ts needed no change (the new paths resolve
+   directly). `world.ts` was missing from the tables above — it's engine.
+   Verified: typecheck, biome, boot, walk, swing, screenshot.
+2. **Enforce the direction.** DONE (`scripts/check-deps.ts`, wired into
+   `bun run verify` = typecheck + deps + biome). Starting violations: 14, all
+   resolved, one commit each:
+   - `4dcef99` input.ts types cam/player/hud structurally
+     (InputCam/InputHud).
+   - `fcb08c1` types.ts is game state (only game imported it) →
+     game/types.ts. (The plan's "shell types stay in engine" was wrong in
+     practice: GameMode has no engine consumer. If the engine ever gets a
+     mode shell, it moves back.)
+   - `199c5d5` World carries its sun direction (`new World(SUN)`,
+     `sunlit(p, dir = this.sunDir)`) instead of importing game/lights.
+   - `4fd14fa` bake(B, W, light, sun) — the light spec is a parameter; game
+     callers pass LIGHT and SUN.
+   - `7d8a44f` physics: Builder from engine/builder.ts; `waveY(x, z, t,
+     level)` with the level read off the World (`W.waterY`, set by
+     buildLevel). WATER_Y is 0, so std callers just pass `w.waterY`.
+   - `91245a6` rooms.ts types its level slice structurally (RoomsLevel:
+     regions + World rooms) instead of ReturnType\<typeof buildLevel\>.
+   - `e288bb8` follow-cam/skulls take World from engine/world.ts (level.ts
+     only re-exported it).
+   - `c4290ee` fx takes `waterY` as a dep.
+   - `b068f2c` hero-poses.ts moved to std/ — **decision**: the tables are
+     genre-generic biped content (walk/run cycles, joint channels,
+     hurt/down/guard), not Hollowmere data. Precedent: engines ship default
+     animation content (Unreal's mannequin). When the registry pattern lands,
+     the game supplies its own tables; until then this kills the std→game
+     import with no invasive parameter threading (the tables are used bare in
+     ~30 sites).
 3. **Split the hybrids**, one per commit: `textures.ts` (machinery vs
-   painters), `types.ts` (shell vs gameplay), `sword.ts` (runtime vs table),
-   `bake.ts` inversion (lights in as parameters, not imports).
+   painters) and `sword.ts` (runtime vs table) are what's left — the bake
+   inversion already happened in phase 2 (`4fd14fa`), and types.ts resolved
+   itself by moving wholesale (`fcb08c1`).
 4. **`WorldSpec` extraction.** Introduce the types; make `buildLevel` produce a
    spec; add `engine/loadWorld`. This is the only _design-heavy_ phase — do it
    in small steps (terrain first, then placements, then lights/spawns).
