@@ -43,6 +43,10 @@ export interface SwordDeps {
   ) => void;
   /** seconds since the finale started (the villagers' lines change after dawn) */
   finaleT: () => number;
+  /** what the villagers cry when a swing comes too close, by name; the dawn
+   * table (optional) takes over once the bells have rung */
+  ouch: Record<string, string>;
+  ouchDawn?: Record<string, string>;
 }
 
 export const HIT_COL = {
@@ -62,6 +66,7 @@ export const HIT_COL = {
 };
 
 export function createSword(deps: SwordDeps) {
+  const { ouch: OUCH, ouchDawn: OUCH_DAWN } = deps;
   const { scene, state, sfx, player } = deps;
 
   const TRAIL_N = 14,
@@ -166,22 +171,6 @@ export function createSword(deps: SwordDeps) {
     sfx.slashHit(e.kind, e.broke);
   }
 
-  const OUCH = {
-    "MIRA THE BAKER": "Mind that blade, sir knight! I've only the one apron.",
-    "OLD TAM": "Steady on! You'll scare the fish. Not that there are any.",
-    "BRAM THE DIGGER": "Oi! I dig the graves. I don't fill them!",
-    "THE LAST WARDEN": "Ha! A good arm. Save it for the dark.",
-    "LORD CORVANE": "Your blade passes through me. Habit, I suppose.",
-  };
-  const OUCH_DAWN = {
-    // after the bells ring
-    "MIRA THE BAKER": "Mind that blade, sir knight! Today of all days!",
-    "OLD TAM": "Steady on! The fish are back. Don't scare them off.",
-    "BRAM THE DIGGER":
-      "Oi! No more graves, remember? We're done with all that.",
-    "THE LAST WARDEN": "Ha! Still a good arm. Rest it now, the dark is gone.",
-  };
-
   function swingAtVillagers() {
     const a = player.attack as
       | (NonNullable<typeof player.attack> & { warned?: boolean })
@@ -208,7 +197,7 @@ export function createSword(deps: SwordDeps) {
       a.warned = true;
       state.bark = {
         name: n.name,
-        text: (deps.finaleT() >= 0 && OUCH_DAWN[n.name]) || OUCH[n.name],
+        text: (deps.finaleT() >= 0 && OUCH_DAWN?.[n.name]) || OUCH[n.name],
         t: 3.0,
       };
       n.p.root.rotation.y = Math.atan2(-dx, -dz);

@@ -1377,6 +1377,22 @@ const bloom = createBloom({
 });
 
 // ---------- the sword: its trail, what a hit looks and sounds like, villagers' opinions of it ----------
+// what the villagers cry when a swing comes too close (the dawn table takes
+// over once the bells have rung)
+const SWORD_OUCH = {
+  "MIRA THE BAKER": "Mind that blade, sir knight! I've only the one apron.",
+  "OLD TAM": "Steady on! You'll scare the fish. Not that there are any.",
+  "BRAM THE DIGGER": "Oi! I dig the graves. I don't fill them!",
+  "THE LAST WARDEN": "Ha! A good arm. Save it for the dark.",
+  "LORD CORVANE": "Your blade passes through me. Habit, I suppose.",
+};
+const SWORD_OUCH_DAWN = {
+  "MIRA THE BAKER": "Mind that blade, sir knight! Today of all days!",
+  "OLD TAM": "Steady on! The fish are back. Don't scare them off.",
+  "BRAM THE DIGGER": "Oi! No more graves, remember? We're done with all that.",
+  "THE LAST WARDEN": "Ha! Still a good arm. Rest it now, the dark is gone.",
+};
+
 // the sword now lives in sword.ts (HIT_COL is shared with the enemies' death bursts)
 const {
   updateTrail,
@@ -1392,6 +1408,8 @@ const {
   npcs,
   fx,
   finaleT: () => finale.t(),
+  ouch: SWORD_OUCH,
+  ouchDawn: SWORD_OUCH_DAWN,
 });
 
 // the finale itself now lives in finale.ts; it is built just below, after NONE
