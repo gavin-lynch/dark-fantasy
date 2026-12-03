@@ -230,8 +230,16 @@ naming it. Done, in order:
   preserving the chains' per-record, registration-order semantics. The
   player's two `hurt` blocks (the dodge tip, then the feedback) merged into
   one handler. Verified live: damage routed, all queues drain.
+- **Bindings as data** (`9224313`): engine/bindings.ts — one `KeyActions`
+  table (axis / hold / press / stop / menu-by-mode) replaces the key codes
+  scattered over input.ts's menuKey, actionKey and readKeys (KeyE appeared in
+  three of them). DEFAULT_KEYS keeps the third-person map; createInput takes
+  an optional table. Found mid-test: presses must NOT be registered for keys
+  the menu swallows (Space on the title would have leaked a jump into frame
+  one) — `down()` records the key, the caller taps the press after the gate.
+  Verified live: start/walk/jump/attack/pause/page/resume.
 
-Remaining from the scan, in order: action bindings as data; SkySpec (the
+Remaining from the scan, in order: SkySpec (the
 dusk palette as data); G path follower; H dialogue file; and the big one,
 the character contract (knight rig vs pose runtime).
 Deferred honestly: enemy FSM (big-but-stable), object pooling (no evidence),
