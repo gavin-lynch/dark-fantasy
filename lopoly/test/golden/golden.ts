@@ -1345,6 +1345,12 @@ function checker(a: string, b: string): THREE.Texture {
 const psx = new PSXContext({ width: ${W}, height: ${H} });
 psx.setFog(0x101018, 4, 30, { a: 0.7, near: 10, far: 60 });
 psx.setLight([-0.5, -1, -0.3], 0xffffff, 0x404050);
+// the GTE trio, too (the wall's three-directional light) — the same
+// state pair eight mints with, set before either renderer exists
+psx.setGteLight(0, [0.2, 0.8, 0.5], 0xffd9a0, 1);
+psx.setGteLight(1, [-0.6, 0.3, 0.7], 0x8fb7ff, 1);
+psx.setGteLight(2, [0.0, -0.4, 0.9], 0xff9d6b, 1);
+psx.shared.sunK.value = 0.85;
 // pair one's fixed moment, plus the two shared scalars the demo's
 // render() would have stamped: time and the quantised hold-time. The
 // jitter sits at 0.6 so the soft snap MIXes (pair one's look leaves it
@@ -1381,6 +1387,16 @@ const cube = new THREE.Mesh(
 );
 cube.position.y = 1.6;
 scene.add(cube);
+
+// the classic-path GTE: the three directionals in the plain
+// perspective-correct vLight, on a lit grid large enough to show the
+// bands swap across its faces
+const wall = new THREE.Mesh(
+  new THREE.PlaneGeometry(6, 4, 3, 2),
+  MAT({ map: checker("#9a6", "#263"), features: { gte3: true } })
+);
+wall.position.set(0, 2.3, -6.5);
+scene.add(wall);
 
 const T = 4.2;
 cube.rotation.y = T * 0.6;

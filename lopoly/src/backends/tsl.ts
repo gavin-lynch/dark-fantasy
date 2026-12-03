@@ -323,6 +323,7 @@ const VERTEX_CHUNKS: TslChunk[] = [
     // so the GLSL table's separate pointLight slot lands as the guarded
     // inner branch in the same else body
     when: "gouraud",
+    unless: "gte3",
     vs: (m) => {
       If(m.u.uUnlit.greaterThan(0.5), () => {
         m.v.vLight.assign(vec3(1.0));
@@ -362,6 +363,36 @@ const VERTEX_CHUNKS: TslChunk[] = [
             );
           });
         }
+      });
+    },
+  },
+  {
+    // the classic-path GTE trio: the same three-directional math the
+    // game model's affineLight pack computes (degenerate-normal guard,
+    // sun on slot 0, per-material floor), landing in the PLAIN vLight
+    // varying — perspective-correct, no w packed, no swim
+    when: "gte3",
+    vs: (m) => {
+      If(m.u.uUnlit.greaterThan(0.5), () => {
+        m.v.vLight.assign(vec3(1.0));
+      }).Else(() => {
+        const gteNormal = mat3(modelMatrixNode(m))
+          .mul(attribute("normal", "vec3") as TslNode)
+          .toVar("gteNormal");
+        const safe = select(
+          gteNormal.dot(gteNormal).greaterThan(1e-10),
+          gteNormal.normalize(),
+          vec3(0.0, 1.0, 0.0)
+        ).toVar("safeNormal");
+        m.v.vLight.assign(
+          m.u.uAmbient
+            .add(
+              safe.dot(m.u.uGteDir0).max(0.0).mul(m.u.uGteCol0).mul(m.u.uSunK)
+            )
+            .add(safe.dot(m.u.uGteDir1).max(0.0).mul(m.u.uGteCol1))
+            .add(safe.dot(m.u.uGteDir2).max(0.0).mul(m.u.uGteCol2))
+            .max(vec3(m.u.uAmbFloor))
+        );
       });
     },
   },
@@ -591,6 +622,15 @@ const FRAGMENT_CHUNKS: TslChunk[] = [
     // per pixel with the material colour — the affineLight chain below
     // is the game model's own (w-packed, un-divided, clamped)
     when: "gouraud",
+    unless: "gte3",
+    fs: (m) => {
+      m.s.color = m.s.tex.xyz.mul(m.u.uColor).mul(m.v.vLight).toVar("color");
+    },
+  },
+  {
+    // the gte3 twin (the composer carries the same statement twice —
+    // same maths, different feature gate)
+    when: "gte3",
     fs: (m) => {
       m.s.color = m.s.tex.xyz.mul(m.u.uColor).mul(m.v.vLight).toVar("color");
     },
@@ -810,7 +850,7 @@ export function psxTslMaterial(
     // is irrelevant there, but a classic material asking for an
     // un-ported chunk still THROWS — a silent fallback would make the
     // golden pair prove nothing
-    for (const k of ["gte3", "blend"] as const) {
+    for (const k of ["blend"] as const) {
       if (eff[k]) {
         throw new Error(
           `@psx/tsl: the classic-path ${k} chunk is not ported yet (roadmap item 9, later family)`
