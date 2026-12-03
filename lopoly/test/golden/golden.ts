@@ -749,31 +749,14 @@ atlas.colorSpace = THREE.NoColorSpace;`
 const glbPair = (key: string, subject: string) => /* ts */ `
 import * as THREE from "three";
 import { PSXContext, PSXFrame } from "/lopoly/src/index.ts";
-import { authored } from "/lopoly/test/golden/glb-scene.ts";
+import { authored, pageTex } from "/lopoly/test/golden/glb-scene.ts";
 
 const canvas = document.createElement("canvas");
 document.body.appendChild(canvas);
 const ctx = new PSXContext({ width: 320, height: 240 });
 const frame = new PSXFrame({ canvas, context: ctx });
 
-function page(): THREE.Texture {
-  const c = document.createElement("canvas");
-  c.width = 64;
-  c.height = 64;
-  const g = c.getContext("2d")!;
-  for (let y = 0; y < 8; y += 1)
-    for (let x = 0; x < 8; x += 1) {
-      g.fillStyle = (x * 3 + y * 5) % 7 < 3 ? "#8a6f4a" : "#5c7a4a";
-      g.fillRect(x * 8, y * 8, 8, 8);
-    }
-  const t = new THREE.CanvasTexture(c);
-  t.magFilter = THREE.NearestFilter;
-  t.minFilter = THREE.NearestFilter;
-  t.generateMipmaps = false;
-  t.colorSpace = THREE.NoColorSpace;
-  return t;
-}
-const tex = page();
+const tex = pageTex();
 ctx.shared.fade.value[1] = 0.5; // the ghost's group, mid-fade
 
 const scene = new THREE.Scene();
@@ -948,6 +931,12 @@ if (!(await waitUntil(() => fetchOk(`${base}/page-psx.html`), 50))) {
 
 const profile = join(golden, "chrome-profile");
 async function shoot(key: string): Promise<boolean> {
+  // lvlfile boots the compiled level: a 16 MB fetch and an embedded-PNG
+  // decode are real-I/O events that stall the virtual clock (bake-level
+  // drops its budget for the same reason); the page sets its frame time
+  // explicitly, so no budget is needed for determinism — the harness
+  // kills Chrome once the pixels land
+  const budget = key === "lvlfile" ? [] : ["--virtual-time-budget=30000"];
   const chrome = Bun.spawn(
     [
       CHROME,
@@ -959,12 +948,12 @@ async function shoot(key: string): Promise<boolean> {
       "--v=0",
       `--user-data-dir=${profile}`,
       "--window-size=640,480",
-      "--virtual-time-budget=8000",
+      ...budget,
       `${base}/page-${key}.html`,
     ],
     { stdio: ["ignore", "pipe", "pipe"] }
   );
-  const got = await waitUntil(() => pix.has(key), 100);
+  const got = await waitUntil(() => pix.has(key), 300);
   chrome.kill("SIGKILL");
   const err = chrome.stderr ? await new Response(chrome.stderr).text() : "";
   if (!got) {

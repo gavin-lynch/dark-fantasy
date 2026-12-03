@@ -8,7 +8,10 @@
 //                 levelMat across three meshes; the file must too, or the
 //                 finale's colour tweens diverge), carry their MatOpts in
 //                 material extras (the adapter leaves them in
-//                 userData.psx), and ride the documented attribute slots
+//                 userData.psx), embed the atlas as their base-colour
+//                 texture (so Blender opens the file textured; the runtime
+//                 loader ignores the embedded copy and binds the served
+//                 PNG), and ride the documented attribute slots
 //                 (tile -> TEXCOORD_1 offset + TEXCOORD_2 size, fade ->
 //                 TEXCOORD_3 padded, the prelit bake in COLOR_0 — every
 //                 TEXCOORD a VEC2, the shape Blender's importer assumes).
@@ -92,6 +95,7 @@ for (const [name, mesh] of Object.entries(level.meshes)) {
   if (!m) {
     m = new THREE.MeshStandardMaterial({
       name: "psx_" + mats.size,
+      side: mesh.material.side,
       userData: { psx: mesh.material.userData.psx },
     });
     mats.set(mesh.material, m);
@@ -102,6 +106,14 @@ for (const [name, mesh] of Object.entries(level.meshes)) {
   out.matrixAutoUpdate = false;
   out.matrix.copy(mesh.matrix);
   pack.add(out);
+}
+// Self-contained for DCC eyes: the atlas rides embedded in the glb (the
+// exporter PNG-encodes it losslessly), so Blender opens the valley
+// textured. The runtime never reads that copy — loadCompiledMeshes
+// rebuilds materials from the extras' psx opts and rebinds the served
+// PNG, so the game keeps its single texture source.
+for (const m of mats.values()) {
+  m.map = level.atlas;
 }
 const glb = await new GLTFExporter().parseAsync(pack, { binary: true });
 

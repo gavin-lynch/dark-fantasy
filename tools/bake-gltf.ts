@@ -7,7 +7,11 @@
 // documented glTF semantics (tile -> TEXCOORD_1 offset + TEXCOORD_2 size,
 // fade -> TEXCOORD_3 padded — every TEXCOORD a VEC2, the shape Blender's
 // importer assumes; applyToGLTF stitches the window back into one vec4),
-// exports it binary, and POSTs the bytes here to be written.
+// exports it binary, and POSTs the bytes here to be written. The checker
+// page's canvas is embedded (PNG, lossless) so the file opens textured in
+// any DCC tool; the golden oracle binds the very same pixels, so pair five
+// round-trips base-colour textures too — the loader's map wins in
+// applyToGLTF and must match the oracle's exactly.
 //
 // Run with `bun run bake:gltf`. The file is deterministic: re-running
 // should leave git clean. Golden pair five (lopoly/test/golden) is the
@@ -33,8 +37,13 @@ writeFileSync(
   `
 import * as THREE from "three";
 import { GLTFExporter } from "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/exporters/GLTFExporter.js";
-import { authored } from "/lopoly/test/golden/glb-scene.ts";
+import { authored, pageTex } from "/lopoly/test/golden/glb-scene.ts";
 
+// the checker page, embedded in the glb (PNG, lossless) so the file opens
+// textured anywhere; the golden oracle binds the very same canvas, so the
+// file's map — which applyToGLTF lets win over the passed one — must
+// recover those pixels exactly
+const tex = pageTex();
 const scene = new THREE.Scene();
 for (const a of authored()) {
   const g = a.geometry;
@@ -64,9 +73,14 @@ for (const a of authored()) {
     g.setAttribute("uv3", new THREE.BufferAttribute(two, 2));
     g.deleteAttribute("fade");
   }
+  const toks = new Set(a.name.split("_"));
   const m = new THREE.Mesh(
     g,
-    new THREE.MeshStandardMaterial({ name: a.name })
+    new THREE.MeshStandardMaterial({
+      name: a.name,
+      map: tex,
+      side: toks.has("cutout") ? THREE.DoubleSide : THREE.FrontSide,
+    })
   );
   m.position.set(...a.position);
   if (a.rotation) {

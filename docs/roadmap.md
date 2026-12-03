@@ -45,6 +45,19 @@ this file is only _what, in what order, and how we'll know it's done_.
     builders still RUN (collision, rooms, dynamic content come from them);
     what the files replace is the expensive half — the bake and the
     geometry upload.
+  - **Textures embedded in the glbs (2026-12-03):** both authored files
+    now carry their base-colour texture inside the GLB binary chunk (PNG,
+    lossless) — `level.glb` the served atlas (Blender opens the valley
+    textured), `glbpair.glb` its 64×64 checker page (the paint lifted to
+    `glb-scene.ts` `pageTex()`, so oracle and bake share one source).
+    `applyToGLTF` normalises every sampled map to the PSX contract
+    (nearest, no mips, raw texels) since a loader's texture arrives
+    tagged sRGB; the runtime level path keeps binding the served PNG and
+    ignores the embedded copy. `tools/check-glb.ts` (verify) now demands
+    every material be textured; pair five proves the embedded-map round
+    trip byte-identical, and the harness runs `lvlfile` without a
+    virtual-time budget (big fetch + image decode stall the virtual
+    clock — same reason as the bake tools).
 - Everything pushed to origin.
 
 ## The queue

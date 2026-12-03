@@ -16,6 +16,33 @@ export interface Authored {
   rotation?: [number, number, number];
 }
 
+// the pair-five texture: a deterministic 64×64 swatch page, PSX sampler
+// contract on (raw texels, point sampling). The golden oracle binds it
+// explicitly; tools/bake-gltf.ts embeds the very same canvas into the glb,
+// so the file's map (which applyToGLTF lets win) must recover it pixel for
+// pixel — the round trip covers base-colour textures, not just attributes.
+export function pageTex(): THREE.CanvasTexture {
+  const c = document.createElement("canvas");
+  c.width = 64;
+  c.height = 64;
+  const g = c.getContext("2d");
+  if (g === null) {
+    throw new Error("pageTex: no 2d context");
+  }
+  for (let y = 0; y < 8; y += 1) {
+    for (let x = 0; x < 8; x += 1) {
+      g.fillStyle = (x * 3 + y * 5) % 7 < 3 ? "#8a6f4a" : "#5c7a4a";
+      g.fillRect(x * 8, y * 8, 8, 8);
+    }
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.magFilter = THREE.NearestFilter;
+  t.minFilter = THREE.NearestFilter;
+  t.generateMipmaps = false;
+  t.colorSpace = THREE.NoColorSpace;
+  return t;
+}
+
 // a deterministic light bake: colours as a smooth function of position,
 // the way a DCC-tool vertex paint would land
 function bakeColors(g: THREE.BufferGeometry): THREE.BufferGeometry {

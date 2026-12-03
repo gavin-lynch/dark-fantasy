@@ -618,6 +618,16 @@ export class PSXContext {
       const toks = new Set<string>(name.split("_"));
       renameAuthoredSlots(mesh.geometry);
       const map = src?.map ?? o.map ?? null;
+      if (map) {
+        // the PSX contract for any sampled map: raw texels, point
+        // sampling. A map from the file arrives tagged sRGB with
+        // mipmap-linear filtering by the loader — this is a renderer of
+        // authored bytes, so every map (ours or the file's) is normalised
+        map.magFilter = THREE.NearestFilter;
+        map.minFilter = THREE.NearestFilter;
+        map.generateMipmaps = false;
+        map.colorSpace = THREE.NoColorSpace;
+      }
       mesh.material = this.material({
         map,
         color: map ? 0xff_ff_ff : (src?.color ?? 0xff_ff_ff),

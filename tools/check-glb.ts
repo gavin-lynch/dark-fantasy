@@ -1,8 +1,12 @@
-// DCC-safety check for the authored glbs: every TEXCOORD accessor must be
-// a VEC2. Blender's io_scene_gltf2 assumes exactly that and dies on vec4
-// (concatenates uv rows of 2 against rows of 4), and a glb the DCC
-// toolchain cannot open is not an interchange format. Run with
-// `bun tools/check-glb.ts` (part of verify).
+// DCC-safety checks for the authored glbs, run by `bun tools/check-glb.ts`
+// (part of verify):
+//   1. every TEXCOORD accessor is a VEC2 — Blender's io_scene_gltf2
+//      assumes exactly that and dies on vec4 (concatenates uv rows of 2
+//      against rows of 4), and a glb the DCC toolchain cannot open is not
+//      an interchange format;
+//   2. every material embeds a base-colour texture — the files must open
+//      in Blender looking like the game, not flat grey (the runtime
+//      ignores the embedded copy and binds the served atlas PNG).
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -14,6 +18,10 @@ const files = [
 
 interface GlbJson {
   accessors?: { type: string }[];
+  images?: unknown[];
+  materials?: {
+    pbrMetallicRoughness?: { baseColorTexture?: unknown };
+  }[];
   meshes?: { primitives: { attributes: Record<string, number> }[] }[];
 }
 
@@ -50,10 +58,25 @@ for (const path of files) {
       }
     }
   }
-  console.log(`${rel}: checked`);
+  const imgs = (j.images ?? []).length;
+  const mats = j.materials ?? [];
+  const tex = mats.filter(
+    (m) => m.pbrMetallicRoughness?.baseColorTexture !== undefined
+  ).length;
+  if (imgs === 0) {
+    console.log(`${rel}: no embedded image — Blender will open it flat`);
+    bad += 1;
+  }
+  if (tex < mats.length) {
+    console.log(
+      `${rel}: ${mats.length - tex} of ${mats.length} materials untextured`
+    );
+    bad += 1;
+  }
+  console.log(`${rel}: checked — ${imgs} embedded image(s), ${tex} textured`);
 }
 if (bad > 0) {
-  console.log(`${bad} non-VEC2 TEXCOORD accessor(s)`);
+  console.log(`${bad} DCC-safety violation(s)`);
   process.exit(1);
 }
-console.log("check-glb: every TEXCOORD is a VEC2 — DCC-safe");
+console.log("check-glb: VEC2 TEXCOORDs, atlas embedded — DCC-safe");
