@@ -6,7 +6,7 @@ import { mat, rng } from "../engine/ps1.ts";
 import { makeAtlas, makeSky, SKY_EL0, SKY_EL1 } from "../engine/textures.ts";
 import { wizardTower } from "./tower.ts";
 import { Builder } from "../engine/builder.ts";
-import { SUN, DAWN_SUN } from "./lights.ts";
+import { SUN, LIGHT, DAWN_SUN } from "./lights.ts";
 import { World } from "../engine/world.ts";
 import { cart, mushrooms, netRack } from "./structures.ts";
 import { CY, FLIGHTS, STAIR_TOP, buildTerrain } from "./terrain.ts";
@@ -1062,7 +1062,7 @@ export function buildLevel(scene) {
       const colors =
         name === "water"
           ? new Float32Array(b.positions.length).fill(0.95)
-          : bake(b, W);
+          : bake(b, W, LIGHT, SUN);
       const mesh = new THREE.Mesh(b.geometry({ colors }), m);
       mesh.matrixAutoUpdate = false;
       if (name === "water") {
@@ -1089,7 +1089,7 @@ export function buildLevel(scene) {
         [TI, inW],
       ]) {
         const mesh = new THREE.Mesh(
-          b.geometry({ colors: bake(b, ww) }),
+          b.geometry({ colors: bake(b, ww, LIGHT, SUN) }),
           levelMat
         );
         mesh.matrixAutoUpdate = false;

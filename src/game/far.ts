@@ -13,6 +13,7 @@
 import * as THREE from "three";
 import { mat, rng } from "../engine/ps1.ts";
 import { Builder, bake, rbox, bedK } from "./level.ts";
+import { LIGHT, SUN } from "./lights.ts";
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const sm = (a, b, x) => {
@@ -1363,7 +1364,7 @@ export function buildFar(scene, level) {
       [B, farMat],
       [BD, cardMat],
     ]) {
-      const mesh = new THREE.Mesh(b.geometry({ colors: bake(b, stub) }), m);
+      const mesh = new THREE.Mesh(b.geometry({ colors: bake(b, stub, LIGHT, SUN) }), m);
       mesh.matrixAutoUpdate = false;
       group.add(mesh);
     }

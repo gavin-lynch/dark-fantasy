@@ -3,7 +3,6 @@
 // candles, a little moonlight through the windows; corners darken with ambient occlusion; the mere's
 // bed fades green with depth. bake() walks a finished Builder and multiplies its vertex colours by all
 // of that.
-import { LIGHT, SUN } from "../game/lights.ts";
 import { clamp, dot, len, mul, sm, sub, norm, add } from "./v3.ts";
 
 // ---------- baking: light per vertex ----------
@@ -56,7 +55,7 @@ function roomAt(W, p) {
   );
 }
 // light indoors: the room's ambient, its fires and candles, a little moonlight through the windows, the sun
-function roomLight(room, p, n, ao, sunAmt) {
+function roomLight(room, p, n, ao, sunAmt, light) {
   const C = [room.amb.r, room.amb.g, room.amb.b].map(
     (chan) => chan * (0.8 + 0.2 * n[1]) * ao
   );
@@ -84,7 +83,7 @@ function roomLight(room, p, n, ao, sunAmt) {
     C[2] += 0.95 * winK;
   }
   return C.map(
-    (chan, ci) => chan + LIGHT.sun[["r", "g", "b"][ci]] * sunAmt * 0.9
+    (chan, ci) => chan + light.sun[["r", "g", "b"][ci]] * sunAmt * 0.9
   );
 }
 // the warm pools round the lanterns, braziers and torches
@@ -108,39 +107,41 @@ function addPointLights(L, W, p, n) {
   }
 }
 // light outdoors: sky, sun, the violet fill, the bounce, and the lantern pools
-function openLight(W, p, n, amb, ao, sunAmt) {
-  const { sky } = LIGHT;
+function openLight(W, p, n, amb, ao, sunAmt, light) {
+  const { sky } = light;
   const fill =
-    Math.max(0, dot(n, [LIGHT.fillDir.x, LIGHT.fillDir.y, LIGHT.fillDir.z])) *
-    LIGHT.fillK;
+    Math.max(0, dot(n, [light.fillDir.x, light.fillDir.y, light.fillDir.z])) *
+    light.fillK;
   const bounce =
-    Math.max(0, -n[1]) * LIGHT.bounceK +
-    Math.max(0, 1 - Math.abs(n[1])) * LIGHT.bounceK * 0.5;
+    Math.max(0, -n[1]) * light.bounceK +
+    Math.max(0, 1 - Math.abs(n[1])) * light.bounceK * 0.5;
   const L = [0, 1, 2].map((c) => {
     const ch = ["r", "g", "b"][c];
     return (
       sky[ch] * amb +
-      LIGHT.sun[ch] * sunAmt * (0.75 + 0.25 * ao) +
-      LIGHT.fill[ch] * fill +
-      LIGHT.bounce[ch] * bounce
+      light.sun[ch] * sunAmt * (0.75 + 0.25 * ao) +
+      light.fill[ch] * fill +
+      light.bounce[ch] * bounce
     );
   });
   addPointLights(L, W, p, n);
   return L;
 }
 // the baked light at one (position, normal, mode)
-function lightAt(W, p, n, mode) {
-  const ndl = Math.max(0, dot(n, [SUN.x, SUN.y, SUN.z]));
+function lightAt(W, p, n, mode, light, sun) {
+  const ndl = Math.max(0, dot(n, [sun.x, sun.y, sun.z]));
   const lit = ndl > 0 && W.sunlit(add(p, mul(n, 0.06)));
-  const sunAmt = ndl * (lit ? 1 : 0) * LIGHT.sunK;
+  const sunAmt = ndl * (lit ? 1 : 0) * light.sunK;
   const ao = vertexAo(W, p, n, mode);
-  const amb = LIGHT.skyK * (0.72 + 0.28 * n[1]) * ao;
+  const amb = light.skyK * (0.72 + 0.28 * n[1]) * ao;
   const room = roomAt(W, p);
   return room
-    ? roomLight(room, p, n, ao, sunAmt)
-    : openLight(W, p, n, amb, ao, sunAmt);
+    ? roomLight(room, p, n, ao, sunAmt, light)
+    : openLight(W, p, n, amb, ao, sunAmt, light);
 }
-export function bake(B, W) {
+// light and sun come in from the caller (the game's dusk), so the engine
+// doesn't import the game's lights
+export function bake(B, W, light, sun) {
   const P = B.positions,
     N = B.normals,
     Hn = B.hints,
@@ -168,7 +169,7 @@ export function bake(B, W) {
       mode;
     let L = cache.get(key);
     if (!L) {
-      L = lightAt(W, p, n, mode);
+      L = lightAt(W, p, n, mode, light, sun);
       cache.set(key, L);
     }
     out[v * 3] = L[0] * k;

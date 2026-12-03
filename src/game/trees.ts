@@ -6,6 +6,7 @@
 import * as THREE from "three";
 import { mat } from "../engine/ps1.ts";
 import { Builder, bake } from "./level.ts";
+import { LIGHT, SUN } from "./lights.ts";
 import { RAPIER } from "../engine/physics.ts";
 import type { Physics } from "../engine/physics.ts";
 import type { Sfx } from "../engine/audio.ts";
@@ -116,7 +117,7 @@ export class Trees {
         if (!b.positions.length) {
           continue;
         }
-        const geo = b.geometry({ colors: bake(b, W) });
+        const geo = b.geometry({ colors: bake(b, W, LIGHT, SUN) });
         geo.translate(-t.x, -g, -t.z);
         group.add(new THREE.Mesh(geo, m));
       }
