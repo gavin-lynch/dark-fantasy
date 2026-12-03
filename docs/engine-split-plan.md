@@ -1,0 +1,158 @@
+# Engine / game split plan
+
+How to separate the reusable machinery from the Hollowmere-specific content,
+based on how shipped engines draw this line (Quake/Source, Unreal, Overwatch's
+ECS, Minecraft/Factorio registries — see the survey in the plan discussion).
+Not started; this document is the direction and the commit sequence.
+
+## The shape of it
+
+Real engines converge on the same architecture: **systems below, data above,
+a scripting/logic layer in between**. The engine never names a game concept;
+content is *data* (a map format, registries, pose tables) interpreted by
+generic systems. Three lessons we take directly:
+
+1. **The boundary is enforced by dependency direction**, not by intention.
+   Folders + tsc are the enforcer: `engine/` may never import `game/`, and
+   every violation found after the move is a design decision to resolve
+   (one per commit, parameterize it away).
+2. **The load-bearing artifact is the world format.** Quake's map file is what
+   makes its engine reusable, not the renderer. Ours is a `WorldSpec`.
+3. **Registries, not hard-coding.** Content kinds (structures, actors, props)
+   register themselves at boot; engine files never import a content module.
+
+We deliberately **skip** two things real engines have:
+
+- **Simulation/presentation split** — for replays/netcode/determinism; zero
+  payoff for a single-player game, maximal invasiveness. Noted for "someday".
+- **An asset pipeline** — the painters and pose tables are hand-written TS,
+  type-checked, authored by a programmer. That *is* the asset format. The
+  runtime already interprets data-shaped modules (`hero-poses.ts` proved the
+  pattern); authoring stays code.
+
+## Three tiers
+
+```
+engine/   pure machinery, game-agnostic, would survive any game
+std/      genre scaffolding — Hollowmere-shaped but content-free
+          (the Unreal ACharacter tier; reusable in any third-person melee game)
+game/     Hollowmere: content, data, choreography, wiring
+```
+
+`std` exists because engines that pretend everything above math is
+"game-specific" force every game to re-build characters and cameras;
+engines that bake one game in aren't engines. The middle tier is where
+reuse actually lives.
+
+### Tier placement — all modules
+
+**engine/ (core machinery):**
+
+| module | verdict |
+|---|---|
+| `ps1.ts` | engine. Material system, vertex snap, CLUT cut, `Frame`. No game concepts. |
+| `physics.ts` | engine. Rapier wrapper, prop registry, `waveY`. Take care: it may name gameplay helpers — invert if so. |
+| `input.ts` | engine. Synthesizes keyboard/mouse/touch/gamepad → one input struct. |
+| `audio.ts` | engine. |
+| `touch.ts` | engine. The START/SELECT semantics are generic console idioms. |
+| `v3.ts`, `bits.ts` | engine. Dep-free utilities. |
+| `builder.ts` | engine. Tiled-mesh geometry builder. Its `tileUV` import from textures.ts is the engine side of the atlas machinery — keep the *machinery* half of textures.ts with it. |
+| `cloth.ts` | engine. Cloth sim over segments. |
+| `bake.ts` | engine *machinery* (lightmap baking), content comes in as parameters (lights, surfaces). Verdict: engine, after inverting whatever it names from lights/level. |
+| `types.ts` | splits: `GameMode`/loop/state-shell types → engine; `GameState` fields with gameplay meaning → game. |
+| `textures.ts` | **hybrid, the messiest one.** Verdict: split along the seam the code already has — atlas machinery + `Frame` + `canvasTex` + `tileUV` → engine/`textures.ts`; every painter (`paintSlate`, dusk sky, verdigris, `FOG_COLOR`) → game/`texture-painters.ts`. The game tier supplies painted atlases to the engine. |
+
+**std/ (genre scaffolding — third-person action game, zero Hollowmere):**
+
+| module | verdict |
+|---|---|
+| `hero.ts` machinery | std. Skeleton, segmented pages, skinning, pose mixing (`cyc`/`zero`/`mix`), `HeroAnim`, cloth-on-actor. The `hero-poses.ts` split already drew this line; hero.ts stays, poses go to game. |
+| `player.ts` | std. Character controller, blob shadow, sword-swing *runtime* (hit tests, step/f timing), follow-cam integration. The ATTACKS table it reads is game data. |
+| `follow-cam.ts` | std. The outdoor-trail/swim/indoor-blend framings are genre, not story. (It imports `World` from level.ts — after the WorldSpec move, it imports the engine World type.) |
+| `rooms.ts` | std. Room records, wall/roof fade, name card. |
+| `hud.ts` | std. Panel/bevel/soul-meter drawing machinery; the *labels and art* it draws are game (pass strings/images in). |
+| `sword.ts` | split: the swing choreography *runtime* → std (it's a timed step/f system + trail + hit query); the ATTACKS keyframes → game (they live in hero-poses.ts already — good). |
+| `skulls.ts`, `fx.ts` | std. Particle bits, pickup presentation. The 15 skull *placements* are game data. |
+| `fish.ts` | **hybrid, borderline.** Verdict: mostly game (the mere's carp/shark behavior is content), but its "boids + one stalker AI" machinery is std-shaped. Pragmatic call: game/ for now; if a second game wants fish, promote then. |
+
+**game/ (Hollowmere):**
+
+`main.ts` (wiring + game step), `level.ts` (becomes a compiler:
+`buildLevel()` → `WorldSpec`), `terrain.ts`, `structures.ts` (registered
+vocabulary), `castle.ts`, `hall.ts`, `bridge.ts`, `houses.ts`, `graveyard.ts`,
+`stair.ts`, `keep.ts`, `tower.ts`, `far.ts`, `trees.ts`, `lights.ts` (the
+dusk's numbers), `people.ts`, `enemies.ts`, `hero-poses.ts`, `crystal.ts`,
+`finale.ts`, `ambient.ts`, `fish.ts`, `textures.ts` painters,
+`main.ts`'s `window.game` API.
+
+## The two big extractions
+
+### 1. `WorldSpec` (the map format)
+
+`buildLevel` today is a program. The engine needs it to be a *document*:
+
+```ts
+// engine/world-spec.ts
+export interface WorldSpec {
+  terrain: TerrainSpec;              // heightfield fn or data, water level, texture picks
+  structures: Placement[];           // { kind: string, pos, rotY, params }
+  lights: LightSpec;                 // sun dir/colour, sky, fog, ambient pools
+  spawns: Record<string, Vec3>;      // named points: player start, doors, etc.
+  colliders: ColliderSpec[];         // boxes/cylinders/spheres (or derived from placements)
+  water?: WaterSpec;
+}
+```
+
+- `engine/loadWorld(spec)` runs the generic machinery: terrain patching via
+  `builder.ts`, structure *interpretation* via the registry, collider
+  hand-off to the physics world, light hand-off to `bake.ts`.
+- `game/level.ts` becomes the compiler: its existing functions produce
+  `Placement`s and specs. The geometry code doesn't move conceptually — it
+  just stops being called directly by the engine.
+- `structures.ts` registers its vocabulary:
+  `engine.registerStructure("halfTimberHouse", buildHouse)` etc. This is the
+  Minecraft/Factorio registry pattern; `enemies.ts` and `people.ts` get the
+  same treatment (`registerActor` with poses + stats + behavior hooks).
+
+### 2. `std`'s character contract
+
+`player.ts` + `hero.ts` + `hero-poses.ts` decompose into: std owns "a
+third-person melee character" (controller, anim runtime, swing runtime,
+shadow, camera); game owns "the knight of Hollowmere" (pose tables, attack
+keyframes, stats, dialog, the sword's lore). The contract between them is
+the existing `PoseMap`/`AttackDef` types — they move to std and become the
+registry's schema.
+
+## Commit sequence
+
+Same discipline as before: one mechanical change per commit; both tsconfigs +
+biome green; browser boot + walk + swing green at each phase boundary.
+
+1. **Sort-and-move (pure renames).** Create `engine/`, `std/`, `game/`; `git mv`
+   every module per the tables above (hybrids temporarily whole). Serve.ts's
+   `src/` fallback gains subdirectory awareness (or the root becomes the tier
+   root — decide at execution; renames stay pure either way). Typecheck; boot.
+2. **Enforce the direction.** tsconfig project references or path-based checks
+   so `engine/` importing `game/` is a compile error. Expect violations to
+   surface — that's the point. Each subsequent commit resolves one.
+3. **Split the hybrids**, one per commit: `textures.ts` (machinery vs
+   painters), `types.ts` (shell vs gameplay), `sword.ts` (runtime vs table),
+   `bake.ts` inversion (lights in as parameters, not imports).
+4. **`WorldSpec` extraction.** Introduce the types; make `buildLevel` produce a
+   spec; add `engine/loadWorld`. This is the only *design-heavy* phase — do it
+   in small steps (terrain first, then placements, then lights/spawns).
+5. **Registries.** `registerStructure` / `registerActor`; convert
+   structures.ts, then people/enemies, one commit each.
+6. **The proof:** `examples/blank/` — flat field, one registered structure,
+   one registered walking actor with two poses, one light. Boots on engine +
+   std without importing game/. If it plays, the boundary is real; every
+   place it fails to compile is a leak to fix (that's the modding test,
+   miniaturized).
+
+## Cost / honesty
+
+This is ~25–35 commits, and phase 4 is genuinely design work, not moves.
+It pays off when game #2 exists — until then it buys the mental model, the
+forced parameterization, and reuse-readiness at moderate cost. The
+big-but-stable stop condition still applies inside tiers: `enemies.ts` and
+`people.ts` get registry treatment only when phase 5 reaches them, not before.
