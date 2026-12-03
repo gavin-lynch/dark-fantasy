@@ -77,7 +77,7 @@ setAmbient(LIGHT.sky, LIGHT.skyK * 0.9);
 const FOG: FogArgs = [FOG_COLOR, 26, 170, { a: 0.55, near: 160, far: 1150 }];
 setFog(...FOG);
 
-const level = buildLevel(scene, HOLLOWMERE);
+const level = await buildLevel(scene, HOLLOWMERE);
 const { world } = level;
 const far = buildFar(scene, level); // the lands beyond the valley, out to the horizon
 const sfx = new Sfx();

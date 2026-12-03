@@ -178,8 +178,8 @@ function boatGeometry() {
 }
 
 // ---------- the whole place ----------
-export function buildLevel(scene, spec: WorldSpec) {
-  const { world: W, atlas } = loadWorld(spec);
+export async function buildLevel(scene, spec: WorldSpec) {
+  const { world: W, atlas } = await loadWorld(spec);
   const B = new Builder(),
     BD = new Builder(),
     BW = new Builder(),

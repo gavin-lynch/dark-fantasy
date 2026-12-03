@@ -3,6 +3,7 @@
 // one material and one draw call. WHAT the tiles paint is content — it comes
 // in as a spec (from game/texture-painters.ts); this file only knows how to
 // lay out, paint and quantize a grid of tiles.
+import * as THREE from "three";
 import { rng, ps1Texture, texFromCanvas } from "./ps1.ts";
 
 const AW = 512,
@@ -32,12 +33,37 @@ export interface AtlasSpec {
   noQuant?: Set<string>;
 }
 
+// fill the tile-rect registry without painting anything: a game that loads a
+// BAKED atlas (tools/bake-textures.ts) still needs the layout, because the
+// whole level's UVs come from tileUV()
+export function layoutAtlas({ tiles }: AtlasSpec) {
+  for (const [name, rect] of Object.entries(tiles)) {
+    if (!rect) {
+      continue;
+    } // placeholder rects, split further in the spec
+    TILES[name] = rect;
+  }
+}
+
+// a baked atlas file -> the very texture settings texFromCanvas gives a
+// painted one: nearest, no mips, display values. The bake's identity check
+// and golden pair four prove these pixels equal the painted ones.
+export async function loadBakedAtlas(file: string): Promise<THREE.Texture> {
+  const t = await new THREE.TextureLoader().loadAsync(file);
+  t.magFilter = THREE.NearestFilter;
+  t.minFilter = THREE.NearestFilter;
+  t.generateMipmaps = false;
+  t.colorSpace = THREE.NoColorSpace;
+  return t;
+}
+
 export function makeAtlas({
   tiles,
   paint,
   cut = new Set(),
   noQuant = new Set(),
 }: AtlasSpec) {
+  layoutAtlas({ tiles, paint, cut, noQuant });
   const c = document.createElement("canvas");
   c.width = AW;
   c.height = AH;
@@ -63,7 +89,6 @@ export function makeAtlas({
       });
     }
     g.drawImage(t, x, y);
-    TILES[name] = rect;
   }
   return texFromCanvas(c, false);
 }

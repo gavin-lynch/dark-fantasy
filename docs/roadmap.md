@@ -14,6 +14,14 @@ this file is only _what, in what order, and how we'll know it's done_.
   pre-adapter engine vendored from git, 76800 px, 0 diff).
 - **Region cards (2026-12-03):** all eight fire (`y0` is an optional floor
   line, not a membership test); browser-verified live.
+- **Roadmap item 1 — texture bake (2026-12-03):** `bun run bake` paints the
+  atlas through the game's own `makeAtlas` and files it as
+  `assets/textures/atlas.png`; the decode matches the canvas byte for byte,
+  golden pair four matches it through the GPU, and the game boots from the
+  file (`loadWorld` prefers `spec.atlasFile`, falls back to painting). The
+  atlas lands **truecolour** — every tile carries its own 16-colour CLUT, so
+  the whole page exceeds a 256-entry palette; per-tile indexed PNGs would be
+  the purist artefact, the pixels are exact either way.
 - Everything pushed to origin.
 
 ## The queue
@@ -23,15 +31,9 @@ Ordered by dependency; each item is one mechanical change per commit,
 are the "assets out of code" arc agreed 2026-12-03: rely on three.js for
 interchange formats (PNG, glTF), hand-roll only the game-semantic data.
 
-1. **Texture bake → indexed PNG.** A bake tool runs the _existing_ painters
-   - `ps1Texture` and writes the static atlas/texture canvases out as
-     indexed PNGs (palette = CLUT, so bytes are identical by construction).
-     The game then loads them with three.js `TextureLoader` — no custom
-     loader. Dynamic textures (notice boards, HUD redraw via
-     `tex.userData.g`) stay in code; they're canvases _because_ they mutate.
-     Bonus: Aseprite becomes a valid authoring tool for tiles.
-     _Acceptance: baked PNG bytes == runtime canvas bytes; golden pair three
-   stays green with the loaded textures swapped in._
+1. ~~Texture bake → PNG~~ **done (2026-12-03)** — see Done above. The same
+   pattern (bake, decode-identity, GPU pair, boot from file with fallback)
+   is the template items 2–3 follow.
 2. **`applyToGLTF` in lopoly (D5).** Port three-psx's name-flag convention
    (`*_unlit/*_nofog/*_cutout`) and extend it for our attributes: `COLOR_0`
    for prelit bakes, `TEXCOORD_1` for the tile window, a custom attribute

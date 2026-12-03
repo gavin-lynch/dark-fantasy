@@ -17,4 +17,7 @@ export interface WorldSpec {
   spawnYaw: number;
   /** the painted tiles: the atlas to build (the game's texture-painters) */
   atlas: () => AtlasSpec;
+  /** the baked atlas file, if the game has one (tools/bake-textures.ts);
+   * loadWorld prefers it and falls back to painting when it is not there */
+  atlasFile?: string;
 }

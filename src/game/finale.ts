@@ -13,7 +13,7 @@ import type { Player } from "../std/player.ts";
 import type { Sfx } from "./sfx.ts";
 import type { Enemies } from "./enemies.ts";
 
-type Level = ReturnType<typeof buildLevel>;
+type Level = Awaited<ReturnType<typeof buildLevel>>;
 
 /** The slice of game state the finale reads and writes. */
 export interface FinaleGameStatus {
