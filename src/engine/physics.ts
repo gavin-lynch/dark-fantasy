@@ -4,7 +4,6 @@
 // Things float (buoyancy sampled at points against the same waves the water shader draws), pots shatter into
 // shards when hit hard (contact-force events), and heavy knocks make a thud.
 import * as THREE from "three";
-import { flags } from "./bits.ts";
 import * as RapierNS from "@dimforge/rapier3d-compat";
 import type { MatOpts } from "./ps1.ts";
 import { mat } from "./ps1.ts";
@@ -21,6 +20,15 @@ export const G = {
 };
 export const groups = (member, filter) =>
   (member % 65_536) * 65_536 + (filter % 65_536);
+/** OR of distinct power-of-two group flags (same as bitwise OR when the
+ * bits don't overlap) — plain addition, the lint's bitwise ban. */
+export function flags(...bits: number[]): number {
+  let s = 0;
+  for (const b of bits) {
+    s += b;
+  }
+  return s;
+}
 export async function initPhysics() {
   await RAPIER.init();
 }

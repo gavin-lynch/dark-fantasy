@@ -177,6 +177,19 @@ this file is only _what, in what order, and how we'll know it's done_.
   a look: the finale's dawn fog-lift (a scripted cinematic value authored
   to the shipped valley, not a default) and the blur sigmas inside the
   glow pass (pass-graph internals, not knobs).
+- **Roadmap item 6 — retire `src/engine/bits.ts` (2026-12-03):** the old
+  engine's integer bit-helper module (a workaround for the lint's bitwise
+  ban). Its CLUT maths (`u32/and32/or32/xor32/shl32/shr32`) had already
+  moved into lopoly (`lopoly/src/bits.ts`, imported only by `clut.ts`), so
+  the game-side copy's only live export was `flags` — a collision-group
+  helper (plain sum of power-of-two flags, no bitwise op) used by
+  `physics.ts`, `player.ts` and `enemies.ts`. `flags` moved to
+  `physics.ts`, where `G` and `groups` already live (its natural home — the
+  three consumers already import `groups` from there), and the old file was
+  deleted. The golden harness's pair-three oracle is unaffected: it vendors
+  the pre-adapter `bits.ts` from git history (`git show 8e9cbe1^`), not the
+  working tree. Verify green (117 files, one fewer); golden byte-identical
+  across all pairs and the village still draws for real (3580 colours).
 - Everything pushed to origin.
 
 ## The queue
@@ -215,9 +228,8 @@ interchange formats (PNG, glTF), hand-roll only the game-semantic data.
    (0.018%) raster-backend delta.
 5. ~~Look presets as data (D5)~~ **done (2026-12-03)** — see Done above;
    the game boots its look from the table and `?look=` switches it live.
-6. **Retire `src/engine/bits.ts`.** The adapter no longer imports it; only
-   the golden harness's vendored _legacy_ copy does, and that copy is
-   self-contained. A deliberate deletion commit once nothing references it.
+6. ~~Retire `src/engine/bits.ts`~~ **done (2026-12-03)** — see Done above;
+   `flags` moved to physics.ts and the old bit-helper file is deleted.
 7. **Fix `?at=<x>,<z>` respawn** (known bug from session notes): respawn
    culls or NaNs — the query-param camera/position override never lands on
    the target. Small; worth it the next time the world needs remote

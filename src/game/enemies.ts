@@ -14,8 +14,7 @@
 import * as THREE from "three";
 import { mat, rng, ps1Texture } from "../engine/ps1.ts";
 import { defineSprite, spriteTex } from "../engine/textures.ts";
-import { RAPIER, G, groups, GRAVITY } from "../engine/physics.ts";
-import { flags } from "../engine/bits.ts";
+import { RAPIER, G, groups, flags, GRAVITY } from "../engine/physics.ts";
 import { blobShadow } from "../std/player.ts";
 import { damp, wrapA } from "../engine/motion.ts";
 import { clamp } from "../engine/v3.ts";

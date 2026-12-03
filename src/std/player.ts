@@ -5,8 +5,7 @@
 import * as THREE from "three";
 import { mat } from "../engine/ps1.ts";
 import { tileUV } from "../engine/textures.ts";
-import { RAPIER, G, groups, GRAVITY, waveY } from "../engine/physics.ts";
-import { flags } from "../engine/bits.ts";
+import { RAPIER, G, groups, flags, GRAVITY, waveY } from "../engine/physics.ts";
 import { makeHero, skinHero, updateScarf, ATTACKS } from "./hero.ts";
 import { damp, wrapA } from "../engine/motion.ts";
 import { clamp } from "../engine/v3.ts";
