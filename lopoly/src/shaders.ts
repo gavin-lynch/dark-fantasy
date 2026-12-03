@@ -1,0 +1,314 @@
+// The GLSL, as chunks. Each fragment contributes declarations (`decl`) and a
+// slice of main (`stmt`), and opts in on a feature name; compose() emits the
+// fragments whose features are on, in list order. The default feature set
+// assembles — modulo comments and whitespace — exactly the shaders shipped
+// by three-psx (MIT, codedgar): the port starts faithful, and the
+// dark-fantasy features (prelit, tiled atlases, fade, blend modes, the CRT)
+// land as new fragments in later steps (docs/psx-engine-design.md, D3).
+export interface Features {
+  /** hold-frame vertex jitter: object-space crackle on still geometry */
+  wobble: boolean;
+  /** vertex snapping to the low-res pixel grid: the wobble when things move */
+  snap: boolean;
+  /** the uv*w affine trick: textures swim across big polygons */
+  affine: boolean;
+  /** uv drift over time (water, rain) */
+  scroll: boolean;
+  /** per-vertex light: ambient + one directional (with a runtime unlit branch) */
+  gouraud: boolean;
+  /** one per-vertex point light with quadratic falloff (the lamp pools) */
+  pointLight: boolean;
+  /** per-vertex depth fog */
+  fog: boolean;
+}
+
+export const DEFAULT_FEATURES: Features = {
+  wobble: true,
+  snap: true,
+  affine: true,
+  scroll: true,
+  gouraud: true,
+  pointLight: true,
+  fog: true,
+};
+
+export interface BlitFeatures {
+  bloom: boolean;
+  grade: boolean;
+  dither: boolean;
+}
+
+export const DEFAULT_BLIT: BlitFeatures = {
+  bloom: true,
+  grade: true,
+  dither: true,
+};
+
+interface Fragment {
+  /** the feature that includes this fragment (always, when absent) */
+  when?: keyof Features | keyof BlitFeatures;
+  /** top-of-shader text: uniforms, varyings, helper functions */
+  decl?: string;
+  /** one slice of the main body */
+  stmt?: string;
+  /** the fragment shader's main is assembled with slightly different shape */
+}
+
+// the whole uniform block stays shared: v0's features branch at runtime (as
+// three-psx did), so declarations never change; compile-time omission comes
+// with the dark-fantasy defines, when decls move into their fragments
+const VS_UNIFORMS = `
+uniform vec2 uResolution;
+uniform float uJitter;
+uniform vec3 uWobbleAmp;
+uniform float uWobbleTime;
+uniform vec3 uAmbient;
+uniform vec3 uLightColor;
+uniform vec3 uLightDir;
+uniform vec3 uPointPos;
+uniform vec3 uPointColor;
+uniform float uPointRange;
+uniform float uFogNear;
+uniform float uFogFar;
+uniform bool uUnlit;
+uniform vec2 uScroll;
+uniform vec2 uRepeat;
+uniform float uTime;`;
+
+const VERTEX: Fragment[] = [
+  { decl: "varying vec3 vAffineUv;" },
+  { when: "gouraud", decl: "varying vec3 vLight;" },
+  { when: "fog", decl: "varying float vFog;" },
+  {
+    when: "wobble",
+    decl: `
+float hash(vec3 p) {
+  return fract(sin(dot(p, vec3(12.9898, 78.233, 45.164))) * 43758.5453);
+}`,
+  },
+  { stmt: "vec3 pos = position;" },
+  {
+    when: "wobble",
+    stmt: `
+if (uWobbleAmp.x + uWobbleAmp.y + uWobbleAmp.z > 0.0) {
+  vec3 seed = position * 37.0 + uWobbleTime;
+  vec3 n = vec3(hash(seed.xyz), hash(seed.yzx), hash(seed.zxy)) - 0.5;
+  pos += n * 2.0 * uWobbleAmp;
+}`,
+  },
+  {
+    stmt: `
+vec4 worldPos = modelMatrix * vec4(pos, 1.0);
+vec4 clip = projectionMatrix * viewMatrix * worldPos;`,
+  },
+  {
+    when: "snap",
+    stmt: `
+if (uJitter > 0.0) {
+  vec2 grid = uResolution * 0.5;
+  vec2 snapped = floor(clip.xy / clip.w * grid + 0.5) / grid * clip.w;
+  clip.xy = mix(clip.xy, snapped, uJitter);
+}`,
+  },
+  { stmt: "gl_Position = clip;" },
+  {
+    when: "affine",
+    stmt: "vAffineUv = vec3((uv * uRepeat + uScroll * uTime) * clip.w, clip.w);",
+  },
+  {
+    when: "gouraud",
+    stmt: `
+if (uUnlit) {
+  vLight = vec3(1.0);
+} else {
+  vec3 worldNormal = normalize(mat3(modelMatrix) * normal);
+  float diff = max(dot(worldNormal, -uLightDir), 0.0);
+  vLight = uAmbient + uLightColor * diff;`,
+  },
+  {
+    when: "pointLight",
+    stmt: `
+  if (uPointRange > 0.0) {
+    vec3 toLight = uPointPos - worldPos.xyz;
+    float dist = length(toLight);
+    float att = clamp(1.0 - dist / uPointRange, 0.0, 1.0);
+    att *= att;
+    float pdiff = max(dot(worldNormal, toLight / max(dist, 0.001)), 0.0);
+    vLight += uPointColor * att * mix(0.35, 1.0, pdiff);
+  }`,
+  },
+  { when: "gouraud", stmt: "}" },
+  {
+    when: "fog",
+    stmt: `
+float depth = length((viewMatrix * worldPos).xyz);
+vFog = clamp((depth - uFogNear) / (uFogFar - uFogNear), 0.0, 1.0);`,
+  },
+];
+
+const FS_UNIFORMS = `
+uniform sampler2D uMap;
+uniform vec3 uColor;
+uniform vec3 uFogColor;
+uniform bool uUseMap;
+uniform float uOpacity;
+uniform bool uNoFog;`;
+
+const FRAGMENT: Fragment[] = [
+  { decl: "varying vec3 vAffineUv;" },
+  { when: "gouraud", decl: "varying vec3 vLight;" },
+  { when: "fog", decl: "varying float vFog;" },
+  { when: "affine", stmt: "vec2 uv = vAffineUv.xy / vAffineUv.z;" },
+  {
+    stmt: `
+vec4 tex = uUseMap ? texture2D(uMap, uv) : vec4(1.0);
+if (tex.a < 0.3) discard;`,
+  },
+  {
+    when: "gouraud",
+    stmt: "vec3 color = tex.rgb * uColor * vLight;",
+  },
+  {
+    when: "fog",
+    stmt: "if (!uNoFog) color = mix(color, uFogColor, vFog);",
+  },
+  { stmt: "gl_FragColor = vec4(color, uOpacity * tex.a);" },
+];
+
+const BLIT_VERTEX = `
+varying vec2 vUv;
+void main() {
+  vUv = uv;
+  gl_Position = vec4(position.xy, 0.0, 1.0);
+}`;
+
+const BLIT_UNIFORMS = `
+uniform sampler2D uScene;
+uniform vec2 uResolution;
+uniform float uDither;
+uniform float uDitherScale;
+uniform int uDitherMode;
+uniform float uColorLevels;
+uniform float uBloom;
+uniform float uBloomThreshold;
+uniform float uContrast;
+uniform float uSaturation;`;
+
+const BLIT: Fragment[] = [
+  { decl: "varying vec2 vUv;" },
+  {
+    decl: `
+float bayer2(vec2 a) {
+  a = floor(a);
+  return fract(a.x / 2.0 + a.y * a.y * 0.75);
+}
+float bayer4(vec2 a) { return bayer2(0.5 * a) * 0.25 + bayer2(a); }
+float bayer8(vec2 a) { return bayer4(0.5 * a) * 0.25 + bayer2(a); }`,
+  },
+  {
+    when: "dither",
+    decl: `
+float ign(vec2 p) {
+  return fract(52.9829189 * fract(0.06711056 * p.x + 0.00583715 * p.y));
+}`,
+  },
+  { stmt: "vec3 color = texture2D(uScene, vUv).rgb;" },
+  {
+    when: "bloom",
+    stmt: `
+if (uBloom > 0.0) {
+  vec2 px = 1.0 / uResolution;
+  vec3 glow = vec3(0.0);
+  const int N = 12;
+  for (int i = 0; i < N; i++) {
+    float a = 6.2832 * float(i) / float(N);
+    float r = (mod(float(i), 2.0) == 0.0) ? 1.5 : 3.0;
+    vec3 c = texture2D(uScene, vUv + vec2(cos(a), sin(a)) * r * px).rgb;
+    float l = dot(c, vec3(0.299, 0.587, 0.114));
+    glow += c * max(l - uBloomThreshold, 0.0) / max(1.0 - uBloomThreshold, 0.001);
+  }
+  color += glow / float(N) * uBloom * 2.0;
+}`,
+  },
+  {
+    when: "grade",
+    stmt: `
+color = (color - 0.5) * uContrast + 0.5;
+float luma = dot(color, vec3(0.299, 0.587, 0.114));
+color = mix(vec3(luma), color, uSaturation);
+color = clamp(color, 0.0, 1.0);`,
+  },
+  {
+    when: "dither",
+    stmt: `
+vec2 pixel = floor(vUv * uResolution / max(uDitherScale, 1.0));
+float pattern = 0.5;
+if (uDitherMode == 1) pattern = bayer2(pixel);
+else if (uDitherMode == 2) pattern = bayer4(pixel);
+else if (uDitherMode == 3) pattern = bayer8(pixel);
+else if (uDitherMode == 4) pattern = ign(pixel);
+color += (pattern - 0.5) * (uDither / uColorLevels);
+color = floor(color * uColorLevels + 0.5) / uColorLevels;`,
+  },
+  { stmt: "gl_FragColor = vec4(color, 1.0);" },
+];
+
+function assemble(
+  declsHead: string,
+  fragments: Fragment[],
+  features: Features | BlitFeatures
+): string {
+  const on = (f: Fragment) => !f.when || features[f.when];
+  const chosen = fragments.filter(on);
+  const head = [declsHead, ...chosen.map((f) => f.decl ?? "")]
+    .filter((s) => s !== "")
+    .join("\n");
+  const body = chosen
+    .flatMap((f) => (f.stmt ? [f.stmt] : []))
+    .map((stmt) => `  ${stmt.trim().replace(/\n/g, "\n  ")}`)
+    .join("\n");
+  return `${head}\nvoid main() {\n${body}\n}`;
+}
+
+// program cache keyed by the feature set (the strings are pure, so one map
+// serves every context)
+const cache = new Map<string, string>();
+
+export function composeVertex(features: Features = DEFAULT_FEATURES): string {
+  const key = `v:${JSON.stringify(features)}`;
+  const hit = cache.get(key);
+  if (hit) {
+    return hit;
+  }
+  const src = assemble(VS_UNIFORMS, VERTEX, features);
+  cache.set(key, src);
+  return src;
+}
+
+export function composeFragment(features: Features = DEFAULT_FEATURES): string {
+  const key = `f:${JSON.stringify(features)}`;
+  const hit = cache.get(key);
+  if (hit) {
+    return hit;
+  }
+  const src = assemble(FS_UNIFORMS, FRAGMENT, features);
+  cache.set(key, src);
+  return src;
+}
+
+export function composeBlitFragment(
+  features: BlitFeatures = DEFAULT_BLIT
+): string {
+  const key = `b:${JSON.stringify(features)}`;
+  const hit = cache.get(key);
+  if (hit) {
+    return hit;
+  }
+  const src = assemble(BLIT_UNIFORMS, BLIT, features);
+  cache.set(key, src);
+  return src;
+}
+
+export function composeBlitVertex(): string {
+  return BLIT_VERTEX;
+}
