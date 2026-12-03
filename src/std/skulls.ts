@@ -2,11 +2,11 @@
 // beam of light stands over each one, bright at the bottom and fading out 14 m up. Free all fifteen and
 // the finale begins; lose the knight and the freed skulls return to their resting places.
 import * as THREE from "three";
-import { mat } from "./ps1.ts";
+import { mat } from "../engine/ps1.ts";
 import { blobShadow } from "./player.ts";
 import type { Player } from "./player.ts";
-import type { World } from "./level.ts";
-import type { Sfx } from "./audio.ts";
+import type { World } from "../game/level.ts";
+import type { Sfx } from "../engine/audio.ts";
 
 /** The slice of game state the skulls read and write. */
 export interface SkullGameStatus {

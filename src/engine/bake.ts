@@ -3,7 +3,7 @@
 // candles, a little moonlight through the windows; corners darken with ambient occlusion; the mere's
 // bed fades green with depth. bake() walks a finished Builder and multiplies its vertex colours by all
 // of that.
-import { LIGHT, SUN } from "./lights.ts";
+import { LIGHT, SUN } from "../game/lights.ts";
 import { clamp, dot, len, mul, sm, sub, norm, add } from "./v3.ts";
 
 // ---------- baking: light per vertex ----------

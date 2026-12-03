@@ -3,7 +3,7 @@
 // trees, bushes and rocks, wall decals, and the tilted-box builder rbox. Everything the graveyard, the
 // keep, the bridge and the houses are assembled from.
 import * as THREE from "three";
-import { add, cross, len, mul, norm, sub } from "./v3.ts";
+import { add, cross, len, mul, norm, sub } from "../engine/v3.ts";
 
 export interface OpenSlot {
   at: number;

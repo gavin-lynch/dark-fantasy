@@ -2,10 +2,10 @@
 // drawn as a ribbon added on that fades behind it), what a hit looks and sounds
 // like, and the villagers' opinions of it.
 import * as THREE from "three";
-import { mat } from "./ps1.ts";
+import { mat } from "../engine/ps1.ts";
 import { SWORD, ATTACKS } from "./hero.ts";
 import type { Player } from "./player.ts";
-import type { Sfx } from "./audio.ts";
+import type { Sfx } from "../engine/audio.ts";
 
 /** The slice of game state the sword reads and writes. */
 export interface SwordGameStatus {

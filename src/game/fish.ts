@@ -4,7 +4,7 @@
 // leaving a wake. Swim out near it and it stalks you, then charges and bites, and backs off before it tries again.
 // All low-poly and flat shaded, painted in code, seen through the half-clear water.
 import * as THREE from "three";
-import { mat, canvasTex, ps1Texture } from "./ps1.ts";
+import { mat, canvasTex, ps1Texture } from "../engine/ps1.ts";
 
 const damp = (k, dt) => 1 - Math.exp(-k * dt);
 const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));

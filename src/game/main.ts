@@ -9,30 +9,30 @@ import {
   setAmbient,
   setFog,
   canvasTex,
-} from "./ps1.ts";
+} from "../engine/ps1.ts";
 import { buildLevel, SUN, LIGHT, WATER_Y, CY } from "./level.ts";
-import { FOG_COLOR } from "./textures.ts";
-import { Player } from "./player.ts";
-import { FollowCam } from "./follow-cam.ts";
+import { FOG_COLOR } from "../engine/textures.ts";
+import { Player } from "../std/player.ts";
+import { FollowCam } from "../std/follow-cam.ts";
 import { makePerson, seat, animate as animatePerson } from "./people.ts";
-import { Hud, wrap } from "./hud.ts";
-import { Sfx } from "./audio.ts";
-import { initPhysics, Physics, waveY, RAPIER, G, groups } from "./physics.ts";
+import { Hud, wrap } from "../std/hud.ts";
+import { Sfx } from "../engine/audio.ts";
+import { initPhysics, Physics, waveY, RAPIER, G, groups } from "../engine/physics.ts";
 import { buildFar } from "./far.ts";
 import { Enemies } from "./enemies.ts";
-import { Banner } from "./cloth.ts";
+import { Banner } from "../engine/cloth.ts";
 import { Trees } from "./trees.ts";
 import { Fish } from "./fish.ts";
 import { createFinale } from "./finale.ts";
-import { createInput } from "./input.ts";
-import { createRooms } from "./rooms.ts";
-import { createFx } from "./fx.ts";
-import { createSkulls } from "./skulls.ts";
-import { createSword, HIT_COL } from "./sword.ts";
+import { createInput } from "../engine/input.ts";
+import { createRooms } from "../std/rooms.ts";
+import { createFx } from "../std/fx.ts";
+import { createSkulls } from "../std/skulls.ts";
+import { createSword, HIT_COL } from "../std/sword.ts";
 import { createBloom } from "./crystal.ts";
 import { createAmbient } from "./ambient.ts";
 import { createKeep } from "./keep.ts";
-import type { GameState, Npc, FoeEntry } from "./types.ts";
+import type { GameState, Npc, FoeEntry } from "../engine/types.ts";
 
 interface FogTail {
   a: number;

@@ -8,7 +8,7 @@ import { flags } from "./bits.ts";
 import * as RapierNS from "@dimforge/rapier3d-compat";
 import type { MatOpts } from "./ps1.ts";
 import { mat } from "./ps1.ts";
-import { Builder, WATER_Y } from "./level.ts";
+import { Builder, WATER_Y } from "../game/level.ts";
 
 export const RAPIER = RapierNS;
 export const G = {

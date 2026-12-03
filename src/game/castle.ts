@@ -6,7 +6,7 @@
 import * as THREE from "three";
 import { GLOW, brazier, cart, decal, rbox, statue } from "./structures.ts";
 import { CY } from "./terrain.ts";
-import { add, cross, norm } from "./v3.ts";
+import { add, cross, norm } from "../engine/v3.ts";
 import type { BoxOpts } from "./structures.ts";
 
 type Vec3 = number[];

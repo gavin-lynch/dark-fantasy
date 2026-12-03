@@ -4,11 +4,11 @@
 // with a thud and a shower of leaves, and breaks into logs: real rolling, floating physics props you can push about.
 // A stump stays.
 import * as THREE from "three";
-import { mat } from "./ps1.ts";
+import { mat } from "../engine/ps1.ts";
 import { Builder, bake } from "./level.ts";
-import { RAPIER } from "./physics.ts";
-import type { Physics } from "./physics.ts";
-import type { Sfx } from "./audio.ts";
+import { RAPIER } from "../engine/physics.ts";
+import type { Physics } from "../engine/physics.ts";
+import type { Sfx } from "../engine/audio.ts";
 
 const SHAPE = {
   //       height, trunk radius, logs (count, length, radius)

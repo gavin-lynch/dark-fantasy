@@ -3,12 +3,12 @@
 // finale, their collider removed), the beam of light that climbs from the spire
 // at dawn, and Lord Corvane's ghost waiting on his throne in the great hall.
 import * as THREE from "three";
-import { mat } from "./ps1.ts";
+import { mat } from "../engine/ps1.ts";
 import { Builder } from "./level.ts";
 import { CY, HALL } from "./level.ts";
-import { RAPIER } from "./physics.ts";
+import { RAPIER } from "../engine/physics.ts";
 import { makePerson, seat } from "./people.ts";
-import type { Physics } from "./physics.ts";
+import type { Physics } from "../engine/physics.ts";
 
 export interface GhostNpc {
   p: ReturnType<typeof makePerson>;

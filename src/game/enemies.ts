@@ -12,10 +12,10 @@
 // won't walk off a ledge or into deep water. They only think while you're within 70 m, stay on a leash round
 // home, stay destroyed once destroyed (a cleared place stays cleared), and at dawn they all crumble.
 import * as THREE from "three";
-import { mat, rng, canvasTex, ps1Texture } from "./ps1.ts";
-import { RAPIER, G, groups, GRAVITY } from "./physics.ts";
-import { flags } from "./bits.ts";
-import { blobShadow } from "./player.ts";
+import { mat, rng, canvasTex, ps1Texture } from "../engine/ps1.ts";
+import { RAPIER, G, groups, GRAVITY } from "../engine/physics.ts";
+import { flags } from "../engine/bits.ts";
+import { blobShadow } from "../std/player.ts";
 
 type Vec2 = [number, number];
 type KindKey = "thrall" | "brute" | "bat";
@@ -1138,7 +1138,7 @@ export class Enemies {
   >;
   filter: number;
   list: EnemyFoe[];
-  phys: import("./physics.ts").Physics;
+  phys: import("../engine/physics.ts").Physics;
   player: {
     pos: THREE.Vector3;
     downedT: number;

@@ -5,8 +5,8 @@
 // knight's colours lift out of the gloom, and the room's or valley-place's name
 // shows on a card.
 import * as THREE from "three";
-import { U } from "./ps1.ts";
-import type { buildLevel } from "./level.ts";
+import { U } from "../engine/ps1.ts";
+import type { buildLevel } from "../game/level.ts";
 import { tintHero } from "./hero.ts";
 import type { FollowCam } from "./follow-cam.ts";
 import type { Player } from "./player.ts";

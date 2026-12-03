@@ -5,10 +5,10 @@
 import { U } from "./ps1.ts";
 import type { Frame } from "./ps1.ts";
 import { Touch } from "./touch.ts";
-import type { FollowCam } from "./follow-cam.ts";
-import type { Player } from "./player.ts";
+import type { FollowCam } from "../std/follow-cam.ts";
+import type { Player } from "../std/player.ts";
 import type { Sfx } from "./audio.ts";
-import type { Hud } from "./hud.ts";
+import type { Hud } from "../std/hud.ts";
 
 /** The slice of game state input reads and writes. */
 export interface InputGameStatus {

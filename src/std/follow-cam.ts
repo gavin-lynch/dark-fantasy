@@ -1,7 +1,7 @@
 // Follow camera for the knight: outdoor trail, swim/dive framing, indoor room blend.
 import * as THREE from "three";
-import { waveY } from "./physics.ts";
-import type { World } from "./level.ts";
+import { waveY } from "../engine/physics.ts";
+import type { World } from "../game/level.ts";
 
 const damp = (k, dt) => 1 - Math.exp(-k * dt);
 const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));

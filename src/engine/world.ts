@@ -2,7 +2,7 @@
 // queries everything else uses — ground underfoot, pushing out of walls, ceilings, sun/shadow rays,
 // camera clearance — plus STEP, the highest ledge you walk up without jumping.
 import * as THREE from "three";
-import { SUN } from "./lights.ts";
+import { SUN } from "../game/lights.ts";
 
 export const STEP = 0.48;
 

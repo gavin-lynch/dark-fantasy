@@ -4,7 +4,7 @@
 // (Copied from lab/ps1-neon-room; adds the 'hero' outfit, look overrides and the sun factor for Pebble Harbor.)
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { mat, rng, canvasTex } from "./ps1.ts";
+import { mat, rng, canvasTex } from "../engine/ps1.ts";
 
 const TW = 64; // atlas layout units; the canvas is drawn at 2x (128 px) for finer detail
 const TEX = 128;

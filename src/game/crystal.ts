@@ -2,10 +2,10 @@
 // fifteen freed souls circling it, and flowers open round the basin's rim and on its water. It all grows in the first
 // time you come back to the square.
 import * as THREE from "three";
-import { mat } from "./ps1.ts";
+import { mat } from "../engine/ps1.ts";
 import { ease } from "./finale.ts";
-import type { Player } from "./player.ts";
-import type { Sfx } from "./audio.ts";
+import type { Player } from "../std/player.ts";
+import type { Sfx } from "../engine/audio.ts";
 
 /** The slice of game state the crystal reads. */
 export interface CrystalGameStatus {
