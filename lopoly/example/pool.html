@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>lopoly — pool</title>
+    <style>
+    html,
+    body {
+      margin: 0;
+      overflow: hidden;
+      background: #000;
+      height: 100%;
+    }
+    canvas {
+      display: block;
+      image-rendering: pixelated;
+    }
+    nav {
+      position: fixed;
+      top: 8px;
+      left: 8px;
+      z-index: 10;
+      font: 13px monospace;
+    }
+    nav a {
+      color: #7fd;
+      margin-right: 12px;
+    }
+    </style>
+    <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/",
+        "lil-gui": "https://cdn.jsdelivr.net/npm/lil-gui@0.19/+esm"
+      }
+    }
+    </script>
+  </head>
+  <body>
+    <nav>
+      <a href="./cube.html">basic</a>
+      <a href="./busstop.html">bus stop</a>
+      <a href="./pool.html">pool</a>
+      <a href="./rooftop.html">rooftop</a>
+    </nav>
+    <script type="module" src="./pool.ts"></script>
+  </body>
+</html>

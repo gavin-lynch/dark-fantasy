@@ -10,6 +10,7 @@ export {
   type PSXSharedUniforms,
 } from "./context.ts";
 export { rng, ps1Texture, type Ps1TextureOptions } from "./clut.ts";
+export { createPSXGui, type PSXGuiOptions } from "./gui.ts";
 export {
   PSXFrame,
   CRT,
