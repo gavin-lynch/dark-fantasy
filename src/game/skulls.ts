@@ -6,7 +6,7 @@ import { mat } from "../engine/ps1.ts";
 import { blobShadow } from "../std/player.ts";
 import type { Player } from "../std/player.ts";
 import type { World } from "../engine/world.ts";
-import type { Sfx } from "../engine/audio.ts";
+import type { Sfx } from "./sfx.ts";
 
 /** The slice of game state the skulls read and write. */
 export interface SkullGameStatus {

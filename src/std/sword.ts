@@ -5,7 +5,11 @@ import * as THREE from "three";
 import { mat } from "../engine/ps1.ts";
 import { SWORD, ATTACKS } from "./hero.ts";
 import type { Player } from "./player.ts";
-import type { Sfx } from "../engine/audio.ts";
+// what the sword needs of sound, typed structurally (game/sfx.ts satisfies it)
+interface SwordSfx {
+  slashHit: (kind: string, broke: boolean) => void;
+  blip: () => void;
+}
 
 /** The slice of game state the sword reads and writes. */
 export interface SwordGameStatus {
@@ -25,7 +29,7 @@ export interface NpcLike {
 export interface SwordDeps {
   scene: THREE.Scene;
   state: SwordGameStatus;
-  sfx: Sfx;
+  sfx: SwordSfx;
   player: Player;
   npcs: NpcLike[];
   fx: (

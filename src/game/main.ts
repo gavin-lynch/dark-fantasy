@@ -16,7 +16,7 @@ import { Player } from "../std/player.ts";
 import { FollowCam } from "../std/follow-cam.ts";
 import { makePerson, seat, animate as animatePerson } from "./people.ts";
 import { Hud, wrap } from "../std/hud.ts";
-import { Sfx } from "../engine/audio.ts";
+import { Sfx } from "./sfx.ts";
 import {
   initPhysics,
   Physics,

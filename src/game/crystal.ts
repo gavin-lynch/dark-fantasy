@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { mat } from "../engine/ps1.ts";
 import { ease } from "./finale.ts";
 import type { Player } from "../std/player.ts";
-import type { Sfx } from "../engine/audio.ts";
+import type { Sfx } from "./sfx.ts";
 
 /** The slice of game state the crystal reads. */
 export interface CrystalGameStatus {

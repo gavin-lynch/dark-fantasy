@@ -5,7 +5,7 @@
 import { U } from "./ps1.ts";
 import type { Frame } from "./ps1.ts";
 import { Touch } from "./touch.ts";
-import type { Sfx } from "./audio.ts";
+import type { Audio } from "./audio.ts";
 
 // what input needs of the camera, the HUD and the player, typed structurally so
 // the engine doesn't reach into the std tier
@@ -43,7 +43,7 @@ export interface RawInput {
 /** Everything in main.ts the input system needs, passed in explicitly. */
 export interface InputDeps {
   state: InputGameStatus;
-  sfx: Sfx;
+  sfx: Audio;
   cam: InputCam;
   player: unknown;
   frame: Frame;

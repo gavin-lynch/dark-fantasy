@@ -9,7 +9,7 @@ import { Builder, bake } from "./level.ts";
 import { LIGHT, SUN } from "./lights.ts";
 import { RAPIER } from "../engine/physics.ts";
 import type { Physics } from "../engine/physics.ts";
-import type { Sfx } from "../engine/audio.ts";
+import type { Sfx } from "./sfx.ts";
 
 const SHAPE = {
   //       height, trunk radius, logs (count, length, radius)

@@ -10,7 +10,7 @@ import { SUN, LIGHT, DAWN_SUN, DAWN, CY } from "./level.ts";
 import { FOG_COLOR, DAWN_FOG } from "./texture-painters.ts";
 import type { FollowCam } from "../std/follow-cam.ts";
 import type { Player } from "../std/player.ts";
-import type { Sfx } from "../engine/audio.ts";
+import type { Sfx } from "./sfx.ts";
 import type { Enemies } from "./enemies.ts";
 
 type Level = ReturnType<typeof buildLevel>;
