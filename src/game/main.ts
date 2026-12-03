@@ -81,7 +81,7 @@ document.fonts
 
 // ---------- skulls (the collectables) and the particle bits ----------
 // the particles now live in fx.ts, the skulls in skulls.ts
-const { GEM_GEO, fx, burst, splash, dust, updateBits } = createFx({ scene });
+const { GEM_GEO, fx, burst, splash, dust, updateBits } = createFx({ scene, waterY: WATER_Y });
 const skulls = createSkulls({
   scene,
   world,

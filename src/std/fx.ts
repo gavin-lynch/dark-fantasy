@@ -3,7 +3,6 @@
 // goes pop comes through here.
 import * as THREE from "three";
 import { mat } from "../engine/ps1.ts";
-import { WATER_Y } from "../game/level.ts";
 
 export type BitMesh = THREE.Mesh & {
   userData: {
@@ -18,10 +17,12 @@ export type BitMesh = THREE.Mesh & {
 /** Everything in main.ts the particle system needs, passed in explicitly. */
 export interface FxDeps {
   scene: THREE.Scene;
+  /** the water's rest height, so splashes sit on the surface (the game's WATER_Y) */
+  waterY: number;
 }
 
 export function createFx(deps: FxDeps) {
-  const { scene } = deps;
+  const { scene, waterY } = deps;
 
   // the little gem shape every particle uses (and the finale's shard spirits)
   function gemGeometry() {
@@ -102,7 +103,7 @@ export function createFx(deps: FxDeps) {
 
   const burst = (pos, color) => fx(pos, color, 12);
   const splash = (p, n = 10) =>
-    fx(new THREE.Vector3(p.x, WATER_Y + 0.05, p.z), "#9ab0c8", n, {
+    fx(new THREE.Vector3(p.x, waterY + 0.05, p.z), "#9ab0c8", n, {
       speed: 1.6,
       up: 4.5,
       size: 0.2,
