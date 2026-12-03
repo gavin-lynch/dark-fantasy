@@ -125,11 +125,10 @@ export function createRooms(deps: RoomsDeps) {
   }
 
   // the valley's named places get a card too: the regions are trigger
-  // volumes, and the card rides the enter edge (only the bounded ones —
-  // a region without a floor line is open sky, not a place you walk into)
-  const regionTracker = new VolumeTracker(
-    level.regions.filter((g) => g.y0 !== undefined)
-  );
+  // volumes, and the card rides the enter edge. y0 is a floor line where
+  // one matters (the bridge reads only from on top of it); a region with-
+  // out one is a ground footprint, which is exactly what a valley place is
+  const regionTracker = new VolumeTracker(level.regions);
 
   function regionCard(p) {
     const { entered } = regionTracker.update(p);
