@@ -2,7 +2,6 @@
 // queries everything else uses — ground underfoot, pushing out of walls, ceilings, sun/shadow rays,
 // camera clearance — plus STEP, the highest ledge you walk up without jumping.
 import * as THREE from "three";
-import { SUN } from "../game/lights.ts";
 
 export const STEP = 0.48;
 
@@ -200,8 +199,11 @@ export class World {
   spheres: CollSphere[];
   originX: number;
   originZ: number;
+  /** the sun's direction, for shadow queries (the game's sky decides it) */
+  sunDir: { x: number; y: number; z: number };
 
-  constructor() {
+  constructor(sunDir: { x: number; y: number; z: number }) {
+    this.sunDir = sunDir;
     this.boxes = [];
     this.cylinders = [];
     this.casters = [];
@@ -367,7 +369,7 @@ export class World {
     return c;
   }
   // is the sun visible from p? (boxes, tree crowns, and the height field)
-  sunlit(p, dir = SUN) {
+  sunlit(p, dir = this.sunDir) {
     const [px, py, pz] = p,
       [dx, dy, dz] = [dir.x, dir.y, dir.z];
     for (const b of this.casters) {
