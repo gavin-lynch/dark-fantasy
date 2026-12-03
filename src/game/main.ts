@@ -17,7 +17,14 @@ import { FollowCam } from "../std/follow-cam.ts";
 import { makePerson, seat, animate as animatePerson } from "./people.ts";
 import { Hud, wrap } from "../std/hud.ts";
 import { Sfx } from "../engine/audio.ts";
-import { initPhysics, Physics, waveY, RAPIER, G, groups } from "../engine/physics.ts";
+import {
+  initPhysics,
+  Physics,
+  waveY,
+  RAPIER,
+  G,
+  groups,
+} from "../engine/physics.ts";
 import { buildFar } from "./far.ts";
 import { Enemies } from "./enemies.ts";
 import { Banner } from "../engine/cloth.ts";
@@ -81,7 +88,10 @@ document.fonts
 
 // ---------- skulls (the collectables) and the particle bits ----------
 // the particles now live in fx.ts, the skulls in skulls.ts
-const { GEM_GEO, fx, burst, splash, dust, updateBits } = createFx({ scene, waterY: WATER_Y });
+const { GEM_GEO, fx, burst, splash, dust, updateBits } = createFx({
+  scene,
+  waterY: WATER_Y,
+});
 const skulls = createSkulls({
   scene,
   world,

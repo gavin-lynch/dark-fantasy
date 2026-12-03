@@ -1364,7 +1364,10 @@ export function buildFar(scene, level) {
       [B, farMat],
       [BD, cardMat],
     ]) {
-      const mesh = new THREE.Mesh(b.geometry({ colors: bake(b, stub, LIGHT, SUN) }), m);
+      const mesh = new THREE.Mesh(
+        b.geometry({ colors: bake(b, stub, LIGHT, SUN) }),
+        m
+      );
       mesh.matrixAutoUpdate = false;
       group.add(mesh);
     }

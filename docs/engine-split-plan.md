@@ -9,7 +9,7 @@ Not started; this document is the direction and the commit sequence.
 
 Real engines converge on the same architecture: **systems below, data above,
 a scripting/logic layer in between**. The engine never names a game concept;
-content is *data* (a map format, registries, pose tables) interpreted by
+content is _data_ (a map format, registries, pose tables) interpreted by
 generic systems. Three lessons we take directly:
 
 1. **The boundary is enforced by dependency direction**, not by intention.
@@ -26,7 +26,7 @@ We deliberately **skip** two things real engines have:
 - **Simulation/presentation split** — for replays/netcode/determinism; zero
   payoff for a single-player game, maximal invasiveness. Noted for "someday".
 - **An asset pipeline** — the painters and pose tables are hand-written TS,
-  type-checked, authored by a programmer. That *is* the asset format. The
+  type-checked, authored by a programmer. That _is_ the asset format. The
   runtime already interprets data-shaped modules (`hero-poses.ts` proved the
   pattern); authoring stays code.
 
@@ -48,32 +48,32 @@ reuse actually lives.
 
 **engine/ (core machinery):**
 
-| module | verdict |
-|---|---|
-| `ps1.ts` | engine. Material system, vertex snap, CLUT cut, `Frame`. No game concepts. |
-| `physics.ts` | engine. Rapier wrapper, prop registry, `waveY`. Take care: it may name gameplay helpers — invert if so. |
-| `input.ts` | engine. Synthesizes keyboard/mouse/touch/gamepad → one input struct. |
-| `audio.ts` | engine. |
-| `touch.ts` | engine. The START/SELECT semantics are generic console idioms. |
-| `v3.ts`, `bits.ts` | engine. Dep-free utilities. |
-| `builder.ts` | engine. Tiled-mesh geometry builder. Its `tileUV` import from textures.ts is the engine side of the atlas machinery — keep the *machinery* half of textures.ts with it. |
-| `cloth.ts` | engine. Cloth sim over segments. |
-| `bake.ts` | engine *machinery* (lightmap baking), content comes in as parameters (lights, surfaces). Verdict: engine, after inverting whatever it names from lights/level. |
-| `types.ts` | splits: `GameMode`/loop/state-shell types → engine; `GameState` fields with gameplay meaning → game. |
-| `textures.ts` | **hybrid, the messiest one.** Verdict: split along the seam the code already has — atlas machinery + `Frame` + `canvasTex` + `tileUV` → engine/`textures.ts`; every painter (`paintSlate`, dusk sky, verdigris, `FOG_COLOR`) → game/`texture-painters.ts`. The game tier supplies painted atlases to the engine. |
+| module             | verdict                                                                                                                                                                                                                                                                                                          |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ps1.ts`           | engine. Material system, vertex snap, CLUT cut, `Frame`. No game concepts.                                                                                                                                                                                                                                       |
+| `physics.ts`       | engine. Rapier wrapper, prop registry, `waveY`. Take care: it may name gameplay helpers — invert if so.                                                                                                                                                                                                          |
+| `input.ts`         | engine. Synthesizes keyboard/mouse/touch/gamepad → one input struct.                                                                                                                                                                                                                                             |
+| `audio.ts`         | engine.                                                                                                                                                                                                                                                                                                          |
+| `touch.ts`         | engine. The START/SELECT semantics are generic console idioms.                                                                                                                                                                                                                                                   |
+| `v3.ts`, `bits.ts` | engine. Dep-free utilities.                                                                                                                                                                                                                                                                                      |
+| `builder.ts`       | engine. Tiled-mesh geometry builder. Its `tileUV` import from textures.ts is the engine side of the atlas machinery — keep the _machinery_ half of textures.ts with it.                                                                                                                                          |
+| `cloth.ts`         | engine. Cloth sim over segments.                                                                                                                                                                                                                                                                                 |
+| `bake.ts`          | engine _machinery_ (lightmap baking), content comes in as parameters (lights, surfaces). Verdict: engine, after inverting whatever it names from lights/level.                                                                                                                                                   |
+| `types.ts`         | splits: `GameMode`/loop/state-shell types → engine; `GameState` fields with gameplay meaning → game.                                                                                                                                                                                                             |
+| `textures.ts`      | **hybrid, the messiest one.** Verdict: split along the seam the code already has — atlas machinery + `Frame` + `canvasTex` + `tileUV` → engine/`textures.ts`; every painter (`paintSlate`, dusk sky, verdigris, `FOG_COLOR`) → game/`texture-painters.ts`. The game tier supplies painted atlases to the engine. |
 
 **std/ (genre scaffolding — third-person action game, zero Hollowmere):**
 
-| module | verdict |
-|---|---|
-| `hero.ts` machinery | std. Skeleton, segmented pages, skinning, pose mixing (`cyc`/`zero`/`mix`), `HeroAnim`, cloth-on-actor. The `hero-poses.ts` split already drew this line; hero.ts stays, poses go to game. |
-| `player.ts` | std. Character controller, blob shadow, sword-swing *runtime* (hit tests, step/f timing), follow-cam integration. The ATTACKS table it reads is game data. |
-| `follow-cam.ts` | std. The outdoor-trail/swim/indoor-blend framings are genre, not story. (It imports `World` from level.ts — after the WorldSpec move, it imports the engine World type.) |
-| `rooms.ts` | std. Room records, wall/roof fade, name card. |
-| `hud.ts` | std. Panel/bevel/soul-meter drawing machinery; the *labels and art* it draws are game (pass strings/images in). |
-| `sword.ts` | split: the swing choreography *runtime* → std (it's a timed step/f system + trail + hit query); the ATTACKS keyframes → game (they live in hero-poses.ts already — good). |
-| `skulls.ts`, `fx.ts` | std. Particle bits, pickup presentation. The 15 skull *placements* are game data. |
-| `fish.ts` | **hybrid, borderline.** Verdict: mostly game (the mere's carp/shark behavior is content), but its "boids + one stalker AI" machinery is std-shaped. Pragmatic call: game/ for now; if a second game wants fish, promote then. |
+| module               | verdict                                                                                                                                                                                                                       |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `hero.ts` machinery  | std. Skeleton, segmented pages, skinning, pose mixing (`cyc`/`zero`/`mix`), `HeroAnim`, cloth-on-actor. The `hero-poses.ts` split already drew this line; hero.ts stays, poses go to game.                                    |
+| `player.ts`          | std. Character controller, blob shadow, sword-swing _runtime_ (hit tests, step/f timing), follow-cam integration. The ATTACKS table it reads is game data.                                                                    |
+| `follow-cam.ts`      | std. The outdoor-trail/swim/indoor-blend framings are genre, not story. (It imports `World` from level.ts — after the WorldSpec move, it imports the engine World type.)                                                      |
+| `rooms.ts`           | std. Room records, wall/roof fade, name card.                                                                                                                                                                                 |
+| `hud.ts`             | std. Panel/bevel/soul-meter drawing machinery; the _labels and art_ it draws are game (pass strings/images in).                                                                                                               |
+| `sword.ts`           | split: the swing choreography _runtime_ → std (it's a timed step/f system + trail + hit query); the ATTACKS keyframes → game (they live in hero-poses.ts already — good).                                                     |
+| `skulls.ts`, `fx.ts` | std. Particle bits, pickup presentation. The 15 skull _placements_ are game data.                                                                                                                                             |
+| `fish.ts`            | **hybrid, borderline.** Verdict: mostly game (the mere's carp/shark behavior is content), but its "boids + one stalker AI" machinery is std-shaped. Pragmatic call: game/ for now; if a second game wants fish, promote then. |
 
 **game/ (Hollowmere):**
 
@@ -89,22 +89,22 @@ dusk's numbers), `people.ts`, `enemies.ts`, `hero-poses.ts`, `crystal.ts`,
 
 ### 1. `WorldSpec` (the map format)
 
-`buildLevel` today is a program. The engine needs it to be a *document*:
+`buildLevel` today is a program. The engine needs it to be a _document_:
 
 ```ts
 // engine/world-spec.ts
 export interface WorldSpec {
-  terrain: TerrainSpec;              // heightfield fn or data, water level, texture picks
-  structures: Placement[];           // { kind: string, pos, rotY, params }
-  lights: LightSpec;                 // sun dir/colour, sky, fog, ambient pools
-  spawns: Record<string, Vec3>;      // named points: player start, doors, etc.
-  colliders: ColliderSpec[];         // boxes/cylinders/spheres (or derived from placements)
+  terrain: TerrainSpec; // heightfield fn or data, water level, texture picks
+  structures: Placement[]; // { kind: string, pos, rotY, params }
+  lights: LightSpec; // sun dir/colour, sky, fog, ambient pools
+  spawns: Record<string, Vec3>; // named points: player start, doors, etc.
+  colliders: ColliderSpec[]; // boxes/cylinders/spheres (or derived from placements)
   water?: WaterSpec;
 }
 ```
 
 - `engine/loadWorld(spec)` runs the generic machinery: terrain patching via
-  `builder.ts`, structure *interpretation* via the registry, collider
+  `builder.ts`, structure _interpretation_ via the registry, collider
   hand-off to the physics world, light hand-off to `bake.ts`.
 - `game/level.ts` becomes the compiler: its existing functions produce
   `Placement`s and specs. The geometry code doesn't move conceptually — it
@@ -139,7 +139,7 @@ biome green; browser boot + walk + swing green at each phase boundary.
    painters), `types.ts` (shell vs gameplay), `sword.ts` (runtime vs table),
    `bake.ts` inversion (lights in as parameters, not imports).
 4. **`WorldSpec` extraction.** Introduce the types; make `buildLevel` produce a
-   spec; add `engine/loadWorld`. This is the only *design-heavy* phase — do it
+   spec; add `engine/loadWorld`. This is the only _design-heavy_ phase — do it
    in small steps (terrain first, then placements, then lights/spawns).
 5. **Registries.** `registerStructure` / `registerActor`; convert
    structures.ts, then people/enemies, one commit each.

@@ -10,10 +10,10 @@ import type { Sfx } from "./audio.ts";
 // what input needs of the camera, the HUD and the player, typed structurally so
 // the engine doesn't reach into the std tier
 export interface InputCam {
-  snap(player: unknown): void;
+  snap: (player: unknown) => void;
 }
 export interface InputHud {
-  resize(width: number): void;
+  resize: (width: number) => void;
 }
 
 /** The slice of game state input reads and writes. */
