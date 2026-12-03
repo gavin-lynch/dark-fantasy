@@ -251,6 +251,43 @@ interchange formats (PNG, glTF), hand-roll only the game-semantic data.
    `?at=` lands the player on the named spot with a live camera, verified
    live at two coordinates.
 
+The queue was emptied 2026-12-03 (items 1–7 all done). Items 8–11 are the
+`@psx/tsl` backend the item-4 gate green-lit, scoped into the same
+one-mechanical-change-per-commit, pixel-parity discipline. The spike
+(`lopoly/spike/tsl`) is the worked example: it proved the game model's
+hardest chunks port byte-identical. These items turn that hand-ported
+spike into the assembled backend the D2 design calls for — a TSL emitter
+mirroring the `shaders.ts` chunk table, so a chunk is written once per
+backend but the feature model is assembled once overall.
+
+8. **`@psx/tsl` material backend — the game model (D2).** Turn the spike's
+   hand-ported material into a real backend: a TSL emitter mirroring the
+   `VERTEX`/`FRAGMENT` chunk tables (same `when`/`unless`/`also` gating,
+   a program cache keyed by the feature set), covering the game model's
+   feature set — affine uv·w, per-vertex GTE (gte3/affineLight), FADE,
+   the atlas `tile` window, `prelit` vertex colours, `wave`, `uvOff`,
+   `alphaTest`, the blend output modes, `instancing`, `wobble`. Acceptance
+   (per feature family, as it lands): a golden pair rendering the game
+   model's smoke scene through the GLSL composer and through the TSL
+   backend (WebGPURenderer forced to WebGL2, the spike's own rig) demands
+   byte-identity, with a `via`-style meta check that the TSL page really
+   used the node path. Multi-commit: seam, then families, verify green
+   throughout.
+9. **`@psx/tsl` material backend — the three-psx path (D2).** The plain
+   gouraud / pointLight / fog / fogTail / blend / wobble chunks the cube
+   demo (`lopoly/example/cube.ts`) uses, same emitter, same bar: pair
+   one's fixed scene rendered through GLSL and through TSL, byte-identical.
+10. **TSL frame passes + `PSXFrame` on WebGPU (D2/D4).** The pass graph —
+    quantise (the DM[16] dither + underwater sway + HUD composite), the
+    bright/blur glow, the CRT blit — as TSL nodes; `PSXFrame` driven by a
+    WebGPURenderer. Acceptance: pair two's frame-graph scene, byte-
+    identical GL vs TSL.
+11. **Backend selection in the public API (D2).** `PSXContext({ backend:
+    "gl" | "tsl" })` (and `PSXFrame` following it); the game's `?gpu=` door
+    boots the valley through `@psx/tsl` on WebGPU. Acceptance: live boot
+    zero errors, census-drawn, and the WebGPU-vs-WebGL delta documented
+    (the spike measured 55/307200 px — a raster-backend caveat, not logic).
+
 ## On hold — do not start without an explicit go
 
 - **hon-meo-murders integration** (user instruction, 2026-12-03): keep it
