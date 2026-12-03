@@ -38,6 +38,11 @@ export interface PSXSharedUniforms {
   fogNear: { value: number };
   fogFar: { value: number };
   fogTail: { value: THREE.Vector3 };
+  /** the GTE model's three directionals (slot 0 is the sun, scaled by
+   * sunK); directions point toward the light, the hardware's convention */
+  gteDirs: { value: THREE.Vector3[] };
+  gteCols: { value: THREE.Vector3[] };
+  sunK: { value: number };
 }
 
 export interface PSXMaterialOptions {
@@ -60,6 +65,8 @@ export interface PSXMaterialOptions {
    * no depth write; 'add'/'sub' fog toward black (nothing to haze against).
    */
   blend?: "half" | "add" | "sub" | null;
+  /** GTE per-material ambient floor: the darkest a lit surface may go. */
+  amb?: number;
   /** Compile the material without features (defaults: all of them). */
   features?: Partial<Features>;
 }
@@ -159,6 +166,17 @@ export class PSXContext {
       // (share of the near fog, tail start, tail end): with no tail the
       // near band carries everything, which is the plain three-psx fog
       fogTail: { value: new THREE.Vector3(1, 1000, 2000) },
+      gteDirs: {
+        value: [
+          new THREE.Vector3(0, 1, 0),
+          new THREE.Vector3(0, 1, 0),
+          new THREE.Vector3(0, 1, 0),
+        ],
+      },
+      gteCols: {
+        value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()],
+      },
+      sunK: { value: 1 },
     };
 
     this.target = new THREE.WebGLRenderTarget(width, height, {
@@ -279,6 +297,31 @@ export class PSXContext {
     return 4 / 3; // 'fit': every PS1 video mode displayed at 4:3
   }
 
+  /**
+   * GTE directional light `i` (0 = the sun: its colour is scaled by the
+   * shared `sunK`, so a day/night cycle drives one number). `dir` points
+   * toward the light. Slots left unset stay black — they add nothing.
+   */
+  setGteLight(
+    i: number,
+    dir: THREE.Vector3 | [number, number, number],
+    color: THREE.ColorRepresentation,
+    k = 1
+  ): this {
+    const d = Array.isArray(dir) ? new THREE.Vector3(...dir) : dir;
+    this.shared.gteDirs.value[i].copy(d).normalize();
+    const c = new THREE.Color(color);
+    this.shared.gteCols.value[i].set(c.r * k, c.g * k, c.b * k);
+    return this;
+  }
+
+  /** the GTE back colour (ambient), scaled by k — the game's setAmbient */
+  setGteAmbient(color: THREE.ColorRepresentation, k = 1): this {
+    const c = new THREE.Color(color);
+    this.shared.ambient.value.set(c.r * k, c.g * k, c.b * k);
+    return this;
+  }
+
   /** Create a PSX material bound to this context, assembled from feature chunks. */
   material({
     map = null,
@@ -289,6 +332,7 @@ export class PSXContext {
     scroll = [0, 0],
     doubleSide = false,
     blend = null,
+    amb = 0,
     features,
   }: PSXMaterialOptions = {}): THREE.ShaderMaterial {
     if (map) {
@@ -344,6 +388,11 @@ export class PSXContext {
         uFogNear: this.shared.fogNear,
         uFogFar: this.shared.fogFar,
         uFogTail: this.shared.fogTail,
+        // the GTE path's state (harmless when the chunk is compiled out)
+        uGteDir: this.shared.gteDirs,
+        uGteCol: this.shared.gteCols,
+        uSunK: this.shared.sunK,
+        uAmbFloor: { value: amb },
       },
     });
     if (blend) {

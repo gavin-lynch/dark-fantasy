@@ -26,6 +26,10 @@ export interface Features {
   /** two-band fog: a near cue plus a long thin tail, so distant hills
    * fade in layers (the game's landscape depth) */
   fogTail: boolean;
+  /** the game's GTE lighting: back colour + three directional lights with
+   * a per-material floor (the sun carries the shared uSunK) — replaces the
+   * single-light gouraud path, and the point light, when on */
+  gte3: boolean;
 }
 
 export const DEFAULT_FEATURES: Features = {
@@ -38,6 +42,7 @@ export const DEFAULT_FEATURES: Features = {
   fog: true,
   blend: false,
   fogTail: false,
+  gte3: false,
 };
 
 export interface BlitFeatures {
@@ -90,7 +95,16 @@ uniform float uTime;`;
 
 const VERTEX: Fragment[] = [
   { decl: "varying vec3 vAffineUv;" },
-  { when: "gouraud", decl: "varying vec3 vLight;" },
+  { when: "gouraud", unless: "gte3", decl: "varying vec3 vLight;" },
+  {
+    when: "gte3",
+    decl: `
+uniform vec3 uGteDir[3];
+uniform vec3 uGteCol[3];
+uniform float uAmbFloor;
+uniform float uSunK;
+varying vec3 vLight;`,
+  },
   { when: "fog", decl: "varying float vFog;" },
   {
     when: "wobble",
@@ -130,6 +144,7 @@ if (uJitter > 0.0) {
   },
   {
     when: "gouraud",
+    unless: "gte3",
     stmt: `
 if (uUnlit) {
   vLight = vec3(1.0);
@@ -140,6 +155,7 @@ if (uUnlit) {
   },
   {
     when: "pointLight",
+    unless: "gte3",
     stmt: `
   if (uPointRange > 0.0) {
     vec3 toLight = uPointPos - worldPos.xyz;
@@ -150,7 +166,29 @@ if (uUnlit) {
     vLight += uPointColor * att * mix(0.35, 1.0, pdiff);
   }`,
   },
-  { when: "gouraud", stmt: "}" },
+  { when: "gouraud", unless: "gte3", stmt: "}" },
+  {
+    // the GTE model proper: back colour plus three directionals (the sun
+    // scaled by the shared uSunK), floored per material — and the
+    // degenerate-normal guard the game needs when the snap crushes thin
+    // triangles. Directions point toward the light, as on the hardware.
+    when: "gte3",
+    stmt: `
+if (uUnlit) {
+  vLight = vec3(1.0);
+} else {
+  vec3 gteNormal = mat3(modelMatrix) * normal;
+  gteNormal = dot(gteNormal, gteNormal) > 1e-10
+    ? normalize(gteNormal)
+    : vec3(0.0, 1.0, 0.0);
+  vLight = max(
+    uAmbient +
+      uGteCol[0] * max(dot(gteNormal, uGteDir[0]), 0.0) * uSunK +
+      uGteCol[1] * max(dot(gteNormal, uGteDir[1]), 0.0) +
+      uGteCol[2] * max(dot(gteNormal, uGteDir[2]), 0.0),
+    vec3(uAmbFloor));
+}`,
+  },
   {
     when: "fog",
     unless: "fogTail",
@@ -181,7 +219,8 @@ uniform bool uNoFog;`;
 
 const FRAGMENT: Fragment[] = [
   { decl: "varying vec3 vAffineUv;" },
-  { when: "gouraud", decl: "varying vec3 vLight;" },
+  { when: "gouraud", unless: "gte3", decl: "varying vec3 vLight;" },
+  { when: "gte3", decl: "varying vec3 vLight;" },
   { when: "fog", decl: "varying float vFog;" },
   {
     when: "blend",
@@ -195,6 +234,11 @@ if (tex.a < 0.3) discard;`,
   },
   {
     when: "gouraud",
+    unless: "gte3",
+    stmt: "vec3 color = tex.rgb * uColor * vLight;",
+  },
+  {
+    when: "gte3",
     stmt: "vec3 color = tex.rgb * uColor * vLight;",
   },
   {
