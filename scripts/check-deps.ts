@@ -2,9 +2,11 @@
 //   engine/ may import only engine/
 //   std/    may import engine/ and std/
 //   game/   may import anything
+//   lopoly/ imports nothing from src/ (a package in the making), and src/
+//           does not reach into lopoly/ yet
 // Run with `bun run deps` (part of `bun run verify`). Exit 1 lists violations.
 import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 
 const ALLOWED: Record<string, string[]> = {
   engine: ["engine"],
@@ -27,6 +29,52 @@ for (const tier of ["engine", "std", "game"] as const) {
     ].filter((m) => !ALLOWED[tier].includes(m[1]));
     for (const m of hits) {
       console.log(`src/${tier}/${f}: may not import ${m[1]}/ ("${m[0]}")`);
+      bad += 1;
+    }
+  }
+}
+if (bad) {
+  console.log(`\n${bad} dependency-direction violation(s)`);
+  process.exit(1);
+}
+
+// lopoly is a standalone package in the making (docs/psx-engine-design.md):
+// it may not import src/ at all, and src/ may not reach into it yet. The
+// day dark-fantasy dogfoods it, the second rule flips in one deliberate edit.
+const HERE = join(import.meta.dir, "..");
+const lopolyDir = join(HERE, "lopoly");
+const walk = (dir: string): string[] => {
+  const out: string[] = [];
+  for (const e of readdirSync(dir, { withFileTypes: true })) {
+    if (e.isDirectory()) {
+      out.push(...walk(join(dir, e.name)));
+    } else if (e.name.endsWith(".ts")) {
+      out.push(join(dir, e.name));
+    }
+  }
+  return out;
+};
+for (const f of walk(join(lopolyDir, "src")).concat(
+  walk(join(lopolyDir, "example"))
+)) {
+  if (
+    /from "[^"]*\/src\/(?<tier>engine|std|game)\//.test(readFileSync(f, "utf8"))
+  ) {
+    console.log(
+      `${relative(f)}: lopoly may not import the game's src/ (it must stay a package)`
+    );
+    bad += 1;
+  }
+}
+for (const tier of ["engine", "std", "game"] as const) {
+  for (const f of readdirSync(join(HERE, "src", tier))) {
+    if (
+      f.endsWith(".ts") &&
+      readFileSync(join(HERE, "src", tier, f), "utf8").includes("lopoly/")
+    ) {
+      console.log(
+        `src/${tier}/${f}: may not import lopoly/ yet (phase 0 is standalone)`
+      );
       bad += 1;
     }
   }
