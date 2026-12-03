@@ -25,8 +25,11 @@ this file is only _what, in what order, and how we'll know it's done_.
 - **Roadmap item 2 — applyToGLTF (2026-12-03):** the name-flag rebind grew
   the game model (`prelit`/`tile`/`fade`/`half`/`add`/`sub` as whole `_`
   tokens, three-psx's `unlit`/`nofog`/`cutout` kept); authored attributes
-  ride documented glTF slots (TEXCOORD_1 vec4 = tile, TEXCOORD_2 vec2 =
-  fade, COLOR_0 = prelit bake) and `applyToGLTF` renames them back.
+  ride documented glTF slots — **every TEXCOORD a VEC2** (tile offset +
+  size in TEXCOORD_1/2, fade padded in TEXCOORD_3, the prelit bake in
+  COLOR_0), because Blender's importer assumes vec2 and crashes on vec4;
+  `tools/check-glb.ts` (in verify) enforces it and `applyToGLTF` stitches
+  the window back.
   `tools/bake-gltf.ts` exports the authored scene (GLTFExporter, in-page,
   deterministic bytes); golden pair five proves the loaded + rebound file
   renders byte-identical to the code oracle (76,800 px).

@@ -4,8 +4,9 @@
 // browser (it needs the canvas/URL machinery), so this is the same
 // headless-Chrome dance as the texture bake: a page builds the scene with
 // the flags in the MATERIAL names and the authored attributes renamed to
-// documented glTF semantics (tile -> TEXCOORD_1 vec4, fade -> TEXCOORD_2
-// vec2, padded because the spec gives texture coordinates no scalar form),
+// documented glTF semantics (tile -> TEXCOORD_1 offset + TEXCOORD_2 size,
+// fade -> TEXCOORD_3 padded — every TEXCOORD a VEC2, the shape Blender's
+// importer assumes; applyToGLTF stitches the window back into one vec4),
 // exports it binary, and POSTs the bytes here to be written.
 //
 // Run with `bun run bake:gltf`. The file is deterministic: re-running
@@ -37,10 +38,21 @@ import { authored } from "/lopoly/test/golden/glb-scene.ts";
 const scene = new THREE.Scene();
 for (const a of authored()) {
   const g = a.geometry;
-  // authored slots -> documented glTF semantics (applyToGLTF renames back)
+  // authored slots -> documented glTF semantics, all VEC2 (Blender-safe;
+  // applyToGLTF renames back)
   const t = g.getAttribute("tile");
   if (t) {
-    g.setAttribute("uv1", t);
+    const n = t.count;
+    const o2 = new Float32Array(n * 2);
+    const s2 = new Float32Array(n * 2);
+    for (let i = 0; i < n; i += 1) {
+      o2[i * 2] = t.getX(i);
+      o2[i * 2 + 1] = t.getY(i);
+      s2[i * 2] = t.getZ(i);
+      s2[i * 2 + 1] = t.getW(i);
+    }
+    g.setAttribute("uv1", new THREE.BufferAttribute(o2, 2));
+    g.setAttribute("uv2", new THREE.BufferAttribute(s2, 2));
     g.deleteAttribute("tile");
   }
   const f = g.getAttribute("fade");
@@ -49,7 +61,7 @@ for (const a of authored()) {
     for (let i = 0; i < f.count; i += 1) {
       two[i * 2] = f.getX(i);
     }
-    g.setAttribute("uv2", new THREE.BufferAttribute(two, 2));
+    g.setAttribute("uv3", new THREE.BufferAttribute(two, 2));
     g.deleteAttribute("fade");
   }
   const m = new THREE.Mesh(

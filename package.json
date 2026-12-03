@@ -11,7 +11,8 @@
     "bake": "bun tools/bake-textures.ts",
     "bake:gltf": "bun tools/bake-gltf.ts",
     "bake:level": "bun tools/bake-level.ts",
-    "verify": "bun run typecheck && bun run deps && bun run lopoly:test && ultracite check"
+    "check-glb": "bun tools/check-glb.ts",
+    "verify": "bun run typecheck && bun run deps && bun run check-glb && bun run lopoly:test && ultracite check"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",

@@ -9,8 +9,9 @@
 //                 finale's colour tweens diverge), carry their MatOpts in
 //                 material extras (the adapter leaves them in
 //                 userData.psx), and ride the documented attribute slots
-//                 (tile -> TEXCOORD_1 vec4, fade -> TEXCOORD_2 vec2, the
-//                 prelit bake in COLOR_0).
+//                 (tile -> TEXCOORD_1 offset + TEXCOORD_2 size, fade ->
+//                 TEXCOORD_3 padded, the prelit bake in COLOR_0 — every
+//                 TEXCOORD a VEC2, the shape Blender's importer assumes).
 //   level.json    the world's data half: collision primitives, rooms with
 //                 their doors, lights, the height grid's parameters, spawn
 //                 and the named regions — hand-rolled JSON, because this
@@ -65,7 +66,17 @@ for (const [name, mesh] of Object.entries(level.meshes)) {
   const g = mesh.geometry.clone();
   const t = g.getAttribute("tile");
   if (t) {
-    g.setAttribute("uv1", t);
+    const n = t.count;
+    const o2 = new Float32Array(n * 2);
+    const s2 = new Float32Array(n * 2);
+    for (let i = 0; i < n; i += 1) {
+      o2[i * 2] = t.getX(i);
+      o2[i * 2 + 1] = t.getY(i);
+      s2[i * 2] = t.getZ(i);
+      s2[i * 2 + 1] = t.getW(i);
+    }
+    g.setAttribute("uv1", new THREE.BufferAttribute(o2, 2));
+    g.setAttribute("uv2", new THREE.BufferAttribute(s2, 2));
     g.deleteAttribute("tile");
   }
   const f = g.getAttribute("fade");
@@ -74,7 +85,7 @@ for (const [name, mesh] of Object.entries(level.meshes)) {
     for (let i = 0; i < f.count; i += 1) {
       two[i * 2] = f.getX(i);
     }
-    g.setAttribute("uv2", new THREE.BufferAttribute(two, 2));
+    g.setAttribute("uv3", new THREE.BufferAttribute(two, 2));
     g.deleteAttribute("fade");
   }
   let m = mats.get(mesh.material);

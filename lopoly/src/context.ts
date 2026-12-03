@@ -147,25 +147,37 @@ function blendFlag(toks: Set<string>): "half" | "add" | "sub" | null {
   return null;
 }
 
-// authored glTF slots back to the names the chunks read: TEXCOORD_1 vec4
-// is the tile window; TEXCOORD_2 vec2 carries the fade group in x (the
-// spec gives texture coordinates no scalar form, so it ships padded).
-// Exported for loaders that rebind materials themselves (the game's level
-// loader) rather than going through applyToGLTF's name flags.
+// authored glTF slots back to the names the chunks read. Every TEXCOORD
+// rides as a VEC2 — Blender's importer assumes exactly that and crashes
+// on vec4 (io_scene_gltf2 concatenates uv arrays by row), and a format
+// the DCC toolchain cannot open is not an interchange format. So the tile
+// window ships split — offset in TEXCOORD_1, size in TEXCOORD_2 — and is
+// stitched back here; the fade group index rides TEXCOORD_2's successor,
+// padded, because the spec gives texture coordinates no scalar form.
 export function renameAuthoredSlots(g: THREE.BufferGeometry): void {
-  const t = g.getAttribute("uv1");
-  if (t && t.itemSize === 4) {
-    g.setAttribute("tile", t);
+  const off = g.getAttribute("uv1");
+  const size = g.getAttribute("uv2");
+  if (off && size && off.itemSize === 2 && size.itemSize === 2) {
+    const n = off.count;
+    const four = new Float32Array(n * 4);
+    for (let i = 0; i < n; i += 1) {
+      four[i * 4] = off.getX(i);
+      four[i * 4 + 1] = off.getY(i);
+      four[i * 4 + 2] = size.getX(i);
+      four[i * 4 + 3] = size.getY(i);
+    }
+    g.setAttribute("tile", new THREE.BufferAttribute(four, 4));
     g.deleteAttribute("uv1");
+    g.deleteAttribute("uv2");
   }
-  const f = g.getAttribute("uv2");
+  const f = g.getAttribute("uv3");
   if (f && f.itemSize === 2) {
     const one = new Float32Array(f.count);
     for (let i = 0; i < f.count; i += 1) {
       one[i] = f.getX(i);
     }
     g.setAttribute("fade", new THREE.BufferAttribute(one, 1));
-    g.deleteAttribute("uv2");
+    g.deleteAttribute("uv3");
   }
 }
 
@@ -580,9 +592,10 @@ export class PSXContext {
    * material called `textile_wall` does not read as `tile`.
    *
    * glTF has no custom attribute semantics, so the per-face attributes
-   * ride documented texture-coordinate slots and are renamed back here:
-   * TEXCOORD_1 (vec4) -> `tile`, TEXCOORD_2 (vec2, x = the group index)
-   * -> `fade` (scalar). COLOR_0 arrives as `color` on its own.
+   * ride documented texture-coordinate slots — all VEC2, the shape
+   * Blender's importer assumes — and are renamed back here: TEXCOORD_1
+   * (offset) + TEXCOORD_2 (size) -> `tile`, TEXCOORD_3 (group index,
+   * padded) -> `fade`. COLOR_0 arrives as `color` on its own.
    */
   applyToGLTF(
     root: THREE.Object3D,
