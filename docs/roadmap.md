@@ -207,6 +207,20 @@ this file is only _what, in what order, and how we'll know it's done_.
   unchanged. Verified live: `?at=10,-6` and `?at=-9,3` put the player on
   the named spot with a valid facing (π) and a rendered world; golden
   byte-identical across all 7 pairs.
+- **Roadmap item 8 — `@psx/tsl` game-model backend (2026-12-04):** the
+  spike's hand-ported material is now the assembled emitter
+  (`lopoly/src/backends/tsl.ts`): a TSL chunk table mirroring
+  `shaders.ts`'s gating (`when`/`unless`/`also` through the shared
+  `gateOn`/`effectiveFeatures`), covering the full game-model feature
+  set — affineLight, snap, FADE, uvOff/scroll/alphaTest/blend, tile,
+  prelit, wobble, wave, and the instancing alias. Golden pair eight grew
+  one mesh family per commit and ends byte-identical (307200 px) with
+  material-class binding checks. Two emitter laws were proved the hard
+  way: trig-chain floats bind as `uniform()` nodes (a `float()` constant
+  lets the GLSL compiler fold FMA contractions the oracle never forms),
+  and instancing composes `(model·instance)` explicitly off the raw
+  attributes (three's auto `InstanceNode` stack gives `M·(I·p)` and
+  rewrites the varyings — wrong associativity, double-apply).
 - Everything pushed to origin.
 
 ## The queue
@@ -260,23 +274,10 @@ spike into the assembled backend the D2 design calls for — a TSL emitter
 mirroring the `shaders.ts` chunk table, so a chunk is written once per
 backend but the feature model is assembled once overall.
 
-8. **`@psx/tsl` material backend — the game model (D2).** Turn the spike's
-   hand-ported material into a real backend: a TSL emitter mirroring the
-   `VERTEX`/`FRAGMENT` chunk tables (same `when`/`unless`/`also` gating,
-   a program cache keyed by the feature set), covering the game model's
-   feature set — affineLight (affine uv·w + per-vertex GTE + packed-fog)
-   ✅ **landed 2026-12-04 with golden pair eight** (byte-identical,
-   307200 px, material-class binding checks green), the binary snap ✅,
-   FADE ✅, `uvOff`/`scroll`/`alphaTest`/blend-output ✅, the atlas
-   `tile` window ✅, `prelit` vertex colours ✅, `wobble` ✅, `wave` ✅
-   **landed 2026-12-04** (pair eight grown to windowed quads, a prelit
-   gradient grid, a live wobble amp, and a wave-swollen sea plane — all
-   byte-identical; the wave family also proved the emitter's binding
-   rule: floats that feed trig chains must be `uniform()` nodes, not
-   `float()` constants — baked constants let the GLSL compiler fold
-   FMAs the uniform path never forms, and 1-ulp argument shifts flip
-   silhouette pixels); remaining family: `instancing` — lands with
-   pair eight grown to cover it. Multi-commit; verify green throughout.
+8. ~~TSL backend — the game model (D2)~~ **done (2026-12-04)** — see
+   Done above; all ten families (affineLight, snap, FADE, uvOff/scroll/
+   alphaTest/blend, tile, prelit, wobble, wave, instancing) landed one
+   commit each with pair eight grown to cover them, byte-identical.
 9. **`@psx/tsl` material backend — the three-psx path (D2).** The plain
    gouraud / pointLight / fog / fogTail / blend / wobble chunks the cube
    demo (`lopoly/example/cube.ts`) uses, same emitter, same bar: pair

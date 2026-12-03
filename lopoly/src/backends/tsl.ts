@@ -8,28 +8,31 @@
 // scene proves it for the game model; the spike in lopoly/spike/tsl
 // proved the hardest chunks first).
 //
-// Scope of this module today (item 8, first family): the game model —
-// affineLight (affine uv·w + per-vertex GTE + two-band fog packed with
-// w), the binary snap, FADE's flat dither, scroll/uvOff, alphaTest, the
-// blend output values. A feature outside the ported set THROWS — a
-// silent fallback to a half-emitted frame would render wrong pixels and
-// a golden pair built on them would prove nothing.
+// Scope of this module today (item 8): the game model — affineLight
+// (affine uv·w + per-vertex GTE + two-band fog packed with w), the
+// binary snap, FADE's flat dither, scroll/uvOff, alphaTest, the blend
+// output values, the atlas tile window, prelit vertex colours, wobble,
+// the wave sines, and the instancing alias. The three-psx path is item
+// 9. A feature outside the ported set THROWS — a silent fallback to a
+// half-emitted frame would render wrong pixels and a golden pair built
+// on them would prove nothing.
 import * as THREE from "three/webgpu";
 import {
   Fn,
   If,
   array,
   attribute,
+  buffer,
   cameraProjectionMatrix,
   cameraViewMatrix,
   dot,
   float,
   fract,
+  instanceIndex,
   mat3,
   mix,
   modelWorldMatrix,
-  normalLocal,
-  positionLocal,
+  positionGeometry,
   screenCoordinate,
   select,
   sin,
@@ -108,6 +111,29 @@ export interface PsxModel {
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 
 /**
+ * The `#define modelMatrix (modelMatrix * instanceMatrix)` alias of the
+ * GLSL's instancing chunk, as a node: when the feature is on, every
+ * modelMatrix read becomes the COMPOSITE `(model · instance)` — same
+ * associativity as the preprocessor expansion, which the auto node
+ * chain (InstanceNode assigning `instanceMatrix · positionLocal`) does
+ * NOT give. The instance matrix is read the way three's own
+ * InstancedMeshNode reads small batches (count ≤ 1000): a mat4 storage
+ * buffer indexed by instanceIndex — and through `Fn(builder)` because
+ * the buffer lives on the InstancedMesh, which only the builder knows
+ * at build time. Non-instanced materials keep the plain accessor.
+ */
+const modelMatrixNode = (m: PsxModel): TslNode => {
+  if (!m.eff.instancing) {
+    return modelWorldMatrix;
+  }
+  return Fn((builder: { object: THREE.Object3D }) => {
+    const im = builder.object as THREE.InstancedMesh;
+    const matrices = buffer(im.instanceMatrix.array, "mat4", im.count);
+    return modelWorldMatrix.mul(matrices.element(instanceIndex));
+  })();
+};
+
+/**
  * The game model's vertex chunks, in the GLSL table's order. Each reads
  * and writes the shared model; the assembly returns `clip` as the output
  * position (the GLSL's `gl_Position = clip;`).
@@ -115,9 +141,15 @@ const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 const VERTEX_CHUNKS: TslChunk[] = [
   {
     // vec3 pos = position; — the GLSL's own first line. Wobble
-    // displaces this local; the clip chain reads it back.
+    // displaces this local; the clip chain reads it back. The read is
+    // the RAW attribute, not the positionLocal varying: for an
+    // InstancedMesh three's common chain rewrites positionLocal to
+    // instanceMatrix·position (InstanceNode.setup), which would apply
+    // the instance matrix TWICE under the composite-model-matrix chunk
+    // below — and the GLSL seeds its wobble hash from the raw position
+    // regardless of instancing, so raw is the faithful read either way
     vs: (m) => {
-      m.s.pos = (positionLocal as TslNode).toVar("pos");
+      m.s.pos = (positionGeometry as TslNode).toVar("pos");
     },
   },
   {
@@ -136,7 +168,7 @@ const VERTEX_CHUNKS: TslChunk[] = [
           .add(m.u.uWobbleAmp.z)
           .greaterThan(0.0),
         () => {
-          const seed = positionLocal
+          const seed = positionGeometry
             .mul(37.0)
             .add(m.u.uWobbleTime)
             .toVar("seed");
@@ -153,7 +185,9 @@ const VERTEX_CHUNKS: TslChunk[] = [
     // vec4 clip = projectionMatrix * viewMatrix * worldPos;
     unless: "wave",
     vs: (m) => {
-      m.s.worldPos = modelWorldMatrix.mul(vec4(m.s.pos, 1.0)).toVar("worldPos");
+      m.s.worldPos = modelMatrixNode(m)
+        .mul(vec4(m.s.pos, 1.0))
+        .toVar("worldPos");
       m.s.clip = cameraProjectionMatrix
         .mul(cameraViewMatrix)
         .mul(m.s.worldPos)
@@ -167,7 +201,9 @@ const VERTEX_CHUNKS: TslChunk[] = [
     // ((t·0.9 − x·0.23) + z·0.71)·0.6, summed, scaled by uWave
     when: "wave",
     vs: (m) => {
-      m.s.worldPos = modelWorldMatrix.mul(vec4(m.s.pos, 1.0)).toVar("worldPos");
+      m.s.worldPos = modelMatrixNode(m)
+        .mul(vec4(m.s.pos, 1.0))
+        .toVar("worldPos");
       If(m.u.uWave.greaterThan(0.0), () => {
         const a = m.u.uTime
           .mul(1.3)
@@ -232,8 +268,12 @@ const VERTEX_CHUNKS: TslChunk[] = [
     // becomes the swim.
     when: "affineLight",
     vs: (m) => {
-      const gteNormal = mat3(modelWorldMatrix)
-        .mul(normalLocal)
+      // raw normal attribute (not the normalLocal varying, which
+      // InstanceNode also rewrites) times the RAW mat3 of the
+      // (possibly composite) model matrix — the GLSL alias expands
+      // `mat3(modelMatrix) * normal` the same way
+      const gteNormal = mat3(modelMatrixNode(m))
+        .mul(attribute("normal", "vec3") as TslNode)
         .toVar("gteNormal");
       const safe = select(
         gteNormal.dot(gteNormal).greaterThan(1e-10),
@@ -431,14 +471,6 @@ export function psxTslMaterial(
       "@psx/tsl: only the game model (affineLight) is ported — the three-psx path is roadmap item 9"
     );
   }
-  for (const k of ["instancing"] as const) {
-    if (eff[k]) {
-      throw new Error(
-        `@psx/tsl: the ${k} chunk is not ported yet (roadmap item 8, later family)`
-      );
-    }
-  }
-
   const m: PsxModel = { u: {}, v: {}, s: {}, o, eff };
 
   // shared context state, bound live where three reads the value object

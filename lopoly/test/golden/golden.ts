@@ -967,8 +967,9 @@ writeFileSync(join(golden, "page-spritesb.ts"), spritePair("spritesb", true));
 // The spike (lopoly/spike/tsl) becomes a permanent eye. One fixed
 // game-model scene — affine uv·w over a grazing floor, per-vertex GTE
 // with three dir lights, FADE's flat dither on a panel and two cube
-// faces, the atlas tile window on two quads, a wobbled sea plane on the
-// wave sines, the binary snap — rendered
+// faces, the atlas tile window on two quads, a prelit gradient grid, a
+// wobble-and-wave-swollen sea plane, an InstancedMesh of tilted rocks
+// (the modelMatrix alias), the binary snap — rendered
 // once through the GLSL composer on the classic WebGLRenderer and once
 // through the TSL emitter on WebGPURenderer's forced-WebGL2 backend: same GPU, byte identity is
 // the bar. The meta reports which material class actually drew, so a
@@ -983,8 +984,8 @@ const matPair = (key: string, mode: "gl" | "tsl") => {
       : "";
   const mint =
     mode === "tsl"
-      ? "const MAT = (o: object) => psxTslMaterial(psx.shared, { ...o, features: FEAT });"
-      : "const MAT = (o: object) => psx.material({ ...o, features: FEAT });";
+      ? "const MAT = (o: any) => psxTslMaterial(psx.shared, { ...o, features: { ...FEAT, ...o.features } });"
+      : "const MAT = (o: any) => psx.material({ ...o, features: { ...FEAT, ...o.features } });";
   const boot =
     mode === "tsl"
       ? /* ts */ `
@@ -1198,6 +1199,36 @@ const water = new THREE.Mesh(
 water.rotation.x = -Math.PI / 2;
 water.position.set(0, 0.06, -1);
 scene.add(water);
+
+// instancing: per-instance rotation+translation+scale on a non-identity
+// mesh transform — the modelMatrix alias must compose (model·instance)
+// before it touches any position or normal
+const rocks = new THREE.InstancedMesh(
+  new THREE.BoxGeometry(0.7, 0.7, 0.7),
+  MAT({
+    map: checker("#97b", "#435"),
+    amb: 0.18,
+    features: { instancing: true },
+  }),
+  3
+);
+const specs = [
+  [-3.2, 0.4, 1.4, 0.4, 1.1],
+  [-0.3, 0.62, 2.6, -0.7, 0.85],
+  [2.9, 0.45, 1.1, 1.9, 1.25],
+];
+for (const [i, [x, y, z, ry, s]] of specs.entries()) {
+  const mtx = new THREE.Matrix4();
+  mtx.compose(
+    new THREE.Vector3(x, y, z),
+    new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, 0)),
+    new THREE.Vector3(s, s, s)
+  );
+  rocks.setMatrixAt(i, mtx);
+}
+rocks.instanceMatrix.needsUpdate = true;
+rocks.position.set(0, 0, -2.2);
+scene.add(rocks);
 ${boot}`;
 };
 writeFileSync(join(golden, "page-glmat.ts"), matPair("glmat", "gl"));
