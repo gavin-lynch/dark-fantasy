@@ -85,6 +85,7 @@ export interface LevelContent {
 export async function parseWorldState(): Promise<{
   W: World;
   content: LevelContent;
+  regions: unknown[];
 } | null> {
   try {
     const [resp, hb] = await Promise.all([
@@ -109,7 +110,11 @@ export async function parseWorldState(): Promise<{
     W.rooms = state.rooms;
     W.lights = state.lights;
     W.heights = new Float32Array(await hb.arrayBuffer());
-    return { W, content: (state.content ?? {}) as LevelContent };
+    return {
+      W,
+      content: (state.content ?? {}) as LevelContent,
+      regions: state.regions ?? [],
+    };
   } catch {
     return null;
   }

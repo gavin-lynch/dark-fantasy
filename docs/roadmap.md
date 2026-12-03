@@ -96,6 +96,22 @@ this file is only _what, in what order, and how we'll know it's done_.
   boot (`parseWorldState`) — still gated on moving doors/fires/props
   registration into data (new item 3c), and with it the people/umbrella
   sprite bakes; the analytic `W.ground` question stays open until then.
+- **Roadmap item 3c — data boot (2026-12-03):** `buildLevel` forks: when
+  the glb AND the content graph serve, `codeBuild` never runs — the world
+  is `parseWorldState` (collision, rooms, doors, lights, heights from
+  files), the static meshes are the glb's, and the content graph becomes
+  the live registries (props, chimneys) and placement arrays (fires,
+  trees, signs, gem spots, hub, bell, NPC anchors). The one thing that
+  stays code's is the wizard tower's mechanism: `wizardTower` runs
+  against a SCRATCH world seeded with the file's heights — it reads the
+  same ground, its books land nowhere, its emission is idle — and its
+  room record is grafted from the file so the fade ids main.js queries
+  (16..20) are the ones the baked geometry carries. The harness now
+  proves WHICH path drew: `lvlfile: level built via data`, `lvlcode:
+  level built via code`, pair six byte-identical between them (76,800
+  px). Boot: **531 ms → 85 ms (6.2×)**, fetch and parse included; live
+  boot zero errors; the bake re-run is byte-identical (the tree-spot
+  arrays lifted to module data as part of the same change).
 - Everything pushed to origin.
 
 ## The queue
@@ -118,29 +134,18 @@ interchange formats (PNG, glTF), hand-roll only the game-semantic data.
    509→163 ms boot. The split it was aiming for turned out to be finer than
    static/dynamic — the build calls are now split by EFFECT (geometry vs
    books), which is what the files actually replace.
-   3c. **Data-sourced dynamic content, then full-file boot.** The real
-   remainder of 3b's ambition. **Export half done (2026-12-03):**
-   `level.json` carries a `content` graph now — 49 fires, 122 props, 54
-   trees, 6 chimneys, 3 sign pivots, 15 gem spots — the pure-data output
-   of the build passes, deterministic across double bakes, pair six
-   untouched. The survey reshaped what "skip the builders" must mean:
-   (a) builders MUTATE `W` (walls push collision, `enterable` registers
-   rooms and door records) and the file's `W` already contains those
-   mutations — so the data boot may run NO builder that touches `W`;
-   collision/rooms/doors/lights come from `parseWorldState`, content
-   placements from `content`; (b) some builder outputs are live mechanism
-   objects, not data — the tower's orrery, vane and windows, the keep
-   bell, the hall — and those stay code's, like the boat, the sails and
-   the fish: mechanisms are gameplay, not level content. The boot half
-   therefore needs a W-free construction path for the mechanisms (their
-   pure-data anchors — cauldron, ball, centre, bottles, crystals — join
-   `content` when it does); (c) `W.ground` decides itself then:
-   `heights.bin` serves, the analytic bake never runs. The people pages
-   (seeded `makePerson` paints) and the umbrella set finally bake too.
-   Boot-half acceptance: pair six green with the content builders never
-   run — a `via: "data" | "code"` meta on the harness pages proves which
-   path drew — the boot-time number again, fallback (no files) the same
-   picture.
+   3c. ~~Data-sourced dynamic content, then full-file boot~~ **done
+    (2026-12-03)** — both halves landed as specced; see Done above for
+    the scratch-world mechanism graft, the `via` proof and the 6.2x
+    number. The mechanism builders (tower only, in practice) proved the
+    right seam: gameplay objects stay code's, level content is data.
+    3d. **People pages and umbrellas bake.** The last tail of the assets
+    arc, independent of 3c: the seven seeded villager pages (128×128
+    paints inside `makePerson`, keyed by hardcoded seed + look) and the
+    eight umbrella textures (16×8 module constants in people.ts) become
+    registered sprites — painters lifted so the bake can run them
+    without a scene. Acceptance: bake decode-identity per file, pair
+    seven's sprite list grows, boot serves them.
 4. **TSL spike (D2 gate).** Now unblocked — the dogfood it was waiting on
    (item: phase 1) is done. Port the three hardest chunks (affine `uv·w`
    varying, per-vertex GTE with 3 dir lights, FADE's `flat` stipple) to

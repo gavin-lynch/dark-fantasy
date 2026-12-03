@@ -856,7 +856,9 @@ fetch(
     "&h=" +
     h +
     "&ms=" +
-    ms,
+    ms +
+    "&meta=" +
+    level.via,
   { method: "POST", body: px }
 );
 `;
@@ -1202,12 +1204,28 @@ function bakedFrom(key: string, want: number): boolean {
   return true;
 }
 
+// roadmap 3c's binding check: which path actually drew the frame. The
+// subject page must report "data" (no builder ran — the files carried
+// everything); the oracle must report "code" (the build sequence ran).
+// Two identical fallbacks would otherwise prove nothing.
+function viaIs(key: string, want: string): boolean {
+  const m = meta.get(key);
+  if (m !== want) {
+    console.log(`golden: ${key}: level built via ${m ?? "?"}, wanted ${want}`);
+    return false;
+  }
+  console.log(`golden: ${key}: level built via ${want}`);
+  return true;
+}
+
 const verdicts = [
   identical("lopoly", "psx", "cube materials"),
   identical("fpsm", "fpsx", "frame graph"),
   identical("atlaspng", "atlascode", "baked atlas"),
   identical("glbload", "glbcode", "glb round-trip"),
   identical("lvlfile", "lvlcode", "compiled level"),
+  viaIs("lvlfile", "data"),
+  viaIs("lvlcode", "code"),
   identical("spritesb", "spritesc", "baked sprites"),
   bakedFrom("spritesb", 5),
   bakedFrom("spritesc", 0),
