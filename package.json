@@ -7,6 +7,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.serve.json && tsc --noEmit -p lopoly/tsconfig.json",
     "deps": "bun scripts/check-deps.ts",
     "lopoly:test": "bun test lopoly/test",
+    "lopoly:golden": "bun lopoly/test/golden/golden.ts",
     "verify": "bun run typecheck && bun run deps && bun run lopoly:test && ultracite check"
   },
   "dependencies": {

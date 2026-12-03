@@ -7,3 +7,4 @@ node_modules/
 __pycache__/
 .playwright-mcp/
 .vscode/
+lopoly/test/golden/.golden/
