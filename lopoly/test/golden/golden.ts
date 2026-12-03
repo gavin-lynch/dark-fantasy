@@ -972,9 +972,9 @@ writeFileSync(join(golden, "page-spritesb.ts"), spritePair("spritesb", true));
 // through the TSL emitter on WebGPURenderer's forced-WebGL2 backend: same GPU, byte identity is
 // the bar. The meta reports which material class actually drew, so a
 // silent fallback on either side cannot pass. The shared FEAT literal
-// switches the model on (affineLight) and wobble off on both sides —
-// the wobble chunk is a runtime no-op at amp 0, and the TSL emitter
-// lands that family later in item 8.
+// switches the model on (affineLight) and the hold-frame wobble on
+// with a live amp, so every vertex in the scene carries the hash
+// displacement through the snap and the clip chain.
 const matPair = (key: string, mode: "gl" | "tsl") => {
   const imports =
     mode === "tsl"
@@ -1081,8 +1081,11 @@ psx.setGteLight(1, [-0.6, 0.3, 0.7], 0x8fb7ff, 1);
 psx.setGteLight(2, [0.0, -0.4, 0.9], 0xff9d6b, 1);
 psx.shared.sunK.value = 0.85;
 psx.shared.time.value = 4.2;
+// hold-frame wobble, live on every vertex: the hash displacement is
+// frozen at a fixed hold-time (0) but the amp is the shared Vector3
+psx.shared.wobbleAmp.value.set(0.02, 0.015, 0.02);
 psx.setFade(1, 0.62);
-const FEAT = { wobble: false, affineLight: true };
+const FEAT = { wobble: true, affineLight: true };
 ${mint}
 
 const canvas = document.createElement("canvas");

@@ -268,10 +268,12 @@ backend but the feature model is assembled once overall.
    ✅ **landed 2026-12-04 with golden pair eight** (byte-identical,
    307200 px, material-class binding checks green), the binary snap ✅,
    FADE ✅, `uvOff`/`scroll`/`alphaTest`/blend-output ✅, the atlas
-   `tile` window ✅ **landed 2026-12-04** (pair eight grown to two
-   windowed quads, byte-identical); remaining families: `prelit`
-   vertex colours, `wave`, `wobble`, `instancing` — each lands with
-   pair eight grown to cover it. Multi-commit; verify green throughout.
+   `tile` window ✅, `prelit` vertex colours ✅, `wobble` ✅ **landed
+   2026-12-04** (pair eight grown to windowed quads, a prelit gradient
+   grid, and a live wobble amp displacing every vertex — all
+   byte-identical); remaining families: `wave`, `instancing` — each
+   lands with pair eight grown to cover it. Multi-commit; verify green
+   throughout.
 9. **`@psx/tsl` material backend — the three-psx path (D2).** The plain
    gouraud / pointLight / fog / fogTail / blend / wobble chunks the cube
    demo (`lopoly/example/cube.ts`) uses, same emitter, same bar: pair

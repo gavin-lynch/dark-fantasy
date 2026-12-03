@@ -22,7 +22,9 @@ import {
   attribute,
   cameraProjectionMatrix,
   cameraViewMatrix,
+  dot,
   float,
+  fract,
   mat3,
   mix,
   modelWorldMatrix,
@@ -30,6 +32,7 @@ import {
   positionLocal,
   screenCoordinate,
   select,
+  sin,
   texture,
   uniform,
   uniformArray,
@@ -111,14 +114,46 @@ const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
  */
 const VERTEX_CHUNKS: TslChunk[] = [
   {
+    // vec3 pos = position; — the GLSL's own first line. Wobble
+    // displaces this local; the clip chain reads it back.
+    vs: (m) => {
+      m.s.pos = (positionLocal as TslNode).toVar("pos");
+    },
+  },
+  {
+    // hold-frame vertex jitter: object-space crackle on still geometry,
+    // the hash-seeded displacement in the GLSL's exact operation order
+    // (and note the seed reads `position`, not the displaced `pos`)
+    when: "wobble",
+    vs: (m) => {
+      const K = vec3(12.9898, 78.233, 45.164);
+      const hash = Fn(([p]: [TslNode]) =>
+        fract(sin(dot(p, K)).mul(43_758.5453))
+      );
+      If(
+        m.u.uWobbleAmp.x
+          .add(m.u.uWobbleAmp.y)
+          .add(m.u.uWobbleAmp.z)
+          .greaterThan(0.0),
+        () => {
+          const seed = positionLocal
+            .mul(37.0)
+            .add(m.u.uWobbleTime)
+            .toVar("seed");
+          const n = vec3(hash(seed.xyz), hash(seed.yzx), hash(seed.zxy))
+            .sub(0.5)
+            .toVar("n");
+          m.s.pos.assign(m.s.pos.add(n.mul(2.0).mul(m.u.uWobbleAmp)));
+        }
+      );
+    },
+  },
+  {
     // vec4 worldPos = modelMatrix * vec4(pos, 1.0);
     // vec4 clip = projectionMatrix * viewMatrix * worldPos;
-    // (the wobble chunk is off in this family; pos = position)
     unless: "wave",
     vs: (m) => {
-      m.s.worldPos = modelWorldMatrix
-        .mul(vec4(positionLocal, 1.0))
-        .toVar("worldPos");
+      m.s.worldPos = modelWorldMatrix.mul(vec4(m.s.pos, 1.0)).toVar("worldPos");
       m.s.clip = cameraProjectionMatrix
         .mul(cameraViewMatrix)
         .mul(m.s.worldPos)
@@ -369,7 +404,7 @@ export function psxTslMaterial(
       "@psx/tsl: only the game model (affineLight) is ported — the three-psx path is roadmap item 9"
     );
   }
-  for (const k of ["wobble", "wave", "instancing"] as const) {
+  for (const k of ["wave", "instancing"] as const) {
     if (eff[k]) {
       throw new Error(
         `@psx/tsl: the ${k} chunk is not ported yet (roadmap item 8, later family)`
@@ -384,6 +419,10 @@ export function psxTslMaterial(
   // — the item-11 API will bind them by reference like material() does
   m.u.uTime = float(shared.time.value);
   m.u.uJitter = float(shared.jitter.value);
+  // the hold-frame wobble state: the amp is a live Vector3 (the game
+  // drives it per scene), the hold-time a frozen scalar at mint
+  m.u.uWobbleAmp = uniform(shared.wobbleAmp.value);
+  m.u.uWobbleTime = float(shared.wobbleTime.value);
   m.u.uResolution = uniform(shared.resolution.value);
   m.u.uAmbient = uniform(shared.ambient.value);
   m.u.uFogColor = uniform(shared.fogColor.value);
