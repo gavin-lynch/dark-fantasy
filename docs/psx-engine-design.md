@@ -41,6 +41,15 @@ way; the adapters provide a small emit vocabulary (`mul`, `saturate`,
 `flatVarying`, `uniformVec3`…) so chunks are written once per backend but
 assembled once overall.
 
+> **Gate cleared (2026-12-03):** the spike landed in `lopoly/spike/tsl/`
+> and the verdict is **backend**. All three hard chunks (plus the
+> affineLight path's binary snap) port to TSL and render **byte-identical**
+> to the GLSL composer on the same WebGL2 GPU (0/307200 px); on native
+> WebGPU the delta is 55/307200 px (0.018%, max 136) — raster-backend
+> edge tiebreaks, not logic. See [roadmap.md](./roadmap.md) Done for the
+> three API facts the adapter must honour (vec4-packed uniform arrays,
+> the `mix` chain's rotated args, TSL's y-down `screenCoordinate`).
+
 ### D3 — Feature model: assembled materials, not one shader
 
 three-psx's mistake and ps1.ts's are mirrored: each hardcodes one pipeline.

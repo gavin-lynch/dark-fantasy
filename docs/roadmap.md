@@ -130,6 +130,29 @@ this file is only _what, in what order, and how we'll know it's done_.
   outside the camera frustum — the umbrella pixels had been compared by
   nothing. The census (3580 colours) says the village still draws for
   real; live boot zero errors.
+- **Roadmap item 4 — TSL spike / D2 gate (2026-12-03):** the three
+  hardest game-model chunks — the affine `uv·w` varying (with the runtime
+  `uAffine` switch and the perspective `vUvP` fallback), per-vertex GTE
+  lighting (3 dir lights, the sun scaled by `uSunK`, the ambient floor,
+  the degenerate-normal guard, lit+fog repacked with `w`), and FADE's
+  `flat`-interpolated ordered-dither — plus the affineLight path's binary
+  vertex snap, ported to three's TSL as a `MeshBasicNodeMaterial` driven
+  entirely by node graphs (no shader string). The spike lives in
+  `lopoly/spike/tsl/` (`tsl-material.ts` the port, `spike.ts` the
+  three-way harness, `debug.ts` the four-variant triage page), gated by
+  the same headless-Chrome pixel-parity discipline as the golden pairs.
+  **Verdict: `@psx/tsl` is a backend.** On the same WebGL2 GPU the TSL
+  port is **byte-identical** to the GLSL composer (0/307200 px); on
+  native WebGPU it renders with a **55/307200 px (0.018%) max-delta-136**
+  raster-backend delta (edge tiebreaks, orientation correct). Three API
+  facts the real adapter must honour, each found the hard way: uniform
+  arrays pack floats one-per-`vec4` slot, so the element read is the
+  node's own `.element(i)` (padding-aware) not the generic `element()`
+  proxy; the `.mix(other, ratio)` chain rotates its arguments — the free
+  `mix(color, fog, t)` is the honest spelling; and TSL's `screenCoordinate`
+  is the WebGPU y-down convention, so the dither table (indexed by the
+  GLSL chunks' y-up `gl_FragCoord`) needs a `viewportSize.y −` flip that
+  is identical on both builders.
 - Everything pushed to origin.
 
 ## The queue
@@ -161,11 +184,11 @@ interchange formats (PNG, glTF), hand-roll only the game-semantic data.
    Done above; the assets-out-of-code arc is closed. What remains of
    "everything in files" is by nature code's: the mechanisms (orrery,
    vane, bell), the fish, the dynamic content.
-4. **TSL spike (D2 gate).** Now unblocked — the dogfood it was waiting on
-   (item: phase 1) is done. Port the three hardest chunks (affine `uv·w`
-   varying, per-vertex GTE with 3 dir lights, FADE's `flat` stipple) to
-   TSL; the verdict decides whether `@psx/tsl` is a backend or a someday.
-   Reorderable — no dependency on 1–3.
+4. ~~TSL spike (D2 gate)~~ **done (2026-12-03)** — see Done above; the
+   verdict is **backend**: the three hard chunks (plus the affineLight
+   path's binary snap) port to TSL byte-identical to the GLSL composer on
+   the same WebGL2 GPU, and render on native WebGPU with a 55/307200 px
+   (0.018%) raster-backend delta.
 5. **Look presets as data (D5).** CRT constants, fog-tail defaults, wobble
    settings compose into named looks ("period", "hollowmere", "clean-hd");
    tuning a look becomes editing data, which is how every construct in

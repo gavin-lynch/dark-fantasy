@@ -8,5 +8,6 @@ __pycache__/
 .playwright-mcp/
 .vscode/
 lopoly/test/golden/.golden/
+lopoly/spike/*/.spike/
 # generated bake pages and the chrome profile (tools/bake-textures.ts)
 tools/.bake/

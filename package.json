@@ -8,6 +8,7 @@
     "deps": "bun scripts/check-deps.ts",
     "lopoly:test": "bun test lopoly/test",
     "lopoly:golden": "bun lopoly/test/golden/golden.ts",
+    "lopoly:spike:tsl": "bun lopoly/spike/tsl/spike.ts",
     "bake": "bun tools/bake-textures.ts",
     "bake:gltf": "bun tools/bake-gltf.ts",
     "bake:level": "bun tools/bake-level.ts",
