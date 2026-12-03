@@ -37,6 +37,7 @@ import { createRooms } from "../std/rooms.ts";
 import { createFx } from "../std/fx.ts";
 import { createSkulls } from "./skulls.ts";
 import { gemGeometry } from "./gem.ts";
+import { bannerTexture } from "./banner-art.ts";
 import { createSword, HIT_COL } from "../std/sword.ts";
 import { createBloom } from "./crystal.ts";
 import { createAmbient } from "./ambient.ts";
@@ -1182,6 +1183,7 @@ const fish = new Fish(scene, {
 // (in the keep's courtyard, a pair either side of the way in, so the view to the hall stays open)
 const banners = [
   new Banner(scene, phys, {
+    texture: bannerTexture(),
     pos: new THREE.Vector3(0, world.H(0, -12), -12),
     yaw: 0,
     sfx,
@@ -1189,6 +1191,7 @@ const banners = [
   ...[-1, 1].map(
     (sd) =>
       new Banner(scene, phys, {
+        texture: bannerTexture(),
         pos: new THREE.Vector3(sd * 4.9, CY, -72.0),
         yaw: 0,
         sfx,
