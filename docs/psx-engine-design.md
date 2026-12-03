@@ -99,7 +99,7 @@ is the pattern.)
 New repo (both parents are frozen LLM-era projects; this is the successor):
 
 ```
-psx/                     (working name)
+drawflip/                (working name — see Name)
   src/context.ts         D1
   src/features.ts        D3  the typed feature union — the public surface
   src/compose/           D3  chunk composer + program cache
@@ -146,13 +146,39 @@ same "browser check is the real safety net" role that guard plays here.
   D3/D4.
 - no premature TSL: the backend gate is a spike, not a phase-zero rewrite.
 
+## Name
+
+Checked against the npm registry (all FREE unless noted; `gte`, `pu2`, `mode2`,
+`clut`, `crackle` are taken and excluded):
+
+| Candidate       | The legacy it honors                                                                                                                                                              |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **drawflip** ⭐ | the GPU command that ends a packet and hands the freshly drawn buffer to the screen — literally what a frame pipeline exists to do; reads like a normal word, feels like assembly |
+| **otz**         | the ordering-table zone — the depth every quad carries; the most beloved single term in PS1 homebrew                                                                              |
+| **movt**        | the GPU's Move-VRAM command, and the MIPS conditional-move pseudo — a double-era wink                                                                                             |
+| **setlenk**     | GPU "set drawing K" — the far/near depth divisor; obscure enough to be entirely ours                                                                                              |
+| **thirtythree** | the 33.8688 MHz master clock every PS1 pixel timing derives from                                                                                                                  |
+| **rgb555**      | the 15-bit framebuffer format; self-describing, era-true                                                                                                                          |
+| **polyflat**    | PolyFT3/PolyFL3 — the flat-shaded triangle commands; "flat shading, the whole vibe"                                                                                               |
+| **dispfb**      | the Display-Framebuffer command                                                                                                                                                   |
+| **vram1mb**     | the entire machine's memory; reads like a band name                                                                                                                               |
+| **order-table** | the 4096-bucket sorted linked list the GPU paints through                                                                                                                         |
+| **snapgrid**    | less legacy, more feature: vertex snapping to the pixel grid                                                                                                                      |
+| **swerp**       | community shorthand for the texture "swim/warp" the affine mapping causes                                                                                                         |
+
+Recommendation: **drawflip** — unique, available, pronounceable, and it names
+the architecture (the pass graph's job ends in exactly that command). Working
+title `psx` in the layout below is superseded by it.
+
+## Decisions taken
+
+- **Port order:** three-psx's features first — their context skeleton _is_
+  the architecture and their codebase is a quarter the size; our feature set
+  then lands as chunks and passes against it. (2026-12-03)
+- **TSL/WebGPU gate:** after dark-fantasy dogfoods on GL — the dogfood proves
+  the feature model; the WebGPU adapter then reuses it, proving the
+  backend-neutral API. (2026-12-03)
+
 ## Open questions
 
-1. Name and home of the new repo (`psx` is a placeholder; three-psx is taken).
-2. Port order: three-psx features first (small, defines the context shape)
-   then ours, or ours first (bigger, riskier to retrofit an instance design
-   onto)? Recommendation: theirs first — the context skeleton is the
-   architecture, and their codebase is a quarter the size.
-3. Does the TSL/WebGPU gate happen before or after dark-fantasy dogfoods?
-   Recommendation: after — dogfood on GL proves the feature model; WebGPU
-   then reuses the model, proving D2.
+1. Name and home of the new repo — shortlist above, awaiting pick.
