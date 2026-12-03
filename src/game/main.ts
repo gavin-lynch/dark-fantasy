@@ -37,6 +37,7 @@ import { createRooms } from "../std/rooms.ts";
 import { createFx } from "../std/fx.ts";
 import { createSkulls } from "./skulls.ts";
 import { Feedback } from "../std/feedback.ts";
+import { Scheduler } from "../engine/scheduler.ts";
 import { gemGeometry } from "./gem.ts";
 import { bannerTexture } from "./banner-art.ts";
 import { createSword, HIT_COL } from "../std/sword.ts";
@@ -1610,24 +1611,8 @@ function step(dt) {
   }
   cameraStep(dt, ctl);
 
-  far.update(dt, state.t);
-
-  // gems
-  updateSkulls(dt, playing, state, player);
-  updateBits(dt);
-  updateRings(dt);
-
-  bloom.update(dt, state.t);
-
-  // villagers
-  for (const n of npcs) {
-    updateVillager(n, dt);
-  }
-
-  worldStep(dt);
-  updateEmbers(dt);
-  dyingStep(dt);
-  updateBoss();
+  // the per-frame work list, in the order it was declared below
+  frameSystems.run({ dt, t: state.t, playing });
 }
 // start, pause, and the condition screen's page flip
 function modeInput(inp) {
@@ -2342,6 +2327,33 @@ function pauseView() {
 
 let under = false;
 let boot = document.querySelector<HTMLElement>("#boot"); // NOW LOADING (index.html), until the first frame is drawn
+// ---------- the frame's work list ----------
+// every per-frame job the world runs, in order, as systems (engine/scheduler.ts).
+// The gates read the context: `playing` is the common one; jobs that must run
+// under the title card or the finale leave `when` out.
+const frameSystems = new Scheduler();
+frameSystems
+  .add({ name: "far", update: (dt, c) => far.update(dt, c.t) })
+  .add({
+    name: "skulls",
+    update: (dt, c) => updateSkulls(dt, c.playing, state, player),
+  })
+  .add({ name: "bits", update: (dt) => updateBits(dt) })
+  .add({ name: "rings", update: (dt) => updateRings(dt) })
+  .add({ name: "bloom", update: (dt, c) => bloom.update(dt, c.t) })
+  .add({
+    name: "villagers",
+    update: (dt) => {
+      for (const n of npcs) {
+        updateVillager(n, dt);
+      }
+    },
+  })
+  .add({ name: "world", update: (dt) => worldStep(dt) })
+  .add({ name: "embers", update: (dt) => updateEmbers(dt) })
+  .add({ name: "dying", update: (dt) => dyingStep(dt) })
+  .add({ name: "boss", update: () => updateBoss() });
+
 function render() {
   camera.aspect = frame.aspect;
   const paused = state.mode === "paused",
