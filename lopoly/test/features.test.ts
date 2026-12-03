@@ -58,3 +58,37 @@ test("gte3 replaces the single light and the point light", () => {
   // and the varying it shares is declared exactly once
   expect(src.match(/varying vec3 vLight;/g)?.length).toBe(1);
 });
+
+test("the game model stays out of the default shaders", () => {
+  expect(composeVertex(DEFAULT_FEATURES)).not.toContain("vLitW");
+  expect(composeFragment(DEFAULT_FEATURES)).not.toContain("vLitW");
+});
+
+test("affineLight packs light and fog into one affine varying", () => {
+  const vs = norm(composeVertex(withOn({ affineLight: true })));
+  expect(vs).toContain("vLitW = vec4(lit, fog) * clip.w;");
+  expect(vs).toContain("lit = color.rgb;"); // the prelit branch is in
+  expect(vs).toContain("#ifdef USE_COLOR");
+  // the perspective-correct varyings it replaces are gone
+  expect(vs).not.toContain("varying vec3 vLight;");
+  expect(vs).not.toContain("varying float vFog;");
+  // and the subsumed chunks leave no trace in the body (the fixed uniform
+  // header keeps their declarations — v0 branches at runtime)
+  expect(vs).not.toContain("uPointPos - worldPos.xyz");
+  expect(vs).not.toContain("length((viewMatrix * worldPos).xyz)");
+
+  const fs = norm(composeFragment(withOn({ affineLight: true })));
+  expect(fs).toContain("vec4 lf = vLitW / vAffineUv.z;");
+  expect(fs).toContain("color * (1.0 - lf.a)");
+  expect(fs).toContain("if (color != color) color = vec3(0.0);");
+  expect(fs).toContain("gl_FragColor = vec4(color, uOut);");
+  // exactly one output write survives
+  expect(fs.match(/gl_FragColor =/g)?.length).toBe(1);
+  // and no stray vLight/vFog reads
+  expect(fs).not.toContain("vFog");
+});
+
+test("affineLight implies affine uv", () => {
+  const vs = composeVertex(withOn({ affineLight: true, affine: false }));
+  expect(vs).toContain("vAffineUv = vec3(");
+});

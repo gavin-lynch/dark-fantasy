@@ -67,6 +67,11 @@ export interface PSXMaterialOptions {
   blend?: "half" | "add" | "sub" | null;
   /** GTE per-material ambient floor: the darkest a lit surface may go. */
   amb?: number;
+  /** The game model's prelit mode: vertex colours *are* the light (level
+   * geometry baked in the DCC tool). Needs `features.affineLight`. */
+  prelit?: boolean;
+  /** Ship a vertex-colour attribute without prelit mode (tinted meshes). */
+  vertexColors?: boolean;
   /** Compile the material without features (defaults: all of them). */
   features?: Partial<Features>;
 }
@@ -333,6 +338,8 @@ export class PSXContext {
     doubleSide = false,
     blend = null,
     amb = 0,
+    prelit = false,
+    vertexColors = false,
     features,
   }: PSXMaterialOptions = {}): THREE.ShaderMaterial {
     if (map) {
@@ -357,6 +364,8 @@ export class PSXContext {
       fragmentShader: composeFragment(active),
       transparent: opacity < 1 || blend !== null,
       side: doubleSide ? THREE.DoubleSide : THREE.FrontSide,
+      // the prelit mode reads three's USE_COLOR vertex attribute
+      vertexColors: prelit || vertexColors,
       uniforms: {
         uMap: { value: map },
         uUseMap: { value: !!map },
@@ -393,6 +402,7 @@ export class PSXContext {
         uGteCol: this.shared.gteCols,
         uSunK: this.shared.sunK,
         uAmbFloor: { value: amb },
+        uPrelit: { value: prelit ? 1 : 0 },
       },
     });
     if (blend) {

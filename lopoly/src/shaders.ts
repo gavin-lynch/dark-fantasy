@@ -30,6 +30,11 @@ export interface Features {
    * a per-material floor (the sun carries the shared uSunK) — replaces the
    * single-light gouraud path, and the point light, when on */
   gte3: boolean;
+  /** the game's model proper: light and fog interpolated affinely like
+   * everything else (they swim with the texture), vertex colour as a
+   * lighting mode, and the two-band fog — implies affine, replaces the
+   * gouraud/pointLight/fog/blend shader paths with the game's own */
+  affineLight: boolean;
 }
 
 export const DEFAULT_FEATURES: Features = {
@@ -43,6 +48,7 @@ export const DEFAULT_FEATURES: Features = {
   blend: false,
   fogTail: false,
   gte3: false,
+  affineLight: false,
 };
 
 export interface BlitFeatures {
@@ -60,8 +66,12 @@ export const DEFAULT_BLIT: BlitFeatures = {
 interface Fragment {
   /** the feature that includes this fragment (always, when absent) */
   when?: keyof Features | keyof BlitFeatures;
-  /** excluded when this feature is on (the variant below takes its place) */
-  unless?: keyof Features | keyof BlitFeatures;
+  /** excluded when this feature is on (the variant below takes its place);
+   * an array means "excluded when any of these are on" */
+  unless?:
+    | keyof Features
+    | keyof BlitFeatures
+    | (keyof Features | keyof BlitFeatures)[];
   /** included only when this *second* feature is on too (a variant of the
    * `when` fragment: fog behaves differently once the blend modes are in) */
   also?: keyof Features | keyof BlitFeatures;
@@ -190,6 +200,51 @@ if (uUnlit) {
 }`,
   },
   {
+    // the game model: one integrated tail, as the hardware was — lit and
+    // fog computed per vertex, then packed with w so the rasteriser's
+    // perspective interpolation becomes the swim. The prelit branch needs
+    // three's USE_COLOR (vertexColors on the material) to declare `color`.
+    when: "affineLight",
+    decl: `
+uniform vec3 uGteDir[3];
+uniform vec3 uGteCol[3];
+uniform float uAmbFloor;
+uniform float uSunK;
+uniform float uPrelit;
+uniform bool uNoFog;
+uniform vec3 uFogTail;
+varying vec4 vLitW;`,
+  },
+  {
+    when: "affineLight",
+    stmt: `
+vec3 lit;
+if (uUnlit) {
+  lit = vec3(1.0);
+} else if (uPrelit > 0.5) {
+#ifdef USE_COLOR
+  lit = color.rgb;
+#else
+  lit = vec3(1.0);
+#endif
+} else {
+  vec3 gteNormal = mat3(modelMatrix) * normal;
+  gteNormal = dot(gteNormal, gteNormal) > 1e-10
+    ? normalize(gteNormal)
+    : vec3(0.0, 1.0, 0.0);
+  lit = max(
+    uAmbient +
+      uGteCol[0] * max(dot(gteNormal, uGteDir[0]), 0.0) * uSunK +
+      uGteCol[1] * max(dot(gteNormal, uGteDir[1]), 0.0) +
+      uGteCol[2] * max(dot(gteNormal, uGteDir[2]), 0.0),
+    vec3(uAmbFloor));
+}
+float viewDepth = -(viewMatrix * worldPos).z;
+float fog = uNoFog ? 0.0 : uFogTail.x * clamp((viewDepth - uFogNear) / (uFogFar - uFogNear), 0.0, 1.0)
+  + (1.0 - uFogTail.x) * clamp((viewDepth - uFogTail.y) / (uFogTail.z - uFogTail.y), 0.0, 1.0);
+vLitW = vec4(lit, fog) * clip.w;`,
+  },
+  {
     when: "fog",
     unless: "fogTail",
     stmt: `
@@ -242,6 +297,21 @@ if (tex.a < 0.3) discard;`,
     stmt: "vec3 color = tex.rgb * uColor * vLight;",
   },
   {
+    // the game model's fragment side: undo the w the GTE never applied,
+    // per pixel — the same divide the affine uv already does
+    when: "affineLight",
+    decl: `
+uniform float uOut;
+uniform float uFogToBlack;
+varying vec4 vLitW;`,
+  },
+  {
+    when: "affineLight",
+    stmt: `
+vec4 lf = vLitW / vAffineUv.z;
+vec3 color = tex.rgb * uColor * lf.rgb;`,
+  },
+  {
     when: "fog",
     unless: "blend",
     stmt: "if (!uNoFog) color = mix(color, uFogColor, vFog);",
@@ -258,12 +328,29 @@ if (!uNoFog)
     : mix(color, uFogColor, vFog);`,
   },
   {
-    unless: "blend",
+    // the game's fog: runtime tint-or-blacken (the blend modes live in the
+    // model itself), reading the affine fog back out of the packed varying
+    when: "affineLight",
+    stmt: `
+color = uFogToBlack > 0.5
+  ? color * (1.0 - lf.a)
+  : mix(color, uFogColor, lf.a);`,
+  },
+  {
+    unless: ["blend", "affineLight"],
     stmt: "gl_FragColor = vec4(color, uOpacity * tex.a);",
   },
   {
     when: "blend",
     stmt: "gl_FragColor = vec4(color, uOut);",
+  },
+  {
+    // the game's output: the NaN guard (thin triangles squeezed by the
+    // snap) and the fixed blend alpha
+    when: "affineLight",
+    stmt: `
+if (color != color) color = vec3(0.0);
+gl_FragColor = vec4(color, uOut);`,
   },
 ];
 
@@ -350,10 +437,28 @@ function assemble(
   fragments: Fragment[],
   features: Features | BlitFeatures
 ): string {
+  // the game model subsumes the paths it rewrites: affine uv is the same
+  // hardware truth (the GTE divided nothing), and its own fragments carry
+  // the lighting, fog and output the separate chunks would have provided
+  const eff: Features | BlitFeatures =
+    (features as Features).affineLight === true
+      ? {
+          ...features,
+          affine: true,
+          gouraud: false,
+          gte3: false,
+          pointLight: false,
+          fog: false,
+          fogTail: false,
+          blend: false,
+        }
+      : features;
   const on = (f: Fragment) =>
-    (!f.when || features[f.when]) &&
-    !(f.unless && features[f.unless]) &&
-    (!f.also || features[f.also]);
+    (!f.when || eff[f.when]) &&
+    !(Array.isArray(f.unless)
+      ? f.unless.some((k) => eff[k])
+      : f.unless && eff[f.unless]) &&
+    (!f.also || eff[f.also]);
   const chosen = fragments.filter(on);
   const head = [declsHead, ...chosen.map((f) => f.decl ?? "")]
     .filter((s) => s !== "")
