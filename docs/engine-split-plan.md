@@ -238,9 +238,13 @@ naming it. Done, in order:
   the menu swallows (Space on the title would have leaked a jump into frame
   one) — `down()` records the key, the caller taps the press after the gate.
   Verified live: start/walk/jump/attack/pause/page/resume.
+- **G — engine/paths.ts** (`a0519d7`): the villagers' stroll is a `Waypath`
+  circuit walker — named waypoints replace the magic `[x, z, face, wait]`
+  tuple indices; the game keeps only the gates (stop for the player, dialog,
+  mode) and the pose (turning, the kinematic body). NpcWalk in game/types.ts
+  was already the half-named construct; now it names the class.
 
-Remaining from the scan, in order: SkySpec (the
-dusk palette as data); G path follower; H dialogue file; and the big one,
+Remaining from the scan, in order: H dialogue file; and the big one,
 the character contract (knight rig vs pose runtime).
 Deferred honestly: enemy FSM (big-but-stable), object pooling (no evidence),
 asset cache (fine as-is), registries (still waiting for a consumer), and
