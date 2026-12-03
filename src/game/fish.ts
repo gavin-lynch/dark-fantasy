@@ -4,7 +4,8 @@
 // leaving a wake. Swim out near it and it stalks you, then charges and bites, and backs off before it tries again.
 // All low-poly and flat shaded, painted in code, seen through the half-clear water.
 import * as THREE from "three";
-import { mat, canvasTex, ps1Texture } from "../engine/ps1.ts";
+import { mat, ps1Texture } from "../engine/ps1.ts";
+import { defineSprite, spriteTex } from "../engine/textures.ts";
 import { damp, wrapA } from "../engine/motion.ts";
 
 type SkinPainter = (
@@ -62,22 +63,25 @@ const SKIN_PAINTERS = {
 };
 
 // a fish's skin: back, flank, belly, a stripe or spots, an eye near the nose (u: tail 0 .. nose 1, v: belly 0 .. back 1)
+function skinDraw(kind): (g: CanvasRenderingContext2D) => void {
+  return (g) => {
+    const P = (x, y, w, h, c) => {
+      g.fillStyle = c;
+      g.fillRect(x, y, w, h);
+    };
+    SKIN_PAINTERS[kind](P);
+    P(27, kind === "shark" ? 7 : 8, 2, 2, "#0a0a10");
+    P(27, kind === "shark" ? 7 : 8, 1, 1, "#ffffff");
+    ps1Texture(g, 32, 16, { colors: 12, mottle: 0.04, seed: 3, dither: 6 });
+  };
+}
+// one per kind, registered for the bake (tools/bake-textures.ts): boot
+// hands out the baked PNGs and every fish of a kind shares its skin
+for (const kind of Object.keys(SKIN_PAINTERS)) {
+  defineSprite(`fish-${kind}`, 32, 16, skinDraw(kind), false);
+}
 function skin(kind) {
-  return canvasTex(
-    32,
-    16,
-    (g) => {
-      const P = (x, y, w, h, c) => {
-        g.fillStyle = c;
-        g.fillRect(x, y, w, h);
-      };
-      SKIN_PAINTERS[kind](P);
-      P(27, kind === "shark" ? 7 : 8, 2, 2, "#0a0a10");
-      P(27, kind === "shark" ? 7 : 8, 1, 1, "#ffffff");
-      ps1Texture(g, 32, 16, { colors: 12, mottle: 0.04, seed: 3, dither: 6 });
-    },
-    { repeat: false }
-  );
+  return spriteTex(`fish-${kind}`);
 }
 // a fish's body: a nose, a ring round its thickest part, a tail joint; the tail and fins are separate thin plates
 function bodyGeo(L, w, h) {

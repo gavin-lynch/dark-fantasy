@@ -12,7 +12,8 @@
 // won't walk off a ledge or into deep water. They only think while you're within 70 m, stay on a leash round
 // home, stay destroyed once destroyed (a cleared place stays cleared), and at dawn they all crumble.
 import * as THREE from "three";
-import { mat, rng, canvasTex, ps1Texture } from "../engine/ps1.ts";
+import { mat, rng, ps1Texture } from "../engine/ps1.ts";
+import { defineSprite, spriteTex } from "../engine/textures.ts";
 import { RAPIER, G, groups, GRAVITY } from "../engine/physics.ts";
 import { flags } from "../engine/bits.ts";
 import { blobShadow } from "../std/player.ts";
@@ -435,10 +436,14 @@ function paint(g) {
     }
   }
 }
+// one 128 px page, registered for the bake (tools/bake-textures.ts): the
+// page() below hands out the baked PNG once boot has loaded it, and paints
+// the canvas the old way when the file is not served
+defineSprite("enemies-page", 128, 128, paint, false);
 let PAGE: THREE.Texture | null = null;
 const page = () => {
   if (!PAGE) {
-    PAGE = canvasTex(128, 128, paint, { repeat: false });
+    PAGE = spriteTex("enemies-page");
   }
   return PAGE;
 };

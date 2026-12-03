@@ -2,7 +2,8 @@
 // a swallowtail hem with gold tassels — the picture the engine's cloth (see
 // engine/cloth.ts) flutters. 64 x 128, colour 0 (see-through) cuts the
 // swallowtail.
-import { canvasTex, ps1Texture, rng } from "../engine/ps1.ts";
+import { ps1Texture, rng } from "../engine/ps1.ts";
+import { defineSprite, spriteTex } from "../engine/textures.ts";
 
 type Painter = (x: number, y: number, w: number, h: number, c: string) => void;
 
@@ -97,27 +98,26 @@ function paintBannerTrim(g: CanvasRenderingContext2D, P: Painter) {
 }
 
 // the banner's picture: 64 x 128, colour 0 (see-through) cuts the swallowtail
+function drawBanner(g: CanvasRenderingContext2D) {
+  const r = rng(1212),
+    P: Painter = (x, y, w, h, c) => {
+      g.fillStyle = c;
+      g.fillRect(
+        Math.round(x),
+        Math.round(y),
+        Math.max(1, Math.round(w)),
+        Math.max(1, Math.round(h))
+      );
+    };
+  paintBannerCloth(P, r);
+  paintBannerMoon(P);
+  paintBannerBell(P);
+  paintBannerTrim(g, P);
+  ps1Texture(g, 64, 128, { colors: 16, mottle: 0.04, seed: 9, dither: 8 });
+}
+// registered for the bake (tools/bake-textures.ts); every banner shares the
+// file's pixels once boot has loaded it, or one paint before then
+defineSprite("banner", 64, 128, drawBanner, false);
 export function bannerTexture() {
-  return canvasTex(
-    64,
-    128,
-    (g) => {
-      const r = rng(1212),
-        P: Painter = (x, y, w, h, c) => {
-          g.fillStyle = c;
-          g.fillRect(
-            Math.round(x),
-            Math.round(y),
-            Math.max(1, Math.round(w)),
-            Math.max(1, Math.round(h))
-          );
-        };
-      paintBannerCloth(P, r);
-      paintBannerMoon(P);
-      paintBannerBell(P);
-      paintBannerTrim(g, P);
-      ps1Texture(g, 64, 128, { colors: 16, mottle: 0.04, seed: 9, dither: 8 });
-    },
-    { repeat: false }
-  );
+  return spriteTex("banner");
 }

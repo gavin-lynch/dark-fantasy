@@ -5,13 +5,22 @@
 // returns.
 import type * as THREE from "three";
 import { World } from "./world.ts";
-import { layoutAtlas, loadBakedAtlas, makeAtlas } from "./textures.ts";
+import {
+  layoutAtlas,
+  loadBakedAtlas,
+  loadBakedSprites,
+  makeAtlas,
+} from "./textures.ts";
 import type { WorldSpec } from "./world-spec.ts";
 
 export async function loadWorld(spec: WorldSpec) {
   const world = new World(spec.sun);
   world.waterY = spec.waterY ?? 0;
   let atlas: THREE.Texture | null = null;
+  if (spec.spritesFile) {
+    // every sprite the manifest lists, loaded; unserved means sites paint
+    await loadBakedSprites(spec.spritesFile);
+  }
   if (spec.atlasFile) {
     try {
       atlas = await loadBakedAtlas(spec.atlasFile);

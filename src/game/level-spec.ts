@@ -14,4 +14,6 @@ export const HOLLOWMERE: WorldSpec = {
   atlas: atlasSpec,
   atlasFile: "/assets/textures/atlas.png", // tools/bake-textures.ts; absent
   // from the server, loadWorld paints the atlas itself, as it always did
+  spritesFile: "/assets/textures/manifest.json", // same bake, round two:
+  // the enemy page, fish skins, the rune circle, the banner
 };

@@ -4,7 +4,7 @@
 // in as a spec (from game/texture-painters.ts); this file only knows how to
 // lay out, paint and quantize a grid of tiles.
 import * as THREE from "three";
-import { rng, ps1Texture, texFromCanvas } from "./ps1.ts";
+import { rng, ps1Texture, canvasTex, texFromCanvas } from "./ps1.ts";
 
 const AW = 512,
   AH = 576;
@@ -91,4 +91,112 @@ export function makeAtlas({
     g.drawImage(t, x, y);
   }
   return texFromCanvas(c, false);
+}
+
+// ---------- named static sprites ----------
+// The atlas story, continued: the game's other one-shot painted textures —
+// the enemy page, the fish skins, the rune circle, the banner — each
+// register here by name, next to the painter that draws them. The bake
+// (tools/bake-textures.ts) paints every registered sprite into a PNG; boot
+// loads back whatever the manifest lists (loadBakedSprites); and a site
+// asks by name: spriteTex hands out the baked texture when one was served
+// and paints the canvas otherwise, exactly as the atlas fallback works.
+// The bake's decode check and golden pair seven prove both paths are the
+// same pixels, so a site that switches from paint to file cannot move a
+// single colour.
+interface SpriteEntry {
+  w: number;
+  h: number;
+  repeat: boolean;
+  draw: (g: CanvasRenderingContext2D, w: number, h: number) => void;
+}
+const spriteEntries = new Map<string, SpriteEntry>();
+const bakedSprites = new Map<string, THREE.Texture>();
+
+/** Register a deterministic sprite. Modules call this at their own top
+ * level, beside the painter, so importing the module registers the sprite. */
+export function defineSprite(
+  name: string,
+  w: number,
+  h: number,
+  draw: SpriteEntry["draw"],
+  repeat = true
+): void {
+  spriteEntries.set(name, { w, h, draw, repeat });
+}
+
+/** every registered name, in registration order (the bake's work list) */
+export function spriteNames(): string[] {
+  return [...spriteEntries.keys()];
+}
+
+/** the registration (the bake needs w/h/repeat to file and manifest it) */
+export function spriteEntry(name: string): SpriteEntry | undefined {
+  return spriteEntries.get(name);
+}
+
+/** the registered sprite's paint, as a fresh canvas (the bake's input) */
+export function paintSprite(name: string): HTMLCanvasElement {
+  const e = spriteEntries.get(name);
+  if (!e) {
+    throw new Error(`paintSprite: no sprite registered as "${name}"`);
+  }
+  const c = document.createElement("canvas");
+  c.width = e.w;
+  c.height = e.h;
+  const g = c.getContext("2d", { willReadFrequently: true });
+  if (g === null) {
+    throw new Error(`paintSprite: no 2d context for "${name}"`);
+  }
+  e.draw(g, e.w, e.h);
+  return c;
+}
+
+/** the sprite: baked bytes when the files were served, the paint otherwise.
+ * An unregistered name is a typo, and a loud one. */
+export function spriteTex(name: string): THREE.Texture {
+  const e = spriteEntries.get(name);
+  if (!e) {
+    throw new Error(`spriteTex: no sprite registered as "${name}"`);
+  }
+  const t = bakedSprites.get(name);
+  if (t) {
+    return t;
+  }
+  return canvasTex(e.w, e.h, e.draw, { repeat: e.repeat });
+}
+
+/** Boot: fetch the manifest and load the sprites it lists, under their
+ * names, with the PSX sampler contract (loadBakedAtlas gives that) and the
+ * wrap each sprite was registered with. No manifest, no dir, a torn entry:
+ * those sprites simply stay unbaked and their sites paint, as they always
+ * did — the fallback is the whole point of the pattern. */
+export async function loadBakedSprites(manifestFile: string): Promise<void> {
+  let manifest: {
+    sprites?: Record<string, { file: string; repeat?: boolean }>;
+  };
+  try {
+    const resp = await fetch(manifestFile);
+    if (!resp.ok) {
+      return;
+    }
+    manifest = await resp.json();
+  } catch {
+    return;
+  }
+  const dir = manifestFile.slice(0, manifestFile.lastIndexOf("/") + 1);
+  await Promise.all(
+    Object.entries(manifest.sprites ?? {}).map(async ([name, s]) => {
+      try {
+        const t = await loadBakedAtlas(dir + s.file);
+        if (s.repeat) {
+          t.wrapS = THREE.RepeatWrapping;
+          t.wrapT = THREE.RepeatWrapping;
+        }
+        bakedSprites.set(name, t);
+      } catch {
+        // this one paints
+      }
+    })
+  );
 }

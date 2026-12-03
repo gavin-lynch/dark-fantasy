@@ -1,15 +1,8 @@
 // Hollowmere: a small dark-fantasy PS1-style game. A knight in a village stuck in endless dusk under Blackspire
 // Keep: run, jump, climb, swim, and gather the fifteen soul shards.
 import * as THREE from "three";
-import {
-  Frame,
-  U,
-  mat,
-  setLight,
-  setAmbient,
-  setFog,
-  canvasTex,
-} from "../engine/ps1.ts";
+import { Frame, U, mat, setLight, setAmbient, setFog } from "../engine/ps1.ts";
+import { spriteTex } from "../engine/textures.ts";
 import { buildLevel, SUN, LIGHT, WATER_Y, CY } from "./level.ts";
 import { FOG_COLOR } from "./texture-painters.ts";
 import type { PlayerEvent } from "../std/player.ts";
@@ -496,51 +489,9 @@ const magic = (() => {
       side: THREE.DoubleSide,
       depthWrite: false,
     });
-  // the rune circle: violet-magenta lines inked over a dark indigo outline, so it reads on the pale paving
-  const runeTex = canvasTex(128, 128, (g) => {
-    const draw = (col, lw, o) => {
-      g.strokeStyle = col;
-      g.fillStyle = col;
-      g.lineWidth = lw;
-      for (const r of [60, 52, 30]) {
-        g.beginPath();
-        g.arc(64, 64, r, 0, Math.PI * 2);
-        g.stroke();
-      }
-      g.beginPath();
-      for (let k = 0; k <= 8; k += 1) {
-        const a = (k * Math.PI * 2 * 3) / 8 - Math.PI / 2;
-        const x = 64 + Math.cos(a) * 52,
-          y = 64 + Math.sin(a) * 52;
-        if (k === 0) {
-          g.moveTo(x, y);
-        } else {
-          g.lineTo(x, y);
-        }
-      }
-      g.stroke();
-      for (let k = 0; k < 16; k += 1) {
-        const a = (k / 16) * Math.PI * 2,
-          x = 64 + Math.cos(a) * 56,
-          y = 64 + Math.sin(a) * 56;
-        g.save();
-        g.translate(x, y);
-        g.rotate(a);
-        g.fillRect(-1 - o, -3 - o, 2 + 2 * o, 6 + 2 * o);
-        if (k % 2) {
-          g.fillRect(-3 - o, -1 - o, 6 + 2 * o, 2 + 2 * o);
-        } else {
-          g.fillRect(-3 - o, 1 - o, 4 + 2 * o, 2 + 2 * o);
-        }
-        g.restore();
-      }
-      g.beginPath();
-      g.arc(64, 64, 8 + o, 0, Math.PI * 2);
-      g.fill();
-    };
-    draw("#1c0848", 5.5, 1.5);
-    draw("#d860ff", 2.5, 0);
-  });
+  // the rune circle: the paint lives with the other painters (sprite
+  // "rune" — baked by the texture tool, painted as a fallback)
+  const runeTex = spriteTex("rune");
   const c = TW.osric,
     inside = TW.centre;
   const rune = add(

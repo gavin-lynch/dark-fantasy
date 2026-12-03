@@ -20,4 +20,8 @@ export interface WorldSpec {
   /** the baked atlas file, if the game has one (tools/bake-textures.ts);
    * loadWorld prefers it and falls back to painting when it is not there */
   atlasFile?: string;
+  /** the manifest of baked sprites (the same bake, round two); loadWorld
+   * loads the names it lists so spriteTex sites read files instead of
+   * painting — absent or unserved, every site paints as it always did */
+  spritesFile?: string;
 }

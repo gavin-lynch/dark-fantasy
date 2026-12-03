@@ -5,6 +5,7 @@
 // The machinery that lays these out and cuts them lives in engine/textures.ts.
 import * as THREE from "three";
 import { rng, ps1Texture, texFromCanvas } from "../engine/ps1.ts";
+import { defineSprite } from "../engine/textures.ts";
 
 const pick = (r, a) => a[Math.trunc(r() * a.length)];
 
@@ -2347,3 +2348,52 @@ export function makeSky(moonDir, dawn = false) {
   t.wrapT = THREE.ClampToEdgeWrapping;
   return t;
 }
+
+// the rune circle: violet-magenta lines inked over a dark indigo outline, so
+// it reads on the pale paving. A registered sprite (main.ts binds it to the
+// plaza decal; tools/bake-textures.ts files it as a PNG).
+export function paintRune(g) {
+  const draw = (col, lw, o) => {
+    g.strokeStyle = col;
+    g.fillStyle = col;
+    g.lineWidth = lw;
+    for (const r of [60, 52, 30]) {
+      g.beginPath();
+      g.arc(64, 64, r, 0, Math.PI * 2);
+      g.stroke();
+    }
+    g.beginPath();
+    for (let k = 0; k <= 8; k += 1) {
+      const a = (k * Math.PI * 2 * 3) / 8 - Math.PI / 2;
+      const x = 64 + Math.cos(a) * 52,
+        y = 64 + Math.sin(a) * 52;
+      if (k === 0) {
+        g.moveTo(x, y);
+      } else {
+        g.lineTo(x, y);
+      }
+    }
+    g.stroke();
+    for (let k = 0; k < 16; k += 1) {
+      const a = (k / 16) * Math.PI * 2,
+        x = 64 + Math.cos(a) * 56,
+        y = 64 + Math.sin(a) * 56;
+      g.save();
+      g.translate(x, y);
+      g.rotate(a);
+      g.fillRect(-1 - o, -3 - o, 2 + 2 * o, 6 + 2 * o);
+      if (k % 2) {
+        g.fillRect(-3 - o, -1 - o, 6 + 2 * o, 2 + 2 * o);
+      } else {
+        g.fillRect(-3 - o, 1 - o, 4 + 2 * o, 2 + 2 * o);
+      }
+      g.restore();
+    }
+    g.beginPath();
+    g.arc(64, 64, 8 + o, 0, Math.PI * 2);
+    g.fill();
+  };
+  draw("#1c0848", 5.5, 1.5);
+  draw("#d860ff", 2.5, 0);
+}
+defineSprite("rune", 128, 128, paintRune);
