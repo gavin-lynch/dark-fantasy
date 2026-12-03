@@ -238,14 +238,30 @@ naming it. Done, in order:
   the menu swallows (Space on the title would have leaked a jump into frame
   one) — `down()` records the key, the caller taps the press after the gate.
   Verified live: start/walk/jump/attack/pause/page/resume.
+- **Bindings as data** (`9224313`) + **H — game/dialogue.ts** (`e4669cd`): the
+  village's whole script (lines/happy/cheer) is its own content file; main
+  just stages the people. (~360 lines left main.ts.)
+- **The character contract — decided, largely already there** (`83da0cc` was
+  its one real change): the plan's contract was player+hero decomposing so
+  std owns "a third-person melee character" and the game owns "the knight",
+  with PoseMap/AttackDef as the seam. That seam already exists — hero-poses.ts
+  is the pose tables std ships as default content, hero.ts's HeroAnim is the
+  runtime reading them. What did NOT pass the stop rule: hoisting the skinned
+  mesh (makeSkinned) or the Verlet ribbons/cloth to engine — both are tuned to
+  the knight's exact skeleton (body spheres from named bones, atlas UV
+  regions) with a single consumer; a generic cloth-solver API for a second
+  character that doesn't exist is the speculative machinery this plan forbids
+  (same reasoning as the registries and enemy-FSM skips). The one leftover
+  found: hero.ts redefined six v3 vector helpers (the construct-A pass missed
+  std) — now imported.
 - **G — engine/paths.ts** (`a0519d7`): the villagers' stroll is a `Waypath`
   circuit walker — named waypoints replace the magic `[x, z, face, wait]`
   tuple indices; the game keeps only the gates (stop for the player, dialog,
   mode) and the pose (turning, the kinematic body). NpcWalk in game/types.ts
   was already the half-named construct; now it names the class.
 
-Remaining from the scan, in order: H dialogue file; and the big one,
-the character contract (knight rig vs pose runtime).
+The scan is complete: A–H plus bindings, the score, the painters and the
+character contract all landed or were explicitly decided against.
 Deferred honestly: enemy FSM (big-but-stable), object pooling (no evidence),
 asset cache (fine as-is), registries (still waiting for a consumer), and
 SkySpec — the dusk/dawn palette is `dawn: boolean` branches inside ~8 painter
