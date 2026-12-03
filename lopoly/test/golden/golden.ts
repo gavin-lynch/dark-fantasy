@@ -149,7 +149,8 @@ const html = (key: string) => `<!doctype html>
       {
         "imports": {
           "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
-          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/",
+          "@dimforge/rapier3d-compat": "https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.21.0/dist/rapier.mjs"
         }
       }
     </script>
@@ -852,6 +853,81 @@ fetch(
 writeFileSync(join(golden, "page-lvlcode.ts"), lvlPair("lvlcode", '"never"'));
 writeFileSync(join(golden, "page-lvlfile.ts"), lvlPair("lvlfile", '"auto"'));
 
+// ---------- golden pair seven: the baked sprites ----------
+// round two's binding proof: one unlit quad per registered sprite, so the
+// frame IS the texture sample — every upload/filter/flipY subtlety shows up
+// as a pixel difference between the painted quad (spritesc) and the baked
+// PNG quad (spritesb). The meta is the other half of the proof: spritesb
+// must report every listed sprite as coming from a FILE, so a site
+// silently falling back to paint on a name typo cannot pass. (The rune
+// circle is not here: its antialiased paint is unpublishable as straight-
+// alpha PNG and it keeps painting — the bake says so every run.)
+const spriteList7 = [
+  "enemies-page",
+  "fish-minnow",
+  "fish-carp",
+  "fish-shark",
+  "banner",
+];
+const spritePair = (key: string, load: boolean) => /* ts */ `
+const report = (m) =>
+  fetch("http://localhost:${COLLECT}/err?k=${key}", {
+    method: "POST",
+    body: "${key}: " + m,
+  });
+window.addEventListener("error", (e) =>
+  report(e.message + " @ " + e.filename + ":" + e.lineno)
+);
+window.addEventListener("unhandledrejection", (e) =>
+  report("rejected: " + e.reason)
+);
+import * as THREE from "three";
+import { Frame, mat } from "/src/engine/ps1.ts";
+import {
+  loadBakedSprites,
+  spriteIsBaked,
+  spriteTex,
+} from "/src/engine/textures.ts";
+import "/src/game/texture-painters.ts";
+import "/src/game/enemies.ts";
+import "/src/game/fish.ts";
+import "/src/game/banner-art.ts";
+
+if (${load}) {
+  await loadBakedSprites("/assets/textures/manifest.json");
+}
+const canvas = document.createElement("canvas");
+document.body.appendChild(canvas);
+const frame = new Frame(canvas);
+const scene = new THREE.Scene();
+const names = ${JSON.stringify(spriteList7)};
+names.forEach((n, i) => {
+  const q = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.2, 1.2),
+    mat({ map: spriteTex(n), mode: "unlit", alphaTest: 0.5 })
+  );
+  q.position.set((i - (names.length - 1) / 2) * 1.4, 0, 0);
+  scene.add(q);
+});
+frame.time = 4.2;
+const camera = new THREE.PerspectiveCamera(50, frame.aspect, 0.1, 50);
+camera.position.set(0, 0, 5.6);
+frame.render(scene, camera);
+
+const { w, h, px } = frame.readFrame();
+fetch(
+  "http://localhost:${COLLECT}/pix?key=${key}&w=" +
+    w +
+    "&h=" +
+    h +
+    "&meta=" +
+    names.filter((n) => spriteIsBaked(n)).length,
+  { method: "POST", body: px }
+);
+`;
+writeFileSync(join(golden, "page-spritesc.ts"), spritePair("spritesc", false));
+writeFileSync(join(golden, "page-spritesb.ts"), spritePair("spritesb", true));
+
 const pageKeys = [
   "psx",
   "lopoly",
@@ -865,6 +941,8 @@ const pageKeys = [
   "glbload",
   "lvlcode",
   "lvlfile",
+  "spritesc",
+  "spritesb",
 ];
 if (haveLegacy) {
   pageKeys.push("p3old", "p3new");
@@ -875,6 +953,7 @@ for (const key of pageKeys) {
 
 // ---------- collector: the pages POST their pixels here ----------
 const pix = new Map<string, Uint8Array>();
+const meta = new Map<string, string>();
 const errs = new Map<string, string[]>();
 const cors = { "access-control-allow-origin": "*" };
 Bun.serve({
@@ -884,6 +963,10 @@ Bun.serve({
     if (req.method === "POST" && url.pathname === "/pix") {
       const key = url.searchParams.get("key") ?? "?";
       pix.set(key, new Uint8Array(await req.arrayBuffer()));
+      const m = url.searchParams.get("meta");
+      if (m !== null) {
+        meta.set(key, m);
+      }
       return new Response("ok", { headers: cors });
     }
     if (req.method === "POST" && url.pathname === "/err") {
@@ -931,12 +1014,12 @@ if (!(await waitUntil(() => fetchOk(`${base}/page-psx.html`), 50))) {
 
 const profile = join(golden, "chrome-profile");
 async function shoot(key: string): Promise<boolean> {
-  // lvlfile boots the compiled level: a 16 MB fetch and an embedded-PNG
-  // decode are real-I/O events that stall the virtual clock (bake-level
-  // drops its budget for the same reason); the page sets its frame time
-  // explicitly, so no budget is needed for determinism — the harness
-  // kills Chrome once the pixels land
-  const budget = key === "lvlfile" ? [] : ["--virtual-time-budget=30000"];
+  // no virtual-time-budget, anywhere, since the embed bake taught us what
+  // it races: createImageBitmap completions are internal tasks, not
+  // pending network, so the budget can expire mid-decode and Chrome exits
+  // before the pixels POST (silent, exit 0). The pages own their time —
+  // frame.time is set explicitly — so the clock bought nothing; the
+  // harness kills Chrome once the pixels land
   const chrome = Bun.spawn(
     [
       CHROME,
@@ -946,23 +1029,47 @@ async function shoot(key: string): Promise<boolean> {
       "--disable-gpu-sandbox",
       "--enable-logging=stderr",
       "--v=0",
-      `--user-data-dir=${profile}`,
+      // a profile per page: SIGKILLed Chromes hold a shared profile's
+      // singleton socket, and a launch that cannot take it over silently
+      // loads nothing (see tools/bake-textures.ts, same race)
+      `--user-data-dir=${profile}-${key}`,
       "--window-size=640,480",
-      ...budget,
       `${base}/page-${key}.html`,
     ],
-    { stdio: ["ignore", "pipe", "pipe"] }
+    { stdio: ["ignore", "ignore", "pipe"] }
   );
+  // drain stderr from the start: --enable-logging=stderr forwards the
+  // page's console there, Chrome spams display/crashpad lines too, and an
+  // unread OS pipe (64 KB) blocks its logging — which can wedge a page
+  // mid-run with no POST at all (a flake class this harness used to eat
+  // silently). Keep only a tail; it is diagnostics, not a stream to finish
+  const tail: string[] = [];
+  chrome.stderr
+    .pipeTo(
+      new WritableStream({
+        write(chunk) {
+          tail.push(new TextDecoder().decode(chunk));
+          while (tail.length > 64) {
+            tail.shift();
+          }
+        },
+      })
+    )
+    .catch(() => undefined); // the stream ends when Chrome dies
   const got = await waitUntil(() => pix.has(key), 300);
   chrome.kill("SIGKILL");
-  const err = chrome.stderr ? await new Response(chrome.stderr).text() : "";
+  await chrome.exited; // reaped before the next page's launch
   if (!got) {
-    const noise = err
+    const noise = tail
+      .join("")
       .split(/\r?\n/)
       .filter((l) => l.includes("CONSOLE") || l.includes("ERROR"))
       .slice(-6)
       .join("\n");
     console.log(`golden: ${key} produced no pixels`);
+    for (const e of errs.get(key) ?? []) {
+      console.log("   page:", e.slice(0, 300));
+    }
     if (noise) {
       console.log(noise);
     }
@@ -1064,12 +1171,31 @@ function identical(key: string, oracle: string, label: string): boolean {
   return false;
 }
 
+// binding check (pair seven): the page's meta must report exactly this many
+// sprites served from files. the subject wants all of them (silent fallback
+// fails), the oracle wants none (it must really be the paint side — two
+// identical fallbacks would otherwise prove nothing)
+function bakedFrom(key: string, want: number): boolean {
+  const m = meta.get(key);
+  if (m !== String(want)) {
+    console.log(
+      `golden: ${key}: baked-from-file count is ${m ?? "missing"}, wanted ${want}`
+    );
+    return false;
+  }
+  console.log(`golden: ${key}: ${want} sprites served from files`);
+  return true;
+}
+
 const verdicts = [
   identical("lopoly", "psx", "cube materials"),
   identical("fpsm", "fpsx", "frame graph"),
   identical("atlaspng", "atlascode", "baked atlas"),
   identical("glbload", "glbcode", "glb round-trip"),
   identical("lvlfile", "lvlcode", "compiled level"),
+  identical("spritesb", "spritesc", "baked sprites"),
+  bakedFrom("spritesb", 5),
+  bakedFrom("spritesc", 0),
   census("glbcode", 24),
   census("lvlcode", 24),
   census("game", 24),

@@ -55,9 +55,31 @@ this file is only _what, in what order, and how we'll know it's done_.
     tagged sRGB; the runtime level path keeps binding the served PNG and
     ignores the embedded copy. `tools/check-glb.ts` (verify) now demands
     every material be textured; pair five proves the embedded-map round
-    trip byte-identical, and the harness runs `lvlfile` without a
-    virtual-time budget (big fetch + image decode stall the virtual
-    clock — same reason as the bake tools).
+    trip byte-identical. (The harness note here — budgetless `lvlfile` —
+    later became suite-wide; see round two below.)
+- **Sprite bake round two (2026-12-03):** the named-sprite registry
+  (`defineSprite`/`spriteTex` in engine/textures.ts) files the game's other
+  deterministic paints: enemy page (indexed, 5.4 KB), three fish skins, the
+  banner — each a real PNG under `assets/textures/sprites/`, each proven by
+  the bake decoding back to its canvas byte for byte, and golden pair seven
+  binding it at the GPU: five unlit quads sampling paint-vs-file,
+  76,800 px identical, with a meta count (5 from files, 0 from paint) so a
+  silent fallback cannot pass. The rune circle is deliberately **not
+  baked**: its antialiased paint has 2,380 partial-alpha pixels, a canvas
+  texture reaches the GPU premultiplied while a PNG is straight, so no
+  file could render it identically — the bake refuses it every run and the
+  site keeps painting. Boot loads the manifest (`spec.spritesFile`) with
+  the usual silent fallback. Two harness races closed on the way:
+  `--virtual-time-budget` races `createImageBitmap` completions (internal
+  tasks, not pending network) and can end a page mid-decode — all bake and
+  golden pages now run without it; and an unread stderr pipe (Chrome's
+  display spam) can wedge a headless page at 64 KB — all tool Chrome
+  launches now drain stderr and hold a profile per page.
+  - **The honest tail:** people pages (seven 128×128 villager paints, keyed
+    by hardcoded seed inside `makePerson`) and the umbrella set (eight
+    16×8 module constants) are registrable sprites too, but their painters
+    are entangled with look-derivation and module-init timing; they move
+    when item 3b refactors the builders, not before.
 - Everything pushed to origin.
 
 ## The queue

@@ -166,6 +166,13 @@ export function spriteTex(name: string): THREE.Texture {
   return canvasTex(e.w, e.h, e.draw, { repeat: e.repeat });
 }
 
+/** whether the named sprite is currently served from a baked file (the
+ * golden harness's binding check: a site whose name typo'd falls back to
+ * paint silently, and this says so loudly) */
+export function spriteIsBaked(name: string): boolean {
+  return bakedSprites.has(name);
+}
+
 /** Boot: fetch the manifest and load the sprites it lists, under their
  * names, with the PSX sampler contract (loadBakedAtlas gives that) and the
  * wrap each sprite was registered with. No manifest, no dir, a torn entry:

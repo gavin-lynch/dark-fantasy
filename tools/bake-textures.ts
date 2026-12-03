@@ -1,10 +1,17 @@
-// Texture bake — roadmap item 1: run the game's own painting code once and
-// write the static atlas out as a real PNG file (indexed, palette = CLUT).
-// A page paints through the game's actual makeAtlas and POSTs the canvas
-// bytes; this tool encodes them with lopoly's png writer into
-// assets/textures/; a second page then loads the written file back, and the
-// decoded bytes must equal the painted ones — byte for byte. That is the
-// bake's own proof: the file is the canvas, nothing else.
+// Texture bake — roadmap item 1, and its continuation (round two): run the
+// game's own painting code once and write the static atlas and every named
+// sprite out as real PNG files (indexed when ≤256 colours, truecolour
+// otherwise). A page paints through the game's actual makeAtlas; a second
+// page imports the sprite-registering modules and paints each registered
+// sprite; both POST canvas bytes; this tool encodes them with lopoly's png
+// writer into assets/textures/; a third page then loads every written file
+// back, and the decoded bytes must equal the painted ones — byte for byte.
+// That is the bake's own proof: the file is the canvas, nothing else.
+// Sprites whose paint has partial-alpha pixels (antialiasing) are refused,
+// not fuzzed: a canvas texture's GPU upload is premultiplied and a PNG's is
+// not, so partial alpha could never render identically from a file — those
+// sites keep painting (the registry is silent about them), and the bake
+// says which and why.
 //
 // Same headless-Chrome dance as the golden harness (lopoly/test/golden).
 // Run with `bun run bake`.
@@ -24,6 +31,7 @@ const base = `http://localhost:${PORT}/tools/.bake`;
 
 mkdirSync(bake, { recursive: true });
 mkdirSync(assets, { recursive: true });
+mkdirSync(join(assets, "sprites"), { recursive: true });
 
 // ---------- the pages ----------
 const html = (key: string) => `<!doctype html>
@@ -34,7 +42,8 @@ const html = (key: string) => `<!doctype html>
     <script type="importmap">
       {
         "imports": {
-          "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"
+          "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
+          "@dimforge/rapier3d-compat": "https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.21.0/dist/rapier.mjs"
         }
       }
     </script>
@@ -65,29 +74,107 @@ fetch(
 `
 );
 
-// verify: the written file, decoded the way three.js will decode it (blob ->
-// ImageBitmap), drawn back to a canvas, read as pixels
+// sprites: the named static sprites (round two), painted exactly as the
+// game paints them. The module imports are for their defineSprite calls;
+// each registered name is then painted through the engine's own helper and
+// POSTed, one canvas of bytes per sprite
+writeFileSync(
+  join(bake, "page-sprites.ts"),
+  `
+window.addEventListener("error", (e) =>
+  fetch("http://localhost:${COLLECT}/err", {
+    method: "POST",
+    body: "sprites: " + e.message + " @ " + e.filename + ":" + e.lineno,
+  })
+);
+window.addEventListener("unhandledrejection", (e) =>
+  fetch("http://localhost:${COLLECT}/err", {
+    method: "POST",
+    body: "sprites: rejected: " + e.reason,
+  })
+);
+import { paintSprite, spriteNames, spriteEntry } from "/src/engine/textures.ts";
+import "/src/game/texture-painters.ts";
+import "/src/game/enemies.ts";
+import "/src/game/fish.ts";
+import "/src/game/banner-art.ts";
+
+const names = spriteNames();
+await fetch("http://localhost:${COLLECT}/list", {
+  method: "POST",
+  body: JSON.stringify(
+    names.map((n) => {
+      const e = spriteEntry(n);
+      return { name: n, w: e.w, h: e.h, repeat: e.repeat };
+    })
+  ),
+});
+for (const n of names) {
+  const c = paintSprite(n);
+  const g = c.getContext("2d", { willReadFrequently: true });
+  const d = g.getImageData(0, 0, c.width, c.height);
+  await fetch(
+    "http://localhost:${COLLECT}/pix?name=" +
+      encodeURIComponent("sprite:" + n) +
+      "&w=" +
+      c.width +
+      "&h=" +
+      c.height,
+    { method: "POST", body: new Uint8Array(d.data) }
+  );
+}
+`
+);
+
+// verify: every written file, decoded the way three.js will decode it
+// (blob -> ImageBitmap), drawn back to a canvas, read as pixels — the
+// atlas and each sprite the manifest lists
 writeFileSync(
   join(bake, "page-verify.ts"),
   `
-const resp = await fetch("/assets/textures/atlas.png");
-if (!resp.ok) {
-  throw new Error("bake: atlas.png not served (" + resp.status + ")");
-}
-const bmp = await createImageBitmap(await resp.blob());
-const c = document.createElement("canvas");
-c.width = bmp.width;
-c.height = bmp.height;
-const g = c.getContext("2d", { willReadFrequently: true });
-g.drawImage(bmp, 0, 0);
-const d = g.getImageData(0, 0, bmp.width, bmp.height);
-fetch(
-  "http://localhost:${COLLECT}/pix?name=verify&w=" + bmp.width + "&h=" + bmp.height,
-  { method: "POST", body: new Uint8Array(d.data) }
+const report = (m) =>
+  fetch("http://localhost:${COLLECT}/err", { method: "POST", body: "verify: " + m });
+window.addEventListener("error", (e) =>
+  report(e.message + " @ " + e.filename + ":" + e.lineno)
 );
+window.addEventListener("unhandledrejection", (e) => report("rejected: " + e.reason));
+const post = async (name, c) => {
+  const g = c.getContext("2d", { willReadFrequently: true });
+  const d = g.getImageData(0, 0, c.width, c.height);
+  await fetch(
+    "http://localhost:${COLLECT}/pix?name=" +
+      encodeURIComponent(name) +
+      "&w=" +
+      c.width +
+      "&h=" +
+      c.height,
+    { method: "POST", body: new Uint8Array(d.data) }
+  );
+};
+const decode = async (url) => {
+  const resp = await fetch(url);
+  if (!resp.ok) {
+    throw new Error("bake: " + url + " not served (" + resp.status + ")");
+  }
+  const bmp = await createImageBitmap(await resp.blob());
+  const c = document.createElement("canvas");
+  c.width = bmp.width;
+  c.height = bmp.height;
+  c.getContext("2d", { willReadFrequently: true }).drawImage(bmp, 0, 0);
+  return c;
+};
+const mf = await (await fetch("/assets/textures/manifest.json")).json();
+await post("verify", await decode("/assets/textures/" + mf.atlas.file));
+await fetch("http://localhost:${COLLECT}/vlist", {
+  method: "POST",
+  body: JSON.stringify(Object.keys(mf.sprites ?? {})),
+});
+for (const [name, s] of Object.entries(mf.sprites ?? {})) {
+  await post("sprite-v:" + name, await decode("/assets/textures/" + s.file));
+}
 `
 );
-for (const key of ["paint", "verify"]) {
+for (const key of ["paint", "sprites", "verify"]) {
   writeFileSync(join(bake, `page-${key}.html`), html(key));
 }
 
@@ -97,18 +184,39 @@ interface Pixels {
   w: number;
   h: number;
 }
+interface SpriteMeta {
+  name: string;
+  w: number;
+  h: number;
+  repeat: boolean;
+}
 const pix = new Map<string, Pixels>();
+let spriteList: SpriteMeta[] | null = null;
+let verifyList: string[] | null = null;
+const pageErrs: string[] = [];
 const cors = { "access-control-allow-origin": "*" };
 Bun.serve({
   port: COLLECT,
   async fetch(req) {
     const url = new URL(req.url);
+    if (req.method === "POST" && url.pathname === "/err") {
+      pageErrs.push(await req.text());
+      return new Response("ok", { headers: cors });
+    }
     if (req.method === "POST" && url.pathname === "/pix") {
       pix.set(url.searchParams.get("name") ?? "?", {
         bytes: new Uint8Array(await req.arrayBuffer()),
         w: Number(url.searchParams.get("w")),
         h: Number(url.searchParams.get("h")),
       });
+      return new Response("ok", { headers: cors });
+    }
+    if (req.method === "POST" && url.pathname === "/list") {
+      spriteList = await req.json();
+      return new Response("ok", { headers: cors });
+    }
+    if (req.method === "POST" && url.pathname === "/vlist") {
+      verifyList = await req.json();
       return new Response("ok", { headers: cors });
     }
     return new Response("nope", { status: 404, headers: cors });
@@ -147,7 +255,16 @@ if (!(await waitUntil(() => fetchOk(`${base}/page-paint.html`), 50))) {
   process.exit(1);
 }
 
-async function shoot(key: string, has: string): Promise<boolean> {
+async function shoot(
+  key: string,
+  done: () => boolean,
+  tries = 150
+): Promise<boolean> {
+  pageErrs.splice(0);
+  // a profile per shot: the previous Chrome is SIGKILLed, and its still-
+  // dying child processes can hold the shared user-data-dir's singleton
+  // socket long enough to make the next launch silently no-op (the race
+  // that ate the verify page twice)
   const chrome = Bun.spawn(
     [
       CHROME,
@@ -155,23 +272,56 @@ async function shoot(key: string, has: string): Promise<boolean> {
       "--mute-audio",
       "--autoplay-policy=user-gesture-required",
       "--disable-gpu-sandbox",
-      `--user-data-dir=${join(bake, "chrome-profile")}`,
+      "--enable-logging=stderr",
+      "--v=0",
+      `--user-data-dir=${join(bake, `chrome-profile-${key}`)}`,
       "--window-size=640,480",
-      "--virtual-time-budget=10000",
+      // no virtual-time-budget: these pages are network- and decode-bound,
+      // not timer-bound — the clock buys nothing here and its expiry can
+      // race pending fetches (the bake-level tool dropped it for the same
+      // reason; the tool kills Chrome once the POSTs land)
       `${base}/page-${key}.html`,
     ],
-    { stdio: ["ignore", "pipe", "pipe"] }
+    { stdio: ["ignore", "ignore", "pipe"] }
   );
-  const got = await waitUntil(() => pix.has(has), 150);
+  // drain stderr from the start: Chrome spams display/crashpad lines, and
+  // an unread OS pipe (64 KB) blocks its logging — which can wedge the
+  // page mid-load with no POST and no error at all. Keep only a tail; it
+  // is diagnostics, not a stream to finish
+  const tail: string[] = [];
+  chrome.stderr
+    .pipeTo(
+      new WritableStream({
+        write(chunk) {
+          tail.push(new TextDecoder().decode(chunk));
+          while (tail.length > 64) {
+            tail.shift();
+          }
+        },
+      })
+    )
+    .catch(() => undefined); // the stream ends when Chrome dies
+  const got = await waitUntil(done, tries);
   chrome.kill("SIGKILL");
+  await chrome.exited; // reaped before the next launch, same or next run
   if (!got) {
-    const err = chrome.stderr ? await new Response(chrome.stderr).text() : "";
-    const noise = err
+    const noise = tail
+      .join("")
       .split(/\r?\n/)
-      .filter((l) => l.includes("CONSOLE") || l.includes("ERROR"))
-      .slice(-6)
+      .filter(
+        (l) =>
+          (l.includes("CONSOLE") || l.includes("ERROR")) &&
+          !l.includes("CVDisplayLink") &&
+          !l.includes("task_policy") &&
+          !l.includes("crashpad") &&
+          !l.includes("Crashpad")
+      )
+      .slice(-8)
       .join("\n");
     console.log(`bake: ${key} page produced no pixels`);
+    for (const e of pageErrs) {
+      console.log("   page:", e.slice(0, 300));
+    }
     if (noise) {
       console.log(noise);
     }
@@ -179,18 +329,73 @@ async function shoot(key: string, has: string): Promise<boolean> {
   return got;
 }
 
-// ---------- the run: paint, encode, write, verify ----------
-const painted = (async () => {
-  if (!(await shoot("paint", "paint"))) {
-    serve.kill("SIGKILL");
-    process.exit(1);
-  }
-  return pix.get("paint") as Pixels;
-})();
-
-const p = await painted;
+// ---------- the run: paint the atlas, paint the sprites, encode, verify ----------
+if (!(await shoot("paint", () => pix.has("paint")))) {
+  serve.kill("SIGKILL");
+  process.exit(1);
+}
+const p = pix.get("paint") as Pixels;
 const { png, mode, colors } = encodePng(p.w, p.h, p.bytes);
 writeFileSync(join(assets, "atlas.png"), png);
+console.log(
+  `bake: atlas ${p.w}x${p.h} -> assets/textures/atlas.png (${mode}${
+    mode === "indexed" ? `, ${colors}-colour CLUT` : ""
+  }, ${png.length} bytes)`
+);
+
+// ---------- round two: the named sprites ----------
+if (
+  !(await shoot(
+    "sprites",
+    () => spriteList?.every((s) => pix.has(`sprite:${s.name}`)),
+    300
+  ))
+) {
+  serve.kill("SIGKILL");
+  process.exit(1);
+}
+interface SpriteRec {
+  file: string;
+  w: number;
+  h: number;
+  mode: string;
+  colors: number;
+  bytes: number;
+  repeat: boolean;
+}
+const spriteRecs = new Map<string, SpriteRec>();
+const refused: [string, number][] = [];
+for (const s of spriteList ?? []) {
+  const px = pix.get(`sprite:${s.name}`) as Pixels;
+  const partial = alphaStats(px.bytes);
+  if (partial > 0) {
+    // a canvas texture reaches the GPU premultiplied, a PNG straight: a
+    // paint with antialiased edges has no file that renders the same
+    refused.push([s.name, partial]);
+    continue;
+  }
+  const enc = encodePng(s.w, s.h, px.bytes);
+  writeFileSync(join(assets, "sprites", `${s.name}.png`), enc.png);
+  spriteRecs.set(s.name, {
+    file: `sprites/${s.name}.png`,
+    w: s.w,
+    h: s.h,
+    mode: enc.mode,
+    colors: enc.colors,
+    bytes: enc.png.length,
+    repeat: s.repeat,
+  });
+  console.log(
+    `bake: sprite ${s.name} ${s.w}x${s.h} -> assets/textures/sprites/${s.name}.png (${enc.mode}${
+      enc.mode === "indexed" ? `, ${enc.colors}-colour CLUT` : ""
+    }, ${enc.png.length} bytes)`
+  );
+}
+for (const [name, partial] of refused) {
+  console.log(
+    `bake: sprite ${name} refuses to bake — ${partial} partial-alpha px (antialiased paint; the site keeps painting it)`
+  );
+}
 writeFileSync(
   join(assets, "manifest.json"),
   `${JSON.stringify(
@@ -203,25 +408,29 @@ writeFileSync(
         colors,
         bytes: png.length,
       },
+      sprites: Object.fromEntries(spriteRecs),
     },
     null,
     2
   )}\n`
 );
-console.log(
-  `bake: atlas ${p.w}x${p.h} -> assets/textures/atlas.png (${mode}${
-    mode === "indexed" ? `, ${colors}-colour CLUT` : ""
-  }, ${png.length} bytes)`
-);
 
-if (!(await shoot("verify", "verify"))) {
+// ---------- verify: every file decodes back to its canvas ----------
+if (
+  !(await shoot(
+    "verify",
+    () =>
+      pix.has("verify") &&
+      (verifyList ?? []).every((n) => pix.has(`sprite-v:${n}`)),
+    300
+  ))
+) {
   serve.kill("SIGKILL");
   process.exit(1);
 }
 serve.kill("SIGKILL");
-const v = pix.get("verify") as Pixels;
 
-// ---------- the verdict: the file is the canvas ----------
+// ---------- the verdict: each file is its canvas, byte for byte ----------
 function alphaStats(bytes: Uint8Array): number {
   let partial = 0;
   for (let i = 3; i < bytes.length; i += 4) {
@@ -232,26 +441,46 @@ function alphaStats(bytes: Uint8Array): number {
   return partial;
 }
 
-if (v.w !== p.w || v.h !== p.h || v.bytes.length !== p.bytes.length) {
-  console.log(
-    `bake: size mismatch (painted ${p.w}x${p.h}, decoded ${v.w}x${v.h})`
-  );
-  process.exit(1);
-}
-let diff = 0;
-for (let i = 0; i < p.bytes.length; i += 1) {
-  if (p.bytes[i] !== v.bytes[i]) {
-    diff += 1;
+function verdict(name: string, a: Pixels, b: Pixels | undefined): boolean {
+  if (!b) {
+    console.log(`bake: ${name}: the verify page never answered`);
+    return false;
   }
-}
-const partial = alphaStats(p.bytes);
-if (diff === 0) {
+  if (b.w !== a.w || b.h !== a.h || b.bytes.length !== a.bytes.length) {
+    console.log(
+      `bake: ${name}: size mismatch (painted ${a.w}x${a.h}, decoded ${b.w}x${b.h})`
+    );
+    return false;
+  }
+  let diff = 0;
+  for (let i = 0; i < a.bytes.length; i += 1) {
+    if (a.bytes[i] !== b.bytes[i]) {
+      diff += 1;
+    }
+  }
+  if (diff === 0) {
+    console.log(
+      `bake: ${name}: decoded PNG is the painted canvas, byte for byte (${
+        a.w * a.h
+      } px, ${alphaStats(a.bytes)} partial-alpha px)`
+    );
+    return true;
+  }
   console.log(
-    `bake: decoded PNG is the painted canvas, byte for byte (${p.w * p.h} px, ${partial} partial-alpha px)`
+    `bake: ${name}: ${diff} of ${a.bytes.length} bytes differ (${alphaStats(
+      a.bytes
+    )} partial-alpha px — premultiply round-trip?)`
   );
-  process.exit(0);
+  return false;
 }
-console.log(
-  `bake: ${diff} of ${p.bytes.length} bytes differ (${partial} partial-alpha px — premultiply round-trip?)`
-);
-process.exit(1);
+
+let ok = verdict("atlas", p, pix.get("verify"));
+for (const name of spriteRecs.keys()) {
+  ok =
+    verdict(
+      `sprite ${name}`,
+      pix.get(`sprite:${name}`) as Pixels,
+      pix.get(`sprite-v:${name}`)
+    ) && ok;
+}
+process.exit(ok ? 0 : 1);

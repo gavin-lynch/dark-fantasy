@@ -6,5 +6,52 @@
     "mode": "truecolor",
     "colors": -1,
     "bytes": 96735
+  },
+  "sprites": {
+    "enemies-page": {
+      "file": "sprites/enemies-page.png",
+      "w": 128,
+      "h": 128,
+      "mode": "indexed",
+      "colors": 122,
+      "bytes": 5387,
+      "repeat": false
+    },
+    "fish-minnow": {
+      "file": "sprites/fish-minnow.png",
+      "w": 32,
+      "h": 16,
+      "mode": "indexed",
+      "colors": 9,
+      "bytes": 204,
+      "repeat": false
+    },
+    "fish-carp": {
+      "file": "sprites/fish-carp.png",
+      "w": 32,
+      "h": 16,
+      "mode": "indexed",
+      "colors": 6,
+      "bytes": 159,
+      "repeat": false
+    },
+    "fish-shark": {
+      "file": "sprites/fish-shark.png",
+      "w": 32,
+      "h": 16,
+      "mode": "indexed",
+      "colors": 7,
+      "bytes": 206,
+      "repeat": false
+    },
+    "banner": {
+      "file": "sprites/banner.png",
+      "w": 64,
+      "h": 128,
+      "mode": "indexed",
+      "colors": 15,
+      "bytes": 1374,
+      "repeat": false
+    }
   }
 }

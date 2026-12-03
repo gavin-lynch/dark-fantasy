@@ -234,8 +234,24 @@ const chrome = Bun.spawn(
     "--window-size=640,480",
     `${base}/page-levexport.html`,
   ],
-  { stdio: ["ignore", "pipe", "pipe"] }
+  { stdio: ["ignore", "ignore", "pipe"] }
 );
+// drain stderr from the start: Chrome's display/crashpad spam fills an
+// unread OS pipe (64 KB), and a Chrome blocked on logging can wedge the
+// page mid-build — no POST, no error (see tools/bake-textures.ts)
+const tail: string[] = [];
+chrome.stderr
+  .pipeTo(
+    new WritableStream({
+      write(chunk) {
+        tail.push(new TextDecoder().decode(chunk));
+        while (tail.length > 64) {
+          tail.shift();
+        }
+      },
+    })
+  )
+  .catch(() => undefined); // the stream ends when Chrome dies
 // no virtual-time-budget: the build is synchronous CPU work, and the
 // budget's clock would expire long before the artefacts land
 const got = await waitUntil(
@@ -243,14 +259,17 @@ const got = await waitUntil(
   1200
 );
 chrome.kill("SIGKILL");
+// reaped before exit: the determinism double-run would otherwise race the
+// dying Chrome's hold on the profile's singleton socket
+await chrome.exited;
 serve.kill("SIGKILL");
 if (!got) {
-  const err = chrome.stderr ? await new Response(chrome.stderr).text() : "";
   console.log("bake-level: the export page produced no artefacts");
   for (const e of pageErrs) {
     console.log("   page:", e.slice(0, 300));
   }
-  const noise = err
+  const noise = tail
+    .join("")
     .split(/\r?\n/)
     .filter((l) => l.includes("CONSOLE") || l.includes("ERROR"))
     .slice(-8)

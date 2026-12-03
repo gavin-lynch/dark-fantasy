@@ -174,15 +174,34 @@ const chrome = Bun.spawn(
     "--virtual-time-budget=10000",
     `${base}/page-glbexport.html`,
   ],
-  { stdio: ["ignore", "pipe", "pipe"] }
+  { stdio: ["ignore", "ignore", "pipe"] }
 );
+// drain stderr from the start: Chrome's display/crashpad spam fills an
+// unread OS pipe (64 KB), and a Chrome blocked on logging can wedge the
+// page mid-run — no POST, no error (see tools/bake-textures.ts)
+const tail: string[] = [];
+chrome.stderr
+  .pipeTo(
+    new WritableStream({
+      write(chunk) {
+        tail.push(new TextDecoder().decode(chunk));
+        while (tail.length > 64) {
+          tail.shift();
+        }
+      },
+    })
+  )
+  .catch(() => undefined); // the stream ends when Chrome dies
 const got = await waitUntil(() => glb !== null, 150);
 chrome.kill("SIGKILL");
+// reaped before exit: a still-dying Chrome holds the profile's singleton
+// socket, and the next bake run (the determinism check) would race it
+await chrome.exited;
 serve.kill("SIGKILL");
 if (!(got && glb)) {
-  const err = chrome.stderr ? await new Response(chrome.stderr).text() : "";
   console.log("bake-gltf: the export page produced no glb");
-  const noise = err
+  const noise = tail
+    .join("")
     .split(/\r?\n/)
     .filter((l) => l.includes("CONSOLE") || l.includes("ERROR"))
     .slice(-6)
