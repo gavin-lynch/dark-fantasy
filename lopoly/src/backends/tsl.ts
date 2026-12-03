@@ -161,6 +161,33 @@ const VERTEX_CHUNKS: TslChunk[] = [
     },
   },
   {
+    // the game's water: two sines in WORLD space, so a plane swells
+    // like a sea rather than flapping like a flag — the GLSL's exact
+    // operation order: ((t·1.3 + x·0.55) + z·0.35) and
+    // ((t·0.9 − x·0.23) + z·0.71)·0.6, summed, scaled by uWave
+    when: "wave",
+    vs: (m) => {
+      m.s.worldPos = modelWorldMatrix.mul(vec4(m.s.pos, 1.0)).toVar("worldPos");
+      If(m.u.uWave.greaterThan(0.0), () => {
+        const a = m.u.uTime
+          .mul(1.3)
+          .add(m.s.worldPos.x.mul(0.55))
+          .add(m.s.worldPos.z.mul(0.35));
+        const b = m.u.uTime
+          .mul(0.9)
+          .sub(m.s.worldPos.x.mul(0.23))
+          .add(m.s.worldPos.z.mul(0.71));
+        m.s.worldPos.y.assign(
+          m.s.worldPos.y.add(sin(a).add(sin(b).mul(0.6)).mul(m.u.uWave))
+        );
+      });
+      m.s.clip = cameraProjectionMatrix
+        .mul(cameraViewMatrix)
+        .mul(m.s.worldPos)
+        .toVar("clip");
+    },
+  },
+  {
     // the game's snap: binary (uSnap is 0 or 1, never a mix), and guarded
     // against clip.w <= 0 — vertices behind the camera must not divide
     when: "snap",
@@ -404,7 +431,7 @@ export function psxTslMaterial(
       "@psx/tsl: only the game model (affineLight) is ported — the three-psx path is roadmap item 9"
     );
   }
-  for (const k of ["wave", "instancing"] as const) {
+  for (const k of ["instancing"] as const) {
     if (eff[k]) {
       throw new Error(
         `@psx/tsl: the ${k} chunk is not ported yet (roadmap item 8, later family)`
@@ -417,7 +444,12 @@ export function psxTslMaterial(
   // shared context state, bound live where three reads the value object
   // every frame (colors, vectors, arrays); plain numbers freeze at mint
   // — the item-11 API will bind them by reference like material() does
-  m.u.uTime = float(shared.time.value);
+  // uTime is a UNIFORM here, not a float() constant: the oracle reads
+  // it as one, and a baked constant lets the GLSL compiler fold the
+  // wave sines into FMAs the uniform path never forms — 1-ulp argument
+  // shifts, silhouette coverage flips. The value is current at mint and
+  // the pages render static, so the binding stays true.
+  m.u.uTime = uniform(shared.time.value, "float");
   m.u.uJitter = float(shared.jitter.value);
   // the hold-frame wobble state: the amp is a live Vector3 (the game
   // drives it per scene), the hold-time a frozen scalar at mint
@@ -454,6 +486,7 @@ export function psxTslMaterial(
     prelit = false,
     blend = null,
     alphaTest,
+    wave = 0,
   } = o;
   if (map) {
     // the PS1 filtered nothing and did not decode colour: nearest texels,
@@ -474,6 +507,10 @@ export function psxTslMaterial(
   m.u.uPrelit = float(prelit ? 1 : 0);
   m.u.uNoFog = float(noFog ? 1 : 0);
   m.u.uAlphaTest = float(alphaTest ?? 0.5);
+  // the water swell amplitude: a per-material UNIFORM, as material()
+  // assembles it (uWave: { value: wave }) — same fold-structure rule
+  // as uTime above (the wave sines FMA against it)
+  m.u.uWave = uniform(wave, "float");
   // the blend-mode pair: B/2+F/2 writes 0.5 into the fixed output alpha;
   // add/sub tint toward black instead of toward the haze
   m.u.uOut = float(blend === "half" ? 0.5 : 1);

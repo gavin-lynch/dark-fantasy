@@ -967,7 +967,8 @@ writeFileSync(join(golden, "page-spritesb.ts"), spritePair("spritesb", true));
 // The spike (lopoly/spike/tsl) becomes a permanent eye. One fixed
 // game-model scene — affine uv·w over a grazing floor, per-vertex GTE
 // with three dir lights, FADE's flat dither on a panel and two cube
-// faces, the atlas tile window on two quads, the binary snap — rendered
+// faces, the atlas tile window on two quads, a wobbled sea plane on the
+// wave sines, the binary snap — rendered
 // once through the GLSL composer on the classic WebGLRenderer and once
 // through the TSL emitter on WebGPURenderer's forced-WebGL2 backend: same GPU, byte identity is
 // the bar. The meta reports which material class actually drew, so a
@@ -1186,6 +1187,17 @@ const prelit = new THREE.Mesh(
 );
 prelit.position.set(0, 2.4, -5.5);
 scene.add(prelit);
+
+// the wave: a sea plane over the floor, two world-space sines swelling
+// every vertex (the wobble amp is live, so the hash rides too); the
+// crests and troughs swap depth against the floor deterministically
+const water = new THREE.Mesh(
+  new THREE.PlaneGeometry(10, 10, 14, 14),
+  MAT({ map: checker("#4ad", "#168"), wave: 0.35, amb: 0.22 })
+);
+water.rotation.x = -Math.PI / 2;
+water.position.set(0, 0.06, -1);
+scene.add(water);
 ${boot}`;
 };
 writeFileSync(join(golden, "page-glmat.ts"), matPair("glmat", "gl"));

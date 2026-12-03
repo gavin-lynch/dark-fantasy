@@ -268,12 +268,15 @@ backend but the feature model is assembled once overall.
    ✅ **landed 2026-12-04 with golden pair eight** (byte-identical,
    307200 px, material-class binding checks green), the binary snap ✅,
    FADE ✅, `uvOff`/`scroll`/`alphaTest`/blend-output ✅, the atlas
-   `tile` window ✅, `prelit` vertex colours ✅, `wobble` ✅ **landed
-   2026-12-04** (pair eight grown to windowed quads, a prelit gradient
-   grid, and a live wobble amp displacing every vertex — all
-   byte-identical); remaining families: `wave`, `instancing` — each
-   lands with pair eight grown to cover it. Multi-commit; verify green
-   throughout.
+   `tile` window ✅, `prelit` vertex colours ✅, `wobble` ✅, `wave` ✅
+   **landed 2026-12-04** (pair eight grown to windowed quads, a prelit
+   gradient grid, a live wobble amp, and a wave-swollen sea plane — all
+   byte-identical; the wave family also proved the emitter's binding
+   rule: floats that feed trig chains must be `uniform()` nodes, not
+   `float()` constants — baked constants let the GLSL compiler fold
+   FMAs the uniform path never forms, and 1-ulp argument shifts flip
+   silhouette pixels); remaining family: `instancing` — lands with
+   pair eight grown to cover it. Multi-commit; verify green throughout.
 9. **`@psx/tsl` material backend — the three-psx path (D2).** The plain
    gouraud / pointLight / fog / fogTail / blend / wobble chunks the cube
    demo (`lopoly/example/cube.ts`) uses, same emitter, same bar: pair
@@ -320,6 +323,13 @@ backend but the feature model is assembled once overall.
   sprites served) — a served-but-stale texel upload, same decode-race
   family. The two-green bar is the remedy; do not chase it as a
   regression if a rerun comes back identical.
+- **TSL binding law (pair eight):** floats that feed continuous chains
+  (trig arguments, depth-affecting adds) must bind as `uniform(v, "float")`
+  nodes, never `float(v)` constants — a baked constant lets the GLSL
+  compiler fold FMA contractions the oracle's uniform path never forms,
+  and 1-ulp argument shifts flip rasterization coverage (the wave family
+  failed 6 bytes for exactly this before the switch). Frozen-at-mint is
+  about the VALUE's lifetime, not the node kind.
 - `bun run fix` before `bun run verify`; check verify's exit code
   DIRECTLY — piping it through `tail`/`grep` masks failures.
 - Ultracite quirks that bit us: no bitwise operators (node:zlib `crc32` and
