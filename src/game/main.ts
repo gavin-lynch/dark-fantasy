@@ -12,6 +12,7 @@ import {
 } from "../engine/ps1.ts";
 import { buildLevel, SUN, LIGHT, WATER_Y, CY } from "./level.ts";
 import { FOG_COLOR } from "./texture-painters.ts";
+import type { PlayerEvent } from "../std/player.ts";
 import { Player } from "../std/player.ts";
 import { FollowCam } from "../std/follow-cam.ts";
 import { makePerson, seat, animate as animatePerson } from "./people.ts";
@@ -27,8 +28,10 @@ import {
 } from "../engine/physics.ts";
 import { buildFar } from "./far.ts";
 import { HOLLOWMERE } from "./level-spec.ts";
+import type { EnemyEvent } from "./enemies.ts";
 import { Enemies } from "./enemies.ts";
 import { Banner } from "../engine/cloth.ts";
+import type { TreeEvent } from "./trees.ts";
 import { Trees } from "./trees.ts";
 import { Fish } from "./fish.ts";
 import { createFinale } from "./finale.ts";
@@ -37,6 +40,7 @@ import { createRooms } from "../std/rooms.ts";
 import { createFx } from "../std/fx.ts";
 import { createSkulls } from "./skulls.ts";
 import { Feedback } from "../std/feedback.ts";
+import { EventRouter } from "../engine/events.ts";
 import { Scheduler } from "../engine/scheduler.ts";
 import { gemGeometry } from "./gem.ts";
 import { bannerTexture } from "./banner-art.ts";
@@ -1736,8 +1740,8 @@ function playStep(dt, ctl) {
   } else {
     simStep(dt, ctl);
   }
-  for (const e of frozen ? [] : player.events) {
-    playerEvent(e);
+  if (!frozen) {
+    playerEvents.drain(player.events);
   }
   // rings on the water round a swimmer
   if (player.swim && !player.dive) {
@@ -1784,10 +1788,7 @@ function simStep(dt, ctl) {
       b.update(dt, state.t, body, blade, wind);
     }
   }
-  for (const e of enemies.events) {
-    enemyEvent(e);
-  }
-  enemies.events.length = 0;
+  enemyEvents.drain(enemies.events);
   trees.update(dt);
   magic.update(
     dt,
@@ -1795,13 +1796,10 @@ function simStep(dt, ctl) {
     state.dialog?.npc === wizard || player.pos.distanceTo(TW.osric) < 3.6
   );
   fish.update(dt, state.t);
-  for (const e of trees.events) {
-    treeEvent(e);
-  }
-  trees.events.length = 0;
+  treeEvents.drain(trees.events);
 }
-function enemyEvent(e) {
-  if (e.die) {
+const enemyEvents = new EventRouter<EnemyEvent>()
+  .on("die", (e) => {
     fx(e.die, HIT_COL[e.kind], e.kind === "brute" ? 26 : 16, {
       speed: 3.4,
       up: 3.2,
@@ -1818,8 +1816,8 @@ function enemyEvent(e) {
       grav: -1,
     });
     dust(e.die.clone().setY(e.die.y - 0.6));
-  }
-  if (e.slam) {
+  })
+  .on("slam", (e) => {
     dust(e.slam);
     dust(e.slam.clone().add(new THREE.Vector3(1, 0, 0)));
     dust(e.slam.clone().add(new THREE.Vector3(-1, 0, 0)));
@@ -1834,8 +1832,8 @@ function enemyEvent(e) {
     ripple(e.slam, 2.8);
     feedback.shakeBy(0.32);
     sfx.slam();
-  }
-  if (e.rise) {
+  })
+  .on("rise", (e) => {
     fx(e.rise.clone().add(new THREE.Vector3(0, 0.2, 0)), "#6a4a30", 16, {
       speed: 2,
       up: 3,
@@ -1846,13 +1844,12 @@ function enemyEvent(e) {
     });
     dust(e.rise);
     feedback.shakeBy(0.06);
-  }
-  if (e.drop) {
+  })
+  .on("drop", (e) => {
     spawnEmber(e.drop);
-  }
-}
-function treeEvent(e) {
-  if (e.chips) {
+  });
+const treeEvents = new EventRouter<TreeEvent>()
+  .on("chips", (e) => {
     fx(e.chips, "#c89a60", 8, {
       speed: 2.6,
       up: 2.2,
@@ -1861,8 +1858,8 @@ function treeEvent(e) {
       add: false,
       grav: 10,
     });
-  }
-  if (e.leaves) {
+  })
+  .on("leaves", (e) => {
     fx(e.leaves, "#5aa860", e.n, {
       speed: e.wide ? 3.2 : 1.6,
       up: e.wide ? 2.5 : 1,
@@ -1871,8 +1868,8 @@ function treeEvent(e) {
       add: false,
       grav: 2,
     });
-  }
-  if (e.fell) {
+  })
+  .on("fell", (e) => {
     dust(e.fell);
     dust(e.along);
     dust(e.along.clone().lerp(e.fell, 0.5));
@@ -1886,17 +1883,14 @@ function treeEvent(e) {
     });
     feedback.shakeBy(e.heavy ? 0.28 : 0.18);
     sfx.thud(1, "barrel");
-  }
-}
-function playerEvent(e) {
-  if (e.hit) {
-    swordHit(e);
-  }
-  if (e.hurt && !state.tipHurt) {
-    state.tipHurt = true;
-    toast("ROLL TO DODGE!");
-  }
-  if (e.hurt) {
+  });
+const playerEvents = new EventRouter<PlayerEvent>()
+  .on("hit", (e) => swordHit(e))
+  .on("hurt", (e) => {
+    if (!state.tipHurt) {
+      state.tipHurt = true;
+      toast("ROLL TO DODGE!");
+    }
     feedback.flash("hurt", e.heavy ? 0.7 : 0.5);
     feedback.shakeBy(e.heavy ? 0.3 : 0.15);
     feedback.hitstop = 0.06;
@@ -1908,8 +1902,8 @@ function playerEvent(e) {
       life: 0.4,
       grav: 8,
     });
-  }
-  if (e.clang) {
+  })
+  .on("clang", (e) => {
     fx(e.clang, "#fff4c0", 7, {
       speed: 2.5,
       up: 1.5,
@@ -1919,8 +1913,8 @@ function playerEvent(e) {
     });
     sfx.clang();
     feedback.shakeBy(0.06);
-  }
-  if (e.slam) {
+  })
+  .on("slam", (e) => {
     dust(e.slam);
     fx(e.slam.clone().add(new THREE.Vector3(0, 0.2, 0)), "#e8d8c0", 10, {
       speed: 3.2,
@@ -1932,18 +1926,18 @@ function playerEvent(e) {
     });
     feedback.shakeBy(0.16);
     sfx.thud(0.8, "hit");
-  }
-  if (e.splash) {
+  })
+  .on("splash", (e) => {
     splash(e.splash, e.big ? 18 : 10);
     ripple(e.splash, 1.6);
     if (e.big) {
       ripple(e.splash, 2.4, 0.15);
     }
-  }
-  if (e.dust) {
+  })
+  .on("dust", (e) => {
     dust(e.dust);
-  }
-  if (e.bubble) {
+  })
+  .on("bubble", (e) => {
     fx(e.bubble, "#d8f4ff", 1, {
       speed: 0.2,
       up: 1.2,
@@ -1952,8 +1946,7 @@ function playerEvent(e) {
       add: false,
       grav: -1.5,
     });
-  }
-}
+  });
 function cameraStep(dt, ctl) {
   if (state.mode === "title") {
     // attract mode: a slow orbit over the plaza
