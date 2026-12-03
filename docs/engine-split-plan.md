@@ -162,10 +162,17 @@ biome green; browser boot + walk + swing green at each phase boundary.
      the game supplies its own tables; until then this kills the std→game
      import with no invasive parameter threading (the tables are used bare in
      ~30 sites).
-3. **Split the hybrids**, one per commit: `textures.ts` (machinery vs
-   painters) and `sword.ts` (runtime vs table) are what's left — the bake
-   inversion already happened in phase 2 (`4fd14fa`), and types.ts resolved
-   itself by moving wholesale (`fcb08c1`).
+3. **Split the hybrids.** DONE.
+   - `7e555fa` textures.ts: the engine keeps the atlas machinery (63 lines:
+     the tile rect registry, `tileUV`, and `makeAtlas(spec)` — it only knows
+     how to lay out, paint and quantize a grid of tiles); every painter, the
+     tile list with its rect splits, and the dusk sky moved to
+     `game/texture-painters.ts` (`atlasSpec()` + `makeSky`). level.ts calls
+     `makeAtlas(atlasSpec())`.
+   - `017111e` sword.ts: the runtime was already content-free; the hidden
+     content was the villagers' ouch dialogue hard-coded in std. It's now
+     `ouch`/`ouchDawn` deps, supplied by main.ts (SWORD_OUCH tables).
+   - (types.ts and the bake inversion resolved themselves in phase 2.)
 4. **`WorldSpec` extraction.** Introduce the types; make `buildLevel` produce a
    spec; add `engine/loadWorld`. This is the only _design-heavy_ phase — do it
    in small steps (terrain first, then placements, then lights/spawns).
