@@ -90,18 +90,7 @@ export const DEFAULT_BLIT: BlitFeatures = {
   dither: true,
 };
 
-interface Fragment {
-  /** the feature that includes this fragment (always, when absent) */
-  when?: keyof Features | keyof BlitFeatures;
-  /** excluded when this feature is on (the variant below takes its place);
-   * an array means "excluded when any of these are on" */
-  unless?:
-    | keyof Features
-    | keyof BlitFeatures
-    | (keyof Features | keyof BlitFeatures)[];
-  /** included only when this *second* feature is on too (a variant of the
-   * `when` fragment: fog behaves differently once the blend modes are in) */
-  also?: keyof Features | keyof BlitFeatures;
+interface Fragment extends Gate {
   /** top-of-shader text: uniforms, varyings, helper functions */
   decl?: string;
   /** one slice of the main body */
@@ -600,16 +589,34 @@ color = floor(color * uColorLevels + 0.5) / uColorLevels;`,
   { stmt: "gl_FragColor = vec4(color, 1.0);" },
 ];
 
-function assemble(
-  declsHead: string,
-  fragments: Fragment[],
-  features: Features | BlitFeatures
-): string {
+/**
+ * The gating rules of the chunk tables, shared by every backend: the
+ * effective feature set a features request assembles to, and the
+ * when/unless/also predicate a fragment is chosen by. The GLSL composer
+ * (assemble below) and the TSL emitter (backends/tsl.ts) both run the
+ * same selection, so a feature is assembled once overall however
+ * differently the two backends emit it (docs/psx-engine-design.md D2).
+ */
+export interface Gate {
+  /** the feature that includes this fragment (always, when absent) */
+  when?: keyof Features | keyof BlitFeatures;
+  /** excluded when this feature is on (the variant below takes its
+   * place); an array means "excluded when any of these are on" */
+  unless?:
+    | keyof Features
+    | keyof BlitFeatures
+    | (keyof Features | keyof BlitFeatures)[];
+  /** included only when this *second* feature is on too (a variant of
+   * the `when` fragment) */
+  also?: keyof Features | keyof BlitFeatures;
+}
+
+export function effectiveFeatures(features: Features): Features {
   // the game model subsumes the paths it rewrites: affine uv is the same
   // hardware truth (the GTE divided nothing), and its own fragments carry
   // the lighting, fog and output the separate chunks would have provided
-  let eff: Features | BlitFeatures = features;
-  if ((features as Features).affineLight === true) {
+  let eff: Features = features;
+  if (features.affineLight === true) {
     eff = {
       ...features,
       affine: true,
@@ -621,17 +628,30 @@ function assemble(
       blend: false,
     };
   }
-  if ((features as Features).tile === true) {
+  if (features.tile === true) {
     // the window rewrites the `uv` variable, which only the affine path has
     eff = { ...eff, affine: true };
   }
-  const on = (f: Fragment) =>
+  return eff;
+}
+
+export function gateOn(f: Gate, eff: Features | BlitFeatures): boolean {
+  return (
     (!f.when || eff[f.when]) &&
     !(Array.isArray(f.unless)
       ? f.unless.some((k) => eff[k])
       : f.unless && eff[f.unless]) &&
-    (!f.also || eff[f.also]);
-  const chosen = fragments.filter(on);
+    (!f.also || eff[f.also])
+  );
+}
+
+function assemble(
+  declsHead: string,
+  fragments: Fragment[],
+  features: Features | BlitFeatures
+): string {
+  const eff = effectiveFeatures(features as Features);
+  const chosen = fragments.filter((f) => gateOn(f, eff));
   const head = [declsHead, ...chosen.map((f) => f.decl ?? "")]
     .filter((s) => s !== "")
     .join("\n");

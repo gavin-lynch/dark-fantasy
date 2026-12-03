@@ -186,8 +186,10 @@ export function renameAuthoredSlots(g: THREE.BufferGeometry): void {
 }
 
 /** Which gated chunks the sugar options switch on. An explicit `features`
- * entry is merged last, so callers can always turn a chunk on or off. */
-function deriveFeatures({
+ * entry is merged last, so callers can always turn a chunk on or off.
+ * Exported for the TSL backend (backends/tsl.ts): the same sugar must
+ * derive the same feature set both backends assemble from. */
+export function deriveFeatures({
   blend,
   wave,
   fade,

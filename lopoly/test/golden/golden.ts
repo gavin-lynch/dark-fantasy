@@ -149,6 +149,8 @@ const html = (key: string) => `<!doctype html>
       {
         "imports": {
           "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
+          "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.js",
+          "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.tsl.js",
           "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/",
           "@dimforge/rapier3d-compat": "https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.21.0/dist/rapier.mjs"
         }
@@ -961,6 +963,184 @@ fetch(
 writeFileSync(join(golden, "page-spritesc.ts"), spritePair("spritesc", false));
 writeFileSync(join(golden, "page-spritesb.ts"), spritePair("spritesb", true));
 
+// ---------- golden pair eight: the TSL backend, game model ----------
+// The spike (lopoly/spike/tsl) becomes a permanent eye. One fixed
+// game-model scene — affine uv·w over a grazing floor, per-vertex GTE
+// with three dir lights, FADE's flat dither on a panel and two cube
+// faces, the binary snap — rendered once through the GLSL composer on
+// the classic WebGLRenderer and once through the TSL emitter on
+// WebGPURenderer's forced-WebGL2 backend: same GPU, byte identity is
+// the bar. The meta reports which material class actually drew, so a
+// silent fallback on either side cannot pass. The shared FEAT literal
+// switches the model on (affineLight) and wobble off on both sides —
+// the wobble chunk is a runtime no-op at amp 0, and the TSL emitter
+// lands that family later in item 8.
+const matPair = (key: string, mode: "gl" | "tsl") => {
+  const imports =
+    mode === "tsl"
+      ? `import { WebGPURenderer } from "three/webgpu";\nimport { psxTslMaterial } from "/lopoly/src/backends/tsl.ts";`
+      : "";
+  const mint =
+    mode === "tsl"
+      ? "const MAT = (o: object) => psxTslMaterial(psx.shared, { ...o, features: FEAT });"
+      : "const MAT = (o: object) => psx.material({ ...o, features: FEAT });";
+  const boot =
+    mode === "tsl"
+      ? /* ts */ `
+const gl = canvas.getContext("webgl2", {
+  alpha: true,
+  antialias: false,
+  depth: true,
+  stencil: false,
+  preserveDrawingBuffer: true,
+});
+if (!gl) {
+  report("no webgl2");
+} else {
+  const renderer = new WebGPURenderer({
+    canvas,
+    forceWebGL: true,
+    context: gl,
+    depth: true,
+    stencil: false,
+  });
+  renderer.setPixelRatio(1);
+  await renderer.init();
+  renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+  const probe = MAT({});
+  await renderer.renderAsync(scene, camera);
+  const px = new Uint8Array(${W} * ${H} * 4);
+  gl.readPixels(0, 0, ${W}, ${H}, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  fetch(
+    "http://localhost:${COLLECT}/pix?key=${key}&meta=" +
+      (probe.isNodeMaterial ? "node" : "other"),
+    { method: "POST", body: px }
+  );
+}
+`
+      : /* ts */ `
+const renderer = new THREE.WebGLRenderer({
+  canvas,
+  antialias: false,
+  depth: true,
+  stencil: false,
+  preserveDrawingBuffer: true,
+});
+renderer.setPixelRatio(1);
+renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+const probe = MAT({});
+renderer.render(scene, camera);
+const gl = renderer.getContext();
+const px = new Uint8Array(${W} * ${H} * 4);
+gl.readPixels(0, 0, ${W}, ${H}, gl.RGBA, gl.UNSIGNED_BYTE, px);
+fetch(
+  "http://localhost:${COLLECT}/pix?key=${key}&meta=" +
+    (probe.isShaderMaterial ? "shader" : "other"),
+  { method: "POST", body: px }
+);
+`;
+  return /* ts */ `
+${imports}
+import * as THREE from "three";
+import { PSXContext } from "/lopoly/src/index.ts";
+
+const report = (msg: string) =>
+  fetch("http://localhost:${COLLECT}/err?k=${key}", {
+    method: "POST",
+    body: "${key}: " + msg,
+  }).catch(() => undefined);
+window.addEventListener("error", (e) =>
+  report(e.message + " @ " + e.filename + ":" + e.lineno)
+);
+window.addEventListener("unhandledrejection", (e) =>
+  report("rejected: " + e.reason)
+);
+THREE.ColorManagement.enabled = false;
+
+function checker(a: string, b: string): THREE.Texture {
+  const c = document.createElement("canvas");
+  c.width = 64;
+  c.height = 64;
+  const g = c.getContext("2d");
+  if (g) {
+    for (let y = 0; y < 8; y += 1)
+      for (let x = 0; x < 8; x += 1) {
+        g.fillStyle = (x + y) % 2 ? a : b;
+        g.fillRect(x * 8, y * 8, 8, 8);
+      }
+  }
+  return new THREE.CanvasTexture(c);
+}
+
+// one PSXContext owns the shared state; its own renderer never draws
+const psx = new PSXContext({ width: ${W}, height: ${H} });
+psx.setFog(0x101018, 6, 30, { a: 0.7, near: 10, far: 60 });
+psx.setGteAmbient(0x404050, 1.2);
+psx.setGteLight(0, [0.2, 0.8, 0.5], 0xffd9a0, 1);
+psx.setGteLight(1, [-0.6, 0.3, 0.7], 0x8fb7ff, 1);
+psx.setGteLight(2, [0.0, -0.4, 0.9], 0xff9d6b, 1);
+psx.shared.sunK.value = 0.85;
+psx.shared.time.value = 4.2;
+psx.setFade(1, 0.62);
+const FEAT = { wobble: false, affineLight: true };
+${mint}
+
+const canvas = document.createElement("canvas");
+canvas.width = ${W};
+canvas.height = ${H};
+document.body.appendChild(canvas);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x101018);
+const camera = new THREE.PerspectiveCamera(60, ${W} / ${H}, 0.1, 100);
+camera.position.set(5.5, 2.6, 7.5);
+camera.lookAt(0, 0.7, 0);
+
+const floor = new THREE.Mesh(
+  new THREE.PlaneGeometry(30, 30, 10, 10),
+  MAT({ map: checker("#3a5", "#294"), scroll: [0.04, 0.01], amb: 0.1 })
+);
+floor.rotation.x = -Math.PI / 2;
+scene.add(floor);
+
+const pg = new THREE.PlaneGeometry(7, 7, 1, 1);
+pg.setAttribute(
+  "fade",
+  new THREE.BufferAttribute(
+    new Float32Array(pg.getAttribute("position").count).fill(1),
+    1
+  )
+);
+const panel = new THREE.Mesh(
+  pg,
+  MAT({
+    map: checker("#d84", "#a52"),
+    color: 0xe8e0d0,
+    fade: true,
+    amb: 0.18,
+    uvOff: [0.03, -0.02],
+  })
+);
+panel.position.set(-2.6, 1.9, -1.2);
+panel.rotation.set(0, 0.65, 0.14);
+scene.add(panel);
+
+const box = new THREE.BoxGeometry(2, 2, 2);
+const fb = new Float32Array(box.getAttribute("position").count);
+fb[8] = fb[9] = fb[10] = fb[11] = 1; // the +y face dissolves
+fb[20] = fb[21] = fb[22] = fb[23] = 1; // the -z face too
+box.setAttribute("fade", new THREE.BufferAttribute(fb, 1));
+const cube = new THREE.Mesh(
+  box,
+  MAT({ map: checker("#8cf", "#37a"), fade: true, amb: 0.14 })
+);
+cube.position.set(1.8, 1.1, 0.4);
+cube.rotation.y = 0.6;
+scene.add(cube);
+${boot}`;
+};
+writeFileSync(join(golden, "page-glmat.ts"), matPair("glmat", "gl"));
+writeFileSync(join(golden, "page-tslmat.ts"), matPair("tslmat", "tsl"));
+
 const pageKeys = [
   "psx",
   "lopoly",
@@ -976,6 +1156,8 @@ const pageKeys = [
   "lvlfile",
   "spritesc",
   "spritesb",
+  "glmat",
+  "tslmat",
 ];
 if (haveLegacy) {
   pageKeys.push("p3old", "p3new");
@@ -1239,6 +1421,22 @@ function viaIs(key: string, want: string): boolean {
   return true;
 }
 
+// pair eight's binding check: the material class that actually drew.
+// The TSL page must report a NodeMaterial ("node"), the oracle a
+// ShaderMaterial ("shader") — the same fallback logic as viaIs: two
+// silent fallbacks to the same backend would prove nothing.
+function metaIs(key: string, want: string, label: string): boolean {
+  const m = meta.get(key);
+  if (m !== want) {
+    console.log(
+      `golden: ${key}: ${label} is ${m ?? "missing"}, wanted ${want}`
+    );
+    return false;
+  }
+  console.log(`golden: ${key}: ${label} is ${want}`);
+  return true;
+}
+
 const verdicts = [
   identical("lopoly", "psx", "cube materials"),
   identical("fpsm", "fpsx", "frame graph"),
@@ -1250,6 +1448,9 @@ const verdicts = [
   identical("spritesb", "spritesc", "baked sprites"),
   bakedFrom("spritesb", 19),
   bakedFrom("spritesc", 0),
+  identical("tslmat", "glmat", "TSL backend (game model)"),
+  metaIs("glmat", "shader", "material class"),
+  metaIs("tslmat", "node", "material class"),
   census("glbcode", 24),
   census("lvlcode", 24),
   census("game", 24),

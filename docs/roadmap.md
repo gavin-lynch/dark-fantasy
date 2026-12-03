@@ -264,15 +264,13 @@ backend but the feature model is assembled once overall.
    hand-ported material into a real backend: a TSL emitter mirroring the
    `VERTEX`/`FRAGMENT` chunk tables (same `when`/`unless`/`also` gating,
    a program cache keyed by the feature set), covering the game model's
-   feature set — affine uv·w, per-vertex GTE (gte3/affineLight), FADE,
-   the atlas `tile` window, `prelit` vertex colours, `wave`, `uvOff`,
-   `alphaTest`, the blend output modes, `instancing`, `wobble`. Acceptance
-   (per feature family, as it lands): a golden pair rendering the game
-   model's smoke scene through the GLSL composer and through the TSL
-   backend (WebGPURenderer forced to WebGL2, the spike's own rig) demands
-   byte-identity, with a `via`-style meta check that the TSL page really
-   used the node path. Multi-commit: seam, then families, verify green
-   throughout.
+   feature set — affineLight (affine uv·w + per-vertex GTE + packed-fog)
+   ✅ **landed 2026-12-04 with golden pair eight** (byte-identical,
+   307200 px, material-class binding checks green), the binary snap ✅,
+   FADE ✅, `uvOff`/`scroll`/`alphaTest`/blend-output ✅; remaining
+   families: `tile`, `prelit` vertex colours, `wave`, `wobble`,
+   `instancing` — each lands with pair eight grown to cover it.
+   Multi-commit; verify green throughout.
 9. **`@psx/tsl` material backend — the three-psx path (D2).** The plain
    gouraud / pointLight / fog / fogTail / blend / wobble chunks the cube
    demo (`lopoly/example/cube.ts`) uses, same emitter, same bar: pair
@@ -314,6 +312,11 @@ backend but the feature model is assembled once overall.
   kill; tools that collect POSTs must `process.exit(0)` explicitly (the
   collector holds the loop). Two consecutive green suites is the bar after
   touching any of this.
+- Pair seven's file side can also flake as _different pixels_ (observed
+  once: 9430 bytes, max delta 222, with the meta still reporting all 19
+  sprites served) — a served-but-stale texel upload, same decode-race
+  family. The two-green bar is the remedy; do not chase it as a
+  regression if a rerun comes back identical.
 - `bun run fix` before `bun run verify`; check verify's exit code
   DIRECTLY — piping it through `tail`/`grep` masks failures.
 - Ultracite quirks that bit us: no bitwise operators (node:zlib `crc32` and
