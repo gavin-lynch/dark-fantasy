@@ -37,6 +37,10 @@ genre of tool at different depths.
 
 ## Verdict on integration
 
+( superseded in part: once the goal became "the best architecture, workload no
+object", this turned into the combined design in
+[psx-engine-design.md](./psx-engine-design.md) )
+
 - **Replace / wrap `ps1.ts` with `three-psx`: no.** It lacks prelit, TILED,
   FADE, the three-light GTE, the sub-blend, `wave`, decal offsets, the HUD
   pass and the CRT model — all load-bearing here (the defines alone are used
