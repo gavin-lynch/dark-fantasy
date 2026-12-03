@@ -117,12 +117,26 @@ through buildLevel's assembly, not a separable concern.
 - textures.ts / people.ts / enemies.ts: split by theme only if we keep
   editing them. Big-but-stable files are cheap; left alone for now.
 
-## Phase 4 — Architecture polish
+## Phase 4 — Architecture polish — DONE (light version)
 
-- Move to `src/` with `src/world/`, `src/actors/`, `src/ui/`, `src/fx/`.
-- Formalize `state.mode` as a discriminated union with transitions in one
-  place.
-- Revisit the two tsconfigs and serve.ts once main.ts is small.
+- `src/` layout: DONE (a2aee82). Every game module moved to `src/` (pure
+  renames — all imports are relative within one directory, so nothing else
+  changed); `serve.ts` stays at the root and falls back to `src/` when a
+  `.ts` URL isn't found at the root (relative module imports resolve there);
+  `index.html` loads `src/main.ts`; tsconfig includes `src/**/*.ts`.
+  Booted and played from the new layout, console clean.
+- `state.mode`: now a `GameMode` union ("title" | "play" | "paused" |
+  "finale" | "shot") in types.ts; all 7 write sites typecheck against it.
+  The transitions stay at their (few) call sites — input.ts, finale.ts,
+  main.ts — which reads clearly enough that a setMode() gate would only add
+  indirection.
+- The game step: already decomposed into ~25 named functions (talkStep,
+  simStep, enemyEvent, worldStep, dyingStep, ...) with a 52-line step()
+  orchestrator; moving them out of main.ts would need a 15-field deps
+  interface for no gain, so per the stop condition they stay.
+
+The refactor is done. Both tsconfigs, biome, and a live boot check are the
+definition of green at every step.
 
 ## Rules
 
