@@ -5,10 +5,16 @@
 import { U } from "./ps1.ts";
 import type { Frame } from "./ps1.ts";
 import { Touch } from "./touch.ts";
-import type { FollowCam } from "../std/follow-cam.ts";
-import type { Player } from "../std/player.ts";
 import type { Sfx } from "./audio.ts";
-import type { Hud } from "../std/hud.ts";
+
+// what input needs of the camera, the HUD and the player, typed structurally so
+// the engine doesn't reach into the std tier
+export interface InputCam {
+  snap(player: unknown): void;
+}
+export interface InputHud {
+  resize(width: number): void;
+}
 
 /** The slice of game state input reads and writes. */
 export interface InputGameStatus {
@@ -38,10 +44,10 @@ export interface RawInput {
 export interface InputDeps {
   state: InputGameStatus;
   sfx: Sfx;
-  cam: FollowCam;
-  player: Player;
+  cam: InputCam;
+  player: unknown;
   frame: Frame;
-  hud: Hud;
+  hud: InputHud;
   canvas: HTMLCanvasElement;
   toast: (msg: string) => void;
   /** the 30 fps cap, owned by main (the loop and the pause page both show it) */
