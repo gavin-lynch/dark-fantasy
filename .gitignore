@@ -5,3 +5,5 @@ audio/
 node_modules/
 .DS_Store
 __pycache__/
+.playwright-mcp/
+.vscode/

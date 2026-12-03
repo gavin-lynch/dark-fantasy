@@ -284,6 +284,9 @@ Most of this is in `ps1.js`:
 
 ## Files
 
+All the game's modules live in `src/` (`serve.ts` stays at the root; it serves
+the folder and transpiles `.ts` on the fly). Names below are relative to `src/`.
+
 - `ps1.js`: the material, the CLUT texture cut, and `Frame`.
 - `textures.ts`: the atlas painters (including the three slate colours and verdigris), the dusk sky, and `FOG_COLOR`.
 - `level.ts`: the geometry builder; the terrain (the hill, the Grand Stair's cut, the gorge, the bluff and its road); the half-timbered houses with arched doorways; the graveyard and gibbet; `grandStair`, `castle` (walls, towers, both gatehouses, the courtyard stairs, the bell tower), `keepHall` and `bridge`; the enterable houses and their furniture; the light bake (moon, sky, afterglow, lantern and fire pools); and the collision world. `CY`, `HALL`, `KEEP`, `BRIDGE`, `STAIR`, `DAWN` are exported for main.ts.

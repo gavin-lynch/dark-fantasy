@@ -61,9 +61,17 @@ async function serveStatic(pathname: string): Promise<Response> {
     rel = "/index.html";
   }
 
-  const full = resolve(HERE, `.${rel}`);
+  let full = resolve(HERE, `.${rel}`);
   if (full !== HERE && !full.startsWith(HERE + sep)) {
     return new Response("Forbidden", { status: 403, headers: NO_CACHE });
+  }
+
+  // the game's modules live in src/; their relative imports resolve to the root, so fall back there
+  if (!(await Bun.file(full).exists())) {
+    const inSrc = resolve(HERE, "src", `.${rel}`);
+    if (inSrc.startsWith(HERE + sep) && (await Bun.file(inSrc).exists())) {
+      full = inSrc;
+    }
   }
 
   const file = Bun.file(full);

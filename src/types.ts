@@ -46,8 +46,11 @@ export interface GameDialog {
   shown: string;
 }
 
+/** the game's modes: the title card, playing, the pause view, the finale, and a fixed camera shot */
+export type GameMode = "title" | "play" | "paused" | "finale" | "shot";
+
 export interface GameState {
-  mode: string;
+  mode: GameMode;
   t: number;
   gems: number;
   total: number;
