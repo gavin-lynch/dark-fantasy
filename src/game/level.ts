@@ -179,6 +179,7 @@ function boatGeometry() {
 // ---------- the whole place ----------
 export function buildLevel(scene) {
   const W = new World(SUN);
+  W.waterY = WATER_Y;
   const B = new Builder(),
     BD = new Builder(),
     BW = new Builder(),

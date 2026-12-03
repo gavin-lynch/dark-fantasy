@@ -138,7 +138,7 @@ export class FollowCam {
       d < this.curDist ? d : this.curDist + (d - this.curDist) * damp(2.5, dt);
     this.cam.position.copy(this.target).addScaledVector(dir, this.curDist);
     // never sit right on the water surface (it would cut the picture in two)
-    const s = waveY(this.cam.position.x, this.cam.position.z, this.time);
+    const s = waveY(this.cam.position.x, this.cam.position.z, this.time, this.w.waterY);
     if (Math.abs(this.cam.position.y - s) < 0.2) {
       this.cam.position.y = s + (this.cam.position.y >= s ? 0.2 : -0.2);
     }

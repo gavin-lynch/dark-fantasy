@@ -655,7 +655,7 @@ export class Player {
       return null;
     }
 
-    const surf = waveY(this.pos.x, this.pos.z, t),
+    const surf = waveY(this.pos.x, this.pos.z, t, this.w.waterY),
       depth = surf - this.pos.y;
     this.waterState(depth);
 
@@ -1234,7 +1234,7 @@ export class Player {
         lookYaw = null;
       }
     }
-    const surf = waveY(this.pos.x, this.pos.z, t);
+    const surf = waveY(this.pos.x, this.pos.z, t, this.w.waterY);
     this.hero.anim.update(dt, {
       speed: hs,
       grounded: this.grounded,

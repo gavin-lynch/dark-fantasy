@@ -8,7 +8,7 @@ import { flags } from "./bits.ts";
 import * as RapierNS from "@dimforge/rapier3d-compat";
 import type { MatOpts } from "./ps1.ts";
 import { mat } from "./ps1.ts";
-import { Builder, WATER_Y } from "../game/level.ts";
+import { Builder } from "./builder.ts";
 
 export const RAPIER = RapierNS;
 export const G = {
@@ -26,10 +26,11 @@ export async function initPhysics() {
 }
 export const GRAVITY = 20;
 
-// the same waves the water's vertex shader makes
-export function waveY(x, z, t) {
+// the same waves the water's vertex shader makes; level is the water's rest
+// height, which the game decides (the mere's WATER_Y)
+export function waveY(x, z, t, level = 0) {
   return (
-    WATER_Y +
+    level +
     (Math.sin(t * 1.3 + x * 0.55 + z * 0.35) +
       Math.sin(t * 0.9 - x * 0.23 + z * 0.71) * 0.6) *
       0.06

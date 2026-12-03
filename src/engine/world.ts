@@ -201,9 +201,12 @@ export class World {
   originZ: number;
   /** the sun's direction, for shadow queries (the game's sky decides it) */
   sunDir: { x: number; y: number; z: number };
+  /** the water's rest height (the game's WATER_Y); the wave functions take it */
+  waterY: number;
 
   constructor(sunDir: { x: number; y: number; z: number }) {
     this.sunDir = sunDir;
+    this.waterY = 0;
     this.boxes = [];
     this.cylinders = [];
     this.casters = [];
