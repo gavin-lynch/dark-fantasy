@@ -6,12 +6,24 @@
 // shows on a card.
 import * as THREE from "three";
 import { U } from "../engine/ps1.ts";
-import type { buildLevel } from "../game/level.ts";
+import type { World } from "../engine/world.ts";
 import { tintHero } from "./hero.ts";
 import type { FollowCam } from "./follow-cam.ts";
 import type { Player } from "./player.ts";
 
-type Level = ReturnType<typeof buildLevel>;
+// the slice of the level rooms reads, typed structurally (the game's buildLevel
+// result satisfies it)
+interface RoomsLevel {
+  regions: Array<{
+    x0: number;
+    x1: number;
+    z0: number;
+    z1: number;
+    y0?: number;
+    name: string;
+  }>;
+  rooms: World["rooms"];
+}
 
 /** The slice of game state rooms reads and writes. */
 export interface RoomsGameStatus {
@@ -22,7 +34,7 @@ export interface RoomsGameStatus {
 /** Everything in main.ts the rooms system needs, passed in explicitly. */
 export interface RoomsDeps {
   state: RoomsGameStatus;
-  level: Level;
+  level: RoomsLevel;
   player: Player;
   camera: THREE.PerspectiveCamera;
   cam: FollowCam;
