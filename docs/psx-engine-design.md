@@ -99,7 +99,7 @@ is the pattern.)
 New repo (both parents are frozen LLM-era projects; this is the successor):
 
 ```
-drawflip/                (working name — see Name)
+lopoly/                (working name — see Name)
   src/context.ts         D1
   src/features.ts        D3  the typed feature union — the public surface
   src/compose/           D3  chunk composer + program cache
@@ -148,27 +148,30 @@ same "browser check is the real safety net" role that guard plays here.
 
 ## Name
 
-Checked against the npm registry (all FREE unless noted; `gte`, `pu2`, `mode2`,
-`clut`, `crackle` are taken and excluded):
+The feel wanted: low-poly / lo-fi — evocative, not insider lore (an earlier
+SDK-command round of candidates was rejected). All npm-checked FREE:
 
-| Candidate       | The legacy it honors                                                                                                                                                              |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **drawflip** ⭐ | the GPU command that ends a packet and hands the freshly drawn buffer to the screen — literally what a frame pipeline exists to do; reads like a normal word, feels like assembly |
-| **otz**         | the ordering-table zone — the depth every quad carries; the most beloved single term in PS1 homebrew                                                                              |
-| **movt**        | the GPU's Move-VRAM command, and the MIPS conditional-move pseudo — a double-era wink                                                                                             |
-| **setlenk**     | GPU "set drawing K" — the far/near depth divisor; obscure enough to be entirely ours                                                                                              |
-| **thirtythree** | the 33.8688 MHz master clock every PS1 pixel timing derives from                                                                                                                  |
-| **rgb555**      | the 15-bit framebuffer format; self-describing, era-true                                                                                                                          |
-| **polyflat**    | PolyFT3/PolyFL3 — the flat-shaded triangle commands; "flat shading, the whole vibe"                                                                                               |
-| **dispfb**      | the Display-Framebuffer command                                                                                                                                                   |
-| **vram1mb**     | the entire machine's memory; reads like a band name                                                                                                                               |
-| **order-table** | the 4096-bucket sorted linked list the GPU paints through                                                                                                                         |
-| **snapgrid**    | less legacy, more feature: vertex snapping to the pixel grid                                                                                                                      |
-| **swerp**       | community shorthand for the texture "swim/warp" the affine mapping causes                                                                                                         |
+| Candidate                           | The feel it evokes                                                                                    |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| **lopoly** ⭐                       | "low-poly" said lazily — lo-fi and low-poly in one word; short, brandable, says the genre outright    |
+| **polyhaze**                        | chunky shapes sunk in fog: exactly the look both consumer projects render                             |
+| **polycrawl**                       | the PS1 phenomenon the README warns about (silhouettes crawling on coarse geometry) + a CRT/VHS crawl |
+| **ditherfall**                      | reads like a place name or a band; dither + falling pixels                                            |
+| **polydusk**                        | the mood of Hollowmere itself — endless dusk, flat facets                                             |
+| **chunkyverts**                     | self-explanatory, affectionate, meme-ready                                                            |
+| **facetgrain**                      | the audio-head side of lo-fi meets geometry                                                           |
+| **polycrumble**                     | playful: facets about to tumble                                                                       |
+| **dimpoly**                         | dim lighting, dim detail — softly pejorative in the endearing way                                     |
+| **lofi3d**                          | plain-spoken SEO-friendly fusion                                                                      |
+| **vertgrain / polyfuzz / polygrit** | the noise-texture family                                                                              |
+| **softpoly / flatfog / polydrift**  | the gentle-blur family                                                                                |
 
-Recommendation: **drawflip** — unique, available, pronounceable, and it names
-the architecture (the pass graph's job ends in exactly that command). Working
-title `psx` in the layout below is superseded by it.
+(Excluded — taken on npm: `gte`, `pu2`, `mode2`, `clut`, `crackle`, `lowpoly`,
+`polyflat`-adjacent generics.)
+
+Recommendation: **lopoly** — the one word that contains both halves of the
+brief ("lo-fi" + "low-poly"), three syllables, impossible to misspell on
+third hearing. Working title in the layout below becomes `lopoly`.
 
 ## Decisions taken
 
