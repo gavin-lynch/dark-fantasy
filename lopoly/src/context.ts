@@ -87,6 +87,9 @@ export interface PSXMaterialOptions {
   /** Use the uniform cutout threshold instead of three-psx's fixed 0.3
    * (the game's "colour 0 is see-through", authored per material). */
   alphaTest?: number;
+  /** Per-material uv offset [u, v], added under the scroll term. Given, it
+   * switches on the uvOff chunk; mutate `uniforms.uUvOff.value` per frame. */
+  uvOff?: [number, number];
   /** Compile the material without features (defaults: all of them). */
   features?: Partial<Features>;
 }
@@ -110,6 +113,28 @@ export interface PSXOptions {
   bloomThreshold?: number;
   contrast?: number;
   saturation?: number;
+}
+
+/** Which gated chunks the sugar options switch on. An explicit `features`
+ * entry is merged last, so callers can always turn a chunk on or off. */
+function deriveFeatures({
+  blend,
+  wave,
+  fade,
+  tile,
+  alphaTest,
+  uvOff,
+  features,
+}: PSXMaterialOptions): Partial<Features> {
+  return {
+    ...(blend ? { blend: true } : {}),
+    ...(wave === undefined || wave <= 0 ? {} : { wave: true }),
+    ...(fade ? { fade: true } : {}),
+    ...(tile ? { tile: true } : {}),
+    ...(alphaTest === undefined ? {} : { alphaTest: true }),
+    ...(uvOff === undefined ? {} : { uvOff: true }),
+    ...features,
+  };
 }
 
 export class PSXContext {
@@ -351,25 +376,55 @@ export class PSXContext {
     return this;
   }
 
-  /** Create a PSX material bound to this context, assembled from feature chunks. */
-  material({
-    map = null,
-    color = 0xff_ff_ff,
-    unlit = false,
-    noFog = false,
-    opacity = 1.0,
-    scroll = [0, 0],
-    wave = 0,
-    doubleSide = false,
-    blend = null,
-    amb = 0,
-    prelit = false,
-    vertexColors = false,
-    fade = false,
-    tile = false,
-    alphaTest,
-    features,
-  }: PSXMaterialOptions = {}): THREE.ShaderMaterial {
+  /** the context-wide uniforms, handed out by reference: one context update
+   * reaches every material at once (entries whose chunk is compiled out are
+   * simply unused — three drops them at link) */
+  private contextUniforms(): Record<string, THREE.IUniform> {
+    const s = this.shared;
+    return {
+      uTime: s.time,
+      uResolution: s.resolution,
+      uJitter: s.jitter,
+      uWobbleAmp: s.wobbleAmp,
+      uWobbleTime: s.wobbleTime,
+      uAmbient: s.ambient,
+      uLightColor: s.lightColor,
+      uLightDir: s.lightDir,
+      uPointPos: s.pointPos,
+      uPointColor: s.pointColor,
+      uPointRange: s.pointRange,
+      uFogColor: s.fogColor,
+      uFogNear: s.fogNear,
+      uFogFar: s.fogFar,
+      uFogTail: s.fogTail,
+      // the GTE path's state (harmless when the chunk is compiled out)
+      uGteDir: s.gteDirs,
+      uGteCol: s.gteCols,
+      uSunK: s.sunK,
+      uFade: s.fade,
+    };
+  }
+
+  /** Create a PSX material bound to this context, assembled from feature
+   * chunks. Each sugar option switches on its gated chunk; explicit
+   * `features` entries still win (docs/psx-engine-design.md D3). */
+  material(o: PSXMaterialOptions = {}): THREE.ShaderMaterial {
+    const {
+      map = null,
+      color = 0xff_ff_ff,
+      unlit = false,
+      noFog = false,
+      opacity = 1.0,
+      scroll = [0, 0],
+      wave = 0,
+      doubleSide = false,
+      blend = null,
+      amb = 0,
+      prelit = false,
+      vertexColors = false,
+      alphaTest,
+      uvOff,
+    } = o;
     if (map) {
       // the PS1 filtered nothing and did not decode colour: nearest texels,
       // no mipmaps, no sRGB (the blit pass does no re-encode either)
@@ -382,15 +437,7 @@ export class PSXContext {
       map.needsUpdate = true;
     }
 
-    const active: Features = {
-      ...DEFAULT_FEATURES,
-      ...(blend ? { blend: true } : {}),
-      ...(wave > 0 ? { wave: true } : {}),
-      ...(fade ? { fade: true } : {}),
-      ...(tile ? { tile: true } : {}),
-      ...(alphaTest === undefined ? {} : { alphaTest: true }),
-      ...features,
-    };
+    const active: Features = { ...DEFAULT_FEATURES, ...deriveFeatures(o) };
     const m = new THREE.ShaderMaterial({
       vertexShader: composeVertex(active),
       fragmentShader: composeFragment(active),
@@ -414,30 +461,12 @@ export class PSXContext {
         // alpha; add/sub tint toward black instead of toward the haze
         uOut: { value: blend === "half" ? 0.5 : 1 },
         uFogToBlack: { value: blend === "add" || blend === "sub" ? 1 : 0 },
-        // shared by reference — context updates propagate to every material
-        uTime: this.shared.time,
-        uResolution: this.shared.resolution,
-        uJitter: this.shared.jitter,
-        uWobbleAmp: this.shared.wobbleAmp,
-        uWobbleTime: this.shared.wobbleTime,
-        uAmbient: this.shared.ambient,
-        uLightColor: this.shared.lightColor,
-        uLightDir: this.shared.lightDir,
-        uPointPos: this.shared.pointPos,
-        uPointColor: this.shared.pointColor,
-        uPointRange: this.shared.pointRange,
-        uFogColor: this.shared.fogColor,
-        uFogNear: this.shared.fogNear,
-        uFogFar: this.shared.fogFar,
-        uFogTail: this.shared.fogTail,
-        // the GTE path's state (harmless when the chunk is compiled out)
-        uGteDir: this.shared.gteDirs,
-        uGteCol: this.shared.gteCols,
-        uSunK: this.shared.sunK,
         uAmbFloor: { value: amb },
         uPrelit: { value: prelit ? 1 : 0 },
-        uFade: this.shared.fade,
         uAlphaTest: { value: alphaTest ?? 0.5 },
+        uUvOff: { value: new THREE.Vector2(...(uvOff ?? [0, 0])) },
+        // shared by reference — context updates propagate to every material
+        ...this.contextUniforms(),
       },
     });
     if (blend) {

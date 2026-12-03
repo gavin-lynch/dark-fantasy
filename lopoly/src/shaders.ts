@@ -48,6 +48,9 @@ export interface Features {
   /** per-material alpha cutout uniform instead of three-psx's fixed 0.3
    * threshold (the game's decal and sprite edges want their own) */
   alphaTest: boolean;
+  /** a per-material uv offset added under the scroll term (the game's
+   * decal placement and torch-flicker, no geometry touched) */
+  uvOff: boolean;
 }
 
 export const DEFAULT_FEATURES: Features = {
@@ -66,6 +69,7 @@ export const DEFAULT_FEATURES: Features = {
   fade: false,
   tile: false,
   alphaTest: false,
+  uvOff: false,
 };
 
 export interface BlitFeatures {
@@ -183,7 +187,17 @@ if (uJitter > 0.0) {
   { stmt: "gl_Position = clip;" },
   {
     when: "affine",
+    unless: "uvOff",
     stmt: "vAffineUv = vec3((uv * uRepeat + uScroll * uTime) * clip.w, clip.w);",
+  },
+  {
+    // the game's uv nudge, under the same multiply-add — the decal slides,
+    // the flicker shoves the whole torchlit wall a texel, nothing moves
+    when: "affine",
+    also: "uvOff",
+    decl: "uniform vec2 uUvOff;",
+    stmt: `
+vAffineUv = vec3((uv * uRepeat + uScroll * uTime + uUvOff) * clip.w, clip.w);`,
   },
   {
     when: "gouraud",

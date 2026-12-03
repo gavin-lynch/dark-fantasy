@@ -157,3 +157,14 @@ test("alphaTest replaces the fixed cutout with a uniform threshold", () => {
   expect(fs).not.toContain("tex.a < 0.3");
   expect(fs.match(/tex\.a </g)?.length).toBe(1);
 });
+
+test("uvOff nudges the affine uv under the scroll term", () => {
+  expect(composeVertex(DEFAULT_FEATURES)).not.toContain("uUvOff");
+  const vs = norm(composeVertex(withOn({ uvOff: true })));
+  expect(vs).toContain("uniform vec2 uUvOff;");
+  expect(vs).toContain(
+    "vAffineUv = vec3((uv * uRepeat + uScroll * uTime + uUvOff) * clip.w, clip.w);"
+  );
+  // one assignment: the plain variant yielded, the offset one took its place
+  expect(vs.match(/vAffineUv = vec3\(/g)?.length).toBe(1);
+});
