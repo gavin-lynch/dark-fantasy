@@ -23,6 +23,9 @@ export interface Features {
   /** PS1 semi-transparency: the B/2+F/2 / B+F / B-F hardware modes (the
    * final alpha becomes uOut and fog can fall to black instead of colour) */
   blend: boolean;
+  /** two-band fog: a near cue plus a long thin tail, so distant hills
+   * fade in layers (the game's landscape depth) */
+  fogTail: boolean;
 }
 
 export const DEFAULT_FEATURES: Features = {
@@ -34,6 +37,7 @@ export const DEFAULT_FEATURES: Features = {
   pointLight: true,
   fog: true,
   blend: false,
+  fogTail: false,
 };
 
 export interface BlitFeatures {
@@ -149,9 +153,21 @@ if (uUnlit) {
   { when: "gouraud", stmt: "}" },
   {
     when: "fog",
+    unless: "fogTail",
     stmt: `
 float depth = length((viewMatrix * worldPos).xyz);
 vFog = clamp((depth - uFogNear) / (uFogFar - uFogNear), 0.0, 1.0);`,
+  },
+  { when: "fogTail", decl: "uniform vec3 uFogTail;" },
+  {
+    // the game's fog is linear screen depth (-vp.z), not radial: hills at a
+    // given map distance fade the same amount wherever they stand
+    when: "fog",
+    also: "fogTail",
+    stmt: `
+float depth = -(viewMatrix * worldPos).z;
+vFog = uFogTail.x * clamp((depth - uFogNear) / (uFogFar - uFogNear), 0.0, 1.0)
+  + (1.0 - uFogTail.x) * clamp((depth - uFogTail.y) / (uFogTail.z - uFogTail.y), 0.0, 1.0);`,
   },
 ];
 

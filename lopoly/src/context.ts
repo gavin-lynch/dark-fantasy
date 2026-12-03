@@ -37,6 +37,7 @@ export interface PSXSharedUniforms {
   fogColor: { value: THREE.Color };
   fogNear: { value: number };
   fogFar: { value: number };
+  fogTail: { value: THREE.Vector3 };
 }
 
 export interface PSXMaterialOptions {
@@ -155,6 +156,9 @@ export class PSXContext {
       fogColor: { value: new THREE.Color(0x00_00_00) },
       fogNear: { value: 4 },
       fogFar: { value: 24 },
+      // (share of the near fog, tail start, tail end): with no tail the
+      // near band carries everything, which is the plain three-psx fog
+      fogTail: { value: new THREE.Vector3(1, 1000, 2000) },
     };
 
     this.target = new THREE.WebGLRenderTarget(width, height, {
@@ -217,10 +221,25 @@ export class PSXContext {
     return this;
   }
 
-  setFog(color: THREE.ColorRepresentation, near: number, far: number): this {
+  /**
+   * Fog: the near depth cue (near..far), and optionally a long thin tail
+   * ({ a, near, far }) — the near band only reaches `a`, the rest builds to
+   * the tail's end, so distant hills fade in layers (the game's landscape).
+   */
+  setFog(
+    color: THREE.ColorRepresentation,
+    near: number,
+    far: number,
+    tail?: { a: number; near: number; far: number } | null
+  ): this {
     this.shared.fogColor.value.set(color);
     this.shared.fogNear.value = near;
     this.shared.fogFar.value = far;
+    if (tail) {
+      this.shared.fogTail.value.set(tail.a, tail.near, tail.far);
+    } else {
+      this.shared.fogTail.value.set(1, 1000, 2000);
+    }
     return this;
   }
 
@@ -324,6 +343,7 @@ export class PSXContext {
         uFogColor: this.shared.fogColor,
         uFogNear: this.shared.fogNear,
         uFogFar: this.shared.fogFar,
+        uFogTail: this.shared.fogTail,
       },
     });
     if (blend) {

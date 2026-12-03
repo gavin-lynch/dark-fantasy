@@ -3,7 +3,11 @@
 // dark-fantasy's model accumulates. These tests pin the gating itself.
 import { expect, test } from "bun:test";
 import type { Features } from "../src/shaders.ts";
-import { composeFragment, DEFAULT_FEATURES } from "../src/shaders.ts";
+import {
+  composeFragment,
+  composeVertex,
+  DEFAULT_FEATURES,
+} from "../src/shaders.ts";
 
 const norm = (s: string) => s.replace(/\s+/g, " ");
 const withOn = (more: Partial<Features>): Features => ({
@@ -25,4 +29,16 @@ test("blend adds the hardware alpha and the fog-to-black variant", () => {
   expect(src).toContain("gl_FragColor = vec4(color, uOut);");
   // the plain-mode final alpha is gone, replaced — not appended to
   expect(src).not.toContain("uOpacity * tex.a");
+});
+
+test("fogTail stays out of the default vertex shader", () => {
+  expect(composeVertex(DEFAULT_FEATURES)).not.toContain("uFogTail");
+});
+
+test("fogTail swaps the single band for the two-band fade", () => {
+  const src = norm(composeVertex(withOn({ fogTail: true })));
+  expect(src).toContain("uniform vec3 uFogTail;");
+  expect(src).toContain("(1.0 - uFogTail.x)");
+  // the tail variant uses linear screen depth, and replaces the radial one
+  expect(src).not.toContain("length((viewMatrix * worldPos).xyz)");
 });
