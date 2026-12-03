@@ -1112,6 +1112,16 @@ const STAGGER_POSE: Record<string, number> = {
   "jaw.x": 0.55,
 };
 
+// what the foes report through the horde's event queue (game/main.ts
+// dispatches these): die carries the foe's kind, slam/rise/drop a point.
+export interface EnemyEvent {
+  die?: THREE.Vector3;
+  slam?: THREE.Vector3;
+  rise?: THREE.Vector3;
+  drop?: THREE.Vector3;
+  kind?: string;
+}
+
 export class Enemies {
   world: import("./level.ts").World;
   atlas: unknown;
@@ -1126,15 +1136,7 @@ export class Enemies {
     }
   >;
   ended: boolean;
-  events: Array<
-    Record<string, unknown> & {
-      die?: THREE.Vector3;
-      slam?: THREE.Vector3;
-      rise?: THREE.Vector3;
-      drop?: THREE.Vector3;
-      kind?: string;
-    }
-  >;
+  events: EnemyEvent[];
   filter: number;
   list: EnemyFoe[];
   phys: import("../engine/physics.ts").Physics;

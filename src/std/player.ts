@@ -99,6 +99,26 @@ interface BodyMove {
   mag: number;
 }
 
+// what the knight reports to the game through its event queue: each record
+// carries one of the event fields, plus the modifiers that describe it
+// (kind/power for hits, heavy/big for feels). game/main.ts dispatches these.
+export interface PlayerEvent {
+  hit?: THREE.Vector3;
+  hurt?: THREE.Vector3;
+  clang?: THREE.Vector3;
+  slam?: THREE.Vector3;
+  splash?: THREE.Vector3;
+  dust?: THREE.Vector3;
+  bubble?: THREE.Vector3;
+  kind?: string;
+  broke?: boolean;
+  power?: number;
+  foe?: boolean;
+  heavy?: boolean;
+  big?: boolean;
+  dmg?: number;
+}
+
 export class Player {
   accel: number;
   airDash: boolean;
@@ -126,7 +146,7 @@ export class Player {
   dive: boolean;
   downedT: number;
   drawnT: number;
-  events: unknown[];
+  events: PlayerEvent[];
   facing: number;
   fallFrom: number;
   filter: number;
