@@ -4,6 +4,7 @@
 // in later steps. Design: docs/psx-engine-design.md (dark-fantasy repo).
 export {
   PSXContext,
+  applyDrawFlags,
   type PSXMaterialOptions,
   type PSXOptions,
   type PSXSharedUniforms,

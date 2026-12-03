@@ -90,6 +90,15 @@ export interface PSXMaterialOptions {
   /** Per-material uv offset [u, v], added under the scroll term. Given, it
    * switches on the uvOff chunk; mutate `uniforms.uUvOff.value` per frame. */
   uvOff?: [number, number];
+  /** The game's decal flag: polygon-offsets the face into the wall it
+   * decorates (no z-fight at the low-res depth buffer). `true` = the
+   * game's full offset, a number scales it (thicker surfaces sink deeper). */
+  decal?: boolean | number;
+  /** Skip the depth test entirely (the game's always-on-top HUD decals,
+   * paired with renderOrder). */
+  depthTest?: boolean;
+  /** Skip the depth write (transient things that must not occlude). */
+  depthWrite?: boolean;
   /** Compile the material without features (defaults: all of them). */
   features?: Partial<Features>;
 }
@@ -135,6 +144,26 @@ function deriveFeatures({
     ...(uvOff === undefined ? {} : { uvOff: true }),
     ...features,
   };
+}
+
+/** The game's per-material draw flags: a decal polygon-offsets into the
+ * wall it decorates, and the depth test/write opt-outs. Pure GL state —
+ * no shader chunk involved, so they compose with any feature set. */
+export function applyDrawFlags(
+  m: THREE.ShaderMaterial,
+  { decal, depthTest, depthWrite }: PSXMaterialOptions
+): void {
+  if (decal) {
+    m.polygonOffset = true;
+    m.polygonOffsetFactor = -2;
+    m.polygonOffsetUnits = -8 * (typeof decal === "number" ? decal : 1);
+  }
+  if (depthTest === false) {
+    m.depthTest = false;
+  }
+  if (depthWrite === false) {
+    m.depthWrite = false;
+  }
 }
 
 export class PSXContext {
@@ -483,6 +512,7 @@ export class PSXContext {
         m.blendDst = THREE.OneFactor;
       }
     }
+    applyDrawFlags(m, o);
     return m;
   }
 
