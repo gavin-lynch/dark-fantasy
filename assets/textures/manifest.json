@@ -1,0 +1,10 @@
+{
+  "atlas": {
+    "file": "atlas.png",
+    "w": 512,
+    "h": 576,
+    "mode": "truecolor",
+    "colors": -1,
+    "bytes": 96735
+  }
+}
