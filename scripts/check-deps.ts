@@ -3,7 +3,7 @@
 //   std/    may import engine/ and std/
 //   game/   may import anything
 //   lopoly/ imports nothing from src/ (a package in the making), and src/
-//           does not reach into lopoly/ yet
+//           reaches it only through the adapter, engine/ps1.ts
 // Run with `bun run deps` (part of `bun run verify`). Exit 1 lists violations.
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -39,8 +39,9 @@ if (bad) {
 }
 
 // lopoly is a standalone package in the making (docs/psx-engine-design.md):
-// it may not import src/ at all, and src/ may not reach into it yet. The
-// day dark-fantasy dogfoods it, the second rule flips in one deliberate edit.
+// it may not import src/ at all. The game reaches lopoly through exactly one
+// file — the adapter, src/engine/ps1.ts — so the bridge stays auditable:
+// any other src/ file importing lopoly/ is drift, not dogfooding.
 const HERE = join(import.meta.dir, "..");
 const lopolyDir = join(HERE, "lopoly");
 const walk = (dir: string): string[] => {
@@ -70,10 +71,11 @@ for (const tier of ["engine", "std", "game"] as const) {
   for (const f of readdirSync(join(HERE, "src", tier))) {
     if (
       f.endsWith(".ts") &&
+      f !== "ps1.ts" &&
       readFileSync(join(HERE, "src", tier, f), "utf8").includes("lopoly/")
     ) {
       console.log(
-        `src/${tier}/${f}: may not import lopoly/ yet (phase 0 is standalone)`
+        `src/${tier}/${f}: only the adapter (ps1.ts) may import lopoly/`
       );
       bad += 1;
     }
