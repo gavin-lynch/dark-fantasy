@@ -9,6 +9,7 @@ export {
   type PSXOptions,
   type PSXSharedUniforms,
 } from "./context.ts";
+export { rng, ps1Texture, type Ps1TextureOptions } from "./clut.ts";
 export {
   COLOR_DEPTHS,
   DITHER_MODES,
