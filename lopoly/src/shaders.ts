@@ -35,6 +35,8 @@ export interface Features {
    * lighting mode, and the two-band fog — implies affine, replaces the
    * gouraud/pointLight/fog/blend shader paths with the game's own */
   affineLight: boolean;
+  /** world-space vertex sway over time (water planes, flags, grass) */
+  wave: boolean;
 }
 
 export const DEFAULT_FEATURES: Features = {
@@ -49,6 +51,7 @@ export const DEFAULT_FEATURES: Features = {
   fogTail: false,
   gte3: false,
   affineLight: false,
+  wave: false,
 };
 
 export interface BlitFeatures {
@@ -134,8 +137,24 @@ if (uWobbleAmp.x + uWobbleAmp.y + uWobbleAmp.z > 0.0) {
 }`,
   },
   {
+    unless: "wave",
     stmt: `
 vec4 worldPos = modelMatrix * vec4(pos, 1.0);
+vec4 clip = projectionMatrix * viewMatrix * worldPos;`,
+  },
+  {
+    // the game's water: two sines in world space, so a plane swells like
+    // a sea rather than flapping like a flag
+    when: "wave",
+    decl: "uniform float uWave;",
+    stmt: `
+vec4 worldPos = modelMatrix * vec4(pos, 1.0);
+if (uWave > 0.0) {
+  worldPos.y +=
+    (sin(uTime * 1.3 + worldPos.x * 0.55 + worldPos.z * 0.35) +
+      sin(uTime * 0.9 - worldPos.x * 0.23 + worldPos.z * 0.71) * 0.6) *
+    uWave;
+}
 vec4 clip = projectionMatrix * viewMatrix * worldPos;`,
   },
   {

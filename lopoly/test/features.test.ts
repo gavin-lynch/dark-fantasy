@@ -92,3 +92,14 @@ test("affineLight implies affine uv", () => {
   const vs = composeVertex(withOn({ affineLight: true, affine: false }));
   expect(vs).toContain("vAffineUv = vec3(");
 });
+
+test("wave sways world position when on, silent when off", () => {
+  expect(composeVertex(DEFAULT_FEATURES)).not.toContain("uWave");
+  const vs = norm(composeVertex(withOn({ wave: true })));
+  expect(vs).toContain("uniform float uWave;");
+  expect(vs).toContain("worldPos.y +=");
+  // the plain world/clip pair it replaces is gone
+  expect(vs).not.toContain(
+    "vec4 worldPos = modelMatrix * vec4(pos, 1.0); vec4 clip"
+  );
+});

@@ -57,6 +57,9 @@ export interface PSXMaterialOptions {
   opacity?: number;
   /** UV scroll speed [u, v] per second (water, rain). */
   scroll?: [number, number];
+  /** World-space sway amplitude in units (water, grass); needs
+   * `features.wave`. */
+  wave?: number;
   /** Render both faces (cutout foliage, flags). */
   doubleSide?: boolean;
   /**
@@ -335,6 +338,7 @@ export class PSXContext {
     noFog = false,
     opacity = 1.0,
     scroll = [0, 0],
+    wave = 0,
     doubleSide = false,
     blend = null,
     amb = 0,
@@ -357,6 +361,7 @@ export class PSXContext {
     const active: Features = {
       ...DEFAULT_FEATURES,
       ...(blend ? { blend: true } : {}),
+      ...(wave > 0 ? { wave: true } : {}),
       ...features,
     };
     const m = new THREE.ShaderMaterial({
@@ -374,6 +379,7 @@ export class PSXContext {
         uNoFog: { value: noFog },
         uOpacity: { value: opacity },
         uScroll: { value: new THREE.Vector2(...scroll) },
+        uWave: { value: wave },
         uRepeat: {
           value: map ? map.repeat.clone() : new THREE.Vector2(1, 1),
         },
