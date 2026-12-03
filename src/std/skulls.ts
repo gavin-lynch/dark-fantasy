@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { mat } from "../engine/ps1.ts";
 import { blobShadow } from "./player.ts";
 import type { Player } from "./player.ts";
-import type { World } from "../game/level.ts";
+import type { World } from "../engine/world.ts";
 import type { Sfx } from "../engine/audio.ts";
 
 /** The slice of game state the skulls read and write. */
