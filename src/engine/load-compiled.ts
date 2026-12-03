@@ -55,12 +55,37 @@ export async function loadCompiledMeshes(
   }
 }
 
+/** The content graph the bake files alongside the world (roadmap 3c):
+ * the build passes' pure-data output — placements and anchors, nothing
+ * with behaviour. The engine passes it through uninterpreted; the game's
+ * data boot reads it. Absent (an older bake) means every key undefined
+ * and the data boot simply declines. */
+export interface LevelContent {
+  fires?: {
+    p: number[];
+    dir?: number[] | false | null;
+    w?: number;
+    h?: number;
+  }[];
+  props?: Record<string, unknown>[];
+  trees?: { variant: string; x: number; z: number; s: number }[];
+  chimneys?: number[][];
+  signs?: { pivot: number[]; tile: string }[];
+  gemSpots?: number[][];
+  hub?: number[];
+  npcSpots?: Record<string, { pos: number[]; yaw: number }>;
+  bell?: number[];
+}
+
 /** The world's data half from its own files — collision primitives, rooms
- * with doors, lights, and the height grid. Game boot does not need it (the
- * builders still run for the dynamic content); it is what makes the format
- * a level format: anything can boot Hollowmere's ground without the code
+ * with doors, lights, the height grid, and the content graph. Game boot
+ * takes it up (roadmap 3c's data path); it is also what makes the format a
+ * level format: anything can boot Hollowmere's ground without the code
  * that authored it. */
-export async function parseWorldState(): Promise<World | null> {
+export async function parseWorldState(): Promise<{
+  W: World;
+  content: LevelContent;
+} | null> {
   try {
     const [resp, hb] = await Promise.all([
       fetch("/assets/level/level.json"),
@@ -84,7 +109,7 @@ export async function parseWorldState(): Promise<World | null> {
     W.rooms = state.rooms;
     W.lights = state.lights;
     W.heights = new Float32Array(await hb.arrayBuffer());
-    return W;
+    return { W, content: (state.content ?? {}) as LevelContent };
   } catch {
     return null;
   }

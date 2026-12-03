@@ -151,6 +151,14 @@ const state = {
     chimneys: level.chimneys,
     signs: level.signs,
     gemSpots: level.gemSpots.map((v) => v.toArray()),
+    hub: level.sails.position.toArray(),
+    bell: level.bell.toArray(),
+    npcSpots: Object.fromEntries(
+      Object.entries(level.npcSpots).map(([k, v]) => [
+        k,
+        { pos: v.pos.toArray(), yaw: v.yaw },
+      ])
+    ),
   },
 };
 
