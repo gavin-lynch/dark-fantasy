@@ -16,6 +16,8 @@ import { mat, rng, canvasTex, ps1Texture } from "../engine/ps1.ts";
 import { RAPIER, G, groups, GRAVITY } from "../engine/physics.ts";
 import { flags } from "../engine/bits.ts";
 import { blobShadow } from "../std/player.ts";
+import { damp, wrapA } from "../engine/motion.ts";
+import { clamp } from "../engine/v3.ts";
 
 type Vec2 = [number, number];
 type KindKey = "thrall" | "brute" | "bat";
@@ -69,9 +71,6 @@ interface EnemyFoe {
   [key: string]: unknown;
 }
 
-const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
-const damp = (k, dt) => 1 - Math.exp(-k * dt);
-const wrapA = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const ease = (x) => x * x * (3 - 2 * x);
 const pick = (r, a) => a[Math.trunc(r() * a.length)];
 

@@ -14,12 +14,8 @@ import * as THREE from "three";
 import { mat, rng } from "../engine/ps1.ts";
 import { Builder, bake, rbox, bedK } from "./level.ts";
 import { LIGHT, SUN } from "./lights.ts";
+import { clamp, sm } from "../engine/v3.ts";
 
-const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
-const sm = (a, b, x) => {
-  const t = clamp((x - a) / (b - a), 0, 1);
-  return t * t * (3 - 2 * t);
-};
 const mix = (a, b, t) => a + (b - a) * t;
 const CX = 20,
   CZ = -28,

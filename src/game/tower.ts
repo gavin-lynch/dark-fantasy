@@ -9,15 +9,11 @@
 // to a hatch. Its walls fade like the cottages' when the camera looks in (fade groups 16-20, room hi 3). The moving
 // magic (the rune circle, orbiting orbs, floating books, the orrery, the cauldron's glow) is main.js's.
 import * as THREE from "three";
+import { lerpV } from "../engine/motion.ts";
 
 export const TOWER = { x: 31.0, z: 24.0 };
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
-const lerp = (a, b, t) => [
-  a[0] + (b[0] - a[0]) * t,
-  a[1] + (b[1] - a[1]) * t,
-  a[2] + (b[2] - a[2]) * t,
-];
 const norm = (a) => {
   const l = Math.hypot(...a) || 1;
   return [a[0] / l, a[1] / l, a[2] / l];
@@ -95,8 +91,8 @@ export function wizardTower({
 
   // a piece of a face: between s0..s1 along it (0..1), heights yLo..yHi, at radius r, facing out (or in)
   const piece = (Bx, i, r, s0, s1, yLo, yHi, tile, inward = false) => {
-    const A = lerp(C(i, r, yLo), C(i + 1, r, yLo), s0),
-      Bq = lerp(C(i, r, yLo), C(i + 1, r, yLo), s1),
+    const A = lerpV(C(i, r, yLo), C(i + 1, r, yLo), s0),
+      Bq = lerpV(C(i, r, yLo), C(i + 1, r, yLo), s1),
       t = norm([Bq[0] - A[0], 0, Bq[2] - A[2]]);
     const D = [A[0], yHi, A[2]],
       Cc = [Bq[0], yHi, Bq[2]],
@@ -178,7 +174,7 @@ export function wizardTower({
   const crystals: [number, number, number, number][] = [];
   // furniture against the walls: face i's inward-facing spot at depth d from the wall
   const at = (i, d, s = 0.5) => {
-    const c = lerp(C(i, Ri - d, 0), C(i + 1, Ri - d, 0), s);
+    const c = lerpV(C(i, Ri - d, 0), C(i + 1, Ri - d, 0), s);
     return [c[0], c[2]];
   };
   const facing = (i) =>
@@ -195,8 +191,8 @@ export function wizardTower({
   const cb = at(2, 1.1, 0.25);
   const slab = (i, s0, s1, yLo, yHi) => {
     const rm = (Ro + Ri) / 2,
-      A = lerp(C(i, rm, 0), C(i + 1, rm, 0), s0),
-      Bq = lerp(C(i, rm, 0), C(i + 1, rm, 0), s1),
+      A = lerpV(C(i, rm, 0), C(i + 1, rm, 0), s0),
+      Bq = lerpV(C(i, rm, 0), C(i + 1, rm, 0), s1),
       L = Math.hypot(Bq[0] - A[0], Bq[2] - A[2]);
     W.orientedBoxes.push({
       c: [(A[0] + Bq[0]) / 2, (yLo + yHi) / 2, (A[2] + Bq[2]) / 2],
@@ -437,10 +433,10 @@ export function wizardTower({
     {
       const [o0, o1] = doorS(Ro),
         [i0, i1] = doorS(Ri),
-        P0 = lerp(C(DOOR, Ro, y0), C(DOOR + 1, Ro, y0), o0),
-        P1 = lerp(C(DOOR, Ro, y0), C(DOOR + 1, Ro, y0), o1);
-      const I0 = lerp(C(DOOR, Ri, y0), C(DOOR + 1, Ri, y0), i0),
-        I1 = lerp(C(DOOR, Ri, y0), C(DOOR + 1, Ri, y0), i1),
+        P0 = lerpV(C(DOOR, Ro, y0), C(DOOR + 1, Ro, y0), o0),
+        P1 = lerpV(C(DOOR, Ro, y0), C(DOOR + 1, Ro, y0), o1);
+      const I0 = lerpV(C(DOOR, Ri, y0), C(DOOR + 1, Ri, y0), i0),
+        I1 = lerpV(C(DOOR, Ri, y0), C(DOOR + 1, Ri, y0), i1),
         up = (q, h) => [q[0], q[1] + h, q[2]];
       const uu = norm([P1[0] - P0[0], 0, P1[2] - P0[2]]);
       B.fadeId = ids[FACE[DOOR]];
@@ -488,7 +484,7 @@ export function wizardTower({
           ia = arc(I0, (k / 8) * Math.PI),
           ib = arc(I0, ((k + 1) / 8) * Math.PI),
           cen = [(P0[0] + P1[0]) / 2, ys, (P0[2] + P1[2]) / 2],
-          mid = lerp(qa, qb, 0.5);
+          mid = lerpV(qa, qb, 0.5);
         B.patch(qa, qb, ib, ia, {
           tile: "stone",
           nu: 1,
@@ -500,7 +496,7 @@ export function wizardTower({
       }
       const ts = 0.05 / (Ro - Ri);
       B.fadeId = 0; // the sill: from the ledge's edge to the floor inside
-      B.patch(lerp(P0, I0, ts), lerp(P1, I1, ts), I1, I0, {
+      B.patch(lerpV(P0, I0, ts), lerpV(P1, I1, ts), I1, I0, {
         tile: "castleTop",
         nu: 1,
         nv: 1,
@@ -509,7 +505,7 @@ export function wizardTower({
         want: [0, 1, 0],
       });
       room.doors.push({
-        center: lerp(lerp(P0, P1, 0.5), lerp(I0, I1, 0.5), 0.5),
+        center: lerpV(lerpV(P0, P1, 0.5), lerpV(I0, I1, 0.5), 0.5),
         w: dw,
         h: dh,
         u: uu,
@@ -522,11 +518,11 @@ export function wizardTower({
   const lancets = () => {
     // tall lancets, lit, on the east, south and north faces
     for (const i of [0, 2, 4]) {
-      const c = lerp(C(i, Ro, 0), C(i + 1, Ro, 0), 0.5);
+      const c = lerpV(C(i, Ro, 0), C(i + 1, Ro, 0), 0.5);
       BDec.fadeId = ids[FACE[i]];
       decal(BDec, [c[0], y0 + 2.6, c[2]], outN(i), 0.9, 2.2, "castleWin", GLOW);
       decal(BDec, [c[0], y0 + 6.6, c[2]], outN(i), 0.7, 1.4, "castleWin", GLOW);
-      const ci = lerp(C(i, Ri, 0), C(i + 1, Ri, 0), 0.5);
+      const ci = lerpV(C(i, Ri, 0), C(i + 1, Ri, 0), 0.5);
       room.windows.push({ p: [ci[0], y0 + 2.6, ci[2]], n: mul(outN(i), -1) });
     }
   };
@@ -1056,7 +1052,7 @@ export function wizardTower({
     Y1,
     osric,
     doorStar: (() => {
-      const c = lerp(C(DOOR, Ro, y0), C(DOOR + 1, Ro, y0), 0.5);
+      const c = lerpV(C(DOOR, Ro, y0), C(DOOR + 1, Ro, y0), 0.5);
       return new THREE.Vector3(c[0] - 0.05, y0 + dh + 0.6, c[2]);
     })(),
     centre: new THREE.Vector3(TX + 0.3, y0, TZ),

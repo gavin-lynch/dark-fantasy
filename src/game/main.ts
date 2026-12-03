@@ -43,6 +43,7 @@ import { createBloom } from "./crystal.ts";
 import { createAmbient } from "./ambient.ts";
 import { createKeep } from "./keep.ts";
 import type { GameState, Npc, FoeEntry } from "./types.ts";
+import { wrapA } from "../engine/motion.ts";
 
 interface FogTail {
   a: number;
@@ -1137,7 +1138,6 @@ for (const n of npcs) {
     n.body
   );
 }
-const wrapAng = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 function walkNpc(n, dt, d) {
   const w = n.walk,
     pos = n.p.root.position;
@@ -1165,7 +1165,7 @@ function walkNpc(n, dt, d) {
   pos.z += (dz / L) * sp * dt;
   pos.y = world.ground(pos.x, pos.z, pos.y + 0.4).y;
   n.p.root.rotation.y +=
-    wrapAng(Math.atan2(dx, dz) - n.p.root.rotation.y) * (1 - Math.exp(-dt * 6));
+    wrapA(Math.atan2(dx, dz) - n.p.root.rotation.y) * (1 - Math.exp(-dt * 6));
   n.body.setNextKinematicTranslation({ x: pos.x, y: pos.y + 0.9, z: pos.z });
   return sp;
 }
