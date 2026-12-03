@@ -45,6 +45,24 @@ await Promise.all(
   })
 );
 
+// ---------- vendor: the game's pre-adapter engine, straight from git ----------
+// golden pair three's oracle: src/engine/ps1.ts as it was before the flip
+// (8e9cbe1^), served from inside this repo so the page can import it
+const legacyDir = join(golden, "legacy");
+mkdirSync(legacyDir, { recursive: true });
+let haveLegacy = true;
+for (const f of ["ps1.ts", "bits.ts"]) {
+  const old = Bun.spawnSync({
+    cmd: ["git", "show", `8e9cbe1^:src/engine/${f}`],
+    cwd: repo,
+  });
+  if (old.exitCode !== 0) {
+    haveLegacy = false;
+    break;
+  }
+  writeFileSync(join(legacyDir, f), old.stdout.toString());
+}
+
 // ---------- the fixed scene, once per library ----------
 const page = (key: string, ctor: string, imp: string) => `
 import * as THREE from "three";
@@ -495,7 +513,171 @@ shoot(frame, "fpgame");
 `
 );
 
-for (const key of ["psx", "lopoly", "game", "fpsx", "fpsm", "fpgame"]) {
+// ---------- golden pair three: the adapter ----------
+// the definitive migration proof: one authored game-shaped scene — prelit
+// ground, GTE keep with a per-material sun, wave+scroll+half-blend water,
+// a fade group, an atlas window, a decal, an additive flare, a composited
+// HUD, underwater on — built identically and rendered twice: through the
+// game's pre-adapter engine (vendored from git) and through the adapter.
+// readFrame() compares the internal 320x240 picture, so window, letterbox
+// and dpr cannot wiggle the verdict.
+const pair3Page = (key: string, imp: string) => /* ts */ `
+import * as THREE from "three";
+import { canvasTex, Frame, mat, ps1Texture, setAmbient, setFog, setLight, U } from "${imp}";
+
+const canvas = document.createElement("canvas");
+document.body.appendChild(canvas);
+const frame = new Frame(canvas);
+
+setAmbient("#6a7090");
+setLight(0, new THREE.Vector3(-0.5, -1, -0.3).normalize(), "#fff0d0", 1);
+setLight(1, new THREE.Vector3(1, 0.2, 0).normalize(), "#304060");
+setLight(2, new THREE.Vector3(0, 0.6, 1).normalize(), "#201520");
+setFog("#cfe6f2", 24, 64, { a: 0.6, near: 50, far: 120 });
+U.uTime.value = 4.2;
+U.uFade.value[1] = 0.5;
+
+const page = canvasTex(64, 64, (g) => {
+  for (let y = 0; y < 8; y += 1)
+    for (let x = 0; x < 8; x += 1) {
+      g.fillStyle = (x * 3 + y * 5) % 7 < 3 ? "#8a6f4a" : "#5c7a4a";
+      g.fillRect(x * 8, y * 8, 8, 8);
+    }
+  ps1Texture(g, 64, 64);
+});
+const holes = canvasTex(32, 32, (g) => {
+  g.fillStyle = "#c04a2a";
+  g.fillRect(0, 0, 32, 32);
+  g.clearRect(8, 8, 16, 16);
+  ps1Texture(g, 32, 32);
+});
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x101018);
+
+// prelit ground: vertex colours are the light, as the game's level geometry
+const ground = new THREE.PlaneGeometry(40, 40, 6, 6);
+{
+  const n = ground.attributes.position.count;
+  const c = new Float32Array(n * 3);
+  for (let i = 0; i < n; i += 1) {
+    const x = ground.attributes.position.getX(i);
+    const y = ground.attributes.position.getY(i);
+    c[i * 3] = 0.75 + 0.2 * Math.sin(x * 0.7);
+    c[i * 3 + 1] = 0.7 + 0.15 * Math.cos(y * 0.9);
+    c[i * 3 + 2] = 0.55;
+  }
+  ground.setAttribute("color", new THREE.BufferAttribute(c, 3));
+}
+const floor = new THREE.Mesh(ground, mat({ mode: "prelit" }));
+floor.rotation.x = -Math.PI / 2;
+scene.add(floor);
+
+const keep = new THREE.Mesh(
+  new THREE.BoxGeometry(6, 5, 4),
+  mat({ map: page, amb: 0.25, sunK: { value: 0.85 } })
+);
+keep.position.set(0, 2.5, -8);
+scene.add(keep);
+
+// water: wave + scroll + opacity — the game's opacity-less-than-1 half-blend rule
+const water = new THREE.Mesh(
+  new THREE.PlaneGeometry(14, 10, 6, 4),
+  mat({ map: page, wave: 0.25, scroll: [0.05, 0.02], opacity: 0.5 })
+);
+water.rotation.x = -Math.PI / 2;
+water.position.set(-9, 0.05, 3);
+scene.add(water);
+
+// the fade group: whole faces stipple at U.uFade[1]
+const fadeGeo = new THREE.BoxGeometry(3, 3, 3);
+{
+  const n = fadeGeo.attributes.position.count;
+  fadeGeo.setAttribute(
+    "fade",
+    new THREE.BufferAttribute(new Float32Array(n).fill(1), 1)
+  );
+}
+const faded = new THREE.Mesh(fadeGeo, mat({ map: page, fade: true }));
+faded.position.set(6, 1.5, 2);
+scene.add(faded);
+
+// the atlas window: a tile rect over the same CLUT page
+const tileGeo = new THREE.PlaneGeometry(4, 4);
+{
+  const n = tileGeo.attributes.position.count;
+  const t = new Float32Array(n * 4);
+  for (let i = 0; i < n; i += 1) {
+    t[i * 4] = 0.25;
+    t[i * 4 + 1] = 0.25;
+    t[i * 4 + 2] = 0.5;
+    t[i * 4 + 3] = 0.5;
+  }
+  tileGeo.setAttribute("tile", new THREE.BufferAttribute(t, 4));
+}
+const tiled = new THREE.Mesh(tileGeo, mat({ map: page, tiled: true }));
+tiled.position.set(-5, 2, -3);
+scene.add(tiled);
+
+const sticker = new THREE.Mesh(
+  new THREE.PlaneGeometry(2, 2),
+  mat({ map: holes, decal: 1, alphaTest: 0.4 })
+);
+sticker.position.set(0, 2.5, -5.98);
+scene.add(sticker);
+
+const flare = new THREE.Mesh(
+  new THREE.PlaneGeometry(2.4, 2.4),
+  mat({ map: page, blend: "add", alphaTest: 0.3 })
+);
+flare.position.set(3.5, 3.2, -2);
+scene.add(flare);
+
+const sky = new THREE.Mesh(
+  new THREE.SphereGeometry(60, 12, 8),
+  mat({ map: page, mode: "unlit", fog: false, side: THREE.BackSide })
+);
+scene.add(sky);
+
+frame.hud = canvasTex(48, 48, (g) => {
+  g.fillStyle = "#e0c060";
+  g.fillRect(2, 2, 44, 6);
+  g.fillStyle = "#c04040";
+  for (let i = 0; i < 5; i += 1) g.fillRect(2 + i * 9, 12, 7, 7);
+  g.clearRect(20, 12, 7, 7);
+  ps1Texture(g, 48, 48);
+});
+frame.time = 4.2;
+frame.underwater = 1;
+
+const camera = new THREE.PerspectiveCamera(60, frame.aspect, 0.1, 200);
+camera.position.set(4.5, 3.2, 9);
+camera.lookAt(0, 1.6, -2);
+frame.render(scene, camera);
+
+const { w, h, px } = frame.readFrame();
+fetch(
+  "http://localhost:${COLLECT}/pix?key=${key}&w=" + w + "&h=" + h,
+  { method: "POST", body: px }
+);
+`;
+
+if (haveLegacy) {
+  writeFileSync(
+    join(golden, "page-p3old.ts"),
+    pair3Page("p3old", "./legacy/ps1.ts")
+  );
+  writeFileSync(
+    join(golden, "page-p3new.ts"),
+    pair3Page("p3new", "/src/engine/ps1.ts")
+  );
+}
+
+const pageKeys = ["psx", "lopoly", "game", "fpsx", "fpsm", "fpgame"];
+if (haveLegacy) {
+  pageKeys.push("p3old", "p3new");
+}
+for (const key of pageKeys) {
   writeFileSync(join(golden, `page-${key}.html`), html(key));
 }
 
@@ -598,8 +780,10 @@ async function shootAll(keys: string[]): Promise<boolean> {
   return (await shoot(key)) && (await shootAll(rest));
 }
 
-if (!(await shootAll(["psx", "lopoly", "game", "fpsx", "fpsm", "fpgame"]))) {
-  console.log("golden: a page produced no pixels (Chrome failed?)");
+if (!(await shootAll(pageKeys))) {
+  console.log(
+    `golden: a page produced no pixels (Chrome failed?): got ${Array.from(pix.keys()).join(", ") || "none"}`
+  );
   serve.kill("SIGKILL");
   process.exit(1);
 }
@@ -682,9 +866,13 @@ function identical(key: string, oracle: string, label: string): boolean {
   return false;
 }
 
-const ok =
-  identical("lopoly", "psx", "cube materials") &&
-  identical("fpsm", "fpsx", "frame graph") &&
-  census("game", 24) &&
-  census("fpgame", 24);
-process.exit(ok ? 0 : 1);
+const verdicts = [
+  identical("lopoly", "psx", "cube materials"),
+  identical("fpsm", "fpsx", "frame graph"),
+  census("game", 24),
+  census("fpgame", 24),
+];
+if (haveLegacy) {
+  verdicts.push(identical("p3new", "p3old", "game adapter"));
+}
+process.exit(verdicts.every(Boolean) ? 0 : 1);
