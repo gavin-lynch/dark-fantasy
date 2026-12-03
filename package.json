@@ -9,6 +9,7 @@
     "lopoly:test": "bun test lopoly/test",
     "lopoly:golden": "bun lopoly/test/golden/golden.ts",
     "bake": "bun tools/bake-textures.ts",
+    "bake:gltf": "bun tools/bake-gltf.ts",
     "verify": "bun run typecheck && bun run deps && bun run lopoly:test && ultracite check"
   },
   "dependencies": {

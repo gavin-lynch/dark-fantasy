@@ -137,6 +137,36 @@ export interface PSXOptions {
   saturation?: number;
 }
 
+// the blend token, if a name carries one (at most one: half, add, sub)
+function blendFlag(toks: Set<string>): "half" | "add" | "sub" | null {
+  for (const b of ["half", "add", "sub"] as const) {
+    if (toks.has(b)) {
+      return b;
+    }
+  }
+  return null;
+}
+
+// authored glTF slots back to the names the chunks read: TEXCOORD_1 vec4
+// is the tile window; TEXCOORD_2 vec2 carries the fade group in x (the
+// spec gives texture coordinates no scalar form, so it ships padded)
+function renameAuthoredSlots(g: THREE.BufferGeometry): void {
+  const t = g.getAttribute("uv1");
+  if (t && t.itemSize === 4) {
+    g.setAttribute("tile", t);
+    g.deleteAttribute("uv1");
+  }
+  const f = g.getAttribute("uv2");
+  if (f && f.itemSize === 2) {
+    const one = new Float32Array(f.count);
+    for (let i = 0; i < f.count; i += 1) {
+      one[i] = f.getX(i);
+    }
+    g.setAttribute("fade", new THREE.BufferAttribute(one, 1));
+    g.deleteAttribute("uv2");
+  }
+}
+
 /** Which gated chunks the sugar options switch on. An explicit `features`
  * entry is merged last, so callers can always turn a chunk on or off. */
 function deriveFeatures({
@@ -539,9 +569,30 @@ export class PSXContext {
   /**
    * Replace every mesh material under `root` with a PSX material, honoring
    * name flags authored in the DCC tool (e.g. Blender material names):
-   * `*_unlit`, `*_nofog`, `*_cutout` (double-sided alpha cutout).
+   * `*_unlit`, `*_nofog`, `*_cutout` (double-sided alpha cutout) — the
+   * three-psx convention — extended with this library's feature unions:
+   * `*_prelit` (vertex colours ARE the light; bake them in COLOR_0),
+   * `*_tile` (atlas windows; a vec4 offset/size per face), `*_fade` (the
+   * occlusion fade groups; a scalar per face), `*_half`/`*_add`/`*_sub`
+   * (the PS1 blending modes). Flags are whole `_`-separated tokens, so a
+   * material called `textile_wall` does not read as `tile`.
+   *
+   * glTF has no custom attribute semantics, so the per-face attributes
+   * ride documented texture-coordinate slots and are renamed back here:
+   * TEXCOORD_1 (vec4) -> `tile`, TEXCOORD_2 (vec2, x = the group index)
+   * -> `fade` (scalar). COLOR_0 arrives as `color` on its own.
    */
-  applyToGLTF(root: THREE.Object3D): this {
+  applyToGLTF(
+    root: THREE.Object3D,
+    o: {
+      /** texture for every rebound material (authored geometry-only files;
+       * a material's own map from the file wins when there is one) */
+      map?: THREE.Texture | null;
+      /** the feature set to mint with (e.g. {affineLight: true} for the
+       * game model); defaults to the library's own, as material() does */
+      features?: Partial<Features>;
+    } = {}
+  ): this {
     root.traverse((child) => {
       if (!(child as THREE.Mesh).isMesh) {
         return;
@@ -549,12 +600,20 @@ export class PSXContext {
       const mesh = child as THREE.Mesh;
       const src = mesh.material as THREE.MeshStandardMaterial | undefined;
       const name = src?.name ?? "";
+      const toks = new Set<string>(name.split("_"));
+      renameAuthoredSlots(mesh.geometry);
+      const map = src?.map ?? o.map ?? null;
       mesh.material = this.material({
-        map: src?.map ?? null,
-        color: src?.map ? 0xff_ff_ff : (src?.color ?? 0xff_ff_ff),
-        doubleSide: name.includes("cutout"),
-        unlit: name.includes("unlit"),
-        noFog: name.includes("nofog"),
+        map,
+        color: map ? 0xff_ff_ff : (src?.color ?? 0xff_ff_ff),
+        doubleSide: toks.has("cutout"),
+        unlit: toks.has("unlit"),
+        noFog: toks.has("nofog"),
+        prelit: toks.has("prelit"),
+        tile: toks.has("tile"),
+        fade: toks.has("fade"),
+        blend: blendFlag(toks),
+        features: o.features,
       });
     });
     return this;

@@ -737,6 +737,96 @@ atlas.colorSpace = THREE.NoColorSpace;`
   )
 );
 
+// ---------- golden pair five: the glb round-trip ----------
+// roadmap item 2's proof: the authored scene (lopoly/test/golden/glb-scene)
+// rendered twice — once built by code with explicit material options (the
+// oracle), once loaded from assets/glbpair.glb (tools/bake-gltf.ts) and
+// recovered through applyToGLTF's name flags and slot renames alone. Same
+// context, texture, time, camera; readFrame() demands the pictures agree:
+// the file carried the geometry, the attributes, the transforms and the
+// conventions intact through float32 and back.
+const glbPair = (key: string, subject: string) => /* ts */ `
+import * as THREE from "three";
+import { PSXContext, PSXFrame } from "/lopoly/src/index.ts";
+import { authored } from "/lopoly/test/golden/glb-scene.ts";
+
+const canvas = document.createElement("canvas");
+document.body.appendChild(canvas);
+const ctx = new PSXContext({ width: 320, height: 240 });
+const frame = new PSXFrame({ canvas, context: ctx });
+
+function page(): THREE.Texture {
+  const c = document.createElement("canvas");
+  c.width = 64;
+  c.height = 64;
+  const g = c.getContext("2d")!;
+  for (let y = 0; y < 8; y += 1)
+    for (let x = 0; x < 8; x += 1) {
+      g.fillStyle = (x * 3 + y * 5) % 7 < 3 ? "#8a6f4a" : "#5c7a4a";
+      g.fillRect(x * 8, y * 8, 8, 8);
+    }
+  const t = new THREE.CanvasTexture(c);
+  t.magFilter = THREE.NearestFilter;
+  t.minFilter = THREE.NearestFilter;
+  t.generateMipmaps = false;
+  t.colorSpace = THREE.NoColorSpace;
+  return t;
+}
+const tex = page();
+ctx.shared.fade.value[1] = 0.5; // the ghost's group, mid-fade
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x101018);
+${subject}
+frame.time = 4.2;
+const camera = new THREE.PerspectiveCamera(60, frame.aspect, 0.1, 200);
+camera.position.set(6, 3.5, 8);
+camera.lookAt(0, 1.5, -2);
+frame.render(scene, camera);
+
+const { w, h, px } = frame.readFrame();
+fetch(
+  "http://localhost:${COLLECT}/pix?key=${key}&w=" + w + "&h=" + h,
+  { method: "POST", body: px }
+);
+`;
+
+writeFileSync(
+  join(golden, "page-glbcode.ts"),
+  glbPair(
+    "glbcode",
+    `const flags: Record<string, any> = {
+  keep_unlit: { unlit: true },
+  wall_prelit: { prelit: true },
+  window_tile: { tile: true },
+  ghost_fade_half: { fade: true, blend: "half" },
+};
+for (const a of authored()) {
+  const mesh = new THREE.Mesh(
+    a.geometry,
+    ctx.material({ map: tex, ...flags[a.name], features: { affineLight: true } })
+  );
+  mesh.position.set(...a.position);
+  if (a.rotation) {
+    mesh.rotation.set(...a.rotation);
+  }
+  scene.add(mesh);
+}`
+  )
+);
+writeFileSync(
+  join(golden, "page-glbload.ts"),
+  glbPair(
+    "glbload",
+    `import { GLTFLoader } from "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/loaders/GLTFLoader.js";
+const gltf = await new GLTFLoader().loadAsync(
+  "/lopoly/test/golden/assets/glbpair.glb"
+);
+ctx.applyToGLTF(gltf.scene, { map: tex, features: { affineLight: true } });
+scene.add(gltf.scene);`
+  )
+);
+
 const pageKeys = [
   "psx",
   "lopoly",
@@ -746,6 +836,8 @@ const pageKeys = [
   "fpgame",
   "atlascode",
   "atlaspng",
+  "glbcode",
+  "glbload",
 ];
 if (haveLegacy) {
   pageKeys.push("p3old", "p3new");
@@ -943,6 +1035,8 @@ const verdicts = [
   identical("lopoly", "psx", "cube materials"),
   identical("fpsm", "fpsx", "frame graph"),
   identical("atlaspng", "atlascode", "baked atlas"),
+  identical("glbload", "glbcode", "glb round-trip"),
+  census("glbcode", 24),
   census("game", 24),
   census("fpgame", 24),
 ];

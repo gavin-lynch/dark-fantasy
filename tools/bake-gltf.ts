@@ -1,0 +1,173 @@
+// glb bake — roadmap item 2's authored asset: export the pair-five scene
+// (lopoly/test/golden/glb-scene.ts) through three.js' own GLTFExporter and
+// file it as the golden harness's subject asset. The exporter runs in the
+// browser (it needs the canvas/URL machinery), so this is the same
+// headless-Chrome dance as the texture bake: a page builds the scene with
+// the flags in the MATERIAL names and the authored attributes renamed to
+// documented glTF semantics (tile -> TEXCOORD_1 vec4, fade -> TEXCOORD_2
+// vec2, padded because the spec gives texture coordinates no scalar form),
+// exports it binary, and POSTs the bytes here to be written.
+//
+// Run with `bun run bake:gltf`. The file is deterministic: re-running
+// should leave git clean. Golden pair five (lopoly/test/golden) is the
+// pixel proof that loading it back recovers the code-built picture.
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+const CHROME =
+  process.env.CHROME ??
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+const repo = join(import.meta.dir, "..");
+const bake = join(import.meta.dir, ".bake");
+const out = join(repo, "lopoly", "test", "golden", "assets");
+const PORT = 8188;
+const COLLECT = 9338;
+const base = `http://localhost:${PORT}/tools/.bake`;
+
+mkdirSync(bake, { recursive: true });
+mkdirSync(out, { recursive: true });
+
+writeFileSync(
+  join(bake, "page-glbexport.ts"),
+  `
+import * as THREE from "three";
+import { GLTFExporter } from "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/exporters/GLTFExporter.js";
+import { authored } from "/lopoly/test/golden/glb-scene.ts";
+
+const scene = new THREE.Scene();
+for (const a of authored()) {
+  const g = a.geometry;
+  // authored slots -> documented glTF semantics (applyToGLTF renames back)
+  const t = g.getAttribute("tile");
+  if (t) {
+    g.setAttribute("uv1", t);
+    g.deleteAttribute("tile");
+  }
+  const f = g.getAttribute("fade");
+  if (f) {
+    const two = new Float32Array(f.count * 2);
+    for (let i = 0; i < f.count; i += 1) {
+      two[i * 2] = f.getX(i);
+    }
+    g.setAttribute("uv2", new THREE.BufferAttribute(two, 2));
+    g.deleteAttribute("fade");
+  }
+  const m = new THREE.Mesh(
+    g,
+    new THREE.MeshStandardMaterial({ name: a.name })
+  );
+  m.position.set(...a.position);
+  if (a.rotation) {
+    m.rotation.set(...a.rotation);
+  }
+  scene.add(m);
+}
+
+const glb = await new GLTFExporter().parseAsync(scene, { binary: true });
+fetch("http://localhost:${COLLECT}/glb", {
+  method: "POST",
+  body: new Uint8Array(glb),
+});
+`
+);
+writeFileSync(
+  join(bake, "page-glbexport.html"),
+  `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>bake glb</title>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <script type="module" src="./page-glbexport.ts"></script>
+  </body>
+</html>
+`
+);
+
+// ---------- collector: the page POSTs the glb bytes here ----------
+let glb: Uint8Array | null = null;
+const cors = { "access-control-allow-origin": "*" };
+Bun.serve({
+  port: COLLECT,
+  async fetch(req) {
+    if (req.method === "POST" && new URL(req.url).pathname === "/glb") {
+      glb = new Uint8Array(await req.arrayBuffer());
+      return new Response("ok", { headers: cors });
+    }
+    return new Response("nope", { status: 404, headers: cors });
+  },
+});
+
+async function waitUntil(done: () => boolean, tries: number): Promise<boolean> {
+  if (done()) {
+    return true;
+  }
+  if (tries <= 0) {
+    return false;
+  }
+  await Bun.sleep(100);
+  return waitUntil(done, tries - 1);
+}
+
+// ---------- static server for the page ----------
+const serve = Bun.spawn(["bun", "serve.ts", String(PORT)], {
+  cwd: repo,
+  stdio: ["ignore", "ignore", "ignore"],
+});
+if (
+  !(await waitUntil(
+    () =>
+      fetch(`${base}/page-glbexport.html`)
+        .then((r) => r.ok)
+        .catch(() => false),
+    50
+  ))
+) {
+  console.log("bake-gltf: serve.ts did not come up");
+  serve.kill("SIGKILL");
+  process.exit(1);
+}
+
+const chrome = Bun.spawn(
+  [
+    CHROME,
+    "--headless=new",
+    "--mute-audio",
+    "--autoplay-policy=user-gesture-required",
+    "--disable-gpu-sandbox",
+    `--user-data-dir=${join(bake, "chrome-profile")}`,
+    "--window-size=640,480",
+    "--virtual-time-budget=10000",
+    `${base}/page-glbexport.html`,
+  ],
+  { stdio: ["ignore", "pipe", "pipe"] }
+);
+const got = await waitUntil(() => glb !== null, 150);
+chrome.kill("SIGKILL");
+serve.kill("SIGKILL");
+if (!(got && glb)) {
+  const err = chrome.stderr ? await new Response(chrome.stderr).text() : "";
+  console.log("bake-gltf: the export page produced no glb");
+  const noise = err
+    .split(/\r?\n/)
+    .filter((l) => l.includes("CONSOLE") || l.includes("ERROR"))
+    .slice(-6)
+    .join("\n");
+  if (noise) {
+    console.log(noise);
+  }
+  process.exit(1);
+}
+writeFileSync(join(out, "glbpair.glb"), glb);
+console.log(
+  `bake-gltf: glbpair.glb written (${glb.length} bytes) to lopoly/test/golden/assets/`
+);
+process.exit(0); // the collector would otherwise hold the loop open forever
