@@ -45,6 +45,9 @@ export interface Features {
    * vec4 (offset, size) per face, so one CLUT page serves a whole level;
    * implies affine (it windows the affine uv) */
   tile: boolean;
+  /** per-material alpha cutout uniform instead of three-psx's fixed 0.3
+   * threshold (the game's decal and sprite edges want their own) */
+  alphaTest: boolean;
 }
 
 export const DEFAULT_FEATURES: Features = {
@@ -62,6 +65,7 @@ export const DEFAULT_FEATURES: Features = {
   wave: false,
   fade: false,
   tile: false,
+  alphaTest: false,
 };
 
 export interface BlitFeatures {
@@ -360,9 +364,20 @@ if (vFade > 0.0) {
     stmt: "uv = vTile.xy + fract(uv) * vTile.zw;",
   },
   {
-    stmt: `
-vec4 tex = uUseMap ? texture2D(uMap, uv) : vec4(1.0);
-if (tex.a < 0.3) discard;`,
+    stmt: "vec4 tex = uUseMap ? texture2D(uMap, uv) : vec4(1.0);",
+  },
+  {
+    // the PS1's "colour 0 is see-through": three-psx shipped the fixed
+    // threshold, which the parity contract pins for the default assembly
+    unless: "alphaTest",
+    stmt: "if (tex.a < 0.3) discard;",
+  },
+  {
+    // the game cutout: one uniform threshold per material (decals and
+    // sprites want their own edge, authored in the page)
+    when: "alphaTest",
+    decl: "uniform float uAlphaTest;",
+    stmt: "if (tex.a < uAlphaTest) discard;",
   },
   {
     when: "gouraud",

@@ -84,6 +84,9 @@ export interface PSXMaterialOptions {
    * attribute vec4 (offset, size) per face. Implies `features.tile`
    * (and affine uv, which the tile chunk itself forces on). */
   tile?: boolean;
+  /** Use the uniform cutout threshold instead of three-psx's fixed 0.3
+   * (the game's "colour 0 is see-through", authored per material). */
+  alphaTest?: number;
   /** Compile the material without features (defaults: all of them). */
   features?: Partial<Features>;
 }
@@ -364,6 +367,7 @@ export class PSXContext {
     vertexColors = false,
     fade = false,
     tile = false,
+    alphaTest,
     features,
   }: PSXMaterialOptions = {}): THREE.ShaderMaterial {
     if (map) {
@@ -384,6 +388,7 @@ export class PSXContext {
       ...(wave > 0 ? { wave: true } : {}),
       ...(fade ? { fade: true } : {}),
       ...(tile ? { tile: true } : {}),
+      ...(alphaTest === undefined ? {} : { alphaTest: true }),
       ...features,
     };
     const m = new THREE.ShaderMaterial({
@@ -432,6 +437,7 @@ export class PSXContext {
         uAmbFloor: { value: amb },
         uPrelit: { value: prelit ? 1 : 0 },
         uFade: this.shared.fade,
+        uAlphaTest: { value: alphaTest ?? 0.5 },
       },
     });
     if (blend) {

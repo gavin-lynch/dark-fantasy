@@ -145,3 +145,15 @@ test("tile implies affine uv", () => {
   const vs = composeVertex(withOn({ tile: true, affine: false }));
   expect(vs).toContain("vAffineUv = vec3(");
 });
+
+test("alphaTest replaces the fixed cutout with a uniform threshold", () => {
+  const def = composeFragment(DEFAULT_FEATURES);
+  expect(def).toContain("if (tex.a < 0.3) discard;");
+  expect(def).not.toContain("uAlphaTest");
+  const fs = norm(composeFragment(withOn({ alphaTest: true })));
+  expect(fs).toContain("uniform float uAlphaTest;");
+  expect(fs).toContain("if (tex.a < uAlphaTest) discard;");
+  // exactly one threshold survives — the variant replaces, not appends
+  expect(fs).not.toContain("tex.a < 0.3");
+  expect(fs.match(/tex\.a </g)?.length).toBe(1);
+});
