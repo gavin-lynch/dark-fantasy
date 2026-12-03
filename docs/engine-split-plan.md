@@ -173,16 +173,25 @@ biome green; browser boot + walk + swing green at each phase boundary.
      content was the villagers' ouch dialogue hard-coded in std. It's now
      `ouch`/`ouchDawn` deps, supplied by main.ts (SWORD_OUCH tables).
    - (types.ts and the bake inversion resolved themselves in phase 2.)
-4. **`WorldSpec` extraction.** Introduce the types; make `buildLevel` produce a
-   spec; add `engine/loadWorld`. This is the only _design-heavy_ phase — do it
-   in small steps (terrain first, then placements, then lights/spawns).
-5. **Registries.** `registerStructure` / `registerActor`; convert
-   structures.ts, then people/enemies, one commit each.
-6. **The proof:** `examples/blank/` — flat field, one registered structure,
-   one registered walking actor with two poses, one light. Boots on engine +
-   std without importing game/. If it plays, the boundary is real; every
-   place it fails to compile is a leak to fix (that's the modding test,
-   miniaturized).
+4. **`WorldSpec` extraction.** DONE, first increment (`5b2e45c`).
+   `engine/world-spec.ts` (the data: sun, waterY, spawn, spawnYaw, atlas) +
+   `engine/load-world.ts` (`loadWorld(spec)` boots the collision world and
+   atlas); `game/level-spec.ts` exports `HOLLOWMERE`; `buildLevel(scene,
+   spec)` now compiles content _on top of_ the booted world. Terrain
+   parameters and structure placements stay inside buildLevel — data-ifying
+   them is what the registry phase would do next, and it waits for a real
+   consumer (see 5).
+5. **Registries.** NOT DONE — deliberately. The diorama (6) proved the
+   boundary without them: registries only pay off when placements become
+   data (mod support, or game #2). Building `registerStructure` now would be
+   speculative machinery with no consumer. When one appears: the vocabulary
+   in structures.ts is already parametric, so registration is a thin map
+   over it.
+6. **The proof.** DONE (`e9f2213`). `examples/blank/` — a flat field, one
+   hut, the std biped walking its default cycle, one light, an orbiting
+   camera — imports ONLY engine/ and std/ (plus its own 20-line painter),
+   typechecks under the main tsconfig, boots clean in the browser and
+   renders. The boundary is real.
 
 ## Cost / honesty
 

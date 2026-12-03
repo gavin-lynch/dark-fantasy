@@ -284,8 +284,12 @@ Most of this is in `ps1.js`:
 
 ## Files
 
-All the game's modules live in `src/` (`serve.ts` stays at the root; it serves
-the folder and transpiles `.ts` on the fly). Names below are relative to `src/`.
+All the game's modules live in `src/`, sorted into three tiers — `engine/`
+(the game-agnostic machinery), `std/` (third-person genre scaffolding) and
+`game/` (Hollowmere itself); `serve.ts` stays at the root and transpiles `.ts`
+on the fly. Names below are bare; each lives under one of the three tiers (the
+placement of every module, and the rules between them, are in
+`docs/engine-split-plan.md`).
 
 - `ps1.js`: the material, the CLUT texture cut, and `Frame`.
 - `textures.ts`: the atlas painters (including the three slate colours and verdigris), the dusk sky, and `FOG_COLOR`.
