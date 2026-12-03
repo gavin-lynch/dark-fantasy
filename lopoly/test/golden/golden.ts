@@ -1398,6 +1398,27 @@ const wall = new THREE.Mesh(
 wall.position.set(0, 2.3, -6.5);
 scene.add(wall);
 
+// the blend modes: add flares, sub eats the framebuffer, half writes
+// the fixed 0.5 — all on the classic interpolated light and fog
+const flame = new THREE.Mesh(
+  new THREE.PlaneGeometry(1.6, 2.2, 1, 1),
+  MAT({ map: checker("#fa4", "#c52"), blend: "add", amb: 0.3 })
+);
+flame.position.set(-2.6, 1.4, 1.2);
+scene.add(flame);
+const smoke = new THREE.Mesh(
+  new THREE.PlaneGeometry(2.4, 1.8, 1, 1),
+  MAT({ map: checker("#666", "#444"), blend: "sub" })
+);
+smoke.position.set(2.6, 1.3, 0.8);
+scene.add(smoke);
+const ghost = new THREE.Mesh(
+  new THREE.PlaneGeometry(1.4, 1.4, 1, 1),
+  MAT({ map: checker("#adf", "#37a"), blend: "half" })
+);
+ghost.position.set(0.4, 1.7, 1.6);
+scene.add(ghost);
+
 const T = 4.2;
 cube.rotation.y = T * 0.6;
 camera.position.set(Math.sin(T * 0.25) * 7, 3, Math.cos(T * 0.25) * 7);

@@ -221,6 +221,17 @@ this file is only _what, in what order, and how we'll know it's done_.
   and instancing composes `(model·instance)` explicitly off the raw
   attributes (three's auto `InstanceNode` stack gives `M·(I·p)` and
   rewrites the varyings — wrong associativity, double-apply).
+- **Roadmap item 9 — `@psx/tsl` three-psx backend (2026-12-04):** the
+  emitter now ports both material paths in full. The classic family
+  landed in four commits — the restructure (varyings gated on the
+  feature set, the `!affineLight` chunk slots, the deferred opacity
+  `Fn`), then `fogTail`, `uvOff`, `gte3`, and `blend` (including its
+  draw states: no depth-write, additive, reverse-subtract). Golden pair
+  nine renders pair one's fixed scene — repeat-12 nudge floor, fogTail
+  cube, GTE wall, three blend quads, soft jitter mid-mix, live wobble
+  — GLSL vs TSL, byte-identical, both sides material-class-checked. No
+  throws remain inside the two feature paths; the frame-pass graph
+  (item 10) is the last un-ported surface.
 - Everything pushed to origin.
 
 ## The queue
@@ -278,21 +289,11 @@ backend but the feature model is assembled once overall.
    Done above; all ten families (affineLight, snap, FADE, uvOff/scroll/
    alphaTest/blend, tile, prelit, wobble, wave, instancing) landed one
    commit each with pair eight grown to cover them, byte-identical.
-9. **`@psx/tsl` material backend — the three-psx path (D2).** The plain
-   gouraud / pointLight / fog / fogTail / blend / wobble chunks the cube
-   demo (`lopoly/example/cube.ts`) uses, same emitter, same bar: pair
-   nine (new) renders pair one's fixed scene — `uRepeat`'d affine uv·w,
-   the one-directional gouraud with its nested point-light branch, the
-   radial fog, the soft jitter snap, plain output alpha — GLSL vs TSL.
-   Landed 2026-12-04: the emitter restructure (classic varyings gated
-   on the feature set, the `!affineLight` chunk family, the deferred
-   opacity `Fn`) with gouraud+pointLight+radial fog+soft snap+uv chain,
-   then the `fogTail` two-band (linear screen depth, the demo's tail
-   variant landing in the plain perspective-correct `vFog`), the
-   `uvOff` nudge (the fourth uv-chain variant, same multiply-add), and
-   `gte3` (the classic-path three-directional into the plain `vLight`,
-   the composer's duplicated colour pair included); remaining: `blend`,
-   with pair nine grown to cover it. Multi-commit.
+9. ~~TSL backend — the three-psx path (D2)~~ **done (2026-12-04)** — see
+   Done above; pair nine (the cube demo's fixed scene, GLSL vs TSL) is
+   byte-identical with every classic feature on: gouraud, pointLight,
+   gte3, both fog shapes, the soft snap, the uRepeat affine chain with
+   its uvOff variant, and the three blend modes with their draw states.
 10. **TSL frame passes + `PSXFrame` on WebGPU (D2/D4).** The pass graph —
     quantise (the DM[16] dither + underwater sway + HUD composite), the
     bright/blur glow, the CRT blit — as TSL nodes; `PSXFrame` driven by a

@@ -8,14 +8,16 @@
 // scene proves it for the game model; the spike in lopoly/spike/tsl
 // proved the hardest chunks first).
 //
-// Scope of this module today (item 8): the game model — affineLight
-// (affine uv·w + per-vertex GTE + two-band fog packed with w), the
-// binary snap, FADE's flat dither, scroll/uvOff, alphaTest, the blend
-// output values, the atlas tile window, prelit vertex colours, wobble,
-// the wave sines, and the instancing alias. The three-psx path is item
-// 9. A feature outside the ported set THROWS — a silent fallback to a
-// half-emitted frame would render wrong pixels and a golden pair built
-// on them would prove nothing.
+// Scope of this module today: both material paths. The game model —
+// affineLight (affine uv·w + per-vertex GTE + two-band fog packed with
+// w), the binary snap, FADE's flat dither, scroll/uvOff, alphaTest, the
+// blend output values, the atlas tile window, prelit vertex colours,
+// wobble, the wave sines, and the instancing alias (item 8). The
+// three-psx path — the plain gouraud directional and its point-light
+// branch, the gte3 trio, radial and tail-band fog, the soft jitter
+// snap, the uRepeat'd affine uv chain with its nudge variant, the
+// blend modes and their draw states (item 9). What remains un-ported
+// is the frame-pass graph (item 10).
 import * as THREE from "three/webgpu";
 import {
   Fn,
@@ -672,10 +674,37 @@ const FRAGMENT_CHUNKS: TslChunk[] = [
     },
   },
   {
+    // the semi-transparency modes blend against what is already in the
+    // framebuffer, so fog must darken toward black, not tint toward
+    // haze — a runtime select on uFogToBlack (add/sub set it)
+    when: "fog",
+    also: "blend",
+    fs: (m) => {
+      If(m.u.uNoFog.lessThan(0.5), () => {
+        m.s.color.assign(
+          select(
+            m.u.uFogToBlack.greaterThan(0.5),
+            m.s.color.mul(float(1.0).sub(m.v.vFog)),
+            mix(m.s.color, m.u.uFogColor, m.v.vFog)
+          )
+        );
+      });
+    },
+  },
+  {
     // the three-psx output: colour as-is (no clamp, no NaN guard — the
     // demo never crushes thin triangles), fixed alpha uOpacity * tex.a
     // riding in the material's opacity node (see the assembly tail)
     unless: ["blend", "affineLight"],
+    fs: (m) => {
+      m.s.outColor = m.s.color;
+    },
+  },
+  {
+    // the blend output: the fixed alpha (0.5 for 'half', 1 for add/sub)
+    // replaces the texel multiply — the hardware's B/2+F/2 register
+    when: "blend",
+    unless: "affineLight",
     fs: (m) => {
       m.s.outColor = m.s.color;
     },
@@ -832,9 +861,8 @@ const declareVaryings = (m: PsxModel): void => {
 /**
  * The TSL equivalent of `PSXContext.material(o)`: the same option sugar,
  * the same feature derivation, the same gated assembly — emitted as node
- * graphs onto a MeshBasicNodeMaterial. The game model (item 8) is fully
- * ported; the three-psx path ports family by family (item 9) and a
- * classic material asking for an un-ported chunk THROWS.
+ * graphs onto a MeshBasicNodeMaterial. Both feature paths are ported:
+ * the game model (item 8) and the three-psx path (item 9).
  */
 export function psxTslMaterial(
   shared: PSXSharedUniforms,
@@ -844,21 +872,6 @@ export function psxTslMaterial(
     ...DEFAULT_FEATURES,
     ...deriveFeatures(o),
   });
-  if (!eff.affineLight) {
-    // the three-psx path is porting family by family (roadmap item 9);
-    // whatever the game model subsumes (affineLight forces these off)
-    // is irrelevant there, but a classic material asking for an
-    // un-ported chunk still THROWS — a silent fallback would make the
-    // golden pair prove nothing
-    for (const k of ["blend"] as const) {
-      if (eff[k]) {
-        throw new Error(
-          `@psx/tsl: the classic-path ${k} chunk is not ported yet (roadmap item 9, later family)`
-        );
-      }
-    }
-  }
-
   const m: PsxModel = { u: {}, v: {}, s: {}, o, eff };
   bindShared(m, shared, o);
   const { blend, opacity } = bindMaterial(m, o);
@@ -869,6 +882,20 @@ export function psxTslMaterial(
 
   const mat = new THREE.MeshBasicNodeMaterial();
   mat.transparent = blend !== null || opacity < 1;
+  if (blend) {
+    // the hardware drew these straight onto the framebuffer (the same
+    // draw-state block material() runs): no depth writes, and B-F as
+    // dst - src — the PS1's own subtraction order
+    mat.depthWrite = false;
+    if (blend === "add") {
+      mat.blending = THREE.AdditiveBlending;
+    } else if (blend === "sub") {
+      mat.blending = THREE.CustomBlending;
+      mat.blendEquation = THREE.ReverseSubtractEquation;
+      mat.blendSrc = THREE.OneFactor;
+      mat.blendDst = THREE.OneFactor;
+    }
+  }
   mat.vertexNode = Fn(() => {
     for (const c of chosenV) {
       c.vs?.(m);
@@ -887,8 +914,9 @@ export function psxTslMaterial(
   // DEFERRED Fn: the flow emits the color chain (where the sample
   // chunk fills m.s.tex) before the alpha multiply, so the texture
   // read exists by the time this body runs — at mint it does not yet
-  mat.opacityNode = eff.affineLight
-    ? m.u.uOut
-    : (Fn(() => m.u.uOpacity.mul(m.s.tex.a))() as TslNode);
+  mat.opacityNode =
+    eff.affineLight || eff.blend
+      ? m.u.uOut
+      : (Fn(() => m.u.uOpacity.mul(m.s.tex.a))() as TslNode);
   return mat;
 }
