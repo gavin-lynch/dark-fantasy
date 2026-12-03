@@ -446,7 +446,7 @@ const VERTEX_CHUNKS: TslChunk[] = [
     // the three-psx fog: RADIAL eye distance, the demo's flat linear
     // band (the game model's screen-depth twin lands with its family)
     when: "fog",
-    unless: "affineLight",
+    unless: ["fogTail", "affineLight"],
     vs: (m) => {
       const depth = cameraViewMatrix
         .mul(m.s.worldPos)
@@ -457,6 +457,33 @@ const VERTEX_CHUNKS: TslChunk[] = [
           .sub(m.u.uFogNear)
           .div(m.u.uFogFar.sub(m.u.uFogNear))
           .clamp(0.0, 1.0)
+      );
+    },
+  },
+  {
+    // the classic path with the game's tail: linear screen depth, the
+    // same two-band blend the affineLight pack computes — but landing
+    // in the plain perspective-correct vFog, no w in sight
+    when: "fog",
+    also: "fogTail",
+    unless: "affineLight",
+    vs: (m) => {
+      const depth = cameraViewMatrix
+        .mul(m.s.worldPos)
+        .z.mul(-1.0)
+        .toVar("depth");
+      const near = depth
+        .sub(m.u.uFogNear)
+        .div(m.u.uFogFar.sub(m.u.uFogNear))
+        .clamp(0.0, 1.0)
+        .toVar("near");
+      const tail = depth
+        .sub(m.u.uFogTail.y)
+        .div(m.u.uFogTail.z.sub(m.u.uFogTail.y))
+        .clamp(0.0, 1.0)
+        .toVar("tail");
+      m.v.vFog.assign(
+        m.u.uFogTail.x.mul(near).add(float(1.0).sub(m.u.uFogTail.x).mul(tail))
       );
     },
   },
@@ -764,7 +791,7 @@ export function psxTslMaterial(
     // is irrelevant there, but a classic material asking for an
     // un-ported chunk still THROWS — a silent fallback would make the
     // golden pair prove nothing
-    for (const k of ["gte3", "fogTail", "blend", "uvOff"] as const) {
+    for (const k of ["gte3", "blend", "uvOff"] as const) {
       if (eff[k]) {
         throw new Error(
           `@psx/tsl: the classic-path ${k} chunk is not ported yet (roadmap item 9, later family)`

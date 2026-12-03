@@ -287,8 +287,10 @@ backend but the feature model is assembled once overall.
    Landed 2026-12-04: the emitter restructure (classic varyings gated
    on the feature set, the `!affineLight` chunk family, the deferred
    opacity `Fn`) with gouraud+pointLight+radial fog+soft snap+uv chain,
-   byte-identical; remaining: `fogTail`, `blend`, `uvOff`, `gte3`
-   (classic), each with pair nine grown to cover it. Multi-commit.
+   then the `fogTail` two-band (linear screen depth, the demo's tail
+   variant landing in the plain perspective-correct `vFog`);
+   remaining: `blend`, `uvOff`, `gte3` (classic), each with pair nine
+   grown to cover it. Multi-commit.
 10. **TSL frame passes + `PSXFrame` on WebGPU (D2/D4).** The pass graph —
     quantise (the DM[16] dither + underwater sway + HUD composite), the
     bright/blur glow, the CRT blit — as TSL nodes; `PSXFrame` driven by a

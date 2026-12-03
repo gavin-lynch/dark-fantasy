@@ -1343,7 +1343,7 @@ function checker(a: string, b: string): THREE.Texture {
 
 // one PSXContext owns the shared state; its own renderer never draws
 const psx = new PSXContext({ width: ${W}, height: ${H} });
-psx.setFog(0x101018, 4, 30);
+psx.setFog(0x101018, 4, 30, { a: 0.7, near: 10, far: 60 });
 psx.setLight([-0.5, -1, -0.3], 0xffffff, 0x404050);
 // pair one's fixed moment, plus the two shared scalars the demo's
 // render() would have stamped: time and the quantised hold-time. The
@@ -1373,7 +1373,9 @@ floor.rotation.x = -Math.PI / 2;
 scene.add(floor);
 const cube = new THREE.Mesh(
   new THREE.BoxGeometry(2, 2, 2),
-  MAT({ map: checker("#d84", "#a52") })
+  // the game's tail band, classic-path: linear screen depth blended by
+  // the fogTail mix — the floor keeps the plain radial one
+  MAT({ map: checker("#d84", "#a52"), features: { fogTail: true } })
 );
 cube.position.y = 1.6;
 scene.add(cube);
