@@ -8,9 +8,9 @@
 // landings, skids, banking, the roll, pushing, swimming, diving, climbing out and cheering.
 import * as THREE from "three";
 import { mat, ps1Texture, texFromCanvas } from "../engine/ps1.ts";
-import { ATTACKS, CH, DOWN, GUARD, HURT, RUN, WALK } from "../game/hero-poses.ts";
-import type { PoseMap } from "../game/hero-poses.ts";
-export { ATTACKS } from "../game/hero-poses.ts";
+import { ATTACKS, CH, DOWN, GUARD, HURT, RUN, WALK } from "./hero-poses.ts";
+import type { PoseMap } from "./hero-poses.ts";
+export { ATTACKS } from "./hero-poses.ts";
 
 type Vec3 = [number, number, number];
 type BoneDef = [string, number, Vec3];

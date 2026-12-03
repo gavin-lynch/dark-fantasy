@@ -1,3 +1,7 @@
+// Default biped content for the std tier: the joint channels, the walk/run
+// cycles, the hurt/down/guard reactions and the sword's ATTACKS choreography.
+// Precedent: engines ship default animation content (Unreal's mannequin).
+// When the registry pattern lands, the game supplies its own tables.
 // The hero's pose data: the joint channels (CH), the walk and run cycles, the sword's attack
 // choreography (ATTACKS), and the hurt / downed / guard poses. Pure data plus the K key helper —
 // no imports, so it stays cheap to load and easy to tune.
