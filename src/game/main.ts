@@ -36,6 +36,7 @@ import { createInput } from "../engine/input.ts";
 import { createRooms } from "../std/rooms.ts";
 import { createFx } from "../std/fx.ts";
 import { createSkulls } from "./skulls.ts";
+import { gemGeometry } from "./gem.ts";
 import { createSword, HIT_COL } from "../std/sword.ts";
 import { createBloom } from "./crystal.ts";
 import { createAmbient } from "./ambient.ts";
@@ -89,16 +90,18 @@ document.fonts
 
 // ---------- skulls (the collectables) and the particle bits ----------
 // the particles now live in fx.ts, the skulls in skulls.ts
-const { GEM_GEO, fx, burst, splash, dust, updateBits } = createFx({
+const gemGeo = gemGeometry();
+const { fx, burst, splash, dust, updateBits } = createFx({
   scene,
   waterY: WATER_Y,
+  gemGeo,
 });
 const skulls = createSkulls({
   scene,
   world,
   level,
   sfx,
-  gemGeo: GEM_GEO,
+  gemGeo,
   burst,
   onAllGems: () => finale.startFinale(),
 });
@@ -1359,7 +1362,7 @@ const ambient = createAmbient({
   level,
   world,
   camera,
-  gemGeo: GEM_GEO,
+  gemGeo,
   dawnK: () => finale.dawnK(),
 });
 const keep = createKeep({ scene, level, phys, npcs });
@@ -1371,7 +1374,7 @@ const bloom = createBloom({
   state,
   player,
   sfx,
-  gemGeo: GEM_GEO,
+  gemGeo,
   gemCols: GEM_COLS,
   fx,
   finaleT: () => finale.t(),
@@ -1553,7 +1556,7 @@ const finale = createFinale({
   enemies,
   state,
   gemCount: gems.length,
-  gemGeo: GEM_GEO,
+  gemGeo,
   gemCols: GEM_COLS,
   fog: FOG,
   under: () => under,
