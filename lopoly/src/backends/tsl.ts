@@ -62,6 +62,7 @@ export interface TslNode {
   element: (i: TslNode | number) => TslNode;
   equal: (x: TslNode | number) => TslNode;
   floor: () => TslNode;
+  fract: () => TslNode;
   greaterThan: (x: TslNode | number) => TslNode;
   lessThan: (x: TslNode | number) => TslNode;
   max: (x: TslNode | number) => TslNode;
@@ -76,6 +77,7 @@ export interface TslNode {
   readonly x: TslNode;
   readonly xy: TslNode;
   readonly xyz: TslNode;
+  readonly zw: TslNode;
   readonly y: TslNode;
   readonly z: TslNode;
   readonly a: TslNode;
@@ -231,6 +233,17 @@ const VERTEX_CHUNKS: TslChunk[] = [
       );
     },
   },
+  {
+    // the game's atlas window: each face carries its tile's rect — vec4
+    // (offset, size) inside the one combined CLUT page — as a `tile`
+    // attribute; flat because all four corners of a tile are the same
+    // rect (and an interpolating rect would smear the window across the
+    // shared edge between two faces)
+    when: "tile",
+    vs: (m) => {
+      m.v.vTile.assign(attribute("tile", "vec4"));
+    },
+  },
 ];
 
 /**
@@ -274,6 +287,18 @@ const FRAGMENT_CHUNKS: TslChunk[] = [
         m.v.vAffineUv.xy.div(m.v.vAffineUv.z),
         m.v.vUvP
       ).toVar("psxUv");
+    },
+  },
+  {
+    // the window: fractional uv repetition stays inside this face's
+    // tile, so a 1x1 floor quad with uv 0..12 tiles within one atlas
+    // rect — the GLSL's `uv = vTile.xy + fract(uv) * vTile.zw;`, in
+    // the same slot: after the divide, before the sample
+    when: "tile",
+    fs: (m) => {
+      m.s.psxUv = m.v.vTile.xy
+        .add(m.s.psxUv.fract().mul(m.v.vTile.zw))
+        .toVar("psxUvTiled");
     },
   },
   {
@@ -336,7 +361,7 @@ export function psxTslMaterial(
       "@psx/tsl: only the game model (affineLight) is ported — the three-psx path is roadmap item 9"
     );
   }
-  for (const k of ["wobble", "wave", "tile", "instancing"] as const) {
+  for (const k of ["wobble", "wave", "instancing"] as const) {
     if (eff[k]) {
       throw new Error(
         `@psx/tsl: the ${k} chunk is not ported yet (roadmap item 8, later family)`
@@ -417,6 +442,14 @@ export function psxTslMaterial(
   m.v.vLitW = varying(vec4(0.0, 0.0, 0.0, 1.0)) as TslNode;
   if (eff.fade) {
     m.v.vFade = varying(float(0.0)).setInterpolation("flat") as TslNode;
+  }
+  // the atlas window is FLAT too: all four corners of a face carry the
+  // same rect, and an interpolating rect would smear across the shared
+  // edge between two neighbouring tiles
+  if (eff.tile) {
+    m.v.vTile = varying(vec4(0.0, 0.0, 1.0, 1.0)).setInterpolation(
+      "flat"
+    ) as TslNode;
   }
 
   const chosenV = VERTEX_CHUNKS.filter((f) => gateOn(f, eff));

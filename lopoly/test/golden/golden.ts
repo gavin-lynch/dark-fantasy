@@ -967,9 +967,9 @@ writeFileSync(join(golden, "page-spritesb.ts"), spritePair("spritesb", true));
 // The spike (lopoly/spike/tsl) becomes a permanent eye. One fixed
 // game-model scene — affine uv·w over a grazing floor, per-vertex GTE
 // with three dir lights, FADE's flat dither on a panel and two cube
-// faces, the binary snap — rendered once through the GLSL composer on
-// the classic WebGLRenderer and once through the TSL emitter on
-// WebGPURenderer's forced-WebGL2 backend: same GPU, byte identity is
+// faces, the atlas tile window on two quads, the binary snap — rendered
+// once through the GLSL composer on the classic WebGLRenderer and once
+// through the TSL emitter on WebGPURenderer's forced-WebGL2 backend: same GPU, byte identity is
 // the bar. The meta reports which material class actually drew, so a
 // silent fallback on either side cannot pass. The shared FEAT literal
 // switches the model on (affineLight) and wobble off on both sides —
@@ -1136,6 +1136,36 @@ const cube = new THREE.Mesh(
 cube.position.set(1.8, 1.1, 0.4);
 cube.rotation.y = 0.6;
 scene.add(cube);
+
+// the atlas window: uv runs PAST the tile rect so fract() wraps it
+// inside the face's sub-rect — the two quads carry different rects,
+// proving the window is the face's own (flat), not a constant
+const tiled = (
+  rect: [number, number, number, number],
+  su: number,
+  sv: number,
+  x: number,
+  y: number
+) => {
+  const g = new THREE.PlaneGeometry(3, 3, 1, 1);
+  const uva = g.getAttribute("uv");
+  for (let i = 0; i < uva.count; i += 1) {
+    uva.setXY(i, uva.getX(i) * su, uva.getY(i) * sv);
+  }
+  const ta = new Float32Array(uva.count * 4);
+  for (let i = 0; i < uva.count; i += 1) {
+    ta.set(rect, i * 4);
+  }
+  g.setAttribute("tile", new THREE.BufferAttribute(ta, 4));
+  const mesh = new THREE.Mesh(
+    g,
+    MAT({ map: checker("#c5a", "#247"), tile: true, amb: 0.16 })
+  );
+  mesh.position.set(x, y, -4.5);
+  scene.add(mesh);
+};
+tiled([0.25, 0.5, 0.25, 0.25], 3, 2, -4.5, 2.0);
+tiled([0.5, 0.0, 0.5, 0.5], 2, 2, 4.5, 2.0);
 ${boot}`;
 };
 writeFileSync(join(golden, "page-glmat.ts"), matPair("glmat", "gl"));
