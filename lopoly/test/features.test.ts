@@ -168,3 +168,12 @@ test("uvOff nudges the affine uv under the scroll term", () => {
   // one assignment: the plain variant yielded, the offset one took its place
   expect(vs.match(/vAffineUv = vec3\(/g)?.length).toBe(1);
 });
+
+test("instancing aliases modelMatrix through the instance transform", () => {
+  expect(composeVertex(DEFAULT_FEATURES)).not.toContain("instanceMatrix");
+  const vs = composeVertex(withOn({ instancing: true }));
+  expect(vs).toContain("#ifdef USE_INSTANCING");
+  expect(vs).toContain("#define modelMatrix (modelMatrix * instanceMatrix)");
+  // the alias must precede main, where every use expands
+  expect(vs.indexOf("#define modelMatrix")).toBeLessThan(vs.indexOf("void"));
+});

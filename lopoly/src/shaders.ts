@@ -51,6 +51,11 @@ export interface Features {
   /** a per-material uv offset added under the scroll term (the game's
    * decal placement and torch-flicker, no geometry touched) */
   uvOff: boolean;
+  /** draw through three's InstancedMesh: every modelMatrix read (position,
+   * normal, every lighting path) becomes modelMatrix * instanceMatrix —
+   * the game's own order. Inert unless three defines USE_INSTANCING, which
+   * it does exactly when the material lands on an InstancedMesh. */
+  instancing: boolean;
 }
 
 export const DEFAULT_FEATURES: Features = {
@@ -70,6 +75,7 @@ export const DEFAULT_FEATURES: Features = {
   tile: false,
   alphaTest: false,
   uvOff: false,
+  instancing: false,
 };
 
 export interface BlitFeatures {
@@ -125,6 +131,19 @@ uniform vec2 uRepeat;
 uniform float uTime;`;
 
 const VERTEX: Fragment[] = [
+  {
+    // the alias trick: a self-referential #define expands every modelMatrix
+    // use to the composite transform, positions and normals alike, in every
+    // lighting path — one chunk instead of a variant per statement. The
+    // preprocessor's disable rule leaves the inner modelMatrix alone (the
+    // uniform three already declared), and without USE_INSTANCING — which
+    // three defines only for InstancedMesh — nothing expands at all.
+    when: "instancing",
+    decl: `
+#ifdef USE_INSTANCING
+#define modelMatrix (modelMatrix * instanceMatrix)
+#endif`,
+  },
   { decl: "varying vec3 vAffineUv;" },
   { when: "gouraud", unless: "gte3", decl: "varying vec3 vLight;" },
   {
