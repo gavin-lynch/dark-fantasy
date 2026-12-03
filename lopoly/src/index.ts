@@ -11,6 +11,13 @@ export {
 } from "./context.ts";
 export { rng, ps1Texture, type Ps1TextureOptions } from "./clut.ts";
 export {
+  PSXFrame,
+  CRT,
+  RES,
+  type FrameOptions,
+  type FrameView,
+} from "./frame.ts";
+export {
   COLOR_DEPTHS,
   DITHER_MODES,
   RESOLUTION_PRESETS,

@@ -336,7 +336,166 @@ fetch("http://localhost:${COLLECT}/pix?key=game", {
 });
 `;
 writeFileSync(join(golden, "page-game.ts"), gamePage);
-for (const key of ["psx", "lopoly", "game"]) {
+
+// ---------- golden pair two: the frame graph ----------
+// the pass graph (DM[16] quantise, underwater sway, HUD composite, glow,
+// CRT blit) compared to its oracle: the game's own Frame, fed the same
+// plain-three scene, demanded byte-identical. The third page is lopoly's
+// Frame alone with every runtime switch on — there is no upstream variant
+// of that combination, so it earns the compile-and-draw census instead.
+const frameScene = /* ts */ `
+import * as THREE from "three";
+THREE.ColorManagement.enabled = false; // plain display values, like the hardware
+
+function checker(a: string, b: string): THREE.Texture {
+  const c = document.createElement("canvas");
+  c.width = 64;
+  c.height = 64;
+  const g = c.getContext("2d")!;
+  for (let y = 0; y < 8; y += 1)
+    for (let x = 0; x < 8; x += 1) {
+      g.fillStyle = (x + y) % 2 ? a : b;
+      g.fillRect(x * 8, y * 8, 8, 8);
+    }
+  const t = new THREE.CanvasTexture(c);
+  t.magFilter = THREE.NearestFilter;
+  t.minFilter = THREE.NearestFilter;
+  t.generateMipmaps = false;
+  t.colorSpace = THREE.NoColorSpace;
+  return t;
+}
+
+function hudTex(): THREE.Texture {
+  const c = document.createElement("canvas");
+  c.width = 64;
+  c.height = 64;
+  const g = c.getContext("2d")!;
+  g.clearRect(0, 0, 64, 64);
+  const gr = g.createLinearGradient(0, 0, 64, 64);
+  gr.addColorStop(0, "rgba(255, 40, 40, 1)");
+  gr.addColorStop(1, "rgba(40, 40, 255, 0.2)");
+  g.fillStyle = gr;
+  g.fillRect(4, 4, 40, 12);
+  g.fillStyle = "rgba(240, 240, 120, 0.85)";
+  g.fillRect(4, 20, 8, 8);
+  g.fillRect(16, 20, 8, 8);
+  const t = new THREE.CanvasTexture(c);
+  t.magFilter = THREE.NearestFilter;
+  t.minFilter = THREE.NearestFilter;
+  t.generateMipmaps = false;
+  t.colorSpace = THREE.NoColorSpace;
+  return t;
+}
+
+// the scene is plain three (no library materials): what is under test here
+// is the pass graph — quantise, glow, CRT — not the material chunks
+function build(): { scene: THREE.Scene; camera: THREE.PerspectiveCamera } {
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x182028);
+  const floor = new THREE.Mesh(
+    new THREE.PlaneGeometry(24, 24),
+    new THREE.MeshBasicMaterial({ map: checker("#486", "#375") })
+  );
+  floor.rotation.x = -Math.PI / 2;
+  scene.add(floor);
+  const box = new THREE.Mesh(
+    new THREE.BoxGeometry(2, 2, 2),
+    new THREE.MeshBasicMaterial({ map: checker("#e95", "#b63") })
+  );
+  box.position.set(0, 1.1, 0);
+  box.rotation.y = 0.7;
+  scene.add(box);
+  // a hot strip: above the glow threshold (0.7), so the chain engages
+  const hot = new THREE.Mesh(
+    new THREE.PlaneGeometry(3, 0.5),
+    new THREE.MeshBasicMaterial({ color: 0xffffff })
+  );
+  hot.position.set(-3, 1.4, -2);
+  scene.add(hot);
+  const camera = new THREE.PerspectiveCamera(60, 4 / 3, 0.1, 100);
+  camera.position.set(4.2, 2.6, 5.6);
+  camera.lookAt(0, 1, 0);
+  return { scene, camera };
+}
+
+function shoot(frame: any, key: string): void {
+  const { scene, camera } = build();
+  frame.render(scene, camera);
+  // read the canvas' own box: the window-driven sizes are not 640x480 in
+  // headless Chrome, and reading past the buffer yields garbage rows
+  const canvas = frame.renderer.domElement;
+  const w = canvas.width, h = canvas.height;
+  const gl = frame.renderer.getContext();
+  const px = new Uint8Array(w * h * 4);
+  gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  fetch(
+    "http://localhost:${COLLECT}/pix?key=" + key + "&w=" + w + "&h=" + h,
+    { method: "POST", body: px }
+  );
+}
+
+// the output box the game's resize() would compute from this window
+function windowBox(): [number, number] {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  return [
+    Math.max(1, Math.round(window.innerWidth * dpr)),
+    Math.max(1, Math.round(window.innerHeight * dpr)),
+  ];
+}
+`;
+
+writeFileSync(
+  join(golden, "page-fpsx.ts"),
+  `${frameScene}
+import { Frame } from "/src/engine/ps1.ts";
+const frame = new Frame(document.createElement("canvas"));
+// the game's Frame exposes its renderer directly (no domElement getter)
+document.body.appendChild(frame.renderer.domElement);
+frame.resize();
+frame.time = 4.2;
+frame.underwater = 1;
+frame.hud = hudTex();
+shoot(frame, "fpsx");
+`
+);
+writeFileSync(
+  join(golden, "page-fpsm.ts"),
+  `${frameScene}
+import { PSXFrame } from "/lopoly/src/index.ts";
+const frame = new PSXFrame({ canvas: undefined });
+document.body.appendChild(frame.domElement);
+// match the game's resize(): window-driven box, same canvas, same view math
+const [ow, oh] = windowBox();
+frame.renderer.setSize(ow, oh, false);
+frame.setSize(ow, oh);
+frame.time = 4.2;
+frame.underwater = 1;
+frame.hud = hudTex();
+shoot(frame, "fpsm");
+`
+);
+writeFileSync(
+  join(golden, "page-fpgame.ts"),
+  `${frameScene}
+import { PSXFrame } from "/lopoly/src/index.ts";
+// every runtime switch of lopoly's own frame, one GPU: 15-bit path OFF (the
+// blit-only variant), low-res OFF (window-sized internals), CRT OFF — plus
+// the full chain on, in one page each is a different frame; this one is the
+// switch-off combo no oracle exists for, and it must still draw
+const frame = new PSXFrame({ canvas: undefined });
+document.body.appendChild(frame.domElement);
+const [ow, oh] = windowBox();
+frame.renderer.setSize(ow, oh, false);
+frame.setSize(ow, oh);
+frame.quantize = false;
+frame.lowRes = false;
+frame.setLow(false);
+frame.hud = hudTex();
+shoot(frame, "fpgame");
+`
+);
+
+for (const key of ["psx", "lopoly", "game", "fpsx", "fpsm", "fpgame"]) {
   writeFileSync(join(golden, `page-${key}.html`), html(key));
 }
 
@@ -405,15 +564,29 @@ async function shoot(key: string): Promise<boolean> {
       "--mute-audio",
       "--autoplay-policy=user-gesture-required",
       "--disable-gpu-sandbox",
+      "--enable-logging=stderr",
+      "--v=0",
       `--user-data-dir=${profile}`,
       "--window-size=640,480",
       "--virtual-time-budget=8000",
       `${base}/page-${key}.html`,
     ],
-    { stdio: ["ignore", "ignore", "ignore"] }
+    { stdio: ["ignore", "pipe", "pipe"] }
   );
   const got = await waitUntil(() => pix.has(key), 100);
   chrome.kill("SIGKILL");
+  const err = chrome.stderr ? await new Response(chrome.stderr).text() : "";
+  if (!got) {
+    const noise = err
+      .split(/\r?\n/)
+      .filter((l) => l.includes("CONSOLE") || l.includes("ERROR"))
+      .slice(-6)
+      .join("\n");
+    console.log(`golden: ${key} produced no pixels`);
+    if (noise) {
+      console.log(noise);
+    }
+  }
   return got;
 }
 
@@ -425,7 +598,7 @@ async function shootAll(keys: string[]): Promise<boolean> {
   return (await shoot(key)) && (await shootAll(rest));
 }
 
-if (!(await shootAll(["psx", "lopoly", "game"]))) {
+if (!(await shootAll(["psx", "lopoly", "game", "fpsx", "fpsm", "fpgame"]))) {
   console.log("golden: a page produced no pixels (Chrome failed?)");
   serve.kill("SIGKILL");
   process.exit(1);
@@ -443,56 +616,75 @@ if (gameErrs.length > 0) {
   process.exit(1);
 }
 
-// ---------- the game-model census ----------
-// no upstream counterpart exists for the game's chunks, so the demand is
-// honesty of a different kind: the frame must be a real PS1 picture —
-// enough distinct colours that textured, lit, blended geometry actually
-// drew (a shader that failed to compile would leave mostly background)
-const game = pix.get("game");
-if (!game) {
-  console.log("golden: no game pixels");
-  process.exit(1);
-}
-const seen = new Set<number>();
-let bright = 0;
-for (let i = 0; i < game.length; i += 4) {
-  seen.add(game[i] * 65_536 + game[i + 1] * 256 + game[i + 2]);
-  if (game[i] + game[i + 1] + game[i + 2] > 150) {
-    bright += 1;
+// ---------- the census: did it really draw? ----------
+// for pages no oracle exists for (every game chunk on at once; the frame
+// with its switches off), the demand is honesty of a different kind: the
+// frame must be a real picture — enough distinct colours that textured,
+// lit, blended geometry actually drew. A shader that failed to compile
+// leaves mostly background, and three says so on the console.
+function census(key: string, minColours: number): boolean {
+  const buf = pix.get(key);
+  if (!buf) {
+    console.log(`golden: no ${key} pixels`);
+    return false;
   }
-}
-const fracBright = bright / (W * H);
-if (seen.size < 24 || fracBright < 0.01) {
+  const seen = new Set<number>();
+  let bright = 0;
+  for (let i = 0; i < buf.length; i += 4) {
+    seen.add(buf[i] * 65_536 + buf[i + 1] * 256 + buf[i + 2]);
+    if (buf[i] + buf[i + 1] + buf[i + 2] > 150) {
+      bright += 1;
+    }
+  }
+  const fracBright = bright / (buf.length / 4);
+  if (seen.size < minColours || fracBright < 0.01) {
+    console.log(
+      `golden: ${key} looks dead (${seen.size} colours, ${(fracBright * 100).toFixed(1)}% lit px) — something failed to compile or draw`
+    );
+    return false;
+  }
   console.log(
-    `golden: game scene looks dead (${seen.size} colours, ${(fracBright * 100).toFixed(1)}% lit px) — a chunk failed to compile or draw`
+    `golden: ${key} drew for real (${seen.size} colours, ${(fracBright * 100).toFixed(1)}% lit px)`
   );
-  process.exit(1);
+  return true;
 }
-console.log(
-  `golden: game model drew for real (${seen.size} colours, ${(fracBright * 100).toFixed(1)}% lit px)`
-);
 
-// ---------- the verdict ----------
-const a = pix.get("lopoly");
-const b = pix.get("psx");
-if (!(a && b)) {
-  console.log("golden: missing pixels");
-  process.exit(1);
-}
-let diff = 0;
-let maxDelta = 0;
-for (let i = 0; i < a.length; i += 1) {
-  if (a[i] !== b[i]) {
-    diff += 1;
-    maxDelta = Math.max(maxDelta, Math.abs(a[i] - b[i]));
+// ---------- the verdicts: byte-identity against the oracles ----------
+function identical(key: string, oracle: string, label: string): boolean {
+  const a = pix.get(key);
+  const b = pix.get(oracle);
+  if (!(a && b)) {
+    console.log(`golden: missing ${label} pixels`);
+    return false;
   }
-}
-const total = a.length / 4;
-if (diff === 0) {
-  console.log(`golden: pixel-for-pixel identical (${total} px compared)`);
-} else {
+  if (a.length !== b.length) {
+    console.log(
+      `golden: ${label}: size mismatch (${a.length} vs ${b.length} bytes)`
+    );
+    return false;
+  }
+  let diff = 0;
+  let maxDelta = 0;
+  for (let i = 0; i < a.length; i += 1) {
+    if (a[i] !== b[i]) {
+      diff += 1;
+      maxDelta = Math.max(maxDelta, Math.abs(a[i] - b[i]));
+    }
+  }
+  const total = a.length / 4;
+  if (diff === 0) {
+    console.log(`golden: ${label} pixel-for-pixel identical (${total} px)`);
+    return true;
+  }
   console.log(
-    `golden: ${diff} of ${a.length} bytes differ across ${total} px, max channel delta ${maxDelta}`
+    `golden: ${label}: ${diff} of ${a.length} bytes differ across ${total} px, max channel delta ${maxDelta}`
   );
+  return false;
 }
-process.exit(diff === 0 ? 0 : 1);
+
+const ok =
+  identical("lopoly", "psx", "cube materials") &&
+  identical("fpsm", "fpsx", "frame graph") &&
+  census("game", 24) &&
+  census("fpgame", 24);
+process.exit(ok ? 0 : 1);
