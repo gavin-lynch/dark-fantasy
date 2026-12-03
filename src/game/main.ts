@@ -36,6 +36,7 @@ import { createInput } from "../engine/input.ts";
 import { createRooms } from "../std/rooms.ts";
 import { createFx } from "../std/fx.ts";
 import { createSkulls } from "./skulls.ts";
+import { Feedback } from "../std/feedback.ts";
 import { gemGeometry } from "./gem.ts";
 import { bannerTexture } from "./banner-art.ts";
 import { createSword, HIT_COL } from "../std/sword.ts";
@@ -90,6 +91,9 @@ document.fonts
     /* no-op */
   });
 
+// the hit-feel numbers (hit-stop, shake, the HUD flashes) live in one system
+const feedback = new Feedback();
+
 // ---------- skulls (the collectables) and the particle bits ----------
 // the particles now live in fx.ts, the skulls in skulls.ts
 const gemGeo = gemGeometry();
@@ -99,6 +103,7 @@ const { fx, burst, splash, dust, updateBits } = createFx({
   gemGeo,
 });
 const skulls = createSkulls({
+  feedback,
   scene,
   world,
   level,
@@ -510,7 +515,7 @@ const wizard = (() => {
     if (state.t - n.healT > 30) {
       n.healT = state.t;
       player.hp = player.maxHp;
-      state.lifeFlash = 1;
+      feedback.flash("heal", 1);
       sfx.spell();
       fx(player.pos.clone().add(new THREE.Vector3(0, 1.2, 0)), "#b8a0ff", 18, {
         speed: 2,
@@ -1333,12 +1338,9 @@ const state: GameState = {
   toggles: [],
   page: 0,
   playT: 0,
-  gotFlash: 0,
-  hitstop: 0,
-  shake: 0,
+  // hit-feel numbers live in the Feedback system below
   hp: 8,
   maxHp: 8,
-  hurtFlash: 0,
   downFade: 0,
   dying: null,
   boss: null,
@@ -1408,6 +1410,7 @@ const {
   bladeBase: SWB,
   bladeTip: SWT,
 } = createSword({
+  feedback,
   scene,
   state,
   sfx,
@@ -1582,7 +1585,7 @@ function step(dt) {
   if (playing) {
     state.playT += dt;
   }
-  state.gotFlash = Math.max(0, state.gotFlash - dt * 2.5);
+  feedback.tick(dt);
 
   // talk
   state.prompt = null;
@@ -1742,9 +1745,8 @@ function playStep(dt, ctl) {
   steadyMoveYaw(ctl);
   // hit-stop: a hit freezes the world for a few frames, so it lands
   // (events are only read on a step the knight actually moved, or the same hit would fire again as it ends)
-  const frozen = state.hitstop > 0;
+  const frozen = feedback.freezeTick(dt);
   if (frozen) {
-    state.hitstop -= dt;
     player.animate(0, state.t);
   } else {
     simStep(dt, ctl);
@@ -1845,7 +1847,7 @@ function enemyEvent(e) {
       grav: 6,
     });
     ripple(e.slam, 2.8);
-    state.shake = Math.max(state.shake, 0.32);
+    feedback.shakeBy(0.32);
     sfx.slam();
   }
   if (e.rise) {
@@ -1858,7 +1860,7 @@ function enemyEvent(e) {
       grav: 9,
     });
     dust(e.rise);
-    state.shake = Math.max(state.shake, 0.06);
+    feedback.shakeBy(0.06);
   }
   if (e.drop) {
     spawnEmber(e.drop);
@@ -1897,7 +1899,7 @@ function treeEvent(e) {
       add: false,
       grav: 6,
     });
-    state.shake = Math.max(state.shake, e.heavy ? 0.28 : 0.18);
+    feedback.shakeBy(e.heavy ? 0.28 : 0.18);
     sfx.thud(1, "barrel");
   }
 }
@@ -1910,9 +1912,9 @@ function playerEvent(e) {
     toast("ROLL TO DODGE!");
   }
   if (e.hurt) {
-    state.hurtFlash = e.heavy ? 0.7 : 0.5;
-    state.shake = Math.max(state.shake, e.heavy ? 0.3 : 0.15);
-    state.hitstop = 0.06;
+    feedback.flash("hurt", e.heavy ? 0.7 : 0.5);
+    feedback.shakeBy(e.heavy ? 0.3 : 0.15);
+    feedback.hitstop = 0.06;
     sfx.hurt(e.heavy);
     fx(e.hurt.clone().add(new THREE.Vector3(0, 1.2, 0)), "#ff5060", 10, {
       speed: 2.6,
@@ -1931,7 +1933,7 @@ function playerEvent(e) {
       grav: 8,
     });
     sfx.clang();
-    state.shake = Math.max(state.shake, 0.06);
+    feedback.shakeBy(0.06);
   }
   if (e.slam) {
     dust(e.slam);
@@ -1943,7 +1945,7 @@ function playerEvent(e) {
       add: false,
       grav: 5,
     });
-    state.shake = Math.max(state.shake, 0.16);
+    feedback.shakeBy(0.16);
     sfx.thud(0.8, "hit");
   }
   if (e.splash) {
@@ -1980,16 +1982,7 @@ function cameraStep(dt, ctl) {
   } else if (state.mode === "play") {
     updateRooms(dt);
     cam.update(dt, player, ctl);
-    if (state.shake > 0) {
-      camera.position.add(
-        new THREE.Vector3(
-          Math.random() - 0.5,
-          Math.random() - 0.5,
-          Math.random() - 0.5
-        ).multiplyScalar(state.shake)
-      );
-      state.shake = Math.max(0, state.shake - dt * 0.9);
-    }
+    feedback.jitter(camera.position, dt);
   } else if (state.mode === "finale") {
     finale.runFinale(dt);
   }
@@ -2216,8 +2209,8 @@ function updateEmber(em, i, dt, chest) {
   }
   if (d < 0.5 || P.t > 2.2) {
     player.hp = Math.min(player.maxHp, player.hp + 3);
-    state.lifeFlash = 1;
-    state.hurtFlash = 0;
+    feedback.flash("heal", 1);
+    feedback.flash("hurt", 0);
     sfx.heal();
     fx(chest.clone(), "#ff6a80", 14, {
       speed: 2.6,
@@ -2252,8 +2245,7 @@ function dyingStep(dt) {
       revive();
     }
   }
-  state.hurtFlash = Math.max(0, state.hurtFlash - dt * 1.6);
-  state.lifeFlash = Math.max(0, (state.lifeFlash ?? 0) - dt * 1.8);
+  feedback.tickMeters(dt);
   state.hp = player.hp;
   state.maxHp = player.maxHp;
 }
@@ -2379,7 +2371,7 @@ function render() {
   frame.underwater = u ? 1 : 0;
   frame.time = state.t;
   state.toggles = toggleList();
-  hud.draw(state);
+  hud.draw(state, feedback);
   hud.tex.needsUpdate = true;
   frame.hud = hud.tex;
   const f = camera.fov;

@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { mat } from "../engine/ps1.ts";
 import { blobShadow } from "../std/player.ts";
 import type { Player } from "../std/player.ts";
+import type { Feedback } from "../std/feedback.ts";
 import type { World } from "../engine/world.ts";
 import type { Sfx } from "./sfx.ts";
 
@@ -12,7 +13,6 @@ import type { Sfx } from "./sfx.ts";
 export interface SkullGameStatus {
   t: number;
   gems: number;
-  gotFlash: number;
 }
 
 export type GemFollow = {
@@ -36,6 +36,7 @@ export interface SkullDeps {
   world: World;
   level: { gemSpots: THREE.Vector3[]; atlas: Parameters<typeof blobShadow>[0] };
   sfx: Sfx;
+  feedback: Feedback;
   gemGeo: THREE.BufferGeometry;
   burst: (pos: THREE.Vector3, color: string) => void;
   /** called when the last skull is freed (starts the finale) */
@@ -213,7 +214,7 @@ export function createSkulls(deps: SkullDeps) {
       gotCount += 1;
       state.gems = gotCount;
       sfx.gem(gotCount);
-      state.gotFlash = 1;
+      deps.feedback.flash("pickup");
       player.hp = Math.min(player.maxHp, player.hp + 2); // a freed soul mends you a little
       player.hero.anim.cheer();
       if (player.grounded) {

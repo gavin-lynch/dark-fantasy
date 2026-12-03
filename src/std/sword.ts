@@ -6,6 +6,8 @@ import { mat } from "../engine/ps1.ts";
 import { SWORD, ATTACKS } from "./hero.ts";
 import type { Player } from "./player.ts";
 // what the sword needs of sound, typed structurally (game/sfx.ts satisfies it)
+import type { Feedback } from "./feedback.ts";
+
 interface SwordSfx {
   slashHit: (kind: string, broke: boolean) => void;
   blip: () => void;
@@ -13,8 +15,6 @@ interface SwordSfx {
 
 /** The slice of game state the sword reads and writes. */
 export interface SwordGameStatus {
-  hitstop: number;
-  shake: number;
   bark?: { name: string; text: string; t: number } | null;
 }
 
@@ -29,6 +29,7 @@ export interface NpcLike {
 export interface SwordDeps {
   scene: THREE.Scene;
   state: SwordGameStatus;
+  feedback: Feedback;
   sfx: SwordSfx;
   player: Player;
   npcs: NpcLike[];
@@ -161,9 +162,9 @@ export function createSword(deps: SwordDeps) {
       grav: 10,
     });
     if (e.foe) {
-      state.hitstop = e.broke ? 0.11 : 0.075;
+      deps.feedback.hitstop = e.broke ? 0.11 : 0.075;
     } else {
-      state.hitstop = e.broke ? 0.07 : 0.05;
+      deps.feedback.hitstop = e.broke ? 0.07 : 0.05;
     }
     let shakeAmt = 0.08;
     if (e.power > 1.5) {
@@ -171,7 +172,7 @@ export function createSword(deps: SwordDeps) {
     } else if (e.foe) {
       shakeAmt = 0.12;
     }
-    state.shake = Math.max(state.shake, shakeAmt);
+    deps.feedback.shakeBy(shakeAmt);
     sfx.slashHit(e.kind, e.broke);
   }
 

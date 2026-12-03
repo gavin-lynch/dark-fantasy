@@ -65,17 +65,12 @@ export interface GameState {
   toggles: unknown[];
   page: number;
   playT: number;
-  gotFlash: number;
-  hitstop: number;
-  shake: number;
   hp: number;
   maxHp: number;
-  hurtFlash: number;
   downFade: number;
   dying: number | null;
   boss: { name: string; hp: number; max: number } | null;
   area?: { text: string; t: number } | null;
-  lifeFlash?: number;
   bark?: { name: string; text: string; t: number } | null;
   caption?: string | null;
   tipHurt?: unknown;

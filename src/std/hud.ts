@@ -486,7 +486,7 @@ export class Hud {
     }
   }
 
-  draw(s) {
+  draw(s, fb) {
     const { ctx: g, height: hudH } = this;
     const { t } = s;
     const dy = hudH - 240,
@@ -512,10 +512,10 @@ export class Hud {
       this.drawFinale(s);
       return;
     }
-    this.drawFades(s, cy);
-    this.soulMeter(8, 8, s.gems, s.total, t, s.gotFlash ?? 0);
+    this.drawFades(s, cy, fb);
+    this.soulMeter(8, 8, s.gems, s.total, t, fb.pickup);
     if (s.hp !== null) {
-      this.lifeBar(8, 27, s.hp, s.maxHp, t, s.hurtFlash ?? 0, s.lifeFlash ?? 0);
+      this.lifeBar(8, 27, s.hp, s.maxHp, t, fb.hurt, fb.heal);
     }
     if (s.boss && !s.dialog) {
       this.bossBar(s.boss, t);
@@ -559,10 +559,10 @@ export class Hud {
   }
 
   // the red hurt wash and the fade to black when the knight falls
-  drawFades(s, cy) {
+  drawFades(s, cy, fb) {
     const { ctx: g, height: hudH } = this;
-    if (s.hurtFlash > 0) {
-      g.fillStyle = `rgba(200,20,40,${Math.min(0.45, s.hurtFlash)})`;
+    if (fb.hurt > 0) {
+      g.fillStyle = `rgba(200,20,40,${Math.min(0.45, fb.hurt)})`;
       g.fillRect(0, 0, W, hudH);
     }
     if (s.downFade > 0) {
