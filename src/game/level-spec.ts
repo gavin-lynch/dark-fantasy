@@ -1,0 +1,15 @@
+// Hollowmere's world spec: the data part of the level (see
+// engine/world-spec.ts). The dusk's sun, the mere's water level, and where the
+// knight wakes. The assembled structures live in buildLevel(); this is what
+// the engine needs before any of that runs.
+import { SUN } from "./lights.ts";
+import { atlasSpec } from "./texture-painters.ts";
+import type { WorldSpec } from "../engine/world-spec.ts";
+
+export const HOLLOWMERE: WorldSpec = {
+  sun: SUN,
+  waterY: 0, // the mere's surface
+  spawn: [1.9, 1.0, 8.0],
+  spawnYaw: Math.PI,
+  atlas: atlasSpec,
+};

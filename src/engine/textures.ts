@@ -19,31 +19,31 @@ export function tileUV(name) {
   return [t[0] / AW, 1 - (t[1] + t[3]) / AH, t[2] / AW, t[3] / AH];
 }
 
-// spec.tiles: name -> [x, y, w, h]; spec.paint: name -> (g, w, h, r) painter;
-// spec.cut: see-through tiles (tighter mottle); spec.noQuant: skip the CLUT cut
-export function makeAtlas({
-  tiles,
-  paint,
-  cut = new Set(),
-  noQuant = new Set(),
-}: {
-  tiles: Record<string, [number, number, number, number]>;
+// what a game's painted tiles look like to the engine: name -> rect; name ->
+// painter (g, w, h, r); cut = see-through tiles (tighter mottle); noQuant =
+// skip the CLUT cut
+export interface AtlasSpec {
+  tiles: Record<string, [number, number, number, number] | undefined>;
   paint: Record<
     string,
     (g: CanvasRenderingContext2D, w: number, h: number, r: () => number) => void
   >;
   cut?: Set<string>;
   noQuant?: Set<string>;
-}) {
+}
+
+export function makeAtlas({
+  tiles,
+  paint,
+  cut = new Set(),
+  noQuant = new Set(),
+}: AtlasSpec) {
   const c = document.createElement("canvas");
   c.width = AW;
   c.height = AH;
   const g = c.getContext("2d", { willReadFrequently: true });
   let seed = 11;
-  for (const [name, rect] of Object.entries(tiles) as [
-    string,
-    [number, number, number, number] | undefined,
-  ][]) {
+  for (const [name, rect] of Object.entries(tiles)) {
     if (!rect) {
       continue;
     } // placeholder rects, split further in the spec

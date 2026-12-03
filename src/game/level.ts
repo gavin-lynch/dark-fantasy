@@ -3,12 +3,12 @@
 // light, a little ambient occlusion), and a collision world of boxes, cylinders and a height field.
 import * as THREE from "three";
 import { mat, rng } from "../engine/ps1.ts";
-import { makeAtlas } from "../engine/textures.ts";
-import { makeSky, SKY_EL0, SKY_EL1, atlasSpec } from "./texture-painters.ts";
+import { loadWorld } from "../engine/load-world.ts";
+import type { WorldSpec } from "../engine/world-spec.ts";
+import { makeSky, SKY_EL0, SKY_EL1 } from "./texture-painters.ts";
 import { wizardTower } from "./tower.ts";
 import { Builder } from "../engine/builder.ts";
 import { SUN, LIGHT, DAWN_SUN } from "./lights.ts";
-import { World } from "../engine/world.ts";
 import { cart, mushrooms, netRack } from "./structures.ts";
 import { CY, FLIGHTS, STAIR_TOP, buildTerrain } from "./terrain.ts";
 import { gibbet, graveyard } from "./graveyard.ts";
@@ -178,15 +178,13 @@ function boatGeometry() {
 }
 
 // ---------- the whole place ----------
-export function buildLevel(scene) {
-  const W = new World(SUN);
-  W.waterY = WATER_Y;
+export function buildLevel(scene, spec: WorldSpec) {
+  const { world: W, atlas } = loadWorld(spec);
   const B = new Builder(),
     BD = new Builder(),
     BW = new Builder(),
     BDec = new Builder();
   const r = rng(2024);
-  const atlas = makeAtlas(atlasSpec());
   resetProps();
   CHIMNEYS.length = 0;
 
@@ -1421,8 +1419,8 @@ export function buildLevel(scene) {
         [[-3.4, 1.4, 24.1], [0.6, 0.7, -2.1], 2.4],
       ],
     },
-    spawn: new THREE.Vector3(1.9, 1.0, 8.0),
-    spawnYaw: Math.PI,
+    spawn: new THREE.Vector3(...spec.spawn),
+    spawnYaw: spec.spawnYaw,
     keepTop: new THREE.Vector3(0, HALL.KT + 22, -95),
     beamAt: new THREE.Vector3(0, HALL.KT + 23.5, -95),
     npcSpots: {
