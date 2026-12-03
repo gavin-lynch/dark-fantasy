@@ -11,7 +11,7 @@ import {
   canvasTex,
 } from "../engine/ps1.ts";
 import { buildLevel, SUN, LIGHT, WATER_Y, CY } from "./level.ts";
-import { FOG_COLOR } from "../engine/textures.ts";
+import { FOG_COLOR } from "./texture-painters.ts";
 import { Player } from "../std/player.ts";
 import { FollowCam } from "../std/follow-cam.ts";
 import { makePerson, seat, animate as animatePerson } from "./people.ts";

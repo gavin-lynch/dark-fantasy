@@ -3,7 +3,8 @@
 // light, a little ambient occlusion), and a collision world of boxes, cylinders and a height field.
 import * as THREE from "three";
 import { mat, rng } from "../engine/ps1.ts";
-import { makeAtlas, makeSky, SKY_EL0, SKY_EL1 } from "../engine/textures.ts";
+import { makeAtlas } from "../engine/textures.ts";
+import { makeSky, SKY_EL0, SKY_EL1, atlasSpec } from "./texture-painters.ts";
 import { wizardTower } from "./tower.ts";
 import { Builder } from "../engine/builder.ts";
 import { SUN, LIGHT, DAWN_SUN } from "./lights.ts";
@@ -185,7 +186,7 @@ export function buildLevel(scene) {
     BW = new Builder(),
     BDec = new Builder();
   const r = rng(2024);
-  const atlas = makeAtlas();
+  const atlas = makeAtlas(atlasSpec());
   resetProps();
   CHIMNEYS.length = 0;
 
