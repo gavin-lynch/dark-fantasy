@@ -148,7 +148,8 @@ const html = (key: string) => `<!doctype html>
     <script type="importmap">
       {
         "imports": {
-          "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"
+          "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"
         }
       }
     </script>
@@ -827,6 +828,47 @@ scene.add(gltf.scene);`
   )
 );
 
+// ---------- golden pair six: the compiled level ----------
+// roadmap item 3's proof: the game's actual buildLevel, run twice — once
+// forced through the code path ("never"), once booting its static layer
+// from assets/level/level.glb ("auto") — the whole valley scene at one
+// fixed time through the adapter's Frame. readFrame() demands the
+// pictures agree byte for byte: the file carried the level, every float32
+// of it, materials shared by identity as the code shares them.
+const lvlPair = (key: string, mode: string) => /* ts */ `
+import * as THREE from "three";
+import { Frame, setAmbient, setFog, setLight, U } from "/src/engine/ps1.ts";
+import { buildLevel, LIGHT, SUN } from "/src/game/level.ts";
+import { HOLLOWMERE } from "/src/game/level-spec.ts";
+import { FOG_COLOR } from "/src/game/texture-painters.ts";
+
+const canvas = document.createElement("canvas");
+document.body.appendChild(canvas);
+const frame = new Frame(canvas);
+setLight(0, SUN, LIGHT.sun, LIGHT.sunK);
+setLight(1, LIGHT.fillDir, LIGHT.fill, LIGHT.fillK + 0.08);
+setLight(2, new THREE.Vector3(0, -1, 0), new THREE.Color("#8a5a3a"), 0.16);
+setAmbient(LIGHT.sky, LIGHT.skyK * 0.9);
+setFog(FOG_COLOR, 26, 170, { a: 0.55, near: 160, far: 1150 });
+
+const scene = new THREE.Scene();
+const level = await buildLevel(scene, HOLLOWMERE, ${mode});
+U.uTime.value = 4.2;
+frame.time = 4.2;
+const camera = new THREE.PerspectiveCamera(56, 4 / 3, 0.15, 1600);
+camera.position.set(10, 12, 20);
+camera.lookAt(0, 2, -10);
+frame.render(scene, camera);
+
+const { w, h, px } = frame.readFrame();
+fetch(
+  "http://localhost:${COLLECT}/pix?key=${key}&w=" + w + "&h=" + h,
+  { method: "POST", body: px }
+);
+`;
+writeFileSync(join(golden, "page-lvlcode.ts"), lvlPair("lvlcode", '"never"'));
+writeFileSync(join(golden, "page-lvlfile.ts"), lvlPair("lvlfile", '"auto"'));
+
 const pageKeys = [
   "psx",
   "lopoly",
@@ -838,6 +880,8 @@ const pageKeys = [
   "atlaspng",
   "glbcode",
   "glbload",
+  "lvlcode",
+  "lvlfile",
 ];
 if (haveLegacy) {
   pageKeys.push("p3old", "p3new");
@@ -1036,7 +1080,9 @@ const verdicts = [
   identical("fpsm", "fpsx", "frame graph"),
   identical("atlaspng", "atlascode", "baked atlas"),
   identical("glbload", "glbcode", "glb round-trip"),
+  identical("lvlfile", "lvlcode", "compiled level"),
   census("glbcode", 24),
+  census("lvlcode", 24),
   census("game", 24),
   census("fpgame", 24),
 ];

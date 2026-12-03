@@ -30,6 +30,18 @@ this file is only _what, in what order, and how we'll know it's done_.
   `tools/bake-gltf.ts` exports the authored scene (GLTFExporter, in-page,
   deterministic bytes); golden pair five proves the loaded + rebound file
   renders byte-identical to the code oracle (76,800 px).
+  - **Roadmap item 3 — level export (2026-12-03):** `bun run bake:level`
+    runs the real `buildLevel` (forced code path) and files the static
+    layer: six meshes → `level.glb` (materials deduped by identity with
+    their MatOpts in extras; attributes on the documented slots), the
+    world's data half → `level.json`, the height grid → `heights.bin`.
+    The game boots its static layer from those files (`loadCompiledMeshes`
+    with fallback to the code build); golden pair six is byte-identical
+    (76,800 px) and the census draws the whole valley. Artifacts are
+    deterministic across runs (sha-verified). Honest boundary: the
+    builders still RUN (collision, rooms, dynamic content come from them);
+    what the files replace is the expensive half — the bake and the
+    geometry upload.
 - Everything pushed to origin.
 
 ## The queue
@@ -43,16 +55,19 @@ interchange formats (PNG, glTF), hand-roll only the game-semantic data.
    pattern (bake, decode-identity, GPU pair, boot from file with fallback)
    is the template items 2–3 follow.
 2. ~~`applyToGLTF` in lopoly (D5)~~ **done (2026-12-03)** — see Done above.
-3. **Level export — builder as compiler.** `level.ts` stays the authoring
-   tool but gains an export step: render geometry → `level.glb` (consumed
-   via item 2), game-semantic data → hand-rolled `level.json` (rooms,
-   regions, doors, lights, spawn — already nearly JSON; three.js has
-   nothing for these because they're gameplay, not interchange), terrain
-   height → binary `Float32Array` (backs `W.ground` at runtime; the
-   analytic function stays as the authoring source). The game boots from
-   files. Depends on 1 and 2.
-   _Acceptance: the game boots from the exported files and renders
-   pixel-identical to the code-built level (golden pair four)._
+3. ~~Level export — builder as compiler~~ **done (2026-12-03)** — see Done
+   above; the honest boundary is recorded there (files replace the bake
+   and the upload; the builder calls still run because they also carry
+   collision, rooms and the dynamic content).
+   3b. **Split static from dynamic in `level.ts`.** The follow-up the export
+   exposed: today the builder calls serve both the compiled static layer
+   and the live content (doors, props, flames), so boot still runs them
+   all. Give the static builders a mode that emits nothing when the
+   compiled layer is loaded — then `parseWorldState` can become the
+   world's boot path, the analytic `W.ground` question (open question 2)
+   decides itself, and boot time drops to file IO. Acceptance: same
+   golden pair six green with the builders idle, plus a boot-time
+   before/after number.
 4. **TSL spike (D2 gate).** Now unblocked — the dogfood it was waiting on
    (item: phase 1) is done. Port the three hardest chunks (affine `uv·w`
    varying, per-vertex GTE with 3 dir lights, FADE's `flat` stipple) to
