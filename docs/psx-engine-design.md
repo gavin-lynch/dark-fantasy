@@ -120,6 +120,14 @@ same "browser check is the real safety net" role that guard plays here.
 
 ## Migration of the two consumers
 
+**Acceptance for the combined library: both demos run on it.** From this
+repo's server, `/lopoly/example/cube.html` (the three-psx fidelity demo) and
+`/` (the dark-fantasy game, through the `ps1.ts` adapter) must both render
+and play through the same `PSXContext`. The cube proves we absorbed
+three-psx faithfully; the game proves we absorbed `ps1.ts`. Neither is a
+throwaway harness — they are the library's two regression eyes, browser-
+checked at every port step.
+
 - **dark-fantasy (dogfood gate):** `engine/ps1.ts` shrinks to an adapter —
   create one context at boot, `mat(o)` maps `MatOpts` onto feature unions,
   `U` references become `ctx.u`, the 1–6 toggles call `setFeature`. Every
