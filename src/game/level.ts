@@ -4,6 +4,7 @@
 import * as THREE from "three";
 import { mat, rng } from "../engine/ps1.ts";
 import { loadWorld } from "../engine/load-world.ts";
+import { loadCompiledMeshes } from "../engine/load-compiled.ts";
 import type { WorldSpec } from "../engine/world-spec.ts";
 import { makeSky, SKY_EL0, SKY_EL1 } from "./texture-painters.ts";
 import { wizardTower } from "./tower.ts";
@@ -178,7 +179,11 @@ function boatGeometry() {
 }
 
 // ---------- the whole place ----------
-export async function buildLevel(scene, spec: WorldSpec) {
+export async function buildLevel(
+  scene,
+  spec: WorldSpec,
+  compiled: "auto" | "never" = "auto"
+) {
   const { world: W, atlas } = await loadWorld(spec);
   const B = new Builder(),
     BD = new Builder(),
@@ -1052,7 +1057,19 @@ export async function buildLevel(scene, spec: WorldSpec) {
     return { levelMat, dsMat, decalMat, waterMat, meshes };
   };
   const { levelMat, dsMat, decalMat, waterMat, meshes } = mats();
-  const meshing = () => {
+  const meshing = async () => {
+    if (compiled !== "never") {
+      const loaded = await loadCompiledMeshes(atlas);
+      if (loaded) {
+        for (const [name, mesh] of Object.entries(loaded)) {
+          scene.add(mesh);
+          meshes[name] = mesh;
+        }
+        return; // the files carry the static layer; the builders above
+        // still ran (collision, rooms) — their quads simply go unbaked,
+        // which is exactly the boot time this export exists to save
+      }
+    }
     for (const [name, b, m] of [
       ["level", B, levelMat],
       ["foliage", BD, dsMat],
@@ -1084,20 +1101,21 @@ export async function buildLevel(scene, spec: WorldSpec) {
           y1: 1e9,
         },
         inW = Object.create(W, { rooms: { value: [big] } });
-      for (const [b, ww] of [
-        [TB, outW],
-        [TI, inW],
-      ]) {
+      for (const [nm, b, ww] of [
+        ["towerOut", TB, outW],
+        ["towerIn", TI, inW],
+      ] as const) {
         const mesh = new THREE.Mesh(
           b.geometry({ colors: bake(b, ww, LIGHT, SUN) }),
           levelMat
         );
         mesh.matrixAutoUpdate = false;
         scene.add(mesh);
+        meshes[nm] = mesh; // part of the static layer: the export files it
       }
     }
   };
-  meshing();
+  await meshing();
   const flames = () => {
     // --- flames in the oven, the fireplace, the braziers and the torches: crossed cards of the fire tile, added on, scrolling up ---
     const fireMat = mat({
