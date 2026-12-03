@@ -1234,6 +1234,165 @@ ${boot}`;
 writeFileSync(join(golden, "page-glmat.ts"), matPair("glmat", "gl"));
 writeFileSync(join(golden, "page-tslmat.ts"), matPair("tslmat", "tsl"));
 
+// ---------- golden pair nine: the TSL backend, three-psx path ----------
+// Item 9's eye, grown family by family like pair eight. The scene is
+// pair one's fixed moment — the uRepeat'd affine floor, the one
+// directional from setLight, radial fog, the soft jitter snap mid-mix,
+// idle-look wobble pushed live — rendered once through the GLSL
+// composer on the classic WebGLRenderer and once through the TSL
+// emitter on WebGPURenderer's forced-WebGL2 backend. Materials take the
+// context-derived DEFAULT features (no FEAT literal), and the emitter's
+// per-family throws keep a silent fallback from passing; the meta
+// reports which material class actually drew, same as pair eight.
+const classicPair = (key: string, mode: "gl" | "tsl") => {
+  const imports =
+    mode === "tsl"
+      ? `import { WebGPURenderer } from "three/webgpu";\nimport { psxTslMaterial } from "/lopoly/src/backends/tsl.ts";`
+      : "";
+  const mint =
+    mode === "tsl"
+      ? "const MAT = (o: any) => psxTslMaterial(psx.shared, o);"
+      : "const MAT = (o: any) => psx.material(o);";
+  const boot =
+    mode === "tsl"
+      ? /* ts */ `
+const gl = canvas.getContext("webgl2", {
+  alpha: true,
+  antialias: false,
+  depth: true,
+  stencil: false,
+  preserveDrawingBuffer: true,
+});
+if (!gl) {
+  report("no webgl2");
+} else {
+  const renderer = new WebGPURenderer({
+    canvas,
+    forceWebGL: true,
+    context: gl,
+    depth: true,
+    stencil: false,
+  });
+  renderer.setPixelRatio(1);
+  await renderer.init();
+  renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+  const probe = MAT({});
+  await renderer.renderAsync(scene, camera);
+  const px = new Uint8Array(${W} * ${H} * 4);
+  gl.readPixels(0, 0, ${W}, ${H}, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  fetch(
+    "http://localhost:${COLLECT}/pix?key=${key}&meta=" +
+      (probe.isNodeMaterial ? "node" : "other"),
+    { method: "POST", body: px }
+  );
+}
+`
+      : /* ts */ `
+const renderer = new THREE.WebGLRenderer({
+  canvas,
+  antialias: false,
+  depth: true,
+  stencil: false,
+  preserveDrawingBuffer: true,
+});
+renderer.setPixelRatio(1);
+renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+const probe = MAT({});
+renderer.render(scene, camera);
+const gl = renderer.getContext();
+const px = new Uint8Array(${W} * ${H} * 4);
+gl.readPixels(0, 0, ${W}, ${H}, gl.RGBA, gl.UNSIGNED_BYTE, px);
+fetch(
+  "http://localhost:${COLLECT}/pix?key=${key}&meta=" +
+    (probe.isShaderMaterial ? "shader" : "other"),
+  { method: "POST", body: px }
+);
+`;
+  return /* ts */ `
+${imports}
+import * as THREE from "three";
+import { PSXContext } from "/lopoly/src/index.ts";
+
+const report = (msg: string) =>
+  fetch("http://localhost:${COLLECT}/err?k=${key}", {
+    method: "POST",
+    body: "${key}: " + msg,
+  }).catch(() => undefined);
+window.addEventListener("error", (e) =>
+  report(e.message + " @ " + e.filename + ":" + e.lineno)
+);
+window.addEventListener("unhandledrejection", (e) =>
+  report("rejected: " + e.reason)
+);
+THREE.ColorManagement.enabled = false;
+
+function checker(a: string, b: string): THREE.Texture {
+  const c = document.createElement("canvas");
+  c.width = 64;
+  c.height = 64;
+  const g = c.getContext("2d");
+  if (g) {
+    for (let y = 0; y < 8; y += 1)
+      for (let x = 0; x < 8; x += 1) {
+        g.fillStyle = (x + y) % 2 ? a : b;
+        g.fillRect(x * 8, y * 8, 8, 8);
+      }
+  }
+  return new THREE.CanvasTexture(c);
+}
+
+// one PSXContext owns the shared state; its own renderer never draws
+const psx = new PSXContext({ width: ${W}, height: ${H} });
+psx.setFog(0x101018, 4, 30);
+psx.setLight([-0.5, -1, -0.3], 0xffffff, 0x404050);
+// pair one's fixed moment, plus the two shared scalars the demo's
+// render() would have stamped: time and the quantised hold-time. The
+// jitter sits at 0.6 so the soft snap MIXes (pair one's look leaves it
+// at the binary end); the wobble amp is pushed live for the hash.
+psx.shared.time.value = 4.2;
+psx.shared.wobbleTime.value = Math.floor(4.2 * 12) / 12;
+psx.shared.jitter.value = 0.6;
+psx.shared.wobbleAmp.value.set(0.01, 0.008, 0.01);
+${mint}
+
+const canvas = document.createElement("canvas");
+canvas.width = ${W};
+canvas.height = ${H};
+document.body.appendChild(canvas);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x101018);
+const camera = new THREE.PerspectiveCamera(60, ${W} / ${H}, 0.1, 100);
+
+const floorTex = checker("#3a5", "#294");
+floorTex.repeat.set(12, 12);
+const floor = new THREE.Mesh(
+  new THREE.PlaneGeometry(30, 30, 10, 10),
+  MAT({ map: floorTex })
+);
+floor.rotation.x = -Math.PI / 2;
+scene.add(floor);
+const cube = new THREE.Mesh(
+  new THREE.BoxGeometry(2, 2, 2),
+  MAT({ map: checker("#d84", "#a52") })
+);
+cube.position.y = 1.6;
+scene.add(cube);
+
+const T = 4.2;
+cube.rotation.y = T * 0.6;
+camera.position.set(Math.sin(T * 0.25) * 7, 3, Math.cos(T * 0.25) * 7);
+camera.lookAt(0, 1.2, 0);
+${boot}`;
+};
+writeFileSync(
+  join(golden, "page-glclassic.ts"),
+  classicPair("glclassic", "gl")
+);
+writeFileSync(
+  join(golden, "page-tslclassic.ts"),
+  classicPair("tslclassic", "tsl")
+);
+
 const pageKeys = [
   "psx",
   "lopoly",
@@ -1251,6 +1410,8 @@ const pageKeys = [
   "spritesb",
   "glmat",
   "tslmat",
+  "glclassic",
+  "tslclassic",
 ];
 if (haveLegacy) {
   pageKeys.push("p3old", "p3new");
@@ -1544,6 +1705,9 @@ const verdicts = [
   identical("tslmat", "glmat", "TSL backend (game model)"),
   metaIs("glmat", "shader", "material class"),
   metaIs("tslmat", "node", "material class"),
+  identical("tslclassic", "glclassic", "TSL backend (three-psx path)"),
+  metaIs("glclassic", "shader", "material class"),
+  metaIs("tslclassic", "node", "material class"),
   census("glbcode", 24),
   census("lvlcode", 24),
   census("game", 24),

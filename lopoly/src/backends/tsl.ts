@@ -29,6 +29,7 @@ import {
   float,
   fract,
   instanceIndex,
+  length,
   mat3,
   mix,
   modelWorldMatrix,
@@ -224,6 +225,28 @@ const VERTEX_CHUNKS: TslChunk[] = [
     },
   },
   {
+    // the three-psx snap: a MIX toward the snapped grid by uJitter
+    // (0..1, the demo's dither), the divide unguarded — the game's own
+    // binary snap below is the affineLight variant (the demo's geometry
+    // never crosses clip.w <= 0, the game's crushed decals can)
+    when: "snap",
+    unless: "affineLight",
+    vs: (m) => {
+      If(m.u.uJitter.greaterThan(0.0), () => {
+        const grid = m.u.uResolution.mul(0.5).toVar("grid");
+        const snapped = m.s.clip.xy
+          .div(m.s.clip.w)
+          .mul(grid)
+          .add(0.5)
+          .floor()
+          .div(grid)
+          .mul(m.s.clip.w)
+          .toVar("snapped");
+        m.s.clip.xy.assign(mix(m.s.clip.xy, snapped, m.u.uJitter));
+      });
+    },
+  },
+  {
     // the game's snap: binary (uSnap is 0 or 1, never a mix), and guarded
     // against clip.w <= 0 — vertices behind the camera must not divide
     when: "snap",
@@ -244,6 +267,22 @@ const VERTEX_CHUNKS: TslChunk[] = [
     },
   },
   {
+    // the three-psx uv: the texture repeat rides the shader (uRepeat,
+    // snapshotted from the map), the scroll is a multiply-add, and the
+    // affine stream carries uv·w — no perspective-correct twin (that
+    // alternative lives only in the game model's runtime switch)
+    when: "affine",
+    unless: "affineLight",
+    vs: (m) => {
+      m.v.vAffineUv.assign(
+        vec3(
+          uv().mul(m.u.uRepeat).add(m.u.uScroll.mul(m.u.uTime)).mul(m.s.clip.w),
+          m.s.clip.w
+        )
+      );
+    },
+  },
+  {
     // the game's own uv arithmetic: no uRepeat (its geometry bakes uv
     // scale in the DCC tool), the nudge term always present, and the raw
     // uv2 shipped alongside as the perspective-correct fallback
@@ -256,6 +295,55 @@ const VERTEX_CHUNKS: TslChunk[] = [
         .toVar("uv2");
       m.v.vAffineUv.assign(vec3(uv2.mul(m.s.clip.w), m.s.clip.w));
       m.v.vUvP.assign(uv2);
+    },
+  },
+  {
+    // the three-psx lighting: one directional (the demo's setLight). The
+    // normal goes through the (possibly composite) model matrix — the
+    // alias rotates normals too — and the block is self-contained here,
+    // so the GLSL table's separate pointLight slot lands as the guarded
+    // inner branch in the same else body
+    when: "gouraud",
+    vs: (m) => {
+      If(m.u.uUnlit.greaterThan(0.5), () => {
+        m.v.vLight.assign(vec3(1.0));
+      }).Else(() => {
+        const worldNormal = mat3(modelMatrixNode(m))
+          .mul(attribute("normal", "vec3") as TslNode)
+          .normalize()
+          .toVar("worldNormal");
+        const diff = worldNormal
+          .dot(m.u.uLightDir.mul(-1.0))
+          .max(0.0)
+          .toVar("diff");
+        m.v.vLight.assign(
+          m.u.uAmbient.add(m.u.uLightColor.mul(diff)).toVar("litDir")
+        );
+        if (m.eff.pointLight) {
+          If(m.u.uPointRange.greaterThan(0.0), () => {
+            const toLight = m.u.uPointPos
+              .sub(m.s.worldPos.xyz)
+              .toVar("toLight");
+            const dist = length(toLight).toVar("dist");
+            const att = float(1.0)
+              .sub(dist.div(m.u.uPointRange))
+              .clamp(0.0, 1.0)
+              .toVar("att");
+            att.assign(att.mul(att));
+            const pdiff = worldNormal
+              .dot(toLight.div(dist.max(0.001)))
+              .max(0.0)
+              .toVar("pdiff");
+            m.v.vLight.assign(
+              m.v.vLight.add(
+                m.u.uPointColor
+                  .mul(att)
+                  .mul(mix(float(0.35), float(1.0), pdiff))
+              )
+            );
+          });
+        }
+      });
     },
   },
   {
@@ -354,6 +442,24 @@ const VERTEX_CHUNKS: TslChunk[] = [
       m.v.vTile.assign(attribute("tile", "vec4"));
     },
   },
+  {
+    // the three-psx fog: RADIAL eye distance, the demo's flat linear
+    // band (the game model's screen-depth twin lands with its family)
+    when: "fog",
+    unless: "affineLight",
+    vs: (m) => {
+      const depth = cameraViewMatrix
+        .mul(m.s.worldPos)
+        .xyz.length()
+        .toVar("depth");
+      m.v.vFog.assign(
+        depth
+          .sub(m.u.uFogNear)
+          .div(m.u.uFogFar.sub(m.u.uFogNear))
+          .clamp(0.0, 1.0)
+      );
+    },
+  },
 ];
 
 /**
@@ -384,6 +490,15 @@ const FRAGMENT_CHUNKS: TslChunk[] = [
           .greaterThan(matrix.element(cell).add(0.5))
           .discard();
       });
+    },
+  },
+  {
+    // the three-psx divide: no runtime switch on this path, affine is
+    // the only sampling (the varying's z is the clip w it rode out on)
+    when: "affine",
+    unless: "affineLight",
+    fs: (m) => {
+      m.s.psxUv = m.v.vAffineUv.xy.div(m.v.vAffineUv.z).toVar("psxUv");
     },
   },
   {
@@ -426,6 +541,15 @@ const FRAGMENT_CHUNKS: TslChunk[] = [
     },
   },
   {
+    // the three-psx colour chain: the interpolated vertex light, applied
+    // per pixel with the material colour — the affineLight chain below
+    // is the game model's own (w-packed, un-divided, clamped)
+    when: "gouraud",
+    fs: (m) => {
+      m.s.color = m.s.tex.xyz.mul(m.u.uColor).mul(m.v.vLight).toVar("color");
+    },
+  },
+  {
     // the game model's fragment side: undo the w the GTE never applied,
     // per pixel — the same divide the affine uv already does
     when: "affineLight",
@@ -449,40 +573,49 @@ const FRAGMENT_CHUNKS: TslChunk[] = [
       m.s.outColor = select(clamped.equal(clamped), clamped, vec3(0.0));
     },
   },
+  {
+    // the three-psx fog: a runtime un-fog per material (uNoFog), tinting
+    // toward the shared haze — the blend-toward-black variant lands with
+    // that family
+    when: "fog",
+    unless: ["blend", "affineLight"],
+    fs: (m) => {
+      If(m.u.uNoFog.lessThan(0.5), () => {
+        m.s.color.assign(mix(m.s.color, m.u.uFogColor, m.v.vFog));
+      });
+    },
+  },
+  {
+    // the three-psx output: colour as-is (no clamp, no NaN guard — the
+    // demo never crushes thin triangles), fixed alpha uOpacity * tex.a
+    // riding in the material's opacity node (see the assembly tail)
+    unless: ["blend", "affineLight"],
+    fs: (m) => {
+      m.s.outColor = m.s.color;
+    },
+  },
 ];
 
 /**
- * The TSL equivalent of `PSXContext.material(o)`: the same option sugar,
- * the same feature derivation, the same gated assembly — emitted as node
- * graphs onto a MeshBasicNodeMaterial. Throws for any effective feature
- * outside the ported set (roadmap item 8's remaining families, and the
- * three-psx path of item 9).
+ * The shared context state, bound live where three reads the value object
+ * every frame (colors, vectors, arrays); plain numbers freeze at mint —
+ * the item-11 API will bind them by reference like material() does.
  */
-export function psxTslMaterial(
+const bindShared = (
+  m: PsxModel,
   shared: PSXSharedUniforms,
-  o: PSXMaterialOptions = {}
-): THREE.MeshBasicNodeMaterial {
-  const eff = effectiveFeatures({
-    ...DEFAULT_FEATURES,
-    ...deriveFeatures(o),
-  });
-  if (!eff.affineLight) {
-    throw new Error(
-      "@psx/tsl: only the game model (affineLight) is ported — the three-psx path is roadmap item 9"
-    );
-  }
-  const m: PsxModel = { u: {}, v: {}, s: {}, o, eff };
-
-  // shared context state, bound live where three reads the value object
-  // every frame (colors, vectors, arrays); plain numbers freeze at mint
-  // — the item-11 API will bind them by reference like material() does
+  o: PSXMaterialOptions
+): void => {
   // uTime is a UNIFORM here, not a float() constant: the oracle reads
   // it as one, and a baked constant lets the GLSL compiler fold the
   // wave sines into FMAs the uniform path never forms — 1-ulp argument
   // shifts, silhouette coverage flips. The value is current at mint and
   // the pages render static, so the binding stays true.
   m.u.uTime = uniform(shared.time.value, "float");
-  m.u.uJitter = float(shared.jitter.value);
+  // uJitter rides the classic snap's MIX weight — a folded constant
+  // there invites an FMA the oracle's uniform path never forms (the
+  // binding law), so it is a uniform node too
+  m.u.uJitter = uniform(shared.jitter.value, "float");
   // the hold-frame wobble state: the amp is a live Vector3 (the game
   // drives it per scene), the hold-time a frozen scalar at mint
   m.u.uWobbleAmp = uniform(shared.wobbleAmp.value);
@@ -500,13 +633,29 @@ export function psxTslMaterial(
   m.u.uGteCol1 = uniform(shared.gteCols.value[1]);
   m.u.uGteCol2 = uniform(shared.gteCols.value[2]);
   m.u.uFadeArr = uniformArray(shared.fade.value, "float");
+  // the three-psx lighting state: the single directional and the point
+  // light, all live shared objects (the demo drives setLight/setPoint-
+  // Light through the context); ambient and the fog band are bound above
+  m.u.uLightDir = uniform(shared.lightDir.value);
+  m.u.uLightColor = uniform(shared.lightColor.value);
+  m.u.uPointPos = uniform(shared.pointPos.value);
+  m.u.uPointColor = uniform(shared.pointColor.value);
+  m.u.uPointRange = uniform(shared.pointRange.value, "float");
   // the game's per-material sun (its own { value } handle) and the
   // runtime affine switch, at the material's own level — exactly
   // material()'s rule: the option wins, else the shared value
   m.u.uSunK = float((o.sunK ?? shared.sunK).value);
   m.u.uAffine = float(o.affine === false ? 0 : shared.affine.value);
+};
 
-  // per-material uniforms — the same values material() assembles
+/** What the per-material binding reads back for the assembly tail. */
+interface MaterialState {
+  blend: PSXMaterialOptions["blend"];
+  opacity: number;
+}
+
+/** The per-material uniforms — the same values material() assembles. */
+const bindMaterial = (m: PsxModel, o: PSXMaterialOptions): MaterialState => {
   const {
     map = null,
     color = 0xff_ff_ff,
@@ -519,6 +668,7 @@ export function psxTslMaterial(
     blend = null,
     alphaTest,
     wave = 0,
+    opacity = 1.0,
   } = o;
   if (map) {
     // the PS1 filtered nothing and did not decode colour: nearest texels,
@@ -541,38 +691,98 @@ export function psxTslMaterial(
   m.u.uAlphaTest = float(alphaTest ?? 0.5);
   // the water swell amplitude: a per-material UNIFORM, as material()
   // assembles it (uWave: { value: wave }) — same fold-structure rule
-  // as uTime above (the wave sines FMA against it)
+  // as uTime (the wave sines FMA against it)
   m.u.uWave = uniform(wave, "float");
+  // the classic-path per-material pair: the fixed output alpha and the
+  // texture repeat, snapshotted the way material() assembles them
+  // (uOpacity: { value: opacity }; uRepeat: map.repeat.clone())
+  m.u.uOpacity = uniform(opacity, "float");
+  m.u.uRepeat = uniform(map ? map.repeat.clone() : new THREE.Vector2(1, 1));
   // the blend-mode pair: B/2+F/2 writes 0.5 into the fixed output alpha;
   // add/sub tint toward black instead of toward the haze
   m.u.uOut = float(blend === "half" ? 0.5 : 1);
   m.u.uFogToBlack = float(blend === "add" || blend === "sub" ? 1 : 0);
+  return { blend, opacity };
+};
 
-  // the varyings, declared before the flow that fills them (assignment
-  // reads as a statement inside the vertex stack). affineLight is proven
-  // true above (the throw), and it forces affine, so those varyings are
-  // unconditional; the fade index is FLAT — an interpolating group index
-  // would be a torn index — and gated on the feature
-  m.v.vAffineUv = varying(vec3(0.0, 0.0, 1.0)) as TslNode;
-  m.v.vUvP = varying(vec2(0.0, 0.0)) as TslNode;
-  m.v.vLitW = varying(vec4(0.0, 0.0, 0.0, 1.0)) as TslNode;
+/**
+ * The varyings, declared before the flow that fills them (assignment
+ * reads as a statement inside the vertex stack). affine is forced true
+ * under affineLight (effectiveFeatures), so vAffineUv rides both paths;
+ * the packed vUvP/vLitW belong to the game model alone, and the plain
+ * vLight/vFog to the three-psx path — perspective-correct, the rasteriser
+ * interpolates them the modern way. The fade index is FLAT — an
+ * interpolating group index would be a torn index — and the atlas
+ * window rect is FLAT too (all four corners of a face carry the same
+ * rect, and an interpolating rect would smear across the shared edge
+ * between two neighbouring tiles); both gated on the feature.
+ */
+const declareVaryings = (m: PsxModel): void => {
+  const { eff } = m;
+  if (eff.affine) {
+    m.v.vAffineUv = varying(vec3(0.0, 0.0, 1.0)) as TslNode;
+  }
+  if (eff.affineLight) {
+    m.v.vUvP = varying(vec2(0.0, 0.0)) as TslNode;
+    m.v.vLitW = varying(vec4(0.0, 0.0, 0.0, 1.0)) as TslNode;
+  } else {
+    if (eff.gouraud || eff.gte3) {
+      m.v.vLight = varying(vec3(0.0, 0.0, 0.0)) as TslNode;
+    }
+    if (eff.fog) {
+      m.v.vFog = varying(float(0.0)) as TslNode;
+    }
+  }
   if (eff.fade) {
     m.v.vFade = varying(float(0.0)).setInterpolation("flat") as TslNode;
   }
-  // the atlas window is FLAT too: all four corners of a face carry the
-  // same rect, and an interpolating rect would smear across the shared
-  // edge between two neighbouring tiles
   if (eff.tile) {
     m.v.vTile = varying(vec4(0.0, 0.0, 1.0, 1.0)).setInterpolation(
       "flat"
     ) as TslNode;
   }
+};
+
+/**
+ * The TSL equivalent of `PSXContext.material(o)`: the same option sugar,
+ * the same feature derivation, the same gated assembly — emitted as node
+ * graphs onto a MeshBasicNodeMaterial. The game model (item 8) is fully
+ * ported; the three-psx path ports family by family (item 9) and a
+ * classic material asking for an un-ported chunk THROWS.
+ */
+export function psxTslMaterial(
+  shared: PSXSharedUniforms,
+  o: PSXMaterialOptions = {}
+): THREE.MeshBasicNodeMaterial {
+  const eff = effectiveFeatures({
+    ...DEFAULT_FEATURES,
+    ...deriveFeatures(o),
+  });
+  if (!eff.affineLight) {
+    // the three-psx path is porting family by family (roadmap item 9);
+    // whatever the game model subsumes (affineLight forces these off)
+    // is irrelevant there, but a classic material asking for an
+    // un-ported chunk still THROWS — a silent fallback would make the
+    // golden pair prove nothing
+    for (const k of ["gte3", "fogTail", "blend", "uvOff"] as const) {
+      if (eff[k]) {
+        throw new Error(
+          `@psx/tsl: the classic-path ${k} chunk is not ported yet (roadmap item 9, later family)`
+        );
+      }
+    }
+  }
+
+  const m: PsxModel = { u: {}, v: {}, s: {}, o, eff };
+  bindShared(m, shared, o);
+  const { blend, opacity } = bindMaterial(m, o);
+  declareVaryings(m);
 
   const chosenV = VERTEX_CHUNKS.filter((f) => gateOn(f, eff));
   const chosenF = FRAGMENT_CHUNKS.filter((f) => gateOn(f, eff));
 
   const mat = new THREE.MeshBasicNodeMaterial();
-  mat.transparent = blend !== null;
+  mat.transparent = blend !== null || opacity < 1;
   mat.vertexNode = Fn(() => {
     for (const c of chosenV) {
       c.vs?.(m);
@@ -585,6 +795,14 @@ export function psxTslMaterial(
     }
     return m.s.outColor;
   })();
-  mat.opacityNode = m.u.uOut;
+  // the fixed alpha: the game model writes its blend-mode constant, the
+  // three-psx path its opacity times the sampled texel's alpha (the
+  // GLSL's `vec4(color, uOpacity * tex.a)`). The classic one is a
+  // DEFERRED Fn: the flow emits the color chain (where the sample
+  // chunk fills m.s.tex) before the alpha multiply, so the texture
+  // read exists by the time this body runs — at mint it does not yet
+  mat.opacityNode = eff.affineLight
+    ? m.u.uOut
+    : (Fn(() => m.u.uOpacity.mul(m.s.tex.a))() as TslNode);
   return mat;
 }

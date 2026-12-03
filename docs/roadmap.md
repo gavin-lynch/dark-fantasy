@@ -281,7 +281,14 @@ backend but the feature model is assembled once overall.
 9. **`@psx/tsl` material backend — the three-psx path (D2).** The plain
    gouraud / pointLight / fog / fogTail / blend / wobble chunks the cube
    demo (`lopoly/example/cube.ts`) uses, same emitter, same bar: pair
-   one's fixed scene rendered through GLSL and through TSL, byte-identical.
+   nine (new) renders pair one's fixed scene — `uRepeat`'d affine uv·w,
+   the one-directional gouraud with its nested point-light branch, the
+   radial fog, the soft jitter snap, plain output alpha — GLSL vs TSL.
+   Landed 2026-12-04: the emitter restructure (classic varyings gated
+   on the feature set, the `!affineLight` chunk family, the deferred
+   opacity `Fn`) with gouraud+pointLight+radial fog+soft snap+uv chain,
+   byte-identical; remaining: `fogTail`, `blend`, `uvOff`, `gte3`
+   (classic), each with pair nine grown to cover it. Multi-commit.
 10. **TSL frame passes + `PSXFrame` on WebGPU (D2/D4).** The pass graph —
     quantise (the DM[16] dither + underwater sway + HUD composite), the
     bright/blur glow, the CRT blit — as TSL nodes; `PSXFrame` driven by a
@@ -331,6 +338,14 @@ backend but the feature model is assembled once overall.
   and 1-ulp argument shifts flip rasterization coverage (the wave family
   failed 6 bytes for exactly this before the switch). Frozen-at-mint is
   about the VALUE's lifetime, not the node kind.
+- **TSL assembly-timing law (pair nine):** the mint code outside the
+  `colorNode`/`vertexNode` `Fn` bodies runs BEFORE those bodies — the
+  chunk closures fill `m.s.tex`/`m.s.clip` at build time, not mint. Any
+  tail reference into that state must itself be a deferred
+  `Fn(() => ...)()`; for the opacity node that ordering is real (three's
+  NodeMaterial.setup consumes `opacityNode` after `colorNode`), and an
+  eager `m.s.tex.a` read crashed the page with an undefined-property
+  TypeError at mint.
 - `bun run fix` before `bun run verify`; check verify's exit code
   DIRECTLY — piping it through `tail`/`grep` masks failures.
 - Ultracite quirks that bit us: no bitwise operators (node:zlib `crc32` and
