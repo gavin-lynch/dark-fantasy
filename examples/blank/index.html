@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>blank — the engine split's proof</title>
+    <style>
+    html,
+    body {
+      margin: 0;
+      height: 100%;
+      background: #101018;
+      display: grid;
+      place-items: center;
+    }
+    canvas {
+      image-rendering: pixelated;
+      width: min(100vw, calc(100vh * 4 / 3));
+    }
+    </style>
+  </head>
+  <body>
+    <canvas id="c" width="320" height="240"></canvas>
+    <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"
+      }
+    }
+    </script>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

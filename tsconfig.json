@@ -14,6 +14,6 @@
     "exactOptionalPropertyTypes": false,
     "types": []
   },
-  "include": ["src/**/*.ts"],
+  "include": ["src/**/*.ts", "examples/**/*.ts"],
   "exclude": ["node_modules", "serve.ts"]
 }
