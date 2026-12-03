@@ -193,6 +193,44 @@ biome green; browser boot + walk + swing green at each phase boundary.
    typechecks under the main tsconfig, boots clean in the browser and
    renders. The boundary is real.
 
+## Round 2 + emergent constructs (in progress)
+
+After phases 1–6, a second pass looked for game-specific ASSETS still inside
+std/engine, then (on the user's nudge) scanned systematically for emergent
+engine constructs — code that already implements a standard subsystem without
+naming it. Done, in order:
+
+- skulls.ts → game/ (the fifteen collectables are content); gemGeometry →
+  game/gem.ts (fx takes the shape as a dep); the gonfalon's picture →
+  game/banner-art.ts (cloth takes a texture dep).
+- **The score as data** (`1acb6c0`): engine/song.ts — Song {notes, melody,
+  rhythm, voice, echo}, SongPlayer, BellPartial (a "cracked bell" is just
+  inharmonic ratios), startDrone. game/sfx.ts holds DUSK_SONG/DAWN_SONG (the
+  same melody transposed), KEEP_BELL partials, FANFARE notes. engine/audio.ts
+  is pure plumbing now. Found and fixed: the music bus creation was orphaned
+  in the beds block.
+- **A+F — engine/motion.ts** (`ccf166b`, `e760215`, `deb2681`): damp/wrapA/
+  lerpV/sm/clamp once instead of ~20 local copies; Timer for the countdown
+  idiom (sfx bell/crow timers became `new Timer([24, 34], 6)`).
+- **E — std/feedback.ts** (`ec4e44d`): hit-stop, shake, pickup/hurt/heal
+  flashes — five loose GameState fields — as one system with hit()/shakeBy()/
+  flash()/freezeTick()/jitter()/tickMeters(); decay contexts preserved.
+- **B — engine/scheduler.ts** (`cb15eb6`): the frame's per-system work list
+  (far, skulls, bits, rings, bloom, villagers, world, embers, dying, boss)
+  is a declared, ordered Scheduler with gates, not a hand-written sequence.
+- **C — engine/volumes.ts** (`b91531f`): trigger volumes with enter/exit
+  edges (VolumeTracker); the region name cards ride it. NOTE: the original
+  `"y0" in g` guard meant 7 of the 8 region cards never fired (only THE
+  GORGE BRIDGE did) — the conversion preserves that behavior; fixing it is a
+  separate, deliberate behavior change.
+
+Remaining from the scan, in order: **D** the event pipeline (playerEvent/
+enemyEvent/treeEvent → a typed event union + dispatch); action bindings as
+data; SkySpec (the dusk palette as data); G path follower; H dialogue file;
+and the big one, the character contract (knight rig vs pose runtime).
+Deferred honestly: enemy FSM (big-but-stable), object pooling (no evidence),
+asset cache (fine as-is), registries (still waiting for a consumer).
+
 ## Cost / honesty
 
 This is ~25–35 commits, and phase 4 is genuinely design work, not moves.
