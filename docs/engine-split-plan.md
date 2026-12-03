@@ -223,11 +223,17 @@ naming it. Done, in order:
   `"y0" in g` guard meant 7 of the 8 region cards never fired (only THE
   GORGE BRIDGE did) — the conversion preserves that behavior; fixing it is a
   separate, deliberate behavior change.
+- **D — engine/events.ts** (`848e236`): the three event if-chains (player/
+  enemy/tree) became typed dispatch tables. Producers already pushed typed
+  records (PlayerEvent, EnemyEvent, TreeEvent — the last already existed),
+  so the construct is the router itself: `on(name, fn)` + `drain(queue)`
+  preserving the chains' per-record, registration-order semantics. The
+  player's two `hurt` blocks (the dodge tip, then the feedback) merged into
+  one handler. Verified live: damage routed, all queues drain.
 
-Remaining from the scan, in order: **D** the event pipeline (playerEvent/
-enemyEvent/treeEvent → a typed event union + dispatch); action bindings as
-data; SkySpec (the dusk palette as data); G path follower; H dialogue file;
-and the big one, the character contract (knight rig vs pose runtime).
+Remaining from the scan, in order: action bindings as data; SkySpec (the
+dusk palette as data); G path follower; H dialogue file; and the big one,
+the character contract (knight rig vs pose runtime).
 Deferred honestly: enemy FSM (big-but-stable), object pooling (no evidence),
 asset cache (fine as-is), registries (still waiting for a consumer).
 
