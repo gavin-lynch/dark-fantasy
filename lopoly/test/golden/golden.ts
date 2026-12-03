@@ -1166,6 +1166,23 @@ const tiled = (
 };
 tiled([0.25, 0.5, 0.25, 0.25], 3, 2, -4.5, 2.0);
 tiled([0.5, 0.0, 0.5, 0.5], 2, 2, 4.5, 2.0);
+
+// prelit: vertex colours ARE the light (the DCC-baked level style) —
+// a deterministic gradient across the grid
+const preG = new THREE.PlaneGeometry(3, 3, 2, 2);
+const pc = new Float32Array(preG.getAttribute("position").count * 3);
+for (let i = 0; i < pc.length; i += 3) {
+  pc[i] = 0.25 + (i / 3) * 0.09;
+  pc[i + 1] = 0.9 - (i / 3) * 0.11;
+  pc[i + 2] = 0.5;
+}
+preG.setAttribute("color", new THREE.BufferAttribute(pc, 3));
+const prelit = new THREE.Mesh(
+  preG,
+  MAT({ map: checker("#eee", "#444"), prelit: true })
+);
+prelit.position.set(0, 2.4, -5.5);
+scene.add(prelit);
 ${boot}`;
 };
 writeFileSync(join(golden, "page-glmat.ts"), matPair("glmat", "gl"));

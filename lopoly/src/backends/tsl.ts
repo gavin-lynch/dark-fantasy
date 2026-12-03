@@ -184,14 +184,22 @@ const VERTEX_CHUNKS: TslChunk[] = [
         .add(safe.dot(m.u.uGteDir2).max(0.0).mul(m.u.uGteCol2))
         .max(vec3(m.u.uAmbFloor))
         .toVar("litGte");
-      // uUnlit first, then prelit: this family authors no vertex colours,
-      // so the prelit branch is vec3(1) — the same value the GLSL #else
-      // compiles to when USE_COLOR is off (COLOR_0 prelit is a later
-      // family of item 8)
+      // uUnlit first, then prelit. The prelit branch reads the vertex
+      // colour attribute — the GLSL #ifdef USE_COLOR form, since
+      // material() sets vertexColors for prelit materials; non-prelit
+      // materials compile the #else (vec3(1)), a value the uPrelit gate
+      // never reaches. The NodeMaterial's own vertexColors flag stays
+      // OFF: three's common chain multiplies vertexColor into the
+      // colorNode result (NodeMaterial.js COLOR/VERTEX-COLORS), and our
+      // colorNode already applies the colour AS LIGHT — the flag would
+      // double-apply it.
+      const prelitLight = m.o.prelit
+        ? (attribute("color", "vec3") as TslNode)
+        : vec3(1.0);
       const lit = select(
         m.u.uUnlit.greaterThan(0.5),
         vec3(1.0),
-        select(m.u.uPrelit.greaterThan(0.5), vec3(1.0), litGte)
+        select(m.u.uPrelit.greaterThan(0.5), prelitLight, litGte)
       ).toVar("lit");
       const viewDepth = cameraViewMatrix
         .mul(m.s.worldPos)
