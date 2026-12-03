@@ -43,6 +43,8 @@ export interface PSXSharedUniforms {
   gteDirs: { value: THREE.Vector3[] };
   gteCols: { value: THREE.Vector3[] };
   sunK: { value: number };
+  /** one level per fade group (0..23): 0 solid .. 1 fully dissolved */
+  fade: { value: number[] };
 }
 
 export interface PSXMaterialOptions {
@@ -75,6 +77,9 @@ export interface PSXMaterialOptions {
   prelit?: boolean;
   /** Ship a vertex-colour attribute without prelit mode (tinted meshes). */
   vertexColors?: boolean;
+  /** This surface participates in the occlusion fade: it needs a `fade`
+   * attribute (the group index per face) and `features.fade`. */
+  fade?: boolean;
   /** Compile the material without features (defaults: all of them). */
   features?: Partial<Features>;
 }
@@ -185,6 +190,7 @@ export class PSXContext {
         value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()],
       },
       sunK: { value: 1 },
+      fade: { value: new Array<number>(24).fill(0) },
     };
 
     this.target = new THREE.WebGLRenderTarget(width, height, {
@@ -330,6 +336,14 @@ export class PSXContext {
     return this;
   }
 
+  /** Raise or lower fade group `i` (0..23): 0 solid, 1 gone. Shared state —
+   * one call moves every material that opted into the fade chunk, which is
+   * how the game dissolves whole occluding walls as the player walks. */
+  setFade(i: number, v: number): this {
+    this.shared.fade.value[i] = v;
+    return this;
+  }
+
   /** Create a PSX material bound to this context, assembled from feature chunks. */
   material({
     map = null,
@@ -344,6 +358,7 @@ export class PSXContext {
     amb = 0,
     prelit = false,
     vertexColors = false,
+    fade = false,
     features,
   }: PSXMaterialOptions = {}): THREE.ShaderMaterial {
     if (map) {
@@ -362,6 +377,7 @@ export class PSXContext {
       ...DEFAULT_FEATURES,
       ...(blend ? { blend: true } : {}),
       ...(wave > 0 ? { wave: true } : {}),
+      ...(fade ? { fade: true } : {}),
       ...features,
     };
     const m = new THREE.ShaderMaterial({
@@ -409,6 +425,7 @@ export class PSXContext {
         uSunK: this.shared.sunK,
         uAmbFloor: { value: amb },
         uPrelit: { value: prelit ? 1 : 0 },
+        uFade: this.shared.fade,
       },
     });
     if (blend) {

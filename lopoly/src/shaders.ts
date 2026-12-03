@@ -37,6 +37,10 @@ export interface Features {
   affineLight: boolean;
   /** world-space vertex sway over time (water planes, flags, grass) */
   wave: boolean;
+  /** per-face fade group via the `fade` attribute: as the shared uFade
+   * array rises for a group, those faces stipple-dissolve — the game's
+   * occluding walls and roofs vanishing as the player walks behind them */
+  fade: boolean;
 }
 
 export const DEFAULT_FEATURES: Features = {
@@ -52,6 +56,7 @@ export const DEFAULT_FEATURES: Features = {
   gte3: false,
   affineLight: false,
   wave: false,
+  fade: false,
 };
 
 export interface BlitFeatures {
@@ -264,6 +269,21 @@ float fog = uNoFog ? 0.0 : uFogTail.x * clamp((viewDepth - uFogNear) / (uFogFar 
 vLitW = vec4(lit, fog) * clip.w;`,
   },
   {
+    // the game's occlusion fade: the authoring tool bakes a group index
+    // into each face's `fade` attribute; the shared uFade array carries one
+    // level per group (walls and roofs that get in the player's way), and
+    // `flat` keeps the group's index from interpolating across an edge
+    when: "fade",
+    decl: `
+attribute float fade;
+uniform float uFade[24];
+flat out float vFade;`,
+  },
+  {
+    when: "fade",
+    stmt: "vFade = fade > 0.5 ? uFade[int(fade + 0.5)] : 0.0;",
+  },
+  {
     when: "fog",
     unless: "fogTail",
     stmt: `
@@ -299,6 +319,19 @@ const FRAGMENT: Fragment[] = [
   {
     when: "blend",
     decl: "uniform float uOut;\nuniform float uFogToBlack;",
+  },
+  { when: "fade", decl: "flat in float vFade;" },
+  {
+    // the dissolve proper: a 4x4 ordered dither (the PS1's screen-door
+    // semi-transparency for things that can't blend), decided before
+    // anything is sampled so faded-out pixels cost no texture read
+    when: "fade",
+    stmt: `
+if (vFade > 0.0) {
+  ivec2 q = ivec2(mod(gl_FragCoord.xy, 4.0));
+  int m[16] = int[16](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
+  if (vFade * 16.0 > float(m[q.x + q.y * 4]) + 0.5) discard;
+}`,
   },
   { when: "affine", stmt: "vec2 uv = vAffineUv.xy / vAffineUv.z;" },
   {

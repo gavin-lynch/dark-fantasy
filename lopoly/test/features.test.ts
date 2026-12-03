@@ -103,3 +103,23 @@ test("wave sways world position when on, silent when off", () => {
     "vec4 worldPos = modelMatrix * vec4(pos, 1.0); vec4 clip"
   );
 });
+
+test("fade dissolves stippled groups when on, absent when off", () => {
+  expect(composeVertex(DEFAULT_FEATURES)).not.toContain("uFade");
+  expect(composeFragment(DEFAULT_FEATURES)).not.toContain("vFade");
+
+  const vs = norm(composeVertex(withOn({ fade: true })));
+  expect(vs).toContain("attribute float fade;");
+  expect(vs).toContain("uniform float uFade[24];");
+  // flat: a face's group index must not bleed across shared edges
+  expect(vs).toContain("flat out float vFade;");
+  expect(vs).toContain("vFade = fade > 0.5 ? uFade[int(fade + 0.5)] : 0.0;");
+
+  const fs = norm(composeFragment(withOn({ fade: true })));
+  expect(fs).toContain("flat in float vFade;");
+  expect(fs).toContain(
+    "if (vFade * 16.0 > float(m[q.x + q.y * 4]) + 0.5) discard;"
+  );
+  // the dissolve decides before the texture read — that is the point
+  expect(fs.indexOf("vFade * 16.0")).toBeLessThan(fs.indexOf("texture2D"));
+});
