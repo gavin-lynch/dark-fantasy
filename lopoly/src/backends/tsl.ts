@@ -718,33 +718,48 @@ const FRAGMENT_CHUNKS: TslChunk[] = [
 
 /**
  * The shared context state, bound live where three reads the value object
- * every frame (colors, vectors, arrays); plain numbers freeze at mint —
- * the item-11 API will bind them by reference like material() does.
+ * every frame (colors, vectors, arrays). Plain numbers: a "tsl" context
+ * makes its shared numeric entries UNIFORM NODES (UniformNode is
+ * { value }-shaped, so the game's per-frame writes — U.uTime.value = t,
+ * the input debug toggles — land on the node the graph reads); a plain
+ * { value } box still freezes at mint, which is what the static golden
+ * pages hand in. `live` bridges per-material boxes the same way (the
+ * day/night sunK): the context keeps one node per box and pushes the
+ * box's current value into it at each frame boundary.
  */
+const liveNum = (
+  box: { value: number },
+  make: (v: number) => TslNode
+): TslNode => {
+  const n = box as unknown as TslNode & { isNode?: boolean };
+  return n.isNode ? n : make(box.value);
+};
+
 const bindShared = (
   m: PsxModel,
   shared: PSXSharedUniforms,
-  o: PSXMaterialOptions
+  o: PSXMaterialOptions,
+  live?: (box: { value: unknown }) => TslNode
 ): void => {
   // uTime is a UNIFORM here, not a float() constant: the oracle reads
   // it as one, and a baked constant lets the GLSL compiler fold the
   // wave sines into FMAs the uniform path never forms — 1-ulp argument
   // shifts, silhouette coverage flips. The value is current at mint and
   // the pages render static, so the binding stays true.
-  m.u.uTime = uniform(shared.time.value, "float");
+  m.u.uTime = liveNum(shared.time, (v) => uniform(v, "float"));
   // uJitter rides the classic snap's MIX weight — a folded constant
   // there invites an FMA the oracle's uniform path never forms (the
   // binding law), so it is a uniform node too
-  m.u.uJitter = uniform(shared.jitter.value, "float");
+  m.u.uJitter = liveNum(shared.jitter, (v) => uniform(v, "float"));
   // the hold-frame wobble state: the amp is a live Vector3 (the game
   // drives it per scene), the hold-time a frozen scalar at mint
   m.u.uWobbleAmp = uniform(shared.wobbleAmp.value);
-  m.u.uWobbleTime = float(shared.wobbleTime.value);
+  m.u.uWobbleTime = liveNum(shared.wobbleTime, (v) => float(v));
   m.u.uResolution = uniform(shared.resolution.value);
   m.u.uAmbient = uniform(shared.ambient.value);
   m.u.uFogColor = uniform(shared.fogColor.value);
-  m.u.uFogNear = float(shared.fogNear.value);
-  m.u.uFogFar = float(shared.fogFar.value);
+  m.u.uFogNear = liveNum(shared.fogNear, (v) => float(v));
+  m.u.uFogFar = liveNum(shared.fogFar, (v) => float(v));
   m.u.uFogTail = uniform(shared.fogTail.value);
   m.u.uGteDir0 = uniform(shared.gteDirs.value[0]);
   m.u.uGteDir1 = uniform(shared.gteDirs.value[1]);
@@ -760,12 +775,14 @@ const bindShared = (
   m.u.uLightColor = uniform(shared.lightColor.value);
   m.u.uPointPos = uniform(shared.pointPos.value);
   m.u.uPointColor = uniform(shared.pointColor.value);
-  m.u.uPointRange = uniform(shared.pointRange.value, "float");
+  m.u.uPointRange = liveNum(shared.pointRange, (v) => uniform(v, "float"));
   // the game's per-material sun (its own { value } handle) and the
   // runtime affine switch, at the material's own level — exactly
   // material()'s rule: the option wins, else the shared value
-  m.u.uSunK = float((o.sunK ?? shared.sunK).value);
-  m.u.uAffine = float(o.affine === false ? 0 : shared.affine.value);
+  const sunBox = o.sunK ?? shared.sunK;
+  m.u.uSunK = liveNum(sunBox, (v) => (live ? live(sunBox) : float(v)));
+  m.u.uAffine =
+    o.affine === false ? float(0) : liveNum(shared.affine, (v) => float(v));
 };
 
 /** What the per-material binding reads back for the assembly tail. */
@@ -871,14 +888,15 @@ const declareVaryings = (m: PsxModel): void => {
  */
 export function psxTslMaterial(
   shared: PSXSharedUniforms,
-  o: PSXMaterialOptions = {}
+  o: PSXMaterialOptions = {},
+  live?: (box: { value: unknown }) => TslNode
 ): THREE.MeshBasicNodeMaterial {
   const eff = effectiveFeatures({
     ...DEFAULT_FEATURES,
     ...deriveFeatures(o),
   });
   const m: PsxModel = { u: {}, v: {}, s: {}, o, eff };
-  bindShared(m, shared, o);
+  bindShared(m, shared, o, live);
   const { blend, opacity } = bindMaterial(m, o);
   declareVaryings(m);
 
@@ -886,6 +904,7 @@ export function psxTslMaterial(
   const chosenF = FRAGMENT_CHUNKS.filter((f) => gateOn(f, eff));
 
   const mat = new THREE.MeshBasicNodeMaterial();
+  mat.side = o.doubleSide ? THREE.DoubleSide : THREE.FrontSide;
   mat.transparent = blend !== null || opacity < 1;
   if (blend) {
     // the hardware drew these straight onto the framebuffer (the same
@@ -923,5 +942,13 @@ export function psxTslMaterial(
     eff.affineLight || eff.blend
       ? m.u.uOut
       : (Fn(() => m.u.uOpacity.mul(m.s.tex.a))() as TslNode);
+  // the classic uniforms-map shape over the graph's own nodes: the game's
+  // live per-material writes (m.uniforms.uColor.value.set(...), the debug
+  // uv nudges, hero tints) mutate the very objects the nodes hold, so a
+  // write reaches the material exactly like the shared { value } boxes do
+  // on the ShaderMaterial path. The frame boundary is the sync point for
+  // replaced NUMBER values (the context's live bridges); object values are
+  // live by reference either way.
+  (mat as unknown as { uniforms: Record<string, TslNode> }).uniforms = m.u;
   return mat;
 }
