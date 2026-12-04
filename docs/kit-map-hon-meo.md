@@ -75,6 +75,10 @@ different shape.
 ## Phase 3 (undecided, on hold)
 
 Whether BOTH codebases eventually reorganize along hypervizier principles
-waits on experimentation with hon-meo-murders. This layout is the right
-substrate either way: strata with declared, enforced edges are the easiest
-thing to re-principle.
+waits on experimentation with hon-meo-murders. Surveyed 2026-12-04: that
+experiment is already running here — hon-meo consumes the
+`@hypervizier/{kernel,runner,node,graph,capability,…}` stack and is
+mid-migration to declaring frame phases as collected capabilities
+(`docs/hypervizier-survey.md`). The gate is now falsifiable: watch that
+migration land. This layout is the right substrate either way: strata with
+declared, enforced edges are the easiest thing to re-principle.

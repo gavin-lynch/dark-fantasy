@@ -526,9 +526,12 @@ tools/              stays (repo tooling, neither app nor package)
 - **Hypervizier organization question** (raised 2026-12-04): whether BOTH
   codebases eventually reorganize along hypervizier principles is
   UNDECIDED — it waits on further experimentation with hypervizier as a
-  game-engine organizing principle, on hon-meo-murders. Phase 2's layout
-  is deliberately compatible: strata with declared edges are the easier
-  substrate for any later re-principling.
+  game-engine organizing principle, on hon-meo-murders. Surveyed
+  2026-12-04: the experiment is *live* (hon-meo is built on ~13
+  `@hypervizier/*` packages and mid-migration to declared frame phases) —
+  see `docs/hypervizier-survey.md` for the mechanism, the evidence, and the
+  falsifiable gate. Phase 2's layout is deliberately compatible: strata with
+  declared edges are the easier substrate for any later re-principling.
 
 ## Maintenance notes
 
