@@ -356,7 +356,7 @@ backend but the feature model is assembled once overall.
     pair ten's), and the stage buffers are byte-identical under the
     row-flip convention.
 
-## Phase 2 — the layout (decided 2026-12-04, user directive)
+## Phase 2 — the layout (decided 2026-12-04, user directive) — ✅ CLOSED 2026-12-04
 
 The current organization is rejected: code lives in directories, but the
 strata are real (engine and std have ZERO imports from game — measured),
@@ -432,13 +432,27 @@ mechanical change per commit, `bun run verify` green throughout.
     `s|/assets/|/game/assets/|` double-prefixed its OWN output and
     mangled lopoly's `golden/assets/` path too — the suite caught both
     (atlaspng, glbload), deterministically, as it exists to.
-17. **`tools/` rewired** — scripts re-pointed, serve.ts in, and
-    check-deps.ts rewritten to validate the package DAG (a game→lopoly
-    import becomes a hard fail).
-18. **Publish-readiness** — lopoly real exports/version/README tour of
-    both backends; engine/kit private 0.x, honest API surfaces.
-19. **docs/kit-map-hon-meo.md** — the quick-peek map (drivers→lopoly
-    seam, core→engine, game→kit+content) for the future integration.
+17. ~~`tools/` rewired~~ **done (2026-12-04)** — `tsconfig.tools.json`
+    joins the typecheck script and caught a LIVE bug on first contact
+    (bake-gltf/bake-level's `waitUntil(done())` on promise callbacks —
+    their serve-up branches could never fire); the DAG validator with the
+    game→lopoly hard fail landed early (step 3a's resolved-path rewrite)
+    and was proven for teeth by injection. Run 21 green ×2.
+18. ~~Publish-readiness~~ **done (2026-12-04)** — lopoly: exports
+    {".", "./*"}, files/repository metadata, README rewritten to the truth
+    of items 8–11 (both backends, the byte-identity contract, the storage-
+    vs-content row-order law); the repo DOGFOODS the names — engine/ps1.ts
+    imports `"lopoly"`, tools import `lopoly/png.ts`, every page importmap
+    carries the mapping, suite green through it. engine/kit: private 0.x
+    with README-stated gate rules and deep-import surfaces. The same
+    commit's CI run exposed the last runner-network dependency (jsdelivr
+    CDN fetches killing bake pages); fixed same-origin from
+    `node_modules` — byte-verified by the bake's own verify pages.
+    Run 23 green ×2.
+19. ~~docs/kit-map-hon-meo.md~~ **done (2026-12-04)** — the quick-peek
+    map: stack, enforced edges, hon-meo's rows (drivers→lopoly, core→
+    engine, game→kit+injected HeroShapes), the published-packages blend
+    stance, and why the seams hold (this session's proofs).
 
 ## On hold — do not start without an explicit go
 
