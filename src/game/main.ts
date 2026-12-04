@@ -9,8 +9,8 @@ import {
   setLight,
   setAmbient,
   setFog,
-} from "../engine/ps1.ts";
-import { spriteTex } from "../engine/textures.ts";
+} from "@df/engine/ps1.ts";
+import { spriteTex } from "@df/engine/textures.ts";
 import { buildLevel, SUN, LIGHT, WATER_Y, CY } from "./level.ts";
 import { FOG_COLOR } from "./texture-painters.ts";
 import type { PlayerEvent } from "../std/player.ts";
@@ -31,25 +31,25 @@ import {
   RAPIER,
   G,
   groups,
-} from "../engine/physics.ts";
+} from "@df/engine/physics.ts";
 import { buildFar } from "./far.ts";
 import { HOLLOWMERE } from "./level-spec.ts";
 import type { EnemyEvent } from "./enemies.ts";
 import { Enemies } from "./enemies.ts";
-import { Banner } from "../engine/cloth.ts";
+import { Banner } from "@df/engine/cloth.ts";
 import type { TreeEvent } from "./trees.ts";
 import { Trees } from "./trees.ts";
 import { Fish } from "./fish.ts";
 import { createFinale } from "./finale.ts";
-import { createInput } from "../engine/input.ts";
+import { createInput } from "@df/engine/input.ts";
 import { createRooms } from "../std/rooms.ts";
 import { createFx } from "../std/fx.ts";
 import { createSkulls } from "./skulls.ts";
 import { Feedback } from "../std/feedback.ts";
-import { EventRouter } from "../engine/events.ts";
-import { Waypath } from "../engine/paths.ts";
+import { EventRouter } from "@df/engine/events.ts";
+import { Waypath } from "@df/engine/paths.ts";
 import { SCRIPTS } from "./dialogue.ts";
-import { Scheduler } from "../engine/scheduler.ts";
+import { Scheduler } from "@df/engine/scheduler.ts";
 import { gemGeometry } from "./gem.ts";
 import { bannerTexture } from "./banner-art.ts";
 import { createSword, HIT_COL } from "../std/sword.ts";
@@ -57,7 +57,7 @@ import { createBloom } from "./crystal.ts";
 import { createAmbient } from "./ambient.ts";
 import { createKeep } from "./keep.ts";
 import type { GameState, Npc, FoeEntry } from "./types.ts";
-import { wrapA } from "../engine/motion.ts";
+import { wrapA } from "@df/engine/motion.ts";
 
 interface FogTail {
   a: number;

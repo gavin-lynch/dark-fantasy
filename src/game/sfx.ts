@@ -3,10 +3,10 @@
 // detuned sawtooths; the keep's cracked bell is a set of inharmonic partials;
 // the fanfare is a note list. The effects — steps, shards, sword, bones,
 // spells — compose the engine's primitives (see engine/audio.ts).
-import { Audio } from "../engine/audio.ts";
-import { Timer } from "../engine/motion.ts";
-import { SongPlayer, startDrone, strikeBell } from "../engine/song.ts";
-import type { BellPartial, BellVoice, Song } from "../engine/song.ts";
+import { Audio } from "@df/engine/audio.ts";
+import { Timer } from "@df/engine/motion.ts";
+import { SongPlayer, startDrone, strikeBell } from "@df/engine/song.ts";
+import type { BellPartial, BellVoice, Song } from "@df/engine/song.ts";
 
 // the dusk's phrase: mostly steps of the scale, a fall to the low A now and then
 const DUSK_SONG: Song = {

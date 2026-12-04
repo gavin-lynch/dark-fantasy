@@ -2,7 +2,7 @@
 // splashes and clay dust (the "B + F" bursts). Everything in the game that
 // goes pop comes through here.
 import * as THREE from "three";
-import { mat } from "../engine/ps1.ts";
+import { mat } from "@df/engine/ps1.ts";
 
 export type BitMesh = THREE.Mesh & {
   userData: {

@@ -2,7 +2,7 @@
 // GameState object the game step reads and writes. Type-only module — no
 // runtime code, so it can be imported from anywhere without cycles.
 import type * as THREE from "three";
-import type { Waypath } from "../engine/paths.ts";
+import type { Waypath } from "@df/engine/paths.ts";
 import type { makePerson } from "../game/people.ts";
 
 export interface Npc {

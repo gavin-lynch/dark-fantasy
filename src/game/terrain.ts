@@ -5,8 +5,8 @@
 // road climbs gently from the village past the graveyard and up the bluff beyond the gorge, then crosses
 // the great bridge straight into the keep's west gate. This module shapes that valley into the height
 // field (W.heights, which world.ts's queries read) and lays down its ground tiles.
-import { rng } from "../engine/ps1.ts";
-import { clamp, cross, norm, sm, sub } from "../engine/v3.ts";
+import { rng } from "@df/engine/ps1.ts";
+import { clamp, cross, norm, sm, sub } from "@df/engine/v3.ts";
 
 export const CY = 12; // the hilltop the keep stands on
 // [x, z, height]; null = the ground's own height there

@@ -2,18 +2,18 @@
 // of a shared texture page, light baked into the vertex colours (moon, night sky, shadows, lantern and fire
 // light, a little ambient occlusion), and a collision world of boxes, cylinders and a height field.
 import * as THREE from "three";
-import { mat, rng } from "../engine/ps1.ts";
-import { loadWorld } from "../engine/load-world.ts";
+import { mat, rng } from "@df/engine/ps1.ts";
+import { loadWorld } from "@df/engine/load-world.ts";
 import {
   loadCompiledMeshes,
   parseWorldState,
-} from "../engine/load-compiled.ts";
-import type { LevelContent } from "../engine/load-compiled.ts";
-import { World } from "../engine/world.ts";
-import type { WorldSpec } from "../engine/world-spec.ts";
+} from "@df/engine/load-compiled.ts";
+import type { LevelContent } from "@df/engine/load-compiled.ts";
+import { World } from "@df/engine/world.ts";
+import type { WorldSpec } from "@df/engine/world-spec.ts";
 import { makeSky, SKY_EL0, SKY_EL1 } from "./texture-painters.ts";
 import { wizardTower } from "./tower.ts";
-import { Builder } from "../engine/builder.ts";
+import { Builder } from "@df/engine/builder.ts";
 import { SUN, LIGHT, DAWN_SUN } from "./lights.ts";
 import { cart, mushrooms, netRack } from "./structures.ts";
 import { CY, FLIGHTS, STAIR_TOP, buildTerrain } from "./terrain.ts";
@@ -22,7 +22,7 @@ import { grandStair } from "./stair.ts";
 import { castle } from "./castle.ts";
 import { HALL, keepHall } from "./hall.ts";
 import { bridge } from "./bridge.ts";
-import { bake } from "../engine/bake.ts";
+import { bake } from "@df/engine/bake.ts";
 import { enterable, furnishBakery, furnishCottage } from "./houses.ts";
 import {
   CHIMNEYS,
@@ -42,7 +42,7 @@ import {
   rbox,
   rock,
 } from "./structures.ts";
-import { add, mul, norm } from "../engine/v3.ts";
+import { add, mul, norm } from "@df/engine/v3.ts";
 export {
   CHIMNEYS,
   GLOW,
@@ -182,7 +182,7 @@ const BUSH_SPOTS: [number, number, number][] = [
   [15.5, 3.5, 0.9],
   [-30, -3.5, 0.9],
 ];
-export { STEP, World } from "../engine/world.ts";
+export { STEP, World } from "@df/engine/world.ts";
 export {
   CY,
   STAIR,
@@ -192,14 +192,14 @@ export {
   buildTerrain,
 } from "./terrain.ts";
 export { KEEP } from "./castle.ts";
-export { bake } from "../engine/bake.ts";
+export { bake } from "@df/engine/bake.ts";
 export { HALL, keepHall } from "./hall.ts";
-export type { CollBox, CollCyl, CollSphere } from "../engine/world.ts";
+export type { CollBox, CollCyl, CollSphere } from "@df/engine/world.ts";
 
 // ---------- small vector helpers: they live in v3.ts ----------
 
 // ---------- geometry builder (class lives in builder.ts) ----------
-export { Builder } from "../engine/builder.ts";
+export { Builder } from "@df/engine/builder.ts";
 
 // a sign hung on a bracket beside a door
 function hangSign(BDec, x, y, z, name, axis) {

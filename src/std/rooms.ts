@@ -5,13 +5,13 @@
 // knight's colours lift out of the gloom, and the room's or valley-place's name
 // shows on a card.
 import * as THREE from "three";
-import { U } from "../engine/ps1.ts";
-import type { World } from "../engine/world.ts";
+import { U } from "@df/engine/ps1.ts";
+import type { World } from "@df/engine/world.ts";
 import { tintHero } from "./hero.ts";
 import type { FollowCam } from "./follow-cam.ts";
 import type { Player } from "./player.ts";
-import { sm as smooth } from "../engine/v3.ts";
-import { VolumeTracker } from "../engine/volumes.ts";
+import { sm as smooth } from "@df/engine/v3.ts";
+import { VolumeTracker } from "@df/engine/volumes.ts";
 
 // the slice of the level rooms reads, typed structurally (the game's buildLevel
 // result satisfies it)

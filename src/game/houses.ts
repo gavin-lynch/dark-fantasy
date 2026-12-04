@@ -5,7 +5,7 @@
 // furnishCottage dress the inside. enterable() is the shared front door.
 import * as THREE from "three";
 import { GLOW, chimney, gable, timbers } from "./structures.ts";
-import { add, dot, len, lerp3, mul, norm, sub } from "../engine/v3.ts";
+import { add, dot, len, lerp3, mul, norm, sub } from "@df/engine/v3.ts";
 
 // ---------- houses you can go into ----------
 // Thick walls (timber framing outside; panelling and warm plaster inside), a real doorway with jambs, a floor,

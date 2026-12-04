@@ -4,18 +4,12 @@
 // import here that resolves is a piece of machinery that survived being pulled
 // out of Hollowmere. If this boots and plays, the boundary is real.
 import * as THREE from "three";
-import {
-  Frame,
-  mat,
-  setLight,
-  setAmbient,
-  setFog,
-} from "../../src/engine/ps1.ts";
-import { Builder } from "../../src/engine/builder.ts";
-import { World } from "../../src/engine/world.ts";
-import { makeAtlas } from "../../src/engine/textures.ts";
-import type { AtlasSpec } from "../../src/engine/textures.ts";
-import { bake } from "../../src/engine/bake.ts";
+import { Frame, mat, setLight, setAmbient, setFog } from "@df/engine/ps1.ts";
+import { Builder } from "@df/engine/builder.ts";
+import { World } from "@df/engine/world.ts";
+import { makeAtlas } from "@df/engine/textures.ts";
+import type { AtlasSpec } from "@df/engine/textures.ts";
+import { bake } from "@df/engine/bake.ts";
 import { makeHero, skinHero } from "../../src/std/hero.ts";
 
 // ---------- the blank game's spec: its own sky, its own ground tile ----------

@@ -4,7 +4,7 @@
 // to the knight. Afterwards it stays dawn, the beam stands over the keep, and Lord Corvane's ghost waits on his
 // throne in the great hall.
 import * as THREE from "three";
-import { mat, setFog, setLight, setAmbient } from "../engine/ps1.ts";
+import { mat, setFog, setLight, setAmbient } from "@df/engine/ps1.ts";
 import type { buildLevel } from "./level.ts";
 import { SUN, LIGHT, DAWN_SUN, DAWN, CY } from "./level.ts";
 import { FOG_COLOR, DAWN_FOG } from "./texture-painters.ts";

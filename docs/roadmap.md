@@ -405,10 +405,19 @@ mechanical change per commit, `bun run verify` green throughout.
     (g) `requestAdapter` answers null intermittently under load; patient
     retry tells ABSENT from RESTARTING, and every skip prints its
     telemetry.
-13. **Workspace bootstrap + `lopoly/ → render/lopoly/`** — git mv, root
-    workspaces field, importmap/script paths re-pointed.
-14. **`src/engine → engine/`** (@df/engine) — imports rewritten to the
-    package specifier; the ps1 adapter seam unchanged.
+13. ~~Workspace bootstrap + `lopoly/ → render/lopoly/`~~ **done
+    (2026-12-04)** — run 14 green ×2 on `30c9893`: the suite came through
+    the move byte-identical on both runner and Metal.
+14. ~~`src/engine → engine/`~~ **done (2026-12-04)** — @df/engine: package
+    identity + workspace link, 30 consumer files' imports rewritten to the
+    specifier, the pages' importmaps carry `@df/engine/ → /engine/`,
+    check-deps rewritten to RESOLVE specifiers (path guessing produced
+    false positives the moment `lopoly/src` contains the word `src/`).
+    The resolver's first catch, deliberately NOT enforced at this step:
+    **`src/std/player.ts:211` imports `../game/level.ts` (type-only, in a
+    dynamic `import()`)** — a kit→game content leak the item-15 audit
+    must fix structurally (sword.ts's "typed structurally, game satisfies"
+    is the established convention).
 15. **`src/std → kit/`** (@df/kit) — WITH the content-leak audit: hero's
     knight-specific appearance moves to game/; the kit stays generic.
 16. **`src/game → game/` + root `assets/ → game/assets/`** — the

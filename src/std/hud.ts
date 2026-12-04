@@ -4,7 +4,7 @@
 // soul meter (a skull, an ornate bar that fills with cold light, the count). The pause screen is a "Knight's
 // Condition" page with the knight himself turning slowly on the right (main.js renders him on a backdrop) and a
 // second page for controls and the PS1 switches, flipped with L1 / R1.
-import { texFromCanvas } from "../engine/ps1.ts";
+import { texFromCanvas } from "@df/engine/ps1.ts";
 
 const W = 320,
   H = 240;

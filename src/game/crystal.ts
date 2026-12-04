@@ -2,7 +2,7 @@
 // fifteen freed souls circling it, and flowers open round the basin's rim and on its water. It all grows in the first
 // time you come back to the square.
 import * as THREE from "three";
-import { mat } from "../engine/ps1.ts";
+import { mat } from "@df/engine/ps1.ts";
 import { ease } from "./finale.ts";
 import type { Player } from "../std/player.ts";
 import type { Sfx } from "./sfx.ts";

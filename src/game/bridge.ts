@@ -3,7 +3,7 @@
 // are the span; the west gate towers themselves are castle.ts's.
 import { brazier, decal, deco2 } from "./structures.ts";
 import { CY } from "./terrain.ts";
-import { norm } from "../engine/v3.ts";
+import { norm } from "@df/engine/v3.ts";
 
 type Vec3 = number[];
 

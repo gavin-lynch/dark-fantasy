@@ -43,6 +43,7 @@ const html = (key: string) => `<!doctype html>
     <script type="importmap">
       {
         "imports": {
+          "@df/engine/": "/engine/",
           "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
           "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.js",
           "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.tsl.js",
@@ -65,7 +66,7 @@ writeFileSync(
   join(bake, "page-paint.ts"),
   `
 import { atlasSpec } from "/src/game/texture-painters.ts";
-import { makeAtlas } from "/src/engine/textures.ts";
+import { makeAtlas } from "/engine/textures.ts";
 
 const tex = makeAtlas(atlasSpec());
 const c = tex.image;
@@ -97,7 +98,7 @@ window.addEventListener("unhandledrejection", (e) =>
     body: "sprites: rejected: " + e.reason,
   })
 );
-import { paintSprite, spriteNames, spriteEntry } from "/src/engine/textures.ts";
+import { paintSprite, spriteNames, spriteEntry } from "/engine/textures.ts";
 import "/src/game/texture-painters.ts";
 import "/src/game/enemies.ts";
 import "/src/game/fish.ts";

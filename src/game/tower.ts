@@ -9,7 +9,7 @@
 // to a hatch. Its walls fade like the cottages' when the camera looks in (fade groups 16-20, room hi 3). The moving
 // magic (the rune circle, orbiting orbs, floating books, the orrery, the cauldron's glow) is main.js's.
 import * as THREE from "three";
-import { lerpV } from "../engine/motion.ts";
+import { lerpV } from "@df/engine/motion.ts";
 
 export const TOWER = { x: 31.0, z: 24.0 };
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];

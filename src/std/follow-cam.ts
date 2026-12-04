@@ -1,9 +1,9 @@
 // Follow camera for the knight: outdoor trail, swim/dive framing, indoor room blend.
 import * as THREE from "three";
-import { waveY } from "../engine/physics.ts";
-import type { World } from "../engine/world.ts";
-import { damp, wrapA } from "../engine/motion.ts";
-import { clamp } from "../engine/v3.ts";
+import { waveY } from "@df/engine/physics.ts";
+import type { World } from "@df/engine/world.ts";
+import { damp, wrapA } from "@df/engine/motion.ts";
+import { clamp } from "@df/engine/v3.ts";
 
 // The camera. Outdoors it trails behind and swings round as you run; in the water it sits lower and further
 // back; under water it drops level with you. Indoors (a room weight from 0 to 1, so it blends as you walk in

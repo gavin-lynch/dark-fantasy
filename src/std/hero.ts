@@ -7,10 +7,10 @@
 // scabbard swings at his hip. HeroAnim does the moving: walk/run cycles, idles with little actions, jumps,
 // landings, skids, banking, the roll, pushing, swimming, diving, climbing out and cheering.
 import * as THREE from "three";
-import { mat, ps1Texture, texFromCanvas } from "../engine/ps1.ts";
+import { mat, ps1Texture, texFromCanvas } from "@df/engine/ps1.ts";
 import { ATTACKS, CH, DOWN, GUARD, HURT, RUN, WALK } from "./hero-poses.ts";
 import type { PoseMap } from "./hero-poses.ts";
-import { lerpV } from "../engine/motion.ts";
+import { lerpV } from "@df/engine/motion.ts";
 import {
   add,
   clamp,
@@ -19,7 +19,7 @@ import {
   mul,
   norm as nrm,
   sub,
-} from "../engine/v3.ts";
+} from "@df/engine/v3.ts";
 export { ATTACKS } from "./hero-poses.ts";
 
 type Vec3 = [number, number, number];

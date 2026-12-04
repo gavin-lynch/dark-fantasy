@@ -160,6 +160,7 @@ const html = (key: string) => `<!doctype html>
     <script type="importmap">
       {
         "imports": {
+          "@df/engine/": "/engine/",
           "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
           "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.js",
           "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.tsl.js",
@@ -487,7 +488,7 @@ function windowBox(): [number, number] {
 writeFileSync(
   join(golden, "page-fpsx.ts"),
   `${frameScene}
-import { Frame } from "/src/engine/ps1.ts";
+import { Frame } from "/engine/ps1.ts";
 const frame = new Frame(document.createElement("canvas"));
 // the game's Frame exposes its renderer directly (no domElement getter)
 document.body.appendChild(frame.renderer.domElement);
@@ -894,7 +895,7 @@ if (!adapter) {
   let oh = canvas.height;
   if (!out) {
     try {
-      const m2 = await import("/src/engine/ps1.ts");
+      const m2 = await import("/engine/ps1.ts");
       const f = m2.lastFrame as unknown as {
         renderer: {
           readRenderTargetPixelsAsync: (
@@ -1092,7 +1093,7 @@ if (haveLegacy) {
   );
   writeFileSync(
     join(golden, "page-p3new.ts"),
-    pair3Page("p3new", "/src/engine/ps1.ts")
+    pair3Page("p3new", "/engine/ps1.ts")
   );
 }
 
@@ -1104,7 +1105,7 @@ if (haveLegacy) {
 // all the way through upload and sampling.
 const atlasPair = (key: string, tex: string) => /* ts */ `
 import * as THREE from "three";
-import { Frame, mat } from "/src/engine/ps1.ts";
+import { Frame, mat } from "/engine/ps1.ts";
 ${tex}
 
 const canvas = document.createElement("canvas");
@@ -1144,7 +1145,7 @@ writeFileSync(
   atlasPair(
     "atlascode",
     `import { atlasSpec } from "/src/game/texture-painters.ts";
-import { makeAtlas } from "/src/engine/textures.ts";
+import { makeAtlas } from "/engine/textures.ts";
 const atlas = makeAtlas(atlasSpec());`
   )
 );
@@ -1242,7 +1243,7 @@ scene.add(gltf.scene);`
 // of it, materials shared by identity as the code shares them.
 const lvlPair = (key: string, mode: string) => /* ts */ `
 import * as THREE from "three";
-import { Frame, setAmbient, setFog, setLight, U } from "/src/engine/ps1.ts";
+import { Frame, setAmbient, setFog, setLight, U } from "/engine/ps1.ts";
 import { buildLevel, LIGHT, SUN } from "/src/game/level.ts";
 import { HOLLOWMERE } from "/src/game/level-spec.ts";
 import { FOG_COLOR } from "/src/game/texture-painters.ts";
@@ -1329,12 +1330,12 @@ window.addEventListener("unhandledrejection", (e) =>
   report("rejected: " + e.reason)
 );
 import * as THREE from "three";
-import { Frame, mat } from "/src/engine/ps1.ts";
+import { Frame, mat } from "/engine/ps1.ts";
 import {
   loadBakedSprites,
   spriteIsBaked,
   spriteTex,
-} from "/src/engine/textures.ts";
+} from "/engine/textures.ts";
 import "/src/game/texture-painters.ts";
 import "/src/game/enemies.ts";
 import "/src/game/fish.ts";

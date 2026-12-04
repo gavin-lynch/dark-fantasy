@@ -2,7 +2,8 @@
   "name": "dark-fantasy",
   "private": true,
   "workspaces": [
-    "render/lopoly"
+    "render/lopoly",
+    "engine"
   ],
   "scripts": {
     "start": "bun serve.ts",
@@ -29,6 +30,8 @@
     "@types/bun": "^1.4.5",
     "lil-gui": "^0.21.0",
     "typescript": "^7.0.2",
-    "ultracite": "^8.3.2"
+    "ultracite": "^8.3.2",
+    "@df/engine": "workspace:*",
+    "lopoly": "workspace:*"
   }
 }

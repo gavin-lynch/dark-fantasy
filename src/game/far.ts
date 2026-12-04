@@ -11,10 +11,10 @@
 // The ground is a ring mesh round the valley's own height field (World in level.js: x -72..112, z -120..64): the
 // first ring tucks just under the valley's edge, then it blends out into the far landscape over 70 m.
 import * as THREE from "three";
-import { mat, rng } from "../engine/ps1.ts";
+import { mat, rng } from "@df/engine/ps1.ts";
 import { Builder, bake, rbox, bedK } from "./level.ts";
 import { LIGHT, SUN } from "./lights.ts";
-import { clamp, sm } from "../engine/v3.ts";
+import { clamp, sm } from "@df/engine/v3.ts";
 
 const mix = (a, b, t) => a + (b - a) * t;
 const CX = 20,

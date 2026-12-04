@@ -3,12 +3,19 @@
 // weighs them down, and swims: in deep water a buoyancy force floats the knight with the head out, strokes push through
 // the water against drag, waves lift and drop, and holding dive goes under. Plus the blob shadow and the camera.
 import * as THREE from "three";
-import { mat } from "../engine/ps1.ts";
-import { tileUV } from "../engine/textures.ts";
-import { RAPIER, G, groups, flags, GRAVITY, waveY } from "../engine/physics.ts";
+import { mat } from "@df/engine/ps1.ts";
+import { tileUV } from "@df/engine/textures.ts";
+import {
+  RAPIER,
+  G,
+  groups,
+  flags,
+  GRAVITY,
+  waveY,
+} from "@df/engine/physics.ts";
 import { makeHero, skinHero, updateScarf, ATTACKS } from "./hero.ts";
-import { damp, wrapA } from "../engine/motion.ts";
-import { clamp } from "../engine/v3.ts";
+import { damp, wrapA } from "@df/engine/motion.ts";
+import { clamp } from "@df/engine/v3.ts";
 
 const JUMP_V = 7.8,
   _RUN = 6.6,
@@ -179,7 +186,7 @@ export class Player {
     dur: number;
   } | null;
   maxHp: number;
-  phys: import("../engine/physics.ts").Physics;
+  phys: import("@df/engine/physics.ts").Physics;
   pos: THREE.Vector3;
   prevFacing: number;
   prevSpeed: number;

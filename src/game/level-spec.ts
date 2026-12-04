@@ -4,7 +4,7 @@
 // the engine needs before any of that runs.
 import { SUN } from "./lights.ts";
 import { atlasSpec } from "./texture-painters.ts";
-import type { WorldSpec } from "../engine/world-spec.ts";
+import type { WorldSpec } from "@df/engine/world-spec.ts";
 
 export const HOLLOWMERE: WorldSpec = {
   sun: SUN,

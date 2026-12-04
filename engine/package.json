@@ -1,0 +1,13 @@
+{
+  "name": "@df/engine",
+  "private": true,
+  "version": "0.1.0",
+  "description": "dark-fantasy systems layer: input, physics, audio, world, the ps1 adapter seam.",
+  "type": "module",
+  "exports": {
+    "./*": "./*"
+  },
+  "peerDependencies": {
+    "three": ">=0.150.0"
+  }
+}

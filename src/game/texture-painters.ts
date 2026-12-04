@@ -4,8 +4,8 @@
 // with stars, torn clouds, the pale moon and jagged mountains in the haze.
 // The machinery that lays these out and cuts them lives in engine/textures.ts.
 import * as THREE from "three";
-import { rng, ps1Texture, texFromCanvas } from "../engine/ps1.ts";
-import { defineSprite } from "../engine/textures.ts";
+import { rng, ps1Texture, texFromCanvas } from "@df/engine/ps1.ts";
+import { defineSprite } from "@df/engine/textures.ts";
 
 const pick = (r, a) => a[Math.trunc(r() * a.length)];
 
