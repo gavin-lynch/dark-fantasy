@@ -251,6 +251,10 @@ export function texFromCanvas(c: HTMLCanvasElement, repeat = false) {
 // resize, the same field names the debug keys flip. The look (LOOKS) is
 // data: the frame switches, the blit constants, and the context's snap/
 // affine/wobble all move together — `?look=` in main.ts picks the name.
+/** the live Frame (the game makes exactly one; pages without a DOM query
+ * — the golden door — read the rtOut census through this handle) */
+export let lastFrame: Frame | null = null;
+
 export class Frame extends PSXFrame {
   /** in-flight WebGPU pass chains: a tick may not overlap its own
    * render targets (the bind-at-first-use laws) */
@@ -260,6 +264,7 @@ export class Frame extends PSXFrame {
     const context = core();
     context.setLook(look);
     super({ canvas, context, look, backend: context.backend });
+    lastFrame = this;
     this.resize();
   }
 
