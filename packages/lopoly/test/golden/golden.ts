@@ -160,9 +160,9 @@ const html = (key: string) => `<!doctype html>
     <script type="importmap">
       {
         "imports": {
-          "@df/engine/": "/packages/engine/",
+          "@df/engine/": "/packages/engine/src/",
           "lopoly": "/packages/lopoly/src/index.ts",
-          "@df/kit/": "/packages/kit/",
+          "@df/kit/": "/packages/kit/src/",
           "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
           "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.js",
           "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.tsl.js",
@@ -494,7 +494,7 @@ function windowBox(): [number, number] {
 writeFileSync(
   join(golden, "page-fpsx.ts"),
   `${frameScene}
-import { Frame } from "/packages/engine/ps1.ts";
+import { Frame } from "/packages/engine/src/ps1.ts";
 const frame = new Frame(document.createElement("canvas"));
 // the game's Frame exposes its renderer directly (no domElement getter)
 document.body.appendChild(frame.renderer.domElement);
@@ -848,7 +848,7 @@ if (!adapter) {
   c.style.position = "fixed";
   c.style.inset = "0";
   document.body.appendChild(c);
-  await import("/apps/dark-fantasy/main.ts");
+  await import("/apps/dark-fantasy/src/main.ts");
   // physics + level files + a few RAF ticks of village — kept ticking:
   // the WebGPU canvas presents on rAF beats, and an idle setTimeout lets
   // headless drop the frame before the capture (pair-eleven's law), so
@@ -901,7 +901,7 @@ if (!adapter) {
   let oh = canvas.height;
   if (!out) {
     try {
-      const m2 = await import("/packages/engine/ps1.ts");
+      const m2 = await import("/packages/engine/src/ps1.ts");
       const f = m2.lastFrame as unknown as {
         renderer: {
           readRenderTargetPixelsAsync: (
@@ -1099,7 +1099,7 @@ if (haveLegacy) {
   );
   writeFileSync(
     join(golden, "page-p3new.ts"),
-    pair3Page("p3new", "/packages/engine/ps1.ts")
+    pair3Page("p3new", "/packages/engine/src/ps1.ts")
   );
 }
 
@@ -1111,7 +1111,7 @@ if (haveLegacy) {
 // all the way through upload and sampling.
 const atlasPair = (key: string, tex: string) => /* ts */ `
 import * as THREE from "three";
-import { Frame, mat } from "/packages/engine/ps1.ts";
+import { Frame, mat } from "/packages/engine/src/ps1.ts";
 ${tex}
 
 const canvas = document.createElement("canvas");
@@ -1150,8 +1150,8 @@ writeFileSync(
   join(golden, "page-atlascode.ts"),
   atlasPair(
     "atlascode",
-    `import { atlasSpec } from "/apps/dark-fantasy/texture-painters.ts";
-import { makeAtlas } from "/packages/engine/textures.ts";
+    `import { atlasSpec } from "/apps/dark-fantasy/src/texture-painters.ts";
+import { makeAtlas } from "/packages/engine/src/textures.ts";
 const atlas = makeAtlas(atlasSpec());`
   )
 );
@@ -1249,10 +1249,10 @@ scene.add(gltf.scene);`
 // of it, materials shared by identity as the code shares them.
 const lvlPair = (key: string, mode: string) => /* ts */ `
 import * as THREE from "three";
-import { Frame, setAmbient, setFog, setLight, U } from "/packages/engine/ps1.ts";
-import { buildLevel, LIGHT, SUN } from "/apps/dark-fantasy/level.ts";
-import { HOLLOWMERE } from "/apps/dark-fantasy/level-spec.ts";
-import { FOG_COLOR } from "/apps/dark-fantasy/texture-painters.ts";
+import { Frame, setAmbient, setFog, setLight, U } from "/packages/engine/src/ps1.ts";
+import { buildLevel, LIGHT, SUN } from "/apps/dark-fantasy/src/level.ts";
+import { HOLLOWMERE } from "/apps/dark-fantasy/src/level-spec.ts";
+import { FOG_COLOR } from "/apps/dark-fantasy/src/texture-painters.ts";
 
 const canvas = document.createElement("canvas");
 document.body.appendChild(canvas);
@@ -1336,17 +1336,17 @@ window.addEventListener("unhandledrejection", (e) =>
   report("rejected: " + e.reason)
 );
 import * as THREE from "three";
-import { Frame, mat } from "/packages/engine/ps1.ts";
+import { Frame, mat } from "/packages/engine/src/ps1.ts";
 import {
   loadBakedSprites,
   spriteIsBaked,
   spriteTex,
-} from "/packages/engine/textures.ts";
-import "/apps/dark-fantasy/texture-painters.ts";
-import "/apps/dark-fantasy/enemies.ts";
-import "/apps/dark-fantasy/fish.ts";
-import "/apps/dark-fantasy/banner-art.ts";
-import "/apps/dark-fantasy/people.ts";
+} from "/packages/engine/src/textures.ts";
+import "/apps/dark-fantasy/src/texture-painters.ts";
+import "/apps/dark-fantasy/src/enemies.ts";
+import "/apps/dark-fantasy/src/fish.ts";
+import "/apps/dark-fantasy/src/banner-art.ts";
+import "/apps/dark-fantasy/src/people.ts";
 
 if (${load}) {
   await loadBakedSprites("/apps/dark-fantasy/assets/textures/manifest.json");

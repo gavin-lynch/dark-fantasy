@@ -56,8 +56,8 @@ window.addEventListener("error", (e) => {
 });
 import * as THREE from "three";
 import { GLTFExporter } from "/node_modules/three/examples/jsm/exporters/GLTFExporter.js";
-import { buildLevel } from "/apps/dark-fantasy/level.ts";
-import { HOLLOWMERE } from "/apps/dark-fantasy/level-spec.ts";
+import { buildLevel } from "/apps/dark-fantasy/src/level.ts";
+import { HOLLOWMERE } from "/apps/dark-fantasy/src/level-spec.ts";
 
 const scene = new THREE.Scene();
 // "never": the export must file what the CODE builds, never re-export a
@@ -183,7 +183,7 @@ writeFileSync(
     <script type="importmap">
       {
         "imports": {
-          "@df/engine/": "/packages/engine/",
+          "@df/engine/": "/packages/engine/src/",
         "lopoly": "/packages/lopoly/src/index.ts",
           "three": "/node_modules/three/build/three.module.js",
           "three/webgpu": "/node_modules/three/build/three.webgpu.js",

@@ -107,7 +107,7 @@ writeFileSync(
     <script type="importmap">
       {
         "imports": {
-          "@df/engine/": "/packages/engine/",
+          "@df/engine/": "/packages/engine/src/",
         "lopoly": "/packages/lopoly/src/index.ts",
           "three": "/node_modules/three/build/three.module.js",
           "three/webgpu": "/node_modules/three/build/three.webgpu.js",

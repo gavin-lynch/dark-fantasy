@@ -5,7 +5,7 @@
   "description": "dark-fantasy gameplay kit: hero rig, follow-cam, HUD, feedback, rooms, fx, sword \u2014 generic mechanics, no content.",
   "type": "module",
   "exports": {
-    "./*": "./*"
+    "./*": "./src/*"
   },
   "peerDependencies": {
     "three": ">=0.150.0",

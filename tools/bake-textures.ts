@@ -43,9 +43,9 @@ const html = (key: string) => `<!doctype html>
     <script type="importmap">
       {
         "imports": {
-          "@df/engine/": "/packages/engine/",
+          "@df/engine/": "/packages/engine/src/",
           "lopoly": "/packages/lopoly/src/index.ts",
-          "@df/kit/": "/packages/kit/",
+          "@df/kit/": "/packages/kit/src/",
           "three": "/node_modules/three/build/three.module.js",
           "three/webgpu": "/node_modules/three/build/three.webgpu.js",
           "three/tsl": "/node_modules/three/build/three.tsl.js",
@@ -67,8 +67,8 @@ const html = (key: string) => `<!doctype html>
 writeFileSync(
   join(bake, "page-paint.ts"),
   `
-import { atlasSpec } from "/apps/dark-fantasy/texture-painters.ts";
-import { makeAtlas } from "/packages/engine/textures.ts";
+import { atlasSpec } from "/apps/dark-fantasy/src/texture-painters.ts";
+import { makeAtlas } from "/packages/engine/src/textures.ts";
 
 const tex = makeAtlas(atlasSpec());
 const c = tex.image;
@@ -100,12 +100,12 @@ window.addEventListener("unhandledrejection", (e) =>
     body: "sprites: rejected: " + e.reason,
   })
 );
-import { paintSprite, spriteNames, spriteEntry } from "/packages/engine/textures.ts";
-import "/apps/dark-fantasy/texture-painters.ts";
-import "/apps/dark-fantasy/enemies.ts";
-import "/apps/dark-fantasy/fish.ts";
-import "/apps/dark-fantasy/banner-art.ts";
-import "/apps/dark-fantasy/people.ts";
+import { paintSprite, spriteNames, spriteEntry } from "/packages/engine/src/textures.ts";
+import "/apps/dark-fantasy/src/texture-painters.ts";
+import "/apps/dark-fantasy/src/enemies.ts";
+import "/apps/dark-fantasy/src/fish.ts";
+import "/apps/dark-fantasy/src/banner-art.ts";
+import "/apps/dark-fantasy/src/people.ts";
 
 const names = spriteNames();
 await fetch("http://localhost:${COLLECT}/list", {

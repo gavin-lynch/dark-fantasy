@@ -3,7 +3,7 @@
 // HeroAnim (the walk/run/idle/jump/roll/swim state machine over the
 // skeleton's pose keys), and swings its cloth (scarf/plume/cloak are
 // verlet ribbons/grids — the shape names them, the physics is here).
-// CONTENT lives in the game: src/game/knight.ts is the knight, this is
+// CONTENT lives in the game: apps/dark-fantasy/src/knight.ts is the knight, this is
 // the generic machinery any such definition rides. The expression slots
 // below are the atlas contract a head painter must honour (2 columns x
 // 3 rows of 64x32 on the head page).
@@ -324,7 +324,7 @@ function makeCloth(scene, material, { cols, rows, width, seg, reg, ts }) {
 
 /** A hero's whole CONTENT, injected: the rig machinery assembles any shape
  * satisfying this contract (the knight's definition lives in the game at
- * src/game/knight.ts). Bone names are the pose-key contract the animation
+ * apps/dark-fantasy/src/knight.ts). Bone names are the pose-key contract the animation
  * rides: hips/torso/head/spin plus L/R limbs (th/kn/ank/sh/el/hand), and
  * scarf/plume/cloak anchors for the cloth. */
 export interface HeroShape {
