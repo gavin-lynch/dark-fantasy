@@ -3,7 +3,7 @@
 // like, and the villagers' opinions of it.
 import * as THREE from "three";
 import { mat } from "@df/engine/ps1.ts";
-import { SWORD, ATTACKS } from "./hero.ts";
+import { ATTACKS } from "./hero.ts";
 import type { Player } from "./player.ts";
 // what the sword needs of sound, typed structurally (game/sfx.ts satisfies it)
 import type { Feedback } from "./feedback.ts";
@@ -14,6 +14,11 @@ interface SwordSfx {
 }
 
 /** The slice of game state the sword reads and writes. */
+/** the hero's sword geometry is CONTENT: the shape's hit envelope, injected */
+export interface SwordShapeSpec {
+  base: number[];
+  tip: number[];
+}
 export interface SwordGameStatus {
   bark?: { name: string; text: string; t: number } | null;
 }
@@ -27,6 +32,7 @@ export interface NpcLike {
 
 /** Everything in main.ts the sword needs, passed in explicitly. */
 export interface SwordDeps {
+  sword: SwordShapeSpec;
   scene: THREE.Scene;
   state: SwordGameStatus;
   feedback: Feedback;
@@ -107,8 +113,8 @@ export function createSword(deps: SwordDeps) {
   trail.frustumCulled = false;
   trail.renderOrder = 4;
   scene.add(trail);
-  const SWB = new THREE.Vector3(...SWORD.base),
-    SWT = new THREE.Vector3(...SWORD.tip);
+  const SWB = new THREE.Vector3(...deps.sword.base),
+    SWT = new THREE.Vector3(...deps.sword.tip);
 
   function updateTrail() {
     const sw = player.hero.sword;

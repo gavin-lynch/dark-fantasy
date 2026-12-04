@@ -14,6 +14,7 @@ import {
   waveY,
 } from "@df/engine/physics.ts";
 import { makeHero, skinHero, updateScarf, ATTACKS } from "./hero.ts";
+import type { HeroShape } from "./hero.ts";
 import { damp, wrapA } from "@df/engine/motion.ts";
 import { clamp } from "@df/engine/v3.ts";
 
@@ -202,6 +203,7 @@ export class Player {
   root: THREE.Object3D;
   safePos: THREE.Vector3;
   safeT: number;
+  shape: HeroShape;
   sfx: { [k: string]: ((...a: unknown[]) => void) | undefined } | null;
   shadow: THREE.Mesh;
   sheathe: boolean;
@@ -218,8 +220,9 @@ export class Player {
   vel: THREE.Vector3;
   w: PlayerWorld;
 
-  constructor(scene, W, phys, atlas, spawn, yaw, sfx) {
+  constructor(scene, W, phys, atlas, spawn, yaw, sfx, shape) {
     this.w = W;
+    this.shape = shape;
     this.phys = phys;
     this.sfx = sfx;
     this.pos = spawn.clone();
@@ -296,7 +299,7 @@ export class Player {
     cc.setSlideEnabled(true);
     this.controller = cc;
     this.filter = groups(G.CHAR, 0xff_ff);
-    this.hero = makeHero(scene, { sunK: this.sunUniform });
+    this.hero = makeHero(scene, this.shape, { sunK: this.sunUniform });
     this.root = this.hero.root;
     this.shadow = blobShadow(atlas);
     scene.add(this.shadow);

@@ -1,5 +1,6 @@
 // The proof for the engine split (docs/engine-split-plan.md, phase 6): a tiny
-// "game" built ONLY on engine/ and std/ — a flat field, one little structure,
+// "game" built on engine/ and kit/ — with the knight LOOK injected as
+// content (src/game/knight.ts), exactly as the full game composes it.
 // one walking biped, one light. It imports nothing from src/game/, so every
 // import here that resolves is a piece of machinery that survived being pulled
 // out of Hollowmere. If this boots and plays, the boundary is real.
@@ -11,6 +12,7 @@ import { makeAtlas } from "@df/engine/textures.ts";
 import type { AtlasSpec } from "@df/engine/textures.ts";
 import { bake } from "@df/engine/bake.ts";
 import { makeHero, skinHero } from "@df/kit/hero.ts";
+import { KNIGHT } from "../../src/game/knight.ts";
 
 // ---------- the blank game's spec: its own sky, its own ground tile ----------
 const SUN = new THREE.Vector3(0.5, 0.8, -0.3).normalize();
@@ -87,7 +89,7 @@ scene.add(
 // the one actor: the std tier's biped, walking its default walk cycle round
 // the field (the game's own pose tables would slot in here)
 const sunUniform = { value: 1 };
-const hero = makeHero(scene, { sunK: sunUniform });
+const hero = makeHero(scene, KNIGHT, { sunK: sunUniform });
 hero.root.position.set(0, 0, 0);
 
 // a lazy orbit camera

@@ -45,6 +45,7 @@ import { createInput } from "@df/engine/input.ts";
 import { createRooms } from "@df/kit/rooms.ts";
 import { createFx } from "@df/kit/fx.ts";
 import { createSkulls } from "./skulls.ts";
+import { KNIGHT } from "./knight.ts";
 import { Feedback } from "@df/kit/feedback.ts";
 import { EventRouter } from "@df/engine/events.ts";
 import { Waypath } from "@df/engine/paths.ts";
@@ -945,7 +946,8 @@ const player = new Player(
   level.atlas,
   level.spawn,
   level.spawnYaw,
-  sfx
+  sfx,
+  KNIGHT
 );
 const cam = new FollowCam(camera, world);
 
@@ -1260,6 +1262,7 @@ const {
   finaleT: () => finale.t(),
   ouch: SWORD_OUCH,
   ouchDawn: SWORD_OUCH_DAWN,
+  sword: KNIGHT.sword,
 });
 
 // the finale itself now lives in finale.ts; it is built just below, after NONE
