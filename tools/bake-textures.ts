@@ -100,6 +100,7 @@ import "/src/game/enemies.ts";
 import "/src/game/fish.ts";
 import "/src/game/banner-art.ts";
 import "/src/game/people.ts";
+import { RUNNER_FLAGS } from "./chrome-flags.ts";
 
 const names = spriteNames();
 await fetch("http://localhost:${COLLECT}/list", {
@@ -274,6 +275,7 @@ async function shoot(
       "--mute-audio",
       "--autoplay-policy=user-gesture-required",
       "--disable-gpu-sandbox",
+      ...RUNNER_FLAGS,
       "--enable-logging=stderr",
       "--v=0",
       `--user-data-dir=${join(bake, `chrome-profile-${key}`)}`,

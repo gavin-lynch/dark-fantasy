@@ -57,6 +57,7 @@ import * as THREE from "three";
 import { GLTFExporter } from "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/exporters/GLTFExporter.js";
 import { buildLevel } from "/src/game/level.ts";
 import { HOLLOWMERE } from "/src/game/level-spec.ts";
+import { RUNNER_FLAGS } from "./chrome-flags.ts";
 
 const scene = new THREE.Scene();
 // "never": the export must file what the CODE builds, never re-export a
@@ -255,6 +256,7 @@ const chrome = Bun.spawn(
     "--mute-audio",
     "--autoplay-policy=user-gesture-required",
     "--disable-gpu-sandbox",
+    ...RUNNER_FLAGS,
     `--user-data-dir=${join(bake, "chrome-profile")}`,
     "--window-size=640,480",
     `${base}/page-levexport.html`,

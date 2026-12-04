@@ -38,6 +38,7 @@ writeFileSync(
 import * as THREE from "three";
 import { GLTFExporter } from "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/exporters/GLTFExporter.js";
 import { authored, pageTex } from "/lopoly/test/golden/glb-scene.ts";
+import { RUNNER_FLAGS } from "./chrome-flags.ts";
 
 // the checker page, embedded in the glb (PNG, lossless) so the file opens
 // textured anywhere; the golden oracle binds the very same canvas, so the
@@ -169,6 +170,7 @@ const chrome = Bun.spawn(
     "--mute-audio",
     "--autoplay-policy=user-gesture-required",
     "--disable-gpu-sandbox",
+    ...RUNNER_FLAGS,
     `--user-data-dir=${join(bake, "chrome-profile")}`,
     "--window-size=640,480",
     "--virtual-time-budget=10000",
