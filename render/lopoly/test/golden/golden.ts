@@ -843,7 +843,7 @@ if (!adapter) {
   c.style.position = "fixed";
   c.style.inset = "0";
   document.body.appendChild(c);
-  await import("/src/game/main.ts");
+  await import("/game/main.ts");
   // physics + level files + a few RAF ticks of village — kept ticking:
   // the WebGPU canvas presents on rAF beats, and an idle setTimeout lets
   // headless drop the frame before the capture (pair-eleven's law), so
@@ -1145,7 +1145,7 @@ writeFileSync(
   join(golden, "page-atlascode.ts"),
   atlasPair(
     "atlascode",
-    `import { atlasSpec } from "/src/game/texture-painters.ts";
+    `import { atlasSpec } from "/game/texture-painters.ts";
 import { makeAtlas } from "/engine/textures.ts";
 const atlas = makeAtlas(atlasSpec());`
   )
@@ -1154,7 +1154,7 @@ writeFileSync(
   join(golden, "page-atlaspng.ts"),
   atlasPair(
     "atlaspng",
-    `const atlas = await new THREE.TextureLoader().loadAsync("/assets/textures/atlas.png");
+    `const atlas = await new THREE.TextureLoader().loadAsync("/game/assets/textures/atlas.png");
 atlas.magFilter = THREE.NearestFilter;
 atlas.minFilter = THREE.NearestFilter;
 atlas.generateMipmaps = false;
@@ -1245,9 +1245,9 @@ scene.add(gltf.scene);`
 const lvlPair = (key: string, mode: string) => /* ts */ `
 import * as THREE from "three";
 import { Frame, setAmbient, setFog, setLight, U } from "/engine/ps1.ts";
-import { buildLevel, LIGHT, SUN } from "/src/game/level.ts";
-import { HOLLOWMERE } from "/src/game/level-spec.ts";
-import { FOG_COLOR } from "/src/game/texture-painters.ts";
+import { buildLevel, LIGHT, SUN } from "/game/level.ts";
+import { HOLLOWMERE } from "/game/level-spec.ts";
+import { FOG_COLOR } from "/game/texture-painters.ts";
 
 const canvas = document.createElement("canvas");
 document.body.appendChild(canvas);
@@ -1337,14 +1337,14 @@ import {
   spriteIsBaked,
   spriteTex,
 } from "/engine/textures.ts";
-import "/src/game/texture-painters.ts";
-import "/src/game/enemies.ts";
-import "/src/game/fish.ts";
-import "/src/game/banner-art.ts";
-import "/src/game/people.ts";
+import "/game/texture-painters.ts";
+import "/game/enemies.ts";
+import "/game/fish.ts";
+import "/game/banner-art.ts";
+import "/game/people.ts";
 
 if (${load}) {
-  await loadBakedSprites("/assets/textures/manifest.json");
+  await loadBakedSprites("/game/assets/textures/manifest.json");
 }
 const canvas = document.createElement("canvas");
 document.body.appendChild(canvas);

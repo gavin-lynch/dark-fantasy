@@ -12,8 +12,8 @@ export const HOLLOWMERE: WorldSpec = {
   spawn: [1.9, 1.0, 8.0],
   spawnYaw: Math.PI,
   atlas: atlasSpec,
-  atlasFile: "/assets/textures/atlas.png", // tools/bake-textures.ts; absent
+  atlasFile: "/game/assets/textures/atlas.png", // tools/bake-textures.ts; absent
   // from the server, loadWorld paints the atlas itself, as it always did
-  spritesFile: "/assets/textures/manifest.json", // same bake, round two:
+  spritesFile: "/game/assets/textures/manifest.json", // same bake, round two:
   // the enemy page, fish skins, the rune circle, the banner
 };

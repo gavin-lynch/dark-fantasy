@@ -32,7 +32,7 @@ const IN = (path: string, ...roots: string[]) =>
 const LOPOLY = resolve(HERE, "render", "lopoly");
 const ENGINE = resolve(HERE, "engine");
 const KIT = resolve(HERE, "kit");
-const GAME = resolve(HERE, "src", "game");
+const GAME = resolve(HERE, "game");
 
 let bad = 0;
 const violation = (file: string, why: string, spec: string) => {

@@ -420,9 +420,18 @@ mechanical change per commit, `bun run verify` green throughout.
     is the established convention).
 15. **`src/std → kit/`** (@df/kit) — WITH the content-leak audit: hero's
     knight-specific appearance moves to game/; the kit stays generic.
-16. **`src/game → game/` + root `assets/ → game/assets/`** — the
-    sub-organization (maps/, others) decided during the move by what the
-    files actually are; index.html follows the game.
+16. ~~`src/game → game/` + root `assets/ → game/assets/`~~ **done
+    (2026-12-04)** — the content stratum at the root with its page
+    (index.html follows, serve.ts routes `/` → `/game/`) and its files
+    (all `/assets/` URLs → `/game/assets/`, bake/check/ loaders/golden
+    pages included). The sub-organization that EMERGED: none beyond
+    `assets/` — the 30 builders are one valley's contiguous content,
+    inventing `maps/` over flat files that already name their places
+    would move words not meanings. `src/` is gone; globals.d.ts sits at
+    the root. The lesson logged in Maintenance's spirit: a global
+    `s|/assets/|/game/assets/|` double-prefixed its OWN output and
+    mangled lopoly's `golden/assets/` path too — the suite caught both
+    (atlaspng, glbload), deterministically, as it exists to.
 17. **`tools/` rewired** — scripts re-pointed, serve.ts in, and
     check-deps.ts rewritten to validate the package DAG (a game→lopoly
     import becomes a hard fail).
@@ -540,6 +549,12 @@ mechanical change per commit, `bun run verify` green throughout.
   full-window device allocation (~3.5 MB on SwiftShader) until closed; a
   polling census without `close()` is a deterministic device-memory bomb
   on machines where the canvas never lights (the door's 400-beat loop).
+- **`git add -A` ABORTS ENTIRELY on one dead pathspec** (bitten twice:
+  the step-1 move, the step-4 move): a path list containing a directory
+  that no longer exists stages NOTHING, `&&`-chains then commit thin air
+  or (worse) a pure-rename commit, and a watcher that matches HEAD against
+  the run list can report an OLD green. Add only existing paths, check
+  `git status` between add and commit, and push BEFORE arming a watcher.
 - **`tools/` sits outside every tsconfig:** only biome gates it — a
   regex-inserted import inside a tool's page-template string passed
   verify while tsc never saw the file; tool changes need their scripts

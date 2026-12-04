@@ -18,7 +18,7 @@ export async function loadCompiledMeshes(
   atlas: THREE.Texture
 ): Promise<Record<string, THREE.Mesh> | null> {
   try {
-    const resp = await fetch("/assets/level/level.glb");
+    const resp = await fetch("/game/assets/level/level.glb");
     if (!resp.ok) {
       return null;
     }
@@ -89,8 +89,8 @@ export async function parseWorldState(): Promise<{
 } | null> {
   try {
     const [resp, hb] = await Promise.all([
-      fetch("/assets/level/level.json"),
-      fetch("/assets/level/heights.bin"),
+      fetch("/game/assets/level/level.json"),
+      fetch("/game/assets/level/heights.bin"),
     ]);
     if (!(resp.ok && hb.ok)) {
       return null;

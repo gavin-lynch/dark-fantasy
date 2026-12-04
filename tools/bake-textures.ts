@@ -25,7 +25,7 @@ const CHROME =
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const repo = join(import.meta.dir, "..");
 const bake = join(import.meta.dir, ".bake");
-const assets = join(repo, "assets", "textures");
+const assets = join(repo, "game", "assets", "textures");
 const PORT = 8187;
 const COLLECT = 9337;
 const base = `http://localhost:${PORT}/tools/.bake`;
@@ -66,7 +66,7 @@ const html = (key: string) => `<!doctype html>
 writeFileSync(
   join(bake, "page-paint.ts"),
   `
-import { atlasSpec } from "/src/game/texture-painters.ts";
+import { atlasSpec } from "/game/texture-painters.ts";
 import { makeAtlas } from "/engine/textures.ts";
 
 const tex = makeAtlas(atlasSpec());
@@ -100,11 +100,11 @@ window.addEventListener("unhandledrejection", (e) =>
   })
 );
 import { paintSprite, spriteNames, spriteEntry } from "/engine/textures.ts";
-import "/src/game/texture-painters.ts";
-import "/src/game/enemies.ts";
-import "/src/game/fish.ts";
-import "/src/game/banner-art.ts";
-import "/src/game/people.ts";
+import "/game/texture-painters.ts";
+import "/game/enemies.ts";
+import "/game/fish.ts";
+import "/game/banner-art.ts";
+import "/game/people.ts";
 
 const names = spriteNames();
 await fetch("http://localhost:${COLLECT}/list", {
@@ -170,14 +170,14 @@ const decode = async (url) => {
   c.getContext("2d", { willReadFrequently: true }).drawImage(bmp, 0, 0);
   return c;
 };
-const mf = await (await fetch("/assets/textures/manifest.json")).json();
-await post("verify", await decode("/assets/textures/" + mf.atlas.file));
+const mf = await (await fetch("/game/assets/textures/manifest.json")).json();
+await post("verify", await decode("/game/assets/textures/" + mf.atlas.file));
 await fetch("http://localhost:${COLLECT}/vlist", {
   method: "POST",
   body: JSON.stringify(Object.keys(mf.sprites ?? {})),
 });
 for (const [name, s] of Object.entries(mf.sprites ?? {})) {
-  await post("sprite-v:" + name, await decode("/assets/textures/" + s.file));
+  await post("sprite-v:" + name, await decode("/game/assets/textures/" + s.file));
 }
 `
 );

@@ -37,7 +37,7 @@ const CHROME =
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const repo = join(import.meta.dir, "..");
 const bake = join(import.meta.dir, ".bake");
-const out = join(repo, "assets", "level");
+const out = join(repo, "game", "assets", "level");
 const PORT = 8189;
 const COLLECT = 9339;
 const base = `http://localhost:${PORT}/tools/.bake`;
@@ -56,8 +56,8 @@ window.addEventListener("error", (e) => {
 });
 import * as THREE from "three";
 import { GLTFExporter } from "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/exporters/GLTFExporter.js";
-import { buildLevel } from "/src/game/level.ts";
-import { HOLLOWMERE } from "/src/game/level-spec.ts";
+import { buildLevel } from "/game/level.ts";
+import { HOLLOWMERE } from "/game/level-spec.ts";
 
 const scene = new THREE.Scene();
 // "never": the export must file what the CODE builds, never re-export a

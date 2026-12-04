@@ -15,7 +15,8 @@
     "types": []
   },
   "include": [
-    "src/**/*.ts",
+    "game/**/*.ts",
+    "globals.d.ts",
     "engine/**/*.ts",
     "kit/**/*.ts",
     "examples/**/*.ts"

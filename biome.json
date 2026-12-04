@@ -2,7 +2,13 @@
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   "extends": ["ultracite/biome/core"],
   "files": {
-    "includes": ["!work", "!media", "!node_modules", "!assets"]
+    "includes": [
+      "!work",
+      "!media",
+      "!node_modules",
+      "!game/assets",
+      "!render/lopoly/test/golden/assets"
+    ]
   },
   "javascript": {
     "globals": ["Bun"]
