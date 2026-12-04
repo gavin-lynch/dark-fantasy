@@ -3,7 +3,8 @@
   "private": true,
   "workspaces": [
     "render/lopoly",
-    "engine"
+    "engine",
+    "kit"
   ],
   "scripts": {
     "start": "bun serve.ts",
@@ -32,6 +33,7 @@
     "typescript": "^7.0.2",
     "ultracite": "^8.3.2",
     "@df/engine": "workspace:*",
-    "lopoly": "workspace:*"
+    "lopoly": "workspace:*",
+    "@df/kit": "workspace:*"
   }
 }

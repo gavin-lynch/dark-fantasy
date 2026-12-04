@@ -10,7 +10,7 @@ import { World } from "@df/engine/world.ts";
 import { makeAtlas } from "@df/engine/textures.ts";
 import type { AtlasSpec } from "@df/engine/textures.ts";
 import { bake } from "@df/engine/bake.ts";
-import { makeHero, skinHero } from "../../src/std/hero.ts";
+import { makeHero, skinHero } from "@df/kit/hero.ts";
 
 // ---------- the blank game's spec: its own sky, its own ground tile ----------
 const SUN = new THREE.Vector3(0.5, 0.8, -0.3).normalize();

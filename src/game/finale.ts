@@ -8,8 +8,8 @@ import { mat, setFog, setLight, setAmbient } from "@df/engine/ps1.ts";
 import type { buildLevel } from "./level.ts";
 import { SUN, LIGHT, DAWN_SUN, DAWN, CY } from "./level.ts";
 import { FOG_COLOR, DAWN_FOG } from "./texture-painters.ts";
-import type { FollowCam } from "../std/follow-cam.ts";
-import type { Player } from "../std/player.ts";
+import type { FollowCam } from "@df/kit/follow-cam.ts";
+import type { Player } from "@df/kit/player.ts";
 import type { Sfx } from "./sfx.ts";
 import type { Enemies } from "./enemies.ts";
 

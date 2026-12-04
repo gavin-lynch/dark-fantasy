@@ -10,6 +10,7 @@
       "devDependencies": {
         "@biomejs/biome": "^2.6.9",
         "@df/engine": "workspace:*",
+        "@df/kit": "workspace:*",
         "@types/bun": "^1.4.5",
         "lil-gui": "^0.21.0",
         "lopoly": "workspace:*",
@@ -21,6 +22,14 @@
       "name": "@df/engine",
       "version": "0.1.0",
       "peerDependencies": {
+        "three": ">=0.150.0",
+      },
+    },
+    "kit": {
+      "name": "@df/kit",
+      "version": "0.1.0",
+      "peerDependencies": {
+        "@df/engine": "workspace:*",
         "three": ">=0.150.0",
       },
     },
@@ -68,6 +77,8 @@
     "@clack/prompts": ["@clack/prompts@1.9.0", "", { "dependencies": { "@clack/core": "1.6.0", "fast-string-width": "^3.0.2", "fast-wrap-ansi": "^0.2.0", "sisteransi": "^2.0.0" } }, "sha512-tEj8X2No2A1c9NDnZECxiiJ8TP3vmFlN9tLlLeSaMqVW4tUmVG2R4qpv/eP4zymWxnymYLkLcIYVV0VcWj3RCQ=="],
 
     "@df/engine": ["@df/engine@workspace:engine"],
+
+    "@df/kit": ["@df/kit@workspace:kit"],
 
     "@dimforge/rapier3d-compat": ["@dimforge/rapier3d-compat@0.21.0", "", {}, "sha512-tCl1HPGwOhn5aCQbgqWbOH+Nx/5fnr3IPAnzQuR7zIhC/raqi2yxC6LhvZqjdI2El5hQgY5RDAwDrAjAi2FdPA=="],
 

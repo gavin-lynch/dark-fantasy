@@ -208,7 +208,7 @@ export class Player {
   talking: boolean;
   underT: number;
   vel: THREE.Vector3;
-  w: import("../game/level.ts").World;
+  w: import("../src/game/level.ts").World;
 
   constructor(scene, W, phys, atlas, spawn, yaw, sfx) {
     this.w = W;

@@ -13,16 +13,16 @@ import {
 import { spriteTex } from "@df/engine/textures.ts";
 import { buildLevel, SUN, LIGHT, WATER_Y, CY } from "./level.ts";
 import { FOG_COLOR } from "./texture-painters.ts";
-import type { PlayerEvent } from "../std/player.ts";
-import { Player } from "../std/player.ts";
-import { FollowCam } from "../std/follow-cam.ts";
+import type { PlayerEvent } from "@df/kit/player.ts";
+import { Player } from "@df/kit/player.ts";
+import { FollowCam } from "@df/kit/follow-cam.ts";
 import {
   makePerson,
   seat,
   animate as animatePerson,
   villager,
 } from "./people.ts";
-import { Hud, wrap } from "../std/hud.ts";
+import { Hud, wrap } from "@df/kit/hud.ts";
 import { Sfx } from "./sfx.ts";
 import {
   initPhysics,
@@ -42,17 +42,17 @@ import { Trees } from "./trees.ts";
 import { Fish } from "./fish.ts";
 import { createFinale } from "./finale.ts";
 import { createInput } from "@df/engine/input.ts";
-import { createRooms } from "../std/rooms.ts";
-import { createFx } from "../std/fx.ts";
+import { createRooms } from "@df/kit/rooms.ts";
+import { createFx } from "@df/kit/fx.ts";
 import { createSkulls } from "./skulls.ts";
-import { Feedback } from "../std/feedback.ts";
+import { Feedback } from "@df/kit/feedback.ts";
 import { EventRouter } from "@df/engine/events.ts";
 import { Waypath } from "@df/engine/paths.ts";
 import { SCRIPTS } from "./dialogue.ts";
 import { Scheduler } from "@df/engine/scheduler.ts";
 import { gemGeometry } from "./gem.ts";
 import { bannerTexture } from "./banner-art.ts";
-import { createSword, HIT_COL } from "../std/sword.ts";
+import { createSword, HIT_COL } from "@df/kit/sword.ts";
 import { createBloom } from "./crystal.ts";
 import { createAmbient } from "./ambient.ts";
 import { createKeep } from "./keep.ts";
