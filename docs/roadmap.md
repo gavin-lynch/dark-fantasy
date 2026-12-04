@@ -473,8 +473,8 @@ tools/              stays (repo tooling, neither app nor package)
     `apps/dark-fantasy/` (honest workspace: deps), every address re-pointed;
     the recursive-pattern bug made its second appearance and the suite
     caught it again — the gate is now officially the author's nemesis.
-21. ~~engine's app paths parameterized~~ **done (2026-12-04)** — the
-    compiled-level trio moved into the spec: `WorldSpec.levelFiles`
+21. ~~engine's app paths parameterized~~ **done (2026-12-04)** — run 27
+    green ×2 on `6d3b645`. The compiled-level trio moved into the spec: `WorldSpec.levelFiles`
     (`{glb, json, heights}`, interface exported beside `LevelContent` in
     `load-compiled.ts`), the two loaders take it as an optional argument and
     decline to null when a game omits it, and `HOLLOWMERE` now names its own
