@@ -171,6 +171,31 @@ export interface FrameView {
  * "Metal"/"D3D12" for the top-down dialects, "Vulkan" for bottom-up);
  * unknown descriptions keep the Metal-era law, the one with a golden
  * pair behind it. */
+/** adapter, patiently: loaded SwiftShader runners answer requestAdapter
+ * with null INTERMITTENTLY (the CI pair-eleven skipped while its own
+ * adapter print succeeded minutes earlier), and a null here would
+ * silently default the flip law to Metal's — recursion because the
+ * harness lint (noAwaitInLoops) shaped every wait in this codebase */
+async function retryAdapter(
+  gpu:
+    | {
+        requestAdapter?: () => Promise<unknown>;
+      }
+    | undefined,
+  tries: number
+): Promise<{ info?: Record<string, string> } | null> {
+  const a = (await gpu?.requestAdapter?.()) as {
+    info?: Record<string, string>;
+  } | null;
+  if (a || tries <= 0) {
+    return a;
+  }
+  await new Promise((r) => {
+    setTimeout(r, 200);
+  });
+  return retryAdapter(gpu, tries - 1);
+}
+
 async function dialectFlip(): Promise<boolean> {
   const gpu = (
     globalThis as unknown as {
@@ -188,7 +213,11 @@ async function dialectFlip(): Promise<boolean> {
       };
     }
   ).navigator?.gpu;
-  const a = await gpu?.requestAdapter?.();
+  // the adapter is intermittently NULL on loaded SwiftShader runners
+  // (the CI's pair-eleven skip despite the same browser printing its
+  // info moments before), and a null here would silently default the
+  // law to Metal's — retry like the pages do, and only then decide
+  const a = await retryAdapter(gpu, 5);
   // every field, not just description: Dawn often leaves description
   // empty and states the truth in vendor/architecture/device (the
   // runner's adapter POST shows which field SwiftShader lands in)
