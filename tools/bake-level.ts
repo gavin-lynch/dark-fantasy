@@ -244,7 +244,7 @@ if (
       fetch(`${base}/page-levexport.html`)
         .then((r) => r.ok)
         .catch(() => false),
-    50
+    150
   ))
 ) {
   console.log("bake-level: serve.ts did not come up");

@@ -158,7 +158,7 @@ if (
       fetch(`${base}/page-glbexport.html`)
         .then((r) => r.ok)
         .catch(() => false),
-    50
+    150
   ))
 ) {
   console.log("bake-gltf: serve.ts did not come up");
@@ -197,7 +197,7 @@ chrome.stderr
     })
   )
   .catch(() => undefined); // the stream ends when Chrome dies
-const got = await waitUntil(() => glb !== null, 150);
+const got = await waitUntil(() => glb !== null, 600);
 chrome.kill("SIGKILL");
 // reaped before exit: a still-dying Chrome holds the profile's singleton
 // socket, and the next bake run (the determinism check) would race it

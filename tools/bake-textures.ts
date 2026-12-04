@@ -265,7 +265,7 @@ if (!(await waitUntil(() => fetchOk(`${base}/page-paint.html`), 50))) {
 async function shoot(
   key: string,
   done: () => boolean,
-  tries = 150
+  tries = 600
 ): Promise<boolean> {
   pageErrs.splice(0);
   // a profile per shot: the previous Chrome is SIGKILLed, and its still-
@@ -356,7 +356,7 @@ if (
   !(await shoot(
     "sprites",
     () => spriteList?.every((s) => pix.has(`sprite:${s.name}`)),
-    300
+    900
   ))
 ) {
   serve.kill("SIGKILL");
@@ -436,7 +436,7 @@ if (
       verifyList !== null &&
       pix.has("verify") &&
       verifyList.every((n) => pix.has(`sprite-v:${n}`)),
-    300
+    900
   ))
 ) {
   serve.kill("SIGKILL");
