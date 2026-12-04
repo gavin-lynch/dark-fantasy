@@ -490,6 +490,24 @@ tools/              stays (repo tooling, neither app nor package)
     conventional: `packages/<name>/src/`, `apps/<name>/src/`, exports maps
     `{"./*": "./src/*"}` across the stack.
 
+### Tools layer
+
+23. **the harness kernel becomes `packages/harness`** — the headless-Chrome
+    dance (runner flags, launch→drain→wait→reap, the pixel collector, the
+    repo-server readiness) existed as four drifting copies: golden.ts and
+    the three bakes, each with the same laws in its own words. Now one
+    `@df/harness` (dev-only, exports `{"./*": "./src/*"}`, the `src/`
+    convention from birth): `chrome.ts` owns the flags/laws/sweepShm and
+    `runPage` (spawn, stderr drain, SIGKILL, reap — the caller keeps its
+    verdicts), `collector.ts` the CORS POST store, `serve.ts` the
+    readiness-gated server spawn, `wait.ts` the poll. `tools/chrome-flags.ts`
+    is absorbed (its lore moved verbatim into the kernel header); check-deps
+    grows a fifth root and a guard that NO shipped package or app may import
+    the harness — it is tooling, and the day a game needs pixel-parity CI it
+    takes the package as a devDependency, which the guard does not police.
+    Gate: two consecutive GREEN suites (the harness-touch bar from the
+    maintenance notes, met attempt-1 twice) + all three bakes + verify.
+
 ## On hold — do not start without an explicit go
 
 - **hon-meo-murders integration** (user instruction, 2026-12-03): keep it

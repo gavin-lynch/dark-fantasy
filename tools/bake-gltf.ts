@@ -18,11 +18,10 @@
 // pixel proof that loading it back recovers the code-built picture.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { RUNNER_FLAGS } from "./chrome-flags.ts";
+import { runPage } from "@df/harness/chrome.ts";
+import { startCollector } from "@df/harness/collector.ts";
+import { startRepoServer } from "@df/harness/serve.ts";
 
-const CHROME =
-  process.env.CHROME ??
-  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const repo = join(import.meta.dir, "..");
 const bake = join(import.meta.dir, ".bake");
 const out = join(repo, "packages", "lopoly", "test", "golden", "assets");
@@ -125,87 +124,31 @@ writeFileSync(
 
 // ---------- collector: the page POSTs the glb bytes here ----------
 let glb: Uint8Array | null = null;
-const cors = { "access-control-allow-origin": "*" };
-Bun.serve({
-  port: COLLECT,
-  async fetch(req) {
-    if (req.method === "POST" && new URL(req.url).pathname === "/glb") {
-      glb = new Uint8Array(await req.arrayBuffer());
-      return new Response("ok", { headers: cors });
-    }
-    return new Response("nope", { status: 404, headers: cors });
+startCollector(COLLECT, {
+  "/glb": async (req) => {
+    glb = new Uint8Array(await req.arrayBuffer());
   },
 });
 
-async function waitUntil(
-  done: () => boolean | Promise<boolean>,
-  tries: number
-): Promise<boolean> {
-  if (await done()) {
-    return true;
-  }
-  if (tries <= 0) {
-    return false;
-  }
-  await Bun.sleep(100);
-  return waitUntil(done, tries - 1);
-}
-
 // ---------- static server for the page ----------
-const serve = Bun.spawn(["bun", "serve.ts", String(PORT)], {
-  cwd: repo,
-  stdio: ["ignore", "ignore", "ignore"],
+const serve = await startRepoServer({
+  repo,
+  port: PORT,
+  check: `${base}/page-glbexport.html`,
+  tries: 150,
+  label: "bake-gltf",
 });
-if (
-  !(await waitUntil(
-    () =>
-      fetch(`${base}/page-glbexport.html`)
-        .then((r) => r.ok)
-        .catch(() => false),
-    150
-  ))
-) {
-  console.log("bake-gltf: serve.ts did not come up");
-  serve.kill("SIGKILL");
-  process.exit(1);
-}
 
-const chrome = Bun.spawn(
-  [
-    CHROME,
-    "--headless=new",
-    "--mute-audio",
-    "--autoplay-policy=user-gesture-required",
-    "--disable-gpu-sandbox",
-    ...RUNNER_FLAGS,
-    `--user-data-dir=${join(bake, "chrome-profile")}`,
-    "--window-size=640,480",
-    "--virtual-time-budget=10000",
-    `${base}/page-glbexport.html`,
-  ],
-  { stdio: ["ignore", "ignore", "pipe"] }
-);
-// drain stderr from the start: Chrome's display/crashpad spam fills an
-// unread OS pipe (64 KB), and a Chrome blocked on logging can wedge the
-// page mid-run — no POST, no error (see tools/bake-textures.ts)
-const tail: string[] = [];
-chrome.stderr
-  .pipeTo(
-    new WritableStream({
-      write(chunk) {
-        tail.push(new TextDecoder().decode(chunk));
-        while (tail.length > 64) {
-          tail.shift();
-        }
-      },
-    })
-  )
-  .catch(() => undefined); // the stream ends when Chrome dies
-const got = await waitUntil(() => glb !== null, 600);
-chrome.kill("SIGKILL");
-// reaped before exit: a still-dying Chrome holds the profile's singleton
-// socket, and the next bake run (the determinism check) would race it
-await chrome.exited;
+const { got, tail } = await runPage({
+  // the export is synchronous CPU work: the virtual-time clock is safe
+  // here (the decode-race law in @df/harness/chrome.ts has nothing to
+  // race) and it bounds a wedged exporter
+  budget: 10_000,
+  url: `${base}/page-glbexport.html`,
+  profile: join(bake, "chrome-profile"),
+  done: () => glb !== null,
+  tries: 600,
+});
 serve.kill("SIGKILL");
 if (!(got && glb)) {
   console.log("bake-gltf: the export page produced no glb");

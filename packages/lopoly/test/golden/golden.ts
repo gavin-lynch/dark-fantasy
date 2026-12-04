@@ -5,14 +5,17 @@
 // demanded identical. Run with `bun run lopoly:golden`. No three-psx
 // sibling checkout: skips (exit 0). No Chrome: FAILS — CI must never
 // lose the suite silently to a missing browser.
-import {
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import {
+  chromeNoise,
+  chromeTail,
+  requireChrome,
+  runPage,
+  sweepShm,
+} from "@df/harness/chrome.ts";
+import { startCollector } from "@df/harness/collector.ts";
+import { startRepoServer } from "@df/harness/serve.ts";
 
 const upstream = join(
   import.meta.dir,
@@ -29,13 +32,7 @@ if (!existsSync(join(upstream, "PSX.ts"))) {
   process.exit(0);
 }
 
-const CHROME =
-  process.env.CHROME ??
-  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
-if (!existsSync(CHROME)) {
-  console.log(`golden: no Chrome at ${CHROME} — set CHROME=`);
-  process.exit(1);
-}
+requireChrome("golden");
 const golden = `${import.meta.dir}/.golden`;
 const repo = join(import.meta.dir, "..", "..", "..", "..");
 const PORT = 8182;
@@ -1896,80 +1893,36 @@ const pix = new Map<string, Uint8Array>();
 const meta = new Map<string, string>();
 const ms = new Map<string, number>();
 const errs = new Map<string, string[]>();
-const cors = { "access-control-allow-origin": "*" };
-Bun.serve({
-  port: COLLECT,
-  async fetch(req) {
-    const url = new URL(req.url);
-    if (req.method === "POST" && url.pathname === "/pix") {
-      const key = url.searchParams.get("key") ?? "?";
-      pix.set(key, new Uint8Array(await req.arrayBuffer()));
-      const m = url.searchParams.get("meta");
-      if (m !== null) {
-        meta.set(key, m);
-      }
-      const t = url.searchParams.get("ms");
-      if (t !== null) {
-        ms.set(key, Number(t));
-      }
-      return new Response("ok", { headers: cors });
+startCollector(COLLECT, {
+  "/pix": async (req, url) => {
+    const key = url.searchParams.get("key") ?? "?";
+    pix.set(key, new Uint8Array(await req.arrayBuffer()));
+    const m = url.searchParams.get("meta");
+    if (m !== null) {
+      meta.set(key, m);
     }
-    if (req.method === "POST" && url.pathname === "/err") {
-      const key = url.searchParams.get("k") ?? "?";
-      errs.set(key, [...(errs.get(key) ?? []), await req.text()]);
-      return new Response("ok", { headers: cors });
+    const t = url.searchParams.get("ms");
+    if (t !== null) {
+      ms.set(key, Number(t));
     }
-    return new Response("nope", { status: 404, headers: cors });
+  },
+  "/err": async (req, url) => {
+    const key = url.searchParams.get("k") ?? "?";
+    errs.set(key, [...(errs.get(key) ?? []), await req.text()]);
   },
 });
 
-// waits without awaiting inside a loop (the lint's point: recursion makes
-// each step's completion explicit)
-async function waitUntil(
-  done: () => boolean | Promise<boolean>,
-  tries: number
-): Promise<boolean> {
-  if (await done()) {
-    return true;
-  }
-  if (tries <= 0) {
-    return false;
-  }
-  await Bun.sleep(100);
-  return waitUntil(done, tries - 1);
-}
-
-function fetchOk(url: string): Promise<boolean> {
-  return fetch(url)
-    .then((r) => r.ok)
-    .catch(() => false);
-}
-
 // ---------- static server for the pages ----------
-const serve = Bun.spawn(["bun", "serve.ts", String(PORT)], {
-  cwd: repo,
-  stdio: ["ignore", "ignore", "ignore"],
-});
 const base = `http://localhost:${PORT}/packages/lopoly/test/golden/.golden`;
-if (!(await waitUntil(() => fetchOk(`${base}/page-psx.html`), 50))) {
-  console.log("golden: serve.ts did not come up");
-  serve.kill("SIGKILL");
-  process.exit(1);
-}
+const serve = await startRepoServer({
+  repo,
+  port: PORT,
+  check: `${base}/page-psx.html`,
+  tries: 50,
+  label: "golden",
+});
 
 const profile = join(golden, "chrome-profile");
-function sweepShm(): void {
-  // defence in depth for (1): whatever a previous kill left in /dev/shm,
-  // gone; harmless on macOS, where the dir does not hold Chrome segments
-  if (!existsSync("/dev/shm")) {
-    return;
-  }
-  for (const f of readdirSync("/dev/shm")) {
-    if (f.startsWith("com.google.")) {
-      rmSync(`/dev/shm/${f}`, { force: true });
-    }
-  }
-}
 
 async function shootOnce(key: string): Promise<boolean> {
   sweepShm();
@@ -1979,91 +1932,27 @@ async function shootOnce(key: string): Promise<boolean> {
   // before the pixels POST (silent, exit 0). The pages own their time —
   // frame.time is set explicitly — so the clock bought nothing; the
   // harness kills Chrome once the pixels land
-  const chrome = Bun.spawn(
-    [
-      CHROME,
-      "--headless=new",
-      "--mute-audio",
-      "--autoplay-policy=user-gesture-required",
-      "--disable-gpu-sandbox",
-      // WebGPU on every platform: Chrome's flag is inert where the API is
-      // already default-on (macOS), and WITHOUT it Linux headless (the CI
-      // runners) never exposes navigator.gpu — the native pages would
-      // "skip honestly" forever and the pair-eleven coverage would vanish
-      // without a single red line
-      "--enable-unsafe-webgpu",
-      // the runner-class fix: a SIGKILLed Chrome leaks its /dev/shm
-      // segments, the segments accumulate across pages, and the next
-      // renderer dies at RANDOM without a single console line (the first
-      // CI run's signature: pages 1-8 POSTing fine, one silent no-show
-      // per attempt, no JS errors). Off /dev/shm, the leak cannot bite
-      "--disable-dev-shm-usage",
-      // the runner-sandbox class: user-namespace restrictions on CI
-      // kernels kill sandboxed renderers SILENTLY (no page console, no
-      // error POST — exactly the random-index no-shows observed); the
-      // zygote fork is where those kills surface first. Ephemeral CI
-      // machines: the sandbox's protection was never the point here
-      "--no-sandbox",
-      "--no-zygote",
-      "--enable-logging=stderr",
-      "--v=0",
-      // a profile per page: SIGKILLed Chromes hold a shared profile's
-      // singleton socket, and a launch that cannot take it over silently
-      // loads nothing (see tools/bake-textures.ts, same race)
-      `--user-data-dir=${profile}-${key}`,
-      "--window-size=640,480",
-      `${base}/page-${key}.html${key === "gpuboot" ? "?gpu=tsl" : ""}`,
-    ],
-    { stdio: ["ignore", "ignore", "pipe"] }
-  );
-  // drain stderr from the start: --enable-logging=stderr forwards the
-  // page's console there, Chrome spams display/crashpad lines too, and an
-  // unread OS pipe (64 KB) blocks its logging — which can wedge a page
-  // mid-run with no POST at all (a flake class this harness used to eat
-  // silently). Keep only a tail; it is diagnostics, not a stream to finish
-  const tail: string[] = [];
-  chrome.stderr
-    .pipeTo(
-      new WritableStream({
-        write(chunk) {
-          tail.push(new TextDecoder().decode(chunk));
-          while (tail.length > 64) {
-            tail.shift();
-          }
-        },
-      })
-    )
-    .catch(() => undefined); // the stream ends when Chrome dies
-  const got = await waitUntil(() => pix.has(key), 500);
-  chrome.kill("SIGKILL");
-  await chrome.exited; // reaped before the next page's launch
+  const { got, tail } = await runPage({
+    webgpu: true, // pair eleven's coverage dies without it on Linux
+    consoleLog: true,
+    url: `${base}/page-${key}.html${key === "gpuboot" ? "?gpu=tsl" : ""}`,
+    profile: `${profile}-${key}`, // a profile per page: the kernel's law
+    done: () => pix.has(key),
+    tries: 500,
+  });
   if (!got) {
-    const noise = tail
-      .join("")
-      .split(/\r?\n/)
-      .filter((l) => l.includes("CONSOLE") || l.includes("ERROR"))
-      .slice(-6)
-      .join("\n");
     console.log(`golden: ${key} produced no pixels`);
     for (const e of errs.get(key) ?? []) {
       console.log("   page:", e.slice(0, 300));
     }
+    const noise = chromeNoise(tail);
     if (noise) {
       console.log(noise);
     }
-    // and the raw last lines: filtered noise hid the runner's first two
-    // failures (the pages died silent — everything useful was under the
-    // CONSOLE/ERROR filter's assumptions); a dead page now shows its
+    // the raw last words too: filtered noise hid the runner's first two
+    // failure classes (chromeNoise's assumptions), a dead page shows its
     // browser's actual last words
-    console.log(
-      "   stderr tail:\n  " +
-        tail
-          .join("")
-          .split(/\r?\n/)
-          .filter((l) => l.trim() !== "")
-          .slice(-20)
-          .join("\n  ")
-    );
+    console.log(chromeTail(tail));
   }
   return got;
 }

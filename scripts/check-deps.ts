@@ -33,6 +33,7 @@ const LOPOLY = resolve(HERE, "packages", "lopoly");
 const ENGINE = resolve(HERE, "packages", "engine");
 const KIT = resolve(HERE, "packages", "kit");
 const GAME = resolve(HERE, "apps", "dark-fantasy");
+const HARNESS = resolve(HERE, "packages", "harness");
 
 let bad = 0;
 const violation = (file: string, why: string, spec: string) => {
@@ -52,10 +53,17 @@ const MATRIX: Record<string, { dir: string[]; allow: string[] }> = {
   engine: { dir: [ENGINE], allow: [LOPOLY] },
   kit: { dir: [KIT], allow: [ENGINE] },
   game: { dir: [GAME], allow: [ENGINE, KIT] },
+  harness: { dir: [HARNESS], allow: [] },
 };
 
 for (const [name, rule] of Object.entries(MATRIX)) {
-  const SELF = { lopoly: LOPOLY, engine: ENGINE, kit: KIT, game: GAME }[name];
+  const SELF = {
+    lopoly: LOPOLY,
+    engine: ENGINE,
+    kit: KIT,
+    game: GAME,
+    harness: HARNESS,
+  }[name];
   const files = rule.dir.flatMap(walk);
   for (const f of files) {
     for (const s of statics(readFileSync(f, "utf8"))) {
@@ -68,6 +76,10 @@ for (const [name, rule] of Object.entries(MATRIX)) {
         if (!f.endsWith("ps1.ts")) {
           violation(f, "only the adapter (engine/ps1.ts) imports lopoly", s);
         }
+        continue;
+      }
+      if (s.startsWith("@df/harness")) {
+        violation(f, "harness is tooling — no package or app imports it", s);
         continue;
       }
       if (s.startsWith("@df/kit")) {

@@ -14,6 +14,6 @@
     "exactOptionalPropertyTypes": false,
     "types": ["bun"]
   },
-  "include": ["tools/**/*.ts"],
+  "include": ["tools/**/*.ts", "packages/harness/**/*.ts"],
   "exclude": ["node_modules", "tools/.bake"]
 }

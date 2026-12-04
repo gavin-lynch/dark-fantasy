@@ -30,11 +30,10 @@
 // bake:level`; everything is deterministic, so re-running is a no-op diff.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { RUNNER_FLAGS } from "./chrome-flags.ts";
+import { runPage } from "@df/harness/chrome.ts";
+import { startCollector } from "@df/harness/collector.ts";
+import { startRepoServer } from "@df/harness/serve.ts";
 
-const CHROME =
-  process.env.CHROME ??
-  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const repo = join(import.meta.dir, "..");
 const bake = join(import.meta.dir, ".bake");
 const out = join(repo, "apps", "dark-fantasy", "assets", "level");
@@ -203,99 +202,35 @@ writeFileSync(
 // ---------- collector: the page POSTs the artefacts here ----------
 const blobs = new Map<string, Uint8Array>();
 const pageErrs: string[] = [];
-const cors = { "access-control-allow-origin": "*" };
-Bun.serve({
-  port: COLLECT,
-  async fetch(req) {
-    const url = new URL(req.url);
-    if (req.method === "POST" && url.pathname === "/blob") {
-      blobs.set(
-        url.searchParams.get("name") ?? "?",
-        new Uint8Array(await req.arrayBuffer())
-      );
-      return new Response("ok", { headers: cors });
-    }
-    if (req.method === "POST" && url.pathname === "/err") {
-      pageErrs.push(await req.text());
-      return new Response("ok", { headers: cors });
-    }
-    return new Response("nope", { status: 404, headers: cors });
+startCollector(COLLECT, {
+  "/blob": async (req, url) => {
+    blobs.set(
+      url.searchParams.get("name") ?? "?",
+      new Uint8Array(await req.arrayBuffer())
+    );
+  },
+  "/err": async (req) => {
+    pageErrs.push(await req.text());
   },
 });
 
-async function waitUntil(
-  done: () => boolean | Promise<boolean>,
-  tries: number
-): Promise<boolean> {
-  if (await done()) {
-    return true;
-  }
-  if (tries <= 0) {
-    return false;
-  }
-  await Bun.sleep(100);
-  return waitUntil(done, tries - 1);
-}
-
 // ---------- static server for the page ----------
-const serve = Bun.spawn(["bun", "serve.ts", String(PORT)], {
-  cwd: repo,
-  stdio: ["ignore", "ignore", "ignore"],
+const serve = await startRepoServer({
+  repo,
+  port: PORT,
+  check: `${base}/page-levexport.html`,
+  tries: 150,
+  label: "bake-level",
 });
-if (
-  !(await waitUntil(
-    () =>
-      fetch(`${base}/page-levexport.html`)
-        .then((r) => r.ok)
-        .catch(() => false),
-    150
-  ))
-) {
-  console.log("bake-level: serve.ts did not come up");
-  serve.kill("SIGKILL");
-  process.exit(1);
-}
 
-const chrome = Bun.spawn(
-  [
-    CHROME,
-    "--headless=new",
-    "--mute-audio",
-    "--autoplay-policy=user-gesture-required",
-    "--disable-gpu-sandbox",
-    ...RUNNER_FLAGS,
-    `--user-data-dir=${join(bake, "chrome-profile")}`,
-    "--window-size=640,480",
-    `${base}/page-levexport.html`,
-  ],
-  { stdio: ["ignore", "ignore", "pipe"] }
-);
-// drain stderr from the start: Chrome's display/crashpad spam fills an
-// unread OS pipe (64 KB), and a Chrome blocked on logging can wedge the
-// page mid-build — no POST, no error (see tools/bake-textures.ts)
-const tail: string[] = [];
-chrome.stderr
-  .pipeTo(
-    new WritableStream({
-      write(chunk) {
-        tail.push(new TextDecoder().decode(chunk));
-        while (tail.length > 64) {
-          tail.shift();
-        }
-      },
-    })
-  )
-  .catch(() => undefined); // the stream ends when Chrome dies
 // no virtual-time-budget: the build is synchronous CPU work, and the
 // budget's clock would expire long before the artefacts land
-const got = await waitUntil(
-  () => blobs.has("glb") && blobs.has("json") && blobs.has("heights"),
-  1200
-);
-chrome.kill("SIGKILL");
-// reaped before exit: the determinism double-run would otherwise race the
-// dying Chrome's hold on the profile's singleton socket
-await chrome.exited;
+const { got, tail } = await runPage({
+  url: `${base}/page-levexport.html`,
+  profile: join(bake, "chrome-profile"),
+  done: () => blobs.has("glb") && blobs.has("json") && blobs.has("heights"),
+  tries: 1200,
+});
 serve.kill("SIGKILL");
 if (!got) {
   console.log("bake-level: the export page produced no artefacts");

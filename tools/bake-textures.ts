@@ -17,12 +17,11 @@
 // Run with `bun run bake`.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { RUNNER_FLAGS } from "./chrome-flags.ts";
+import { runPage } from "@df/harness/chrome.ts";
+import { startCollector } from "@df/harness/collector.ts";
+import { startRepoServer } from "@df/harness/serve.ts";
 import { encodePng } from "lopoly/png.ts";
 
-const CHROME =
-  process.env.CHROME ??
-  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const repo = join(import.meta.dir, "..");
 const bake = join(import.meta.dir, ".bake");
 const assets = join(repo, "apps", "dark-fantasy", "assets", "textures");
@@ -202,66 +201,33 @@ const pix = new Map<string, Pixels>();
 let spriteList: SpriteMeta[] | null = null;
 let verifyList: string[] | null = null;
 const pageErrs: string[] = [];
-const cors = { "access-control-allow-origin": "*" };
-Bun.serve({
-  port: COLLECT,
-  async fetch(req) {
-    const url = new URL(req.url);
-    if (req.method === "POST" && url.pathname === "/err") {
-      pageErrs.push(await req.text());
-      return new Response("ok", { headers: cors });
-    }
-    if (req.method === "POST" && url.pathname === "/pix") {
-      pix.set(url.searchParams.get("name") ?? "?", {
-        bytes: new Uint8Array(await req.arrayBuffer()),
-        w: Number(url.searchParams.get("w")),
-        h: Number(url.searchParams.get("h")),
-      });
-      return new Response("ok", { headers: cors });
-    }
-    if (req.method === "POST" && url.pathname === "/list") {
-      spriteList = await req.json();
-      return new Response("ok", { headers: cors });
-    }
-    if (req.method === "POST" && url.pathname === "/vlist") {
-      verifyList = await req.json();
-      return new Response("ok", { headers: cors });
-    }
-    return new Response("nope", { status: 404, headers: cors });
+startCollector(COLLECT, {
+  "/err": async (req) => {
+    pageErrs.push(await req.text());
+  },
+  "/pix": async (req, url) => {
+    pix.set(url.searchParams.get("name") ?? "?", {
+      bytes: new Uint8Array(await req.arrayBuffer()),
+      w: Number(url.searchParams.get("w")),
+      h: Number(url.searchParams.get("h")),
+    });
+  },
+  "/list": async (req) => {
+    spriteList = await req.json();
+  },
+  "/vlist": async (req) => {
+    verifyList = await req.json();
   },
 });
 
-// waits without awaiting inside a loop (the lint's point: recursion makes
-// each step's completion explicit)
-async function waitUntil(
-  done: () => boolean | Promise<boolean>,
-  tries: number
-): Promise<boolean> {
-  if (await done()) {
-    return true;
-  }
-  if (tries <= 0) {
-    return false;
-  }
-  await Bun.sleep(100);
-  return waitUntil(done, tries - 1);
-}
-
 // ---------- static server for the pages ----------
-function fetchOk(url: string): Promise<boolean> {
-  return fetch(url)
-    .then((r) => r.ok)
-    .catch(() => false);
-}
-const serve = Bun.spawn(["bun", "serve.ts", String(PORT)], {
-  cwd: repo,
-  stdio: ["ignore", "ignore", "ignore"],
+const serve = await startRepoServer({
+  repo,
+  port: PORT,
+  check: `${base}/page-paint.html`,
+  tries: 50,
+  label: "bake",
 });
-if (!(await waitUntil(() => fetchOk(`${base}/page-paint.html`), 50))) {
-  console.log("bake: serve.ts did not come up");
-  serve.kill("SIGKILL");
-  process.exit(1);
-}
 
 async function shoot(
   key: string,
@@ -273,46 +239,13 @@ async function shoot(
   // dying child processes can hold the shared user-data-dir's singleton
   // socket long enough to make the next launch silently no-op (the race
   // that ate the verify page twice)
-  const chrome = Bun.spawn(
-    [
-      CHROME,
-      "--headless=new",
-      "--mute-audio",
-      "--autoplay-policy=user-gesture-required",
-      "--disable-gpu-sandbox",
-      ...RUNNER_FLAGS,
-      "--enable-logging=stderr",
-      "--v=0",
-      `--user-data-dir=${join(bake, `chrome-profile-${key}`)}`,
-      "--window-size=640,480",
-      // no virtual-time-budget: these pages are network- and decode-bound,
-      // not timer-bound — the clock buys nothing here and its expiry can
-      // race pending fetches (the bake-level tool dropped it for the same
-      // reason; the tool kills Chrome once the POSTs land)
-      `${base}/page-${key}.html`,
-    ],
-    { stdio: ["ignore", "ignore", "pipe"] }
-  );
-  // drain stderr from the start: Chrome spams display/crashpad lines, and
-  // an unread OS pipe (64 KB) blocks its logging — which can wedge the
-  // page mid-load with no POST and no error at all. Keep only a tail; it
-  // is diagnostics, not a stream to finish
-  const tail: string[] = [];
-  chrome.stderr
-    .pipeTo(
-      new WritableStream({
-        write(chunk) {
-          tail.push(new TextDecoder().decode(chunk));
-          while (tail.length > 64) {
-            tail.shift();
-          }
-        },
-      })
-    )
-    .catch(() => undefined); // the stream ends when Chrome dies
-  const got = await waitUntil(done, tries);
-  chrome.kill("SIGKILL");
-  await chrome.exited; // reaped before the next launch, same or next run
+  const { got, tail } = await runPage({
+    consoleLog: true,
+    url: `${base}/page-${key}.html`,
+    profile: join(bake, `chrome-profile-${key}`),
+    done,
+    tries,
+  });
   if (!got) {
     const noise = tail
       .join("")

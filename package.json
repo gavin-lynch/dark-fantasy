@@ -33,6 +33,7 @@
     "ultracite": "^8.3.2",
     "@df/engine": "workspace:*",
     "lopoly": "workspace:*",
-    "@df/kit": "workspace:*"
+    "@df/kit": "workspace:*",
+    "@df/harness": "workspace:*"
   }
 }
