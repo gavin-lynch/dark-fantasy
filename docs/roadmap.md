@@ -356,6 +356,54 @@ backend but the feature model is assembled once overall.
     pair ten's), and the stage buffers are byte-identical under the
     row-flip convention.
 
+## Phase 2 — the layout (decided 2026-12-04, user directive)
+
+The current organization is rejected: code lives in directories, but the
+strata are real (engine and std have ZERO imports from game — measured),
+so the layout makes them structural. Target shape, by user decision:
+
+```
+render/lopoly/   # the renderer library (was lopoly/) — the publishable one
+engine/          # systems layer (was src/engine) — input/physics/audio/world/ps1 adapter
+kit/             # gameplay kit (was src/std) — hero rig, follow-cam, HUD, feedback, rooms
+game/            # dark-fantasy content (was src/game + root assets/) — organized from
+                 #   within: maps/, assets/, and whatever else emerges in the move
+tools/           # stays for now (bake pipeline, validators, dev server)
+```
+
+Plain bun workspaces over these dirs (per-dir package.json; Nx deferred —
+the graph is linear, the expensive gate is the browser suite, not build
+parallelism). Naming: `@df/*` scope internally; `lopoly` keeps its own
+name for publishing.
+
+Gate for EVERY move: the golden suite byte-identical through it, one
+mechanical change per commit, `bun run verify` green throughout.
+
+12. **CI green (the reorg's step 0)** — in progress: the first Linux runs
+    proved (a) the pair-eleven flip law is per-Dawn-backend-dialect, not
+    a WebGPU fact (149,812 mirrored px on SwiftShader — the law now gets
+    probed at runtime, not assumed), (b) the font-touching pairs need the
+    bake re-run on the runner (the committed PNGs carry macOS raster),
+    (c) the runner's silent renderer deaths need the flags/relaunch class
+    of fixes. Remaining: game-adapter pair's deterministic 4-byte delta
+    on Linux (watch after the probe lands).
+13. **Workspace bootstrap + `lopoly/ → render/lopoly/`** — git mv, root
+    workspaces field, importmap/script paths re-pointed.
+14. **`src/engine → engine/`** (@df/engine) — imports rewritten to the
+    package specifier; the ps1 adapter seam unchanged.
+15. **`src/std → kit/`** (@df/kit) — WITH the content-leak audit: hero's
+    knight-specific appearance moves to game/; the kit stays generic.
+16. **`src/game → game/` + root `assets/ → game/assets/`** — the
+    sub-organization (maps/, others) decided during the move by what the
+    files actually are; index.html follows the game.
+17. **`tools/` rewired** — scripts re-pointed, serve.ts in, and
+    check-deps.ts rewritten to validate the package DAG (a game→lopoly
+    import becomes a hard fail).
+18. **Publish-readiness** — lopoly real exports/version/README tour of
+    both backends; engine/kit private 0.x, honest API surfaces.
+19. **docs/kit-map-hon-meo.md** — the quick-peek map (drivers→lopoly
+    seam, core→engine, game→kit+content) for the future integration.
+
 ## On hold — do not start without an explicit go
 
 - **hon-meo-murders integration** (user instruction, 2026-12-03): keep it
@@ -364,7 +412,18 @@ backend but the feature model is assembled once overall.
   story, pass-graph consumers (D4) for its sky/water/postfx, the
   backend-neutral API + TSL (D2) for its WebGPU projection, authored
   assets (items 2–3) for its glTF pipeline. When the go comes, the work is
-  swapping its `src/game/render` onto lopoly — not a redesign.
+  swapping its `src/game/render` onto lopoly — not a redesign. The blend
+  stance (2026-12-04): reuse flows through PUBLISHED PACKAGES, not a
+  merged repo — dark-fantasy's render/lopoly+engine+kit are consumable
+  dependencies; hon-meo adopts them in its own Vite/React home, and the
+  port itself is the audit that finds the kit's hidden knight-assumptions.
+
+- **Hypervizier organization question** (raised 2026-12-04): whether BOTH
+  codebases eventually reorganize along hypervizier principles is
+  UNDECIDED — it waits on further experimentation with hypervizier as a
+  game-engine organizing principle, on hon-meo-murders. Phase 2's layout
+  is deliberately compatible: strata with declared edges are the easier
+  substrate for any later re-principling.
 
 ## Maintenance notes
 
