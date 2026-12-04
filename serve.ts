@@ -55,7 +55,7 @@ function contentType(path: string): string {
 async function serveStatic(pathname: string): Promise<Response> {
   let rel = decodeURIComponent(pathname);
   if (rel === "/" || rel === "/game") {
-    rel = "/game/"; // the game owns the page now (Phase-2 layout)
+    rel = "/apps/dark-fantasy/"; // the game owns the page now (Phase-2 layout)
   }
   if (rel.endsWith("/")) {
     rel += "index.html";

@@ -23,9 +23,9 @@ writeFileSync(
   join(spike, "page-dbg.ts"),
   /* ts */ `
 import * as THREE from "three";
-import { PSXContext } from "/render/lopoly/src/index.ts";
+import { PSXContext } from "/packages/lopoly/src/index.ts";
 import { WebGPURenderer } from "three/webgpu";
-import { psxNodeMaterial } from "/render/lopoly/spike/tsl/tsl-material.ts";
+import { psxNodeMaterial } from "/packages/lopoly/spike/tsl/tsl-material.ts";
 THREE.ColorManagement.enabled = false;
 
 function checker(a: string, b: string): THREE.Texture {
@@ -171,7 +171,7 @@ async function waitUntil(done: () => boolean, tries: number): Promise<boolean> {
 const ok = await waitUntil(
   () =>
     fetch(
-      `http://localhost:${PORT}/render/lopoly/spike/tsl/.spike/page-dbg.html`
+      `http://localhost:${PORT}/packages/lopoly/spike/tsl/.spike/page-dbg.html`
     )
       .then((r) => r.ok)
       .catch(() => false),
@@ -191,7 +191,7 @@ const chrome = Bun.spawn(
     "--enable-logging=stderr",
     `--user-data-dir=${spike}/chrome-dbg`,
     "--window-size=640,480",
-    `http://localhost:${PORT}/render/lopoly/spike/tsl/.spike/page-dbg.html`,
+    `http://localhost:${PORT}/packages/lopoly/spike/tsl/.spike/page-dbg.html`,
   ],
   { stdio: ["ignore", "ignore", "pipe"] }
 );

@@ -454,6 +454,29 @@ mechanical change per commit, `bun run verify` green throughout.
     engine, game→kit+injected HeroShapes), the published-packages blend
     stance, and why the seams hold (this session's proofs).
 
+## Phase 2b — packages/apps (user directive, 2026-12-04)
+
+Generalization is the point: more than one renderer may join, more than one
+game (apps/dark-fantasy was the first) will compose the stack. The strata
+move to the ecosystem default, and the game becomes an APP, not a layer:
+
+```
+packages/lopoly/    the renderer library (publishable; its name is the render-type)
+packages/engine/    @df/engine
+packages/kit/       @df/kit
+apps/dark-fantasy/  the game itself: content, knight.ts, assets/, index.html
+tools/              stays (repo tooling, neither app nor package)
+```
+
+20. **packages/ + apps/ move** — git mv, workspaces `["packages/*",
+    "apps/*"]`, the app gets its own package.json; importmaps, tsconfigs,
+    check-deps, workflow, .gitignore and docs re-pointed. Same gate as
+    every step: verify + golden suite byte-identical ×2, bakes green.
+21. **engine's app paths parameterized** — `load-compiled.ts` hard-codes
+    `/apps/dark-fantasy/assets/…`; a second app composing the engine must
+    pass its own asset base (the `spec.atlasFile` pattern is the template).
+    This is the first item of the generalization the move is FOR.
+
 ## On hold — do not start without an explicit go
 
 - **hon-meo-murders integration** (user instruction, 2026-12-03): keep it

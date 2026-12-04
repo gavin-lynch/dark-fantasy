@@ -3,7 +3,7 @@
 // "../src/index.ts" from lopoly/src/backends is internal, the same words
 // elsewhere are an escape; only the resolved target knows the difference.
 //
-//   render/lopoly  nothing outside itself            (the publishable package)
+//   packages/lopoly  nothing outside itself          (the publishable package)
 //   engine         three + lopoly via ps1.ts ONLY    (systems, content-free)
 //   kit            three + engine + kit              (mechanics, no content)
 //   src/game       anything                          (the content)
@@ -29,10 +29,10 @@ const walk = (dir: string): string[] => {
 };
 const IN = (path: string, ...roots: string[]) =>
   roots.some((root) => path === root || path.startsWith(`${root}/`));
-const LOPOLY = resolve(HERE, "render", "lopoly");
-const ENGINE = resolve(HERE, "engine");
-const KIT = resolve(HERE, "kit");
-const GAME = resolve(HERE, "game");
+const LOPOLY = resolve(HERE, "packages", "lopoly");
+const ENGINE = resolve(HERE, "packages", "engine");
+const KIT = resolve(HERE, "packages", "kit");
+const GAME = resolve(HERE, "apps", "dark-fantasy");
 
 let bad = 0;
 const violation = (file: string, why: string, spec: string) => {

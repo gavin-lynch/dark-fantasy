@@ -2,7 +2,7 @@
 
 dark-fantasy's systems layer: input, physics (rapier), audio/song, cloth,
 world + level loading (code and compiled-file paths), and `ps1.ts` — the
-thin adapter that presents the [lopoly](../render/lopoly/README.md) renderer
+thin adapter that presents the [lopoly](../lopoly/README.md) renderer
 under the game's historical API.
 
 Rules the dependency gate (`scripts/check-deps.ts`) enforces: the engine is

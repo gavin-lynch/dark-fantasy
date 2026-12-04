@@ -15,10 +15,10 @@
     "types": []
   },
   "include": [
-    "game/**/*.ts",
+    "apps/dark-fantasy/**/*.ts",
     "globals.d.ts",
-    "engine/**/*.ts",
-    "kit/**/*.ts",
+    "packages/engine/**/*.ts",
+    "packages/kit/**/*.ts",
     "examples/**/*.ts"
   ],
   "exclude": ["node_modules", "serve.ts"]

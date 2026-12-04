@@ -56,7 +56,7 @@ repo.
 - Design: [`docs/psx-engine-design.md`](../../docs/psx-engine-design.md)
   (decisions D1–D6, the feature matrix, the dogfood plan).
 - Demos: `bun serve.ts` from the repo root, then
-  `/render/lopoly/example/cube.html` (and busstop, pool, rooftop).
+  `/packages/lopoly/example/cube.html` (and busstop, pool, rooftop).
 - Tests: `bun run lopoly:test`; the golden suite: `bun run lopoly:golden`.
 
 ## Install

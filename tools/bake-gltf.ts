@@ -25,7 +25,7 @@ const CHROME =
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const repo = join(import.meta.dir, "..");
 const bake = join(import.meta.dir, ".bake");
-const out = join(repo, "render", "lopoly", "test", "golden", "assets");
+const out = join(repo, "packages", "lopoly", "test", "golden", "assets");
 const PORT = 8188;
 const COLLECT = 9338;
 const base = `http://localhost:${PORT}/tools/.bake`;
@@ -38,7 +38,7 @@ writeFileSync(
   `
 import * as THREE from "three";
 import { GLTFExporter } from "/node_modules/three/examples/jsm/exporters/GLTFExporter.js";
-import { authored, pageTex } from "/render/lopoly/test/golden/glb-scene.ts";
+import { authored, pageTex } from "/packages/lopoly/test/golden/glb-scene.ts";
 
 // the checker page, embedded in the glb (PNG, lossless) so the file opens
 // textured anywhere; the golden oracle binds the very same canvas, so the
@@ -107,8 +107,8 @@ writeFileSync(
     <script type="importmap">
       {
         "imports": {
-          "@df/engine/": "/engine/",
-        "lopoly": "/render/lopoly/src/index.ts",
+          "@df/engine/": "/packages/engine/",
+        "lopoly": "/packages/lopoly/src/index.ts",
           "three": "/node_modules/three/build/three.module.js",
           "three/webgpu": "/node_modules/three/build/three.webgpu.js",
           "three/tsl": "/node_modules/three/build/three.tsl.js"
@@ -222,6 +222,6 @@ if (!(got && glb)) {
 }
 writeFileSync(join(out, "glbpair.glb"), glb);
 console.log(
-  `bake-gltf: glbpair.glb written (${glb.length} bytes) to render/lopoly/test/golden/assets/`
+  `bake-gltf: glbpair.glb written (${glb.length} bytes) to packages/lopoly/test/golden/assets/`
 );
 process.exit(0); // the collector would otherwise hold the loop open forever

@@ -6,8 +6,8 @@
       "!work",
       "!media",
       "!node_modules",
-      "!game/assets",
-      "!render/lopoly/test/golden/assets"
+      "!apps/dark-fantasy/assets",
+      "!packages/lopoly/test/golden/assets"
     ]
   },
   "javascript": {

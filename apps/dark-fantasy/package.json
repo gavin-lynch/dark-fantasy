@@ -1,0 +1,13 @@
+{
+  "name": "@df/dark-fantasy",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Hollowmere: the dark-fantasy PS1-style game \u2014 content, the knight shape, its assets, its page. Composes @df/engine + @df/kit over lopoly.",
+  "type": "module",
+  "dependencies": {
+    "@df/engine": "workspace:*",
+    "@df/kit": "workspace:*",
+    "three": "^0.180.0",
+    "@dimforge/rapier3d-compat": "^0.21.0"
+  }
+}

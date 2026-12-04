@@ -7,17 +7,22 @@ every step by the byte-identical golden suite.
 ## The stack, bottom up
 
 ```
-render/lopoly   "lopoly"          the renderer package: instance pipeline, GLSL
-                                  + TSL backends, frame graph, glTF contract
-engine/         "@df/engine"      systems: input, physics, audio, world/level
-                                  loading — and ps1.ts, the ONE lopoly door
-kit/            "@df/kit"         gameplay machinery: hero rig (assembled from
-                                  an injected HeroShape), player, follow-cam,
-                                  HUD, feedback, rooms, fx, sword
-game/           content           the valley: builders, knight.ts (the shape),
-                                  assets/ (bakes), index.html
-tools/          pipeline          bake (textures/gltf/level), validators, dev
-                                  server — CI-grade: same-origin modules only
+packages/lopoly          "lopoly"    the renderer package: instance pipeline,
+                                     GLSL + TSL backends, frame graph, glTF
+                                     contract (the publishable one)
+packages/engine/   "@df/engine"      systems: input, physics, audio, world/
+                                     level loading — and ps1.ts, the ONE
+                                     lopoly door
+packages/kit/         "@df/kit"      gameplay machinery: hero rig (assembled
+                                     from an injected HeroShape), player,
+                                     follow-cam, HUD, feedback, rooms, fx,
+                                     sword
+apps/dark-fantasy/    "@df/dark-fantasy"  THE GAME: content, knight.ts (the
+                                     shape), assets/ (bakes), index.html —
+                                     a second game arrives as apps/<name>
+tools/                pipeline        bake (textures/gltf/level), validators,
+                                     dev server — CI-grade: same-origin
+                                     modules only
 ```
 
 Every arrow below is enforced by `scripts/check-deps.ts` on RESOLVED paths:
@@ -39,7 +44,7 @@ game ──▶ kit ──▶ engine ──▶ lopoly          (nothing ever poin
 | `game/`     | `kit/` + own content | kit supplies rig/player/cam/HUD/rooms machinery; the         |
 |             |                      | CHARACTERS are shapes: write a `HeroShape` (bones, paint     |
 |             |                      | pages, mesh, hit geometry) and the kit animates it — exactly |
-|             |                      | how `game/knight.ts` injects the knight                      |
+|             |                      | how `apps/dark-fantasy/knight.ts` injects the knight         |
 
 **The blend stance (decided 2026-12-04):** reuse flows through PUBLISHED
 PACKAGES, not a merged repo. `lopoly` publishes for real; `engine` and

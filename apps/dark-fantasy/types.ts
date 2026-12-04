@@ -3,7 +3,7 @@
 // runtime code, so it can be imported from anywhere without cycles.
 import type * as THREE from "three";
 import type { Waypath } from "@df/engine/paths.ts";
-import type { makePerson } from "../game/people.ts";
+import type { makePerson } from "./people.ts";
 
 export interface Npc {
   p: ReturnType<typeof makePerson>;

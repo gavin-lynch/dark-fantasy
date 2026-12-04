@@ -2,20 +2,19 @@
   "name": "dark-fantasy",
   "private": true,
   "workspaces": [
-    "render/lopoly",
-    "engine",
-    "kit"
+    "packages/*",
+    "apps/*"
   ],
   "scripts": {
     "start": "bun serve.ts",
     "lan": "bun serve.ts --lan",
     "check": "ultracite check",
     "fix": "ultracite fix",
-    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.serve.json && tsc --noEmit -p render/lopoly/tsconfig.json && tsc --noEmit -p tsconfig.tools.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.serve.json && tsc --noEmit -p packages/lopoly/tsconfig.json && tsc --noEmit -p tsconfig.tools.json",
     "deps": "bun scripts/check-deps.ts",
-    "lopoly:test": "bun test render/lopoly/test",
-    "lopoly:golden": "bun render/lopoly/test/golden/golden.ts",
-    "lopoly:spike:tsl": "bun render/lopoly/spike/tsl/spike.ts",
+    "lopoly:test": "bun test packages/lopoly/test",
+    "lopoly:golden": "bun packages/lopoly/test/golden/golden.ts",
+    "lopoly:spike:tsl": "bun packages/lopoly/spike/tsl/spike.ts",
     "bake": "bun tools/bake-textures.ts",
     "bake:gltf": "bun tools/bake-gltf.ts",
     "bake:level": "bun tools/bake-level.ts",

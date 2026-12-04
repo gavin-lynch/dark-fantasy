@@ -18,14 +18,24 @@
         "ultracite": "^8.3.2",
       },
     },
-    "engine": {
+    "apps/dark-fantasy": {
+      "name": "@df/dark-fantasy",
+      "version": "0.1.0",
+      "dependencies": {
+        "@df/engine": "workspace:*",
+        "@df/kit": "workspace:*",
+        "@dimforge/rapier3d-compat": "^0.21.0",
+        "three": "^0.180.0",
+      },
+    },
+    "packages/engine": {
       "name": "@df/engine",
       "version": "0.1.0",
       "peerDependencies": {
         "three": ">=0.150.0",
       },
     },
-    "kit": {
+    "packages/kit": {
       "name": "@df/kit",
       "version": "0.1.0",
       "peerDependencies": {
@@ -33,7 +43,7 @@
         "three": ">=0.150.0",
       },
     },
-    "render/lopoly": {
+    "packages/lopoly": {
       "name": "lopoly",
       "version": "0.1.0",
       "peerDependencies": {
@@ -76,9 +86,11 @@
 
     "@clack/prompts": ["@clack/prompts@1.9.0", "", { "dependencies": { "@clack/core": "1.6.0", "fast-string-width": "^3.0.2", "fast-wrap-ansi": "^0.2.0", "sisteransi": "^2.0.0" } }, "sha512-tEj8X2No2A1c9NDnZECxiiJ8TP3vmFlN9tLlLeSaMqVW4tUmVG2R4qpv/eP4zymWxnymYLkLcIYVV0VcWj3RCQ=="],
 
-    "@df/engine": ["@df/engine@workspace:engine"],
+    "@df/dark-fantasy": ["@df/dark-fantasy@workspace:apps/dark-fantasy"],
 
-    "@df/kit": ["@df/kit@workspace:kit"],
+    "@df/engine": ["@df/engine@workspace:packages/engine"],
+
+    "@df/kit": ["@df/kit@workspace:packages/kit"],
 
     "@dimforge/rapier3d-compat": ["@dimforge/rapier3d-compat@0.21.0", "", {}, "sha512-tCl1HPGwOhn5aCQbgqWbOH+Nx/5fnr3IPAnzQuR7zIhC/raqi2yxC6LhvZqjdI2El5hQgY5RDAwDrAjAi2FdPA=="],
 
@@ -210,7 +222,7 @@
 
     "log-update": ["log-update@8.0.0", "", { "dependencies": { "ansi-escapes": "^7.3.0", "cli-cursor": "^5.0.0", "slice-ansi": "^9.0.0", "string-width": "^8.2.0", "strip-ansi": "^7.2.0", "wrap-ansi": "^10.0.0" } }, "sha512-lddSgOt3bPASrylL54ZSpy8nBHns+vBVSoILlVOx+dei300pnLRN958rj/EdlVLKuWlSESU3qdnDZdAI7FXYGg=="],
 
-    "lopoly": ["lopoly@workspace:render/lopoly"],
+    "lopoly": ["lopoly@workspace:packages/lopoly"],
 
     "magicast": ["magicast@0.5.5", "", { "dependencies": { "@babel/parser": "^7.29.7", "@babel/types": "^7.29.7", "source-map-js": "^1.2.1" } }, "sha512-UicdXN8zQ3JHlxVq+28afMXPr1z7WNY6+7EJnzTdQWkTAlMLF5fNCCKxJHBQwGaNGR11581EiQmQzx73+MvszA=="],
 

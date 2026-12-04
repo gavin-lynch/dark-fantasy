@@ -37,7 +37,7 @@ const CHROME =
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const repo = join(import.meta.dir, "..");
 const bake = join(import.meta.dir, ".bake");
-const out = join(repo, "game", "assets", "level");
+const out = join(repo, "apps", "dark-fantasy", "assets", "level");
 const PORT = 8189;
 const COLLECT = 9339;
 const base = `http://localhost:${PORT}/tools/.bake`;
@@ -56,8 +56,8 @@ window.addEventListener("error", (e) => {
 });
 import * as THREE from "three";
 import { GLTFExporter } from "/node_modules/three/examples/jsm/exporters/GLTFExporter.js";
-import { buildLevel } from "/game/level.ts";
-import { HOLLOWMERE } from "/game/level-spec.ts";
+import { buildLevel } from "/apps/dark-fantasy/level.ts";
+import { HOLLOWMERE } from "/apps/dark-fantasy/level-spec.ts";
 
 const scene = new THREE.Scene();
 // "never": the export must file what the CODE builds, never re-export a
@@ -183,8 +183,8 @@ writeFileSync(
     <script type="importmap">
       {
         "imports": {
-          "@df/engine/": "/engine/",
-        "lopoly": "/render/lopoly/src/index.ts",
+          "@df/engine/": "/packages/engine/",
+        "lopoly": "/packages/lopoly/src/index.ts",
           "three": "/node_modules/three/build/three.module.js",
           "three/webgpu": "/node_modules/three/build/three.webgpu.js",
           "three/tsl": "/node_modules/three/build/three.tsl.js",

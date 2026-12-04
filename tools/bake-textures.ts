@@ -25,7 +25,7 @@ const CHROME =
   "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const repo = join(import.meta.dir, "..");
 const bake = join(import.meta.dir, ".bake");
-const assets = join(repo, "game", "assets", "textures");
+const assets = join(repo, "apps", "dark-fantasy", "assets", "textures");
 const PORT = 8187;
 const COLLECT = 9337;
 const base = `http://localhost:${PORT}/tools/.bake`;
@@ -43,9 +43,9 @@ const html = (key: string) => `<!doctype html>
     <script type="importmap">
       {
         "imports": {
-          "@df/engine/": "/engine/",
-          "lopoly": "/render/lopoly/src/index.ts",
-          "@df/kit/": "/kit/",
+          "@df/engine/": "/packages/engine/",
+          "lopoly": "/packages/lopoly/src/index.ts",
+          "@df/kit/": "/packages/kit/",
           "three": "/node_modules/three/build/three.module.js",
           "three/webgpu": "/node_modules/three/build/three.webgpu.js",
           "three/tsl": "/node_modules/three/build/three.tsl.js",
@@ -67,8 +67,8 @@ const html = (key: string) => `<!doctype html>
 writeFileSync(
   join(bake, "page-paint.ts"),
   `
-import { atlasSpec } from "/game/texture-painters.ts";
-import { makeAtlas } from "/engine/textures.ts";
+import { atlasSpec } from "/apps/dark-fantasy/texture-painters.ts";
+import { makeAtlas } from "/packages/engine/textures.ts";
 
 const tex = makeAtlas(atlasSpec());
 const c = tex.image;
@@ -100,12 +100,12 @@ window.addEventListener("unhandledrejection", (e) =>
     body: "sprites: rejected: " + e.reason,
   })
 );
-import { paintSprite, spriteNames, spriteEntry } from "/engine/textures.ts";
-import "/game/texture-painters.ts";
-import "/game/enemies.ts";
-import "/game/fish.ts";
-import "/game/banner-art.ts";
-import "/game/people.ts";
+import { paintSprite, spriteNames, spriteEntry } from "/packages/engine/textures.ts";
+import "/apps/dark-fantasy/texture-painters.ts";
+import "/apps/dark-fantasy/enemies.ts";
+import "/apps/dark-fantasy/fish.ts";
+import "/apps/dark-fantasy/banner-art.ts";
+import "/apps/dark-fantasy/people.ts";
 
 const names = spriteNames();
 await fetch("http://localhost:${COLLECT}/list", {
@@ -171,14 +171,14 @@ const decode = async (url) => {
   c.getContext("2d", { willReadFrequently: true }).drawImage(bmp, 0, 0);
   return c;
 };
-const mf = await (await fetch("/game/assets/textures/manifest.json")).json();
-await post("verify", await decode("/game/assets/textures/" + mf.atlas.file));
+const mf = await (await fetch("/apps/dark-fantasy/assets/textures/manifest.json")).json();
+await post("verify", await decode("/apps/dark-fantasy/assets/textures/" + mf.atlas.file));
 await fetch("http://localhost:${COLLECT}/vlist", {
   method: "POST",
   body: JSON.stringify(Object.keys(mf.sprites ?? {})),
 });
 for (const [name, s] of Object.entries(mf.sprites ?? {})) {
-  await post("sprite-v:" + name, await decode("/game/assets/textures/" + s.file));
+  await post("sprite-v:" + name, await decode("/apps/dark-fantasy/assets/textures/" + s.file));
 }
 `
 );
