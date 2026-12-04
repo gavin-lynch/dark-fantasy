@@ -37,7 +37,7 @@ writeFileSync(
   join(bake, "page-glbexport.ts"),
   `
 import * as THREE from "three";
-import { GLTFExporter } from "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/exporters/GLTFExporter.js";
+import { GLTFExporter } from "/node_modules/three/examples/jsm/exporters/GLTFExporter.js";
 import { authored, pageTex } from "/render/lopoly/test/golden/glb-scene.ts";
 
 // the checker page, embedded in the glb (PNG, lossless) so the file opens
@@ -109,9 +109,9 @@ writeFileSync(
         "imports": {
           "@df/engine/": "/engine/",
         "lopoly": "/render/lopoly/src/index.ts",
-          "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
-          "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.js",
-          "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.tsl.js"
+          "three": "/node_modules/three/build/three.module.js",
+          "three/webgpu": "/node_modules/three/build/three.webgpu.js",
+          "three/tsl": "/node_modules/three/build/three.tsl.js"
         }
       }
     </script>
