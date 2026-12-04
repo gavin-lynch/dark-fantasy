@@ -18,6 +18,7 @@
 // pixel proof that loading it back recovers the code-built picture.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { RUNNER_FLAGS } from "./chrome-flags.ts";
 
 const CHROME =
   process.env.CHROME ??
@@ -38,7 +39,6 @@ writeFileSync(
 import * as THREE from "three";
 import { GLTFExporter } from "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/exporters/GLTFExporter.js";
 import { authored, pageTex } from "/lopoly/test/golden/glb-scene.ts";
-import { RUNNER_FLAGS } from "./chrome-flags.ts";
 
 // the checker page, embedded in the glb (PNG, lossless) so the file opens
 // textured anywhere; the golden oracle binds the very same canvas, so the

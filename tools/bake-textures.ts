@@ -17,6 +17,7 @@
 // Run with `bun run bake`.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { RUNNER_FLAGS } from "./chrome-flags.ts";
 import { encodePng } from "../lopoly/src/png.ts";
 
 const CHROME =
@@ -100,7 +101,6 @@ import "/src/game/enemies.ts";
 import "/src/game/fish.ts";
 import "/src/game/banner-art.ts";
 import "/src/game/people.ts";
-import { RUNNER_FLAGS } from "./chrome-flags.ts";
 
 const names = spriteNames();
 await fetch("http://localhost:${COLLECT}/list", {

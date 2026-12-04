@@ -30,6 +30,7 @@
 // bake:level`; everything is deterministic, so re-running is a no-op diff.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { RUNNER_FLAGS } from "./chrome-flags.ts";
 
 const CHROME =
   process.env.CHROME ??
@@ -57,7 +58,6 @@ import * as THREE from "three";
 import { GLTFExporter } from "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/exporters/GLTFExporter.js";
 import { buildLevel } from "/src/game/level.ts";
 import { HOLLOWMERE } from "/src/game/level-spec.ts";
-import { RUNNER_FLAGS } from "./chrome-flags.ts";
 
 const scene = new THREE.Scene();
 // "never": the export must file what the CODE builds, never re-export a
