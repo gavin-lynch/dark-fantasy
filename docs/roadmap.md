@@ -468,10 +468,11 @@ apps/dark-fantasy/  the game itself: content, knight.ts, assets/, index.html
 tools/              stays (repo tooling, neither app nor package)
 ```
 
-20. **packages/ + apps/ move** — git mv, workspaces `["packages/*",
-    "apps/*"]`, the app gets its own package.json; importmaps, tsconfigs,
-    check-deps, workflow, .gitignore and docs re-pointed. Same gate as
-    every step: verify + golden suite byte-identical ×2, bakes green.
+20. ~~packages/ + apps/ move~~ **done (2026-12-04)** — run 25 green ×2
+    on `8633746`. The stack at `packages/`, the game at
+    `apps/dark-fantasy/` (honest workspace: deps), every address re-pointed;
+    the recursive-pattern bug made its second appearance and the suite
+    caught it again — the gate is now officially the author's nemesis.
 21. **engine's app paths parameterized** — `load-compiled.ts` hard-codes
     `/apps/dark-fantasy/assets/…`; a second app composing the engine must
     pass its own asset base (the `spec.atlasFile` pattern is the template).
