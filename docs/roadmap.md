@@ -480,13 +480,10 @@ tools/              stays (repo tooling, neither app nor package)
 
 ### Phase 2c — the src/ convention (user directive, 2026-12-04)
 
-22. **all code under `src/`** — every package and app keeps its TypeScript
-    in a `src/` subdir (lopoly already did; engine/kit/app now do): engine
-    and kit exports maps become `{"./*": "./src/*"}`, importmap values and
-    every browser URL re-pointed, the app page loads `./src/main.ts`. Gate:
-    verify + golden byte-identical + bakes. (Caught by the suite: the re-point
-    regex `[a-z_-]+\.ts` forgot digits and skipped ps1.ts 15× — the fpsx page
-    went silent 3/3, deterministic, as a real bug must.)
+22. ~~all code under `src/`~~ **done (2026-12-04)** — run 26 green ×2 on
+    `7576075`. Every package and app conforms; the layout is now fully
+    conventional: `packages/<name>/src/`, `apps/<name>/src/`, exports maps
+    `{"./*": "./src/*"}` across the stack.
 
 ## On hold — do not start without an explicit go
 
