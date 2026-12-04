@@ -6,6 +6,7 @@
 // what this boots.
 
 import type { AtlasSpec } from "./textures.ts";
+import type { LevelFiles } from "./load-compiled.ts";
 
 export interface WorldSpec {
   /** the sun's direction, for shadow queries and the light bake */
@@ -24,4 +25,8 @@ export interface WorldSpec {
    * loads the names it lists so spriteTex sites read files instead of
    * painting — absent or unserved, every site paints as it always did */
   spritesFile?: string;
+  /** the compiled level trio (tools/bake-level.ts); buildLevel loads its
+   * static layer and data half from these URLs — absent, the level is
+   * assembled in code from this spec, exactly as before the bake existed */
+  levelFiles?: LevelFiles;
 }

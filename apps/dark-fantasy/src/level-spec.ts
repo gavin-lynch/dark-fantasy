@@ -16,4 +16,12 @@ export const HOLLOWMERE: WorldSpec = {
   // from the server, loadWorld paints the atlas itself, as it always did
   spritesFile: "/apps/dark-fantasy/assets/textures/manifest.json", // same bake, round two:
   // the enemy page, fish skins, the rune circle, the banner
+  levelFiles: {
+    // tools/bake-level.ts: the static layer, the world's data half, the
+    // height grid. The engine takes these from the spec (roadmap item 21) —
+    // absent, buildLevel assembles Hollowmere in code, byte-identical.
+    glb: "/apps/dark-fantasy/assets/level/level.glb",
+    json: "/apps/dark-fantasy/assets/level/level.json",
+    heights: "/apps/dark-fantasy/assets/level/heights.bin",
+  },
 };

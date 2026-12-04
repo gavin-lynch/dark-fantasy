@@ -473,10 +473,15 @@ tools/              stays (repo tooling, neither app nor package)
     `apps/dark-fantasy/` (honest workspace: deps), every address re-pointed;
     the recursive-pattern bug made its second appearance and the suite
     caught it again — the gate is now officially the author's nemesis.
-21. **engine's app paths parameterized** — `load-compiled.ts` hard-codes
-    `/apps/dark-fantasy/assets/…`; a second app composing the engine must
-    pass its own asset base (the `spec.atlasFile` pattern is the template).
-    This is the first item of the generalization the move is FOR.
+21. ~~engine's app paths parameterized~~ **done (2026-12-04)** — the
+    compiled-level trio moved into the spec: `WorldSpec.levelFiles`
+    (`{glb, json, heights}`, interface exported beside `LevelContent` in
+    `load-compiled.ts`), the two loaders take it as an optional argument and
+    decline to null when a game omits it, and `HOLLOWMERE` now names its own
+    asset URLs. The engine's last app-path strings are gone — a second game
+    composes the engine with zero dark-fantasy knowledge. (The
+    `game/level-spec.ts` comment in world-spec.ts's header is the pattern's
+    own era-name, not a path dependency.)
 
 ### Phase 2c — the src/ convention (user directive, 2026-12-04)
 

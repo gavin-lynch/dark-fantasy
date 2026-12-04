@@ -304,7 +304,10 @@ export async function buildLevel(
   // static layer comes from the file instead. Any miss (no bake, torn file,
   // 404) leaves `loaded` null and the builders paint exactly as they always
   // did, so the fallback is the same picture from the other source.
-  const loaded = compiled === "never" ? null : await loadCompiledMeshes(atlas);
+  const loaded =
+    compiled === "never"
+      ? null
+      : await loadCompiledMeshes(atlas, spec.levelFiles);
   const files = loaded && Object.keys(loaded).length > 0 ? loaded : null;
   const idle = files !== null;
   // roadmap 3c B2: the content graph rides in level.json beside the
@@ -313,7 +316,7 @@ export async function buildLevel(
   // W runs, because the parsed W already carries its collision, rooms,
   // doors and lights. The extra fetch happens only when the meshes
   // actually loaded, so a plain checkout pays nothing new.
-  const state = files ? await parseWorldState() : null;
+  const state = files ? await parseWorldState(spec.levelFiles) : null;
   const dataBoot = !!(
     state?.content.fires &&
     state.content.props &&

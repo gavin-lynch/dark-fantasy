@@ -12,13 +12,27 @@ import { mat, renameAuthoredSlots } from "./ps1.ts";
 import type { MatOpts } from "./ps1.ts";
 import { World } from "./world.ts";
 
+/** Where the game's compiled level files are served (tools/bake-level.ts
+ * writes the trio into one directory). The engine never names them — like
+ * atlasFile, the spec injects the URLs and a game without a bake simply
+ * omits this and boots built-in-code, as it always did. */
+export interface LevelFiles {
+  glb: string;
+  json: string;
+  heights: string;
+}
+
 /** The static layer, or null when no compiled level is served (then the
  * game builds it in code, as it always did). */
 export async function loadCompiledMeshes(
-  atlas: THREE.Texture
+  atlas: THREE.Texture,
+  files?: LevelFiles
 ): Promise<Record<string, THREE.Mesh> | null> {
+  if (!files) {
+    return null;
+  }
   try {
-    const resp = await fetch("/apps/dark-fantasy/assets/level/level.glb");
+    const resp = await fetch(files.glb);
     if (!resp.ok) {
       return null;
     }
@@ -82,15 +96,18 @@ export interface LevelContent {
  * takes it up (roadmap 3c's data path); it is also what makes the format a
  * level format: anything can boot Hollowmere's ground without the code
  * that authored it. */
-export async function parseWorldState(): Promise<{
+export async function parseWorldState(files?: LevelFiles): Promise<{
   W: World;
   content: LevelContent;
   regions: unknown[];
 } | null> {
+  if (!files) {
+    return null;
+  }
   try {
     const [resp, hb] = await Promise.all([
-      fetch("/apps/dark-fantasy/assets/level/level.json"),
-      fetch("/apps/dark-fantasy/assets/level/heights.bin"),
+      fetch(files.json),
+      fetch(files.heights),
     ]);
     if (!(resp.ok && hb.ok)) {
       return null;
