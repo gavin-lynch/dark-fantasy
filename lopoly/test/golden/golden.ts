@@ -693,6 +693,21 @@ const send = (px: Uint8Array, m: string) =>
   );
 const gpu = navigator.gpu;
 const adapter = gpu ? await gpu.requestAdapter() : null;
+await fetch("http://localhost:${COLLECT}/err?k=adapter-tslgpu", {
+    method: "POST",
+    body: JSON.stringify({
+      vendor: (adapter as unknown as { info?: Record<string, string> })?.info
+        ?.vendor,
+      architecture: (
+        adapter as unknown as { info?: Record<string, string> }
+      )?.info?.architecture,
+      device: (adapter as unknown as { info?: Record<string, string> })?.info
+        ?.device,
+      description: (
+        adapter as unknown as { info?: Record<string, string> }
+      )?.info?.description,
+    }),
+  });
 if (!adapter) {
   await send(new Uint8Array(4), "skip");
 } else {
@@ -764,6 +779,21 @@ console.error = (...a: unknown[]) => {
 };
 const gpu = navigator.gpu;
 const adapter = gpu ? await gpu.requestAdapter() : null;
+await fetch("http://localhost:${COLLECT}/err?k=adapter-gpuboot", {
+    method: "POST",
+    body: JSON.stringify({
+      vendor: (adapter as unknown as { info?: Record<string, string> })?.info
+        ?.vendor,
+      architecture: (
+        adapter as unknown as { info?: Record<string, string> }
+      )?.info?.architecture,
+      device: (adapter as unknown as { info?: Record<string, string> })?.info
+        ?.device,
+      description: (
+        adapter as unknown as { info?: Record<string, string> }
+      )?.info?.description,
+    }),
+  });
 if (!adapter) {
   fetch("http://localhost:${COLLECT}/pix?key=gpuboot&w=1&h=1&meta=skip", {
     method: "POST",
@@ -2179,6 +2209,9 @@ function nativeVs(
     );
     return false;
   }
+  console.log(
+    `golden: ${label}: adapter ${(errs.get(`adapter-${key}`) ?? ["?"])[0]}`
+  );
   return nearIdentical(key, ref, label, barPx, maxDelta);
 }
 
@@ -2187,7 +2220,9 @@ function nativeVs(
 function doorLive(key: string, minColours: number): boolean {
   const m = meta.get(key) ?? "";
   if (m.startsWith("skip")) {
-    console.log("golden: door boot: native WebGPU unavailable — skipped");
+    console.log(
+      `golden: door boot: native WebGPU unavailable — skipped (${(errs.get(`adapter-${key}`) ?? ["no adapter POST"])[0]})`
+    );
     return true;
   }
   if (m !== "webgpu") {

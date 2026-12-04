@@ -177,16 +177,25 @@ async function dialectFlip(): Promise<boolean> {
       navigator?: {
         gpu?: {
           requestAdapter?: () => Promise<{
-            info?: { description?: string; vendor?: string };
+            info?: {
+              description?: string;
+              vendor?: string;
+              architecture?: string;
+              device?: string;
+            };
           } | null>;
         };
       };
     }
   ).navigator?.gpu;
   const a = await gpu?.requestAdapter?.();
+  // every field, not just description: Dawn often leaves description
+  // empty and states the truth in vendor/architecture/device (the
+  // runner's adapter POST shows which field SwiftShader lands in)
+  const i = a?.info;
   const d =
-    `${a?.info?.description ?? ""} ${a?.info?.vendor ?? ""}`.toLowerCase();
-  return !d.includes("vulkan");
+    `${i?.description ?? ""} ${i?.vendor ?? ""} ${i?.architecture ?? ""} ${i?.device ?? ""}`.toLowerCase();
+  return !/vulkan|swiftshader|llvmpipe/.test(d);
 }
 
 export class PSXFrame {
