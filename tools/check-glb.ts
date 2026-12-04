@@ -12,7 +12,7 @@ import { join } from "node:path";
 
 const repo = join(import.meta.dir, "..");
 const files = [
-  join(repo, "lopoly", "test", "golden", "assets", "glbpair.glb"),
+  join(repo, "render", "lopoly", "test", "golden", "assets", "glbpair.glb"),
   join(repo, "assets", "level", "level.glb"),
 ];
 

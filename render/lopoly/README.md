@@ -12,7 +12,7 @@ stack, the CRT pass graph) lands on top as new fragments, one per commit.
 - Design: [`docs/psx-engine-design.md`](../docs/psx-engine-design.md) in the
   dark-fantasy repo (decisions D1–D6, the combined feature matrix, the
   dogfood plan for this game and hon-meo-murders).
-- Demo: `bun serve.ts` from the repo root, then open `/lopoly/example/cube.html`.
+- Demo: `bun serve.ts` from the repo root, then open `/render/lopoly/example/cube.html`.
 - Tests: `bun run lopoly:test` (also part of `bun run verify`).
 
 ## License

@@ -27,7 +27,7 @@ const H = 480;
 // (MAT) and the renderer/readback (BOOT) differ
 const COMMON = /* ts */ `
 import * as THREE from "three";
-import { PSXContext } from "/lopoly/src/index.ts";
+import { PSXContext } from "/render/lopoly/src/index.ts";
 
 const say = (msg: string) =>
   fetch("http://localhost:${COLLECT}/err?k=KEY", {
@@ -181,7 +181,7 @@ await send(px, "gl");
 
 const BOOT_TSL_GL = /* ts */ `
 import { WebGPURenderer } from "three/webgpu";
-import { psxNodeMaterial } from "/lopoly/spike/tsl/tsl-material.ts";
+import { psxNodeMaterial } from "/render/lopoly/spike/tsl/tsl-material.ts";
 
 const canvas = document.createElement("canvas");
 canvas.width = ${W};
@@ -216,7 +216,7 @@ if (!gl) {
 
 const BOOT_TSL_GPU = /* ts */ `
 import { WebGPURenderer } from "three/webgpu";
-import { psxNodeMaterial } from "/lopoly/spike/tsl/tsl-material.ts";
+import { psxNodeMaterial } from "/render/lopoly/spike/tsl/tsl-material.ts";
 
 const gpu = navigator.gpu;
 if (!gpu) {
@@ -320,7 +320,7 @@ const serve = Bun.spawn(["bun", "serve.ts", String(PORT)], {
   cwd: repo,
   stdio: ["ignore", "ignore", "ignore"],
 });
-const base = `http://localhost:${PORT}/lopoly/spike/tsl/.spike`;
+const base = `http://localhost:${PORT}/render/lopoly/spike/tsl/.spike`;
 
 const pix = new Map<string, Uint8Array>();
 const meta = new Map<string, string>();

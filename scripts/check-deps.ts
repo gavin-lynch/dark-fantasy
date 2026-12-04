@@ -43,7 +43,7 @@ if (bad) {
 // file — the adapter, src/engine/ps1.ts — so the bridge stays auditable:
 // any other src/ file importing lopoly/ is drift, not dogfooding.
 const HERE = join(import.meta.dir, "..");
-const lopolyDir = join(HERE, "lopoly");
+const lopolyDir = join(HERE, "render", "lopoly");
 const walk = (dir: string): string[] => {
   const out: string[] = [];
   for (const e of readdirSync(dir, { withFileTypes: true })) {

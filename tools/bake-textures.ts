@@ -18,7 +18,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { RUNNER_FLAGS } from "./chrome-flags.ts";
-import { encodePng } from "../lopoly/src/png.ts";
+import { encodePng } from "../render/lopoly/src/png.ts";
 
 const CHROME =
   process.env.CHROME ??

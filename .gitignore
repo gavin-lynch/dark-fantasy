@@ -7,7 +7,7 @@ node_modules/
 __pycache__/
 .playwright-mcp/
 .vscode/
-lopoly/test/golden/.golden/
-lopoly/spike/*/.spike/
+render/lopoly/test/golden/.golden/
+render/lopoly/spike/*/.spike/
 # generated bake pages and the chrome profile (tools/bake-textures.ts)
 tools/.bake/

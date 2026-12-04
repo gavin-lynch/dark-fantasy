@@ -20,6 +20,7 @@ const upstream = join(
   "..",
   "..",
   "..",
+  "..",
   "three-psx",
   "src"
 );
@@ -36,7 +37,7 @@ if (!existsSync(CHROME)) {
   process.exit(1);
 }
 const golden = `${import.meta.dir}/.golden`;
-const repo = join(import.meta.dir, "..", "..", "..");
+const repo = join(import.meta.dir, "..", "..", "..", "..");
 const PORT = 8182;
 const COLLECT = 9334;
 const W = 640;
@@ -176,11 +177,11 @@ const html = (key: string) => `<!doctype html>
 
 writeFileSync(
   join(golden, "page-psx.ts"),
-  page("psx", "PSX", "/lopoly/test/golden/.golden/three-psx/src/PSX.ts")
+  page("psx", "PSX", "/render/lopoly/test/golden/.golden/three-psx/src/PSX.ts")
 );
 writeFileSync(
   join(golden, "page-lopoly.ts"),
-  page("lopoly", "PSXContext", "/lopoly/src/index.ts")
+  page("lopoly", "PSXContext", "/render/lopoly/src/index.ts")
 );
 
 // ---------- the game-model smoke: every gated chunk, one real GPU ----------
@@ -191,7 +192,7 @@ writeFileSync(
 // at runtime leaves black — the census verdict below catches both.
 const gamePage = /* ts */ `
 import * as THREE from "three";
-import { PSXContext } from "/lopoly/src/index.ts";
+import { PSXContext } from "/render/lopoly/src/index.ts";
 
 // anything the GPU or runtime complains about goes to the collector: a
 // single failed chunk must not hide behind the meshes that did draw
@@ -500,7 +501,7 @@ shoot(frame, "fpsx");
 writeFileSync(
   join(golden, "page-fpsm.ts"),
   `${frameScene}
-import { PSXFrame } from "/lopoly/src/index.ts";
+import { PSXFrame } from "/render/lopoly/src/index.ts";
 const frame = new PSXFrame({ canvas: undefined });
 document.body.appendChild(frame.domElement);
 // match the game's resize(): window-driven box, same canvas, same view math
@@ -516,7 +517,7 @@ shoot(frame, "fpsm");
 writeFileSync(
   join(golden, "page-fpgame.ts"),
   `${frameScene}
-import { PSXFrame } from "/lopoly/src/index.ts";
+import { PSXFrame } from "/render/lopoly/src/index.ts";
 // every runtime switch of lopoly's own frame, one GPU: 15-bit path OFF (the
 // blit-only variant), low-res OFF (window-sized internals), CRT OFF — plus
 // the full chain on, in one page each is a different frame; this one is the
@@ -545,7 +546,7 @@ shoot(frame, "fpgame");
 writeFileSync(
   join(golden, "page-glframe.ts"),
   `${frameScene}
-import { PSXFrame } from "/lopoly/src/index.ts";
+import { PSXFrame } from "/render/lopoly/src/index.ts";
 const frame = new PSXFrame({ canvas: undefined });
 document.body.appendChild(frame.domElement);
 const [ow, oh] = windowBox();
@@ -566,7 +567,7 @@ await fetch("http://localhost:${COLLECT}/pix?key=qref&w=320&h=240", {
 writeFileSync(
   join(golden, "page-tslframe.ts"),
   `${frameScene}
-import { PSXFrame } from "/lopoly/src/index.ts";
+import { PSXFrame } from "/render/lopoly/src/index.ts";
 import { WebGPURenderer } from "three/webgpu";
 const say = (m: string) =>
   fetch("http://localhost:${COLLECT}/err?k=tslframe", {
@@ -666,7 +667,7 @@ fetch(
 writeFileSync(
   join(golden, "page-tslgpu.ts"),
   `${frameScene}
-import { PSXFrame } from "/lopoly/src/index.ts";
+import { PSXFrame } from "/render/lopoly/src/index.ts";
 import { WebGPURenderer } from "three/webgpu";
 const say = (m: string) =>
   fetch("http://localhost:${COLLECT}/err?k=tslgpu", {
@@ -1169,8 +1170,8 @@ atlas.colorSpace = THREE.NoColorSpace;`
 // conventions intact through float32 and back.
 const glbPair = (key: string, subject: string) => /* ts */ `
 import * as THREE from "three";
-import { PSXContext, PSXFrame } from "/lopoly/src/index.ts";
-import { authored, pageTex } from "/lopoly/test/golden/glb-scene.ts";
+import { PSXContext, PSXFrame } from "/render/lopoly/src/index.ts";
+import { authored, pageTex } from "/render/lopoly/test/golden/glb-scene.ts";
 
 const canvas = document.createElement("canvas");
 document.body.appendChild(canvas);
@@ -1225,7 +1226,7 @@ writeFileSync(
     "glbload",
     `import { GLTFLoader } from "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/loaders/GLTFLoader.js";
 const gltf = await new GLTFLoader().loadAsync(
-  "/lopoly/test/golden/assets/glbpair.glb"
+  "/render/lopoly/test/golden/assets/glbpair.glb"
 );
 ctx.applyToGLTF(gltf.scene, { map: tex, features: { affineLight: true } });
 scene.add(gltf.scene);`
@@ -1398,7 +1399,7 @@ writeFileSync(join(golden, "page-spritesb.ts"), spritePair("spritesb", true));
 const matPair = (key: string, mode: "gl" | "tsl") => {
   const imports =
     mode === "tsl"
-      ? `import { WebGPURenderer } from "three/webgpu";\nimport { psxTslMaterial } from "/lopoly/src/backends/tsl.ts";`
+      ? `import { WebGPURenderer } from "three/webgpu";\nimport { psxTslMaterial } from "/render/lopoly/src/backends/tsl.ts";`
       : "";
   const mint =
     mode === "tsl"
@@ -1462,7 +1463,7 @@ fetch(
   return /* ts */ `
 ${imports}
 import * as THREE from "three";
-import { PSXContext } from "/lopoly/src/index.ts";
+import { PSXContext } from "/render/lopoly/src/index.ts";
 
 const report = (msg: string) =>
   fetch("http://localhost:${COLLECT}/err?k=${key}", {
@@ -1665,7 +1666,7 @@ writeFileSync(join(golden, "page-tslmat.ts"), matPair("tslmat", "tsl"));
 const classicPair = (key: string, mode: "gl" | "tsl") => {
   const imports =
     mode === "tsl"
-      ? `import { WebGPURenderer } from "three/webgpu";\nimport { psxTslMaterial } from "/lopoly/src/backends/tsl.ts";`
+      ? `import { WebGPURenderer } from "three/webgpu";\nimport { psxTslMaterial } from "/render/lopoly/src/backends/tsl.ts";`
       : "";
   const mint =
     mode === "tsl"
@@ -1729,7 +1730,7 @@ fetch(
   return /* ts */ `
 ${imports}
 import * as THREE from "three";
-import { PSXContext } from "/lopoly/src/index.ts";
+import { PSXContext } from "/render/lopoly/src/index.ts";
 
 const report = (msg: string) =>
   fetch("http://localhost:${COLLECT}/err?k=${key}", {
@@ -1942,7 +1943,7 @@ const serve = Bun.spawn(["bun", "serve.ts", String(PORT)], {
   cwd: repo,
   stdio: ["ignore", "ignore", "ignore"],
 });
-const base = `http://localhost:${PORT}/lopoly/test/golden/.golden`;
+const base = `http://localhost:${PORT}/render/lopoly/test/golden/.golden`;
 if (!(await waitUntil(() => fetchOk(`${base}/page-psx.html`), 50))) {
   console.log("golden: serve.ts did not come up");
   serve.kill("SIGKILL");
