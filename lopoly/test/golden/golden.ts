@@ -690,9 +690,9 @@ const gpu = navigator.gpu;
 let adapter = gpu ? await gpu.requestAdapter() : null;
 // intermittently null on loaded SwiftShader runners — a skip must
 // mean ABSENT, not busy
-for (let k = 0; k < 6 && !adapter; k += 1) {
+for (let k = 0; k < 10 && !adapter; k += 1) {
   await new Promise((r) => {
-    setTimeout(r, 250);
+    setTimeout(r, 500);
   });
   adapter = gpu ? await gpu.requestAdapter() : null;
 }
@@ -792,18 +792,23 @@ window.addEventListener("error", (e) =>
 window.addEventListener("unhandledrejection", (e) =>
   say("rejected: " + e.reason)
 );
+let lost = false;
 const oerr = console.error.bind(console);
 console.error = (...a: unknown[]) => {
-  say("console.error: " + a.map(String).join(" "));
+  const s = a.map(String).join(" ");
+  if (s.includes("WebGPU Device Lost")) {
+    lost = true;
+  }
+  say("console.error: " + s);
   oerr(...a);
 };
 const gpu = navigator.gpu;
 let adapter = gpu ? await gpu.requestAdapter() : null;
 // intermittently null on loaded SwiftShader runners — a skip must
 // mean ABSENT, not busy
-for (let k = 0; k < 6 && !adapter; k += 1) {
+for (let k = 0; k < 10 && !adapter; k += 1) {
   await new Promise((r) => {
-    setTimeout(r, 250);
+    setTimeout(r, 500);
   });
   adapter = gpu ? await gpu.requestAdapter() : null;
 }
@@ -847,8 +852,16 @@ if (!adapter) {
   // the WebGPU canvas readback of an un-presented (or idle-dropped)
   // frame is a uniform buffer, and headless presents on its own clock —
   // pair-eleven's capture law says read on the beat, retry until lit
+  // close every bitmap: an unclosed createImageBitmap of the FULL
+  // window runs ~3.5 MB of SwiftShader memory a beat, and the runner's
+  // flat-canvas law means this loop used to run to its 400-beat end
+  // EVERY attempt — ~1.4 GB of leaked device memory is how the door
+  // killed its own WebGPU device (the CI's Device Lost + mapAsync
+  // AbortError were the leak's corpse, not the game's bug). 16 beats
+  // is what the capture law needs on a machine that presents at all;
+  // a dead device ends the loop, and the rtOut census below is exempt
   let src: Uint8ClampedArray | null = null;
-  for (let k = 0; k < 400; k += 1) {
+  for (let k = 0; k < 16 && !lost; k += 1) {
     await new Promise((r) => requestAnimationFrame(r));
     try {
       const bmp = await createImageBitmap(canvas);
@@ -856,6 +869,7 @@ if (!adapter) {
       const g2 = off.getContext("2d");
       g2.drawImage(bmp, 0, 0);
       const d = g2.getImageData(0, 0, bmp.width, bmp.height).data;
+      bmp.close();
       let lit = false;
       for (let i = 0; i < d.length; i += 4) {
         if (d[i] + d[i + 1] + d[i + 2] > 60) {
@@ -2265,7 +2279,9 @@ function nativeVs(
   maxDelta: number
 ): boolean {
   if ((meta.get(key) ?? "").startsWith("skip")) {
-    console.log(`golden: ${label}: native WebGPU unavailable — skipped`);
+    console.log(
+      `golden: ${label}: native WebGPU unavailable — skipped (adapter ${(errs.get(`adapter-${key}`) ?? ["none"])[0]})`
+    );
     return true;
   }
   if (meta.get(key) !== "node") {
