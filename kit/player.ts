@@ -75,6 +75,14 @@ export function blobShadow(atlas) {
   return m;
 }
 
+/** What Player reads of the world, structurally (the kit convention from
+ * sword.ts: type what you need, the game satisfies it) — the water surface
+ * and the sun probe are the player's whole world-knowledge */
+interface PlayerWorld {
+  waterY: number;
+  sunlit: (p: [number, number, number]) => boolean;
+}
+
 interface StepInput {
   x: number;
   y: number;
@@ -208,7 +216,7 @@ export class Player {
   talking: boolean;
   underT: number;
   vel: THREE.Vector3;
-  w: import("../src/game/level.ts").World;
+  w: PlayerWorld;
 
   constructor(scene, W, phys, atlas, spawn, yaw, sfx) {
     this.w = W;
