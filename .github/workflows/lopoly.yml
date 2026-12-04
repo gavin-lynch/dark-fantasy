@@ -7,9 +7,9 @@ name: lopoly golden
 
 on:
   push:
-    branches: [lopoly]
+    branches: [ lopoly ]
   pull_request:
-    branches: [lopoly]
+    branches: [ lopoly ]
   workflow_dispatch:
 
 permissions:
