@@ -136,8 +136,11 @@ Bun.serve({
   },
 });
 
-async function waitUntil(done: () => boolean, tries: number): Promise<boolean> {
-  if (done()) {
+async function waitUntil(
+  done: () => boolean | Promise<boolean>,
+  tries: number
+): Promise<boolean> {
+  if (await done()) {
     return true;
   }
   if (tries <= 0) {

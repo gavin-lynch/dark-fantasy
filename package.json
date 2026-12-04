@@ -11,7 +11,7 @@
     "lan": "bun serve.ts --lan",
     "check": "ultracite check",
     "fix": "ultracite fix",
-    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.serve.json && tsc --noEmit -p render/lopoly/tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.serve.json && tsc --noEmit -p render/lopoly/tsconfig.json && tsc --noEmit -p tsconfig.tools.json",
     "deps": "bun scripts/check-deps.ts",
     "lopoly:test": "bun test render/lopoly/test",
     "lopoly:golden": "bun render/lopoly/test/golden/golden.ts",
