@@ -425,9 +425,15 @@ writeFileSync(
 if (
   !(await shoot(
     "verify",
+    // fail CLOSED on the list itself: (verifyList ?? []) is vacuously
+    // every() when the page has POSTed its atlas but not yet its /vlist,
+    // and the poll landing in that gap SIGKILLs Chrome mid-page — the CI
+    // bake race ("verify page never answered" x34 while the atlas
+    // verdict passed); null must mean WAIT, not DONE
     () =>
+      verifyList !== null &&
       pix.has("verify") &&
-      (verifyList ?? []).every((n) => pix.has(`sprite-v:${n}`)),
+      verifyList.every((n) => pix.has(`sprite-v:${n}`)),
     300
   ))
 ) {
