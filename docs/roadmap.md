@@ -492,7 +492,8 @@ tools/              stays (repo tooling, neither app nor package)
 
 ### Tools layer
 
-23. **the harness kernel becomes `packages/harness`** — the headless-Chrome
+23. ~~the harness kernel becomes `packages/harness`~~ **done (2026-12-04)** —
+    run 28 green ×2 on `dc6b782`. The headless-Chrome
     dance (runner flags, launch→drain→wait→reap, the pixel collector, the
     repo-server readiness) existed as four drifting copies: golden.ts and
     the three bakes, each with the same laws in its own words. Now one
