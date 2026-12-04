@@ -9,6 +9,13 @@
 // calls for (docs/psx-engine-design.md D1); the shaders now come from the
 // chunk composer (D3) rather than fixed strings.
 import * as THREE from "three";
+import type { MeshBasicNodeMaterial } from "three/webgpu";
+import { uniform } from "three/tsl";
+import type { TslNode } from "./backends/tsl.ts";
+import { psxTslMaterial } from "./backends/tsl.ts";
+import { deriveFeatures } from "./shared.ts";
+import type { PSXMaterialOptions, PSXSharedUniforms } from "./shared.ts";
+
 import type { Features } from "./shaders.ts";
 import {
   composeBlitFragment,
@@ -21,100 +28,11 @@ import {
 import type { DitherMode, Look, ScaleMode } from "./presets.ts";
 import { DITHER_MODES, LOOKS } from "./presets.ts";
 
-/** Per-instance uniforms shared by every material created from one context. */
-export interface PSXSharedUniforms {
-  resolution: { value: THREE.Vector2 };
-  time: { value: number };
-  wobbleTime: { value: number };
-  wobbleAmp: { value: THREE.Vector3 };
-  jitter: { value: number };
-  ambient: { value: THREE.Color };
-  lightColor: { value: THREE.Color };
-  lightDir: { value: THREE.Vector3 };
-  pointPos: { value: THREE.Vector3 };
-  pointColor: { value: THREE.Color };
-  pointRange: { value: number };
-  fogColor: { value: THREE.Color };
-  fogNear: { value: number };
-  fogFar: { value: number };
-  fogTail: { value: THREE.Vector3 };
-  /** the GTE model's three directionals (slot 0 is the sun, scaled by
-   * sunK); directions point toward the light, the hardware's convention */
-  gteDirs: { value: THREE.Vector3[] };
-  gteCols: { value: THREE.Vector3[] };
-  sunK: { value: number };
-  /** the game's runtime affine switch (U.uAffine): 1 = the GTE's warped
-   * uv, 0 = perspective-correct — both live in the compiled shader */
-  affine: { value: number };
-  /** one level per fade group (0..23): 0 solid .. 1 fully dissolved */
-  fade: { value: number[] };
-}
-
-export interface PSXMaterialOptions {
-  /** Texture; forced to nearest filtering, repeat wrap, no color-space decode. */
-  map?: THREE.Texture | null;
-  color?: THREE.ColorRepresentation;
-  /** Skip gouraud lighting (signs, sky, baked-bright surfaces). */
-  unlit?: boolean;
-  /** Skip fog (sky domes, painted backdrops). */
-  noFog?: boolean;
-  /** < 1 enables transparency. */
-  opacity?: number;
-  /** UV scroll speed [u, v] per second (water, rain). */
-  scroll?: [number, number];
-  /** World-space sway amplitude in units (water, grass); needs
-   * `features.wave`. */
-  wave?: number;
-  /** Render both faces (cutout foliage, flags). */
-  doubleSide?: boolean;
-  /**
-   * PS1 semi-transparency, ported from the game's hardware model:
-   * 'half' = B/2+F/2, 'add' = B+F, 'sub' = B-F. Implies transparent with
-   * no depth write; 'add'/'sub' fog toward black (nothing to haze against).
-   */
-  blend?: "half" | "add" | "sub" | null;
-  /** GTE per-material ambient floor: the darkest a lit surface may go. */
-  amb?: number;
-  /** The game model's prelit mode: vertex colours *are* the light (level
-   * geometry baked in the DCC tool). Needs `features.affineLight`. */
-  prelit?: boolean;
-  /** Ship a vertex-colour attribute without prelit mode (tinted meshes). */
-  vertexColors?: boolean;
-  /** This surface participates in the occlusion fade: it needs a `fade`
-   * attribute (the group index per face) and `features.fade`. */
-  fade?: boolean;
-  /** This surface windows its uv into an atlas tile: it needs a `tile`
-   * attribute vec4 (offset, size) per face. Implies `features.tile`
-   * (and affine uv, which the tile chunk itself forces on). */
-  tile?: boolean;
-  /** Use the uniform cutout threshold instead of three-psx's fixed 0.3
-   * (the game's "colour 0 is see-through", authored per material). */
-  alphaTest?: number;
-  /** The game's per-material sun: a live { value } the day/night cycle
-   * drives, for materials that track it; default is the shared sunK. */
-  sunK?: { value: number };
-  /** false: this material samples perspective-correct even under the
-   * game model (the game's per-material affine opt-out). */
-  affine?: boolean;
-  /** false: trust the texture's own filtering (the game authors CLUT
-   * pages with ClampToEdge skies and hand-set nearest; default true
-   * forces the PS1's nearest+repeat). */
-  filter?: boolean;
-  /** Per-material uv offset [u, v], added under the scroll term. Given, it
-   * switches on the uvOff chunk; mutate `uniforms.uUvOff.value` per frame. */
-  uvOff?: [number, number];
-  /** The game's decal flag: polygon-offsets the face into the wall it
-   * decorates (no z-fight at the low-res depth buffer). `true` = the
-   * game's full offset, a number scales it (thicker surfaces sink deeper). */
-  decal?: boolean | number;
-  /** Skip the depth test entirely (the game's always-on-top HUD decals,
-   * paired with renderOrder). */
-  depthTest?: boolean;
-  /** Skip the depth write (transient things that must not occlude). */
-  depthWrite?: boolean;
-  /** Compile the material without features (defaults: all of them). */
-  features?: Partial<Features>;
-}
+export { deriveFeatures } from "./shared.ts";
+export type {
+  PSXMaterialOptions,
+  PSXSharedUniforms,
+} from "./shared.ts";
 
 export interface PSXOptions {
   /** Bring your own renderer (e.g. from React Three Fiber). */
@@ -139,7 +57,22 @@ export interface PSXOptions {
   bloomThreshold?: number;
   contrast?: number;
   saturation?: number;
+  /** The material backend (roadmap item 11): "gl" mints chunk-composed
+   * ShaderMaterials, "tsl" mints the same feature model as node graphs
+   * through @psx/tsl (MeshBasicNodeMaterials) — for a WebGPURenderer,
+   * native or on its WebGL fallback. The choice is permanent: materials
+   * mint through the context, and the frame's pass graph is built at
+   * construction with it. */
+  backend?: "gl" | "tsl";
 }
+
+/** What material() hands back: a ShaderMaterial on "gl", the node
+ * material with its uniforms view (the assembled nodes, attached by
+ * psxTslMaterial) on "tsl". Both { value }-shaped: the game's live
+ * uniform writes are backend-blind. */
+export type PSXMaterial =
+  | THREE.ShaderMaterial
+  | (MeshBasicNodeMaterial & { uniforms: Record<string, TslNode> });
 
 // the blend token, if a name carries one (at most one: half, add, sub)
 function blendFlag(toks: Set<string>): "half" | "add" | "sub" | null {
@@ -185,35 +118,11 @@ export function renameAuthoredSlots(g: THREE.BufferGeometry): void {
   }
 }
 
-/** Which gated chunks the sugar options switch on. An explicit `features`
- * entry is merged last, so callers can always turn a chunk on or off.
- * Exported for the TSL backend (backends/tsl.ts): the same sugar must
- * derive the same feature set both backends assemble from. */
-export function deriveFeatures({
-  blend,
-  wave,
-  fade,
-  tile,
-  alphaTest,
-  uvOff,
-  features,
-}: PSXMaterialOptions): Partial<Features> {
-  return {
-    ...(blend ? { blend: true } : {}),
-    ...(wave === undefined || wave <= 0 ? {} : { wave: true }),
-    ...(fade ? { fade: true } : {}),
-    ...(tile ? { tile: true } : {}),
-    ...(alphaTest === undefined ? {} : { alphaTest: true }),
-    ...(uvOff === undefined ? {} : { uvOff: true }),
-    ...features,
-  };
-}
-
 /** The game's per-material draw flags: a decal polygon-offsets into the
  * wall it decorates, and the depth test/write opt-outs. Pure GL state —
  * no shader chunk involved, so they compose with any feature set. */
 export function applyDrawFlags(
-  m: THREE.ShaderMaterial,
+  m: THREE.Material,
   { decal, depthTest, depthWrite }: PSXMaterialOptions
 ): void {
   if (decal) {
@@ -233,6 +142,8 @@ export class PSXContext {
   readonly renderer: THREE.WebGLRenderer;
   /** True if this instance created (and should dispose) the renderer. */
   readonly ownsRenderer: boolean;
+  /** the material backend the context mints for (PSXOptions.backend) */
+  readonly backend: "gl" | "tsl";
   readonly shared: PSXSharedUniforms;
   readonly target: THREE.WebGLRenderTarget;
   readonly blitMaterial: THREE.ShaderMaterial;
@@ -267,9 +178,11 @@ export class PSXContext {
     bloomThreshold = 0.6,
     contrast = 1.0,
     saturation = 1.0,
+    backend = "gl",
   }: PSXOptions = {}) {
     this.scaleMode = scaleMode;
     this.wobbleHoldFps = wobbleHoldFps;
+    this.backend = backend;
 
     if (renderer) {
       this.renderer = renderer;
@@ -320,6 +233,24 @@ export class PSXContext {
       affine: { value: look.affine ? 1 : 0 },
       fade: { value: new Array<number>(24).fill(0) },
     };
+    if (backend === "tsl") {
+      // live numeric shared state: a UniformNode IS a { value } box, so
+      // handing out nodes for the number entries lets the game's
+      // per-frame writes (U.uTime.value = t, the input snap/affine
+      // toggles) land on the node the material graph reads. Object and
+      // array entries need nothing: the bindings hold the same objects
+      // and the game mutates them in place.
+      const num = (v: number): { value: number } =>
+        uniform(v, "float") as unknown as { value: number };
+      this.shared.time = num(0);
+      this.shared.wobbleTime = num(0);
+      this.shared.jitter = num(look.snap ? 1 : 0);
+      this.shared.pointRange = num(0);
+      this.shared.fogNear = num(4);
+      this.shared.fogFar = num(24);
+      this.shared.sunK = num(1);
+      this.shared.affine = num(look.affine ? 1 : 0);
+    }
 
     this.target = new THREE.WebGLRenderTarget(width, height, {
       magFilter: THREE.NearestFilter,
@@ -378,6 +309,37 @@ export class PSXContext {
 
   setColorBits(bits: number): this {
     this.blitMaterial.uniforms.uColorLevels.value = 2 ** bits - 1;
+    return this;
+  }
+
+  /** one node per live per-material { value } box (the day/night sunK
+   * handle): minted on first use, the same box always yields the same
+   * node, sync() pushes the box's current value into it */
+  private readonly liveNodes = new WeakMap<{ value: unknown }, TslNode>();
+  private readonly liveSyncs: [
+    TslNode & { value: unknown },
+    { value: unknown },
+  ][] = [];
+
+  live = (box: { value: unknown }): TslNode => {
+    let n = this.liveNodes.get(box);
+    if (!n) {
+      n = uniform(box.value, "float") as unknown as TslNode;
+      this.liveNodes.set(box, n);
+      this.liveSyncs.push([n as TslNode & { value: unknown }, box]);
+    }
+    return n;
+  };
+
+  /** Push the live boxes into their nodes. The frame boundary is the
+   * load-bearing moment (PSXFrame.renderAsync calls this before its
+   * first pass): between frames, bind groups rebuild and the value
+   * ships; mid-frame writes arrive too late for the built bindings
+   * (the pair-ten law). */
+  sync(): this {
+    for (const [n, box] of this.liveSyncs) {
+      n.value = box.value;
+    }
     return this;
   }
 
@@ -518,7 +480,15 @@ export class PSXContext {
   /** Create a PSX material bound to this context, assembled from feature
    * chunks. Each sugar option switches on its gated chunk; explicit
    * `features` entries still win (docs/psx-engine-design.md D3). */
-  material(o: PSXMaterialOptions = {}): THREE.ShaderMaterial {
+  material(o: PSXMaterialOptions = {}): PSXMaterial {
+    if (this.backend === "tsl") {
+      // the same option sugar, feature derivation and assembly order,
+      // emitted as node graphs (backends/tsl.ts); the draw flags are
+      // base-Material state, the blend block rides inside the emitter
+      const m = psxTslMaterial(this.shared, o, this.live);
+      applyDrawFlags(m, o);
+      return m;
+    }
     const {
       map = null,
       color = 0xff_ff_ff,
@@ -694,6 +664,7 @@ export class PSXContext {
 
   /** Render one frame. `time` (seconds) drives scroll/wobble animation. */
   render(scene: THREE.Scene, camera: THREE.Camera, time = 0): this {
+    this.sync();
     this.shared.time.value = time;
     this.shared.wobbleTime.value =
       Math.floor(time * this.wobbleHoldFps) / this.wobbleHoldFps;

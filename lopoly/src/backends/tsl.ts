@@ -51,9 +51,8 @@ import {
 } from "three/tsl";
 import type { Features, Gate } from "../shaders.ts";
 import { DEFAULT_FEATURES, effectiveFeatures, gateOn } from "../shaders.ts";
-import type { PSXMaterialOptions } from "../context.ts";
-import { deriveFeatures } from "../context.ts";
-import type { PSXSharedUniforms } from "../context.ts";
+import type { PSXMaterialOptions, PSXSharedUniforms } from "../shared.ts";
+import { deriveFeatures } from "../shared.ts";
 
 /**
  * The chain surface the emitter walks on. three ships no TypeScript for
