@@ -69,6 +69,9 @@ type FogArgs = [string, number, number, FogTail | null];
 await initPhysics();
 
 const params = new URLSearchParams(location.search);
+// ?gpu=tsl boots the valley through lopoly's TSL backend on native
+// WebGPU (roadmap item 11); the door lives in engine/ps1.ts, where the
+// context mints — absent or gpu=gl is the classic WebGL path
 // the picture is data: ?look=period|clean-hd picks a named look from
 // lopoly's LOOKS table (default: hollowmere, the shipped tuning)
 const look = LOOKS[params.get("look") ?? "hollowmere"] ?? LOOKS.hollowmere;

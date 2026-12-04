@@ -33,9 +33,33 @@ export function hash(n: number) {
 // owns the real one); uniforms are renderer-independent, so sharing them
 // across the two is exactly how the game's global U always worked.
 let ctx: PSXContext | null = null;
+let door: "gl" | "tsl" | null = null;
+
+/** The `?gpu=` door (roadmap item 11): gpu=tsl mints every material
+ * through lopoly's TSL backend and the frame runs on native WebGPU.
+ * core() reads the URL itself — the context is lazy, and an explicit
+ * setter could run after a module-level material minted the first one.
+ * setGPUBackend stays for tests and hosts without a URL. */
+export function setGPUBackend(b: "gl" | "tsl"): void {
+  if (ctx) {
+    throw new Error("ps1: the GPU backend is fixed once materials mint");
+  }
+  door = b;
+}
+
+function backend(): "gl" | "tsl" {
+  if (door) {
+    return door;
+  }
+  return typeof location !== "undefined" &&
+    new URLSearchParams(location.search).get("gpu") === "tsl"
+    ? "tsl"
+    : "gl";
+}
+
 function core(): PSXContext {
   if (!ctx) {
-    ctx = new PSXContext({ width: RES.x, height: RES.y });
+    ctx = new PSXContext({ width: RES.x, height: RES.y, backend: backend() });
   }
   return ctx;
 }
@@ -228,15 +252,39 @@ export function texFromCanvas(c: HTMLCanvasElement, repeat = false) {
 // data: the frame switches, the blit constants, and the context's snap/
 // affine/wobble all move together — `?look=` in main.ts picks the name.
 export class Frame extends PSXFrame {
+  /** in-flight WebGPU pass chains: a tick may not overlap its own
+   * render targets (the bind-at-first-use laws) */
+  private inflight = 0;
+
   constructor(canvas: HTMLCanvasElement, look: Look = LOOKS.hollowmere) {
     const context = core();
     context.setLook(look);
-    super({ canvas, context, look });
+    super({ canvas, context, look, backend: context.backend });
     this.resize();
   }
 
   /** the window's own box, CSS px x devicePixelRatio (the game's resize) */
   resize() {
     this.resizeWindow();
+  }
+
+  /** The game's sync RAF entry stands on both backends: classic renders
+   * inline, tsl chains its passes and drops a tick while one is in
+   * flight (the GPU serialises anyway; skipping keeps latency honest) */
+  render(scene: THREE.Scene, camera: THREE.Camera): this {
+    if (this.backend !== "tsl") {
+      return super.render(scene, camera);
+    }
+    if (this.inflight < 1) {
+      this.inflight += 1;
+      this.renderAsync(scene, camera)
+        .catch((e) => {
+          console.error("lopoly frame:", e);
+        })
+        .finally(() => {
+          this.inflight -= 1;
+        });
+    }
+    return this;
   }
 }
