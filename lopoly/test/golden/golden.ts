@@ -5,7 +5,13 @@
 // demanded identical. Run with `bun run lopoly:golden`. No three-psx
 // sibling checkout: skips (exit 0). No Chrome: FAILS — CI must never
 // lose the suite silently to a missing browser.
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 
 const upstream = join(
@@ -1834,7 +1840,21 @@ if (!(await waitUntil(() => fetchOk(`${base}/page-psx.html`), 50))) {
 }
 
 const profile = join(golden, "chrome-profile");
+function sweepShm(): void {
+  // defence in depth for (1): whatever a previous kill left in /dev/shm,
+  // gone; harmless on macOS, where the dir does not hold Chrome segments
+  if (!existsSync("/dev/shm")) {
+    return;
+  }
+  for (const f of readdirSync("/dev/shm")) {
+    if (f.startsWith("com.google.")) {
+      rmSync(`/dev/shm/${f}`, { force: true });
+    }
+  }
+}
+
 async function shoot(key: string): Promise<boolean> {
+  sweepShm();
   // no virtual-time-budget, anywhere, since the embed bake taught us what
   // it races: createImageBitmap completions are internal tasks, not
   // pending network, so the budget can expire mid-decode and Chrome exits
@@ -1854,6 +1874,12 @@ async function shoot(key: string): Promise<boolean> {
       // "skip honestly" forever and the pair-eleven coverage would vanish
       // without a single red line
       "--enable-unsafe-webgpu",
+      // the runner-class fix: a SIGKILLed Chrome leaks its /dev/shm
+      // segments, the segments accumulate across pages, and the next
+      // renderer dies at RANDOM without a single console line (the first
+      // CI run's signature: pages 1-8 POSTing fine, one silent no-show
+      // per attempt, no JS errors). Off /dev/shm, the leak cannot bite
+      "--disable-dev-shm-usage",
       "--enable-logging=stderr",
       "--v=0",
       // a profile per page: SIGKILLed Chromes hold a shared profile's
@@ -1883,7 +1909,7 @@ async function shoot(key: string): Promise<boolean> {
       })
     )
     .catch(() => undefined); // the stream ends when Chrome dies
-  const got = await waitUntil(() => pix.has(key), 300);
+  const got = await waitUntil(() => pix.has(key), 500);
   chrome.kill("SIGKILL");
   await chrome.exited; // reaped before the next page's launch
   if (!got) {
