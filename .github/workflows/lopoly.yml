@@ -48,6 +48,18 @@ jobs:
 
       - run: bun install --frozen-lockfile
 
+      - name: bake assets on this machine
+        # the font-touching pairs (baked atlas vs repaint) compare a
+        # committed PNG against live canvas text: the committed bakes
+        # carry macOS raster, and Linux freetype re-paints them 137 bytes
+        # apart at delta 9 (first CI run). The pair's real contract is
+        # same-machine identity, so the runner re-bakes before judging —
+        # which also proves the bake pipeline itself works headless
+        run: |
+          bun run bake
+          bun run bake:gltf
+          bun run bake:level
+
       - name: verify
         run: bun run verify
 
