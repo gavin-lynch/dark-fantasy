@@ -687,7 +687,15 @@ const send = (px: Uint8Array, m: string) =>
     { method: "POST", body: px }
   );
 const gpu = navigator.gpu;
-const adapter = gpu ? await gpu.requestAdapter() : null;
+let adapter = gpu ? await gpu.requestAdapter() : null;
+// intermittently null on loaded SwiftShader runners — a skip must
+// mean ABSENT, not busy
+for (let k = 0; k < 6 && !adapter; k += 1) {
+  await new Promise((r) => {
+    setTimeout(r, 250);
+  });
+  adapter = gpu ? await gpu.requestAdapter() : null;
+}
 await fetch("http://localhost:${COLLECT}/err?k=adapter-tslgpu", {
     method: "POST",
     body: JSON.stringify({
@@ -790,7 +798,15 @@ console.error = (...a: unknown[]) => {
   oerr(...a);
 };
 const gpu = navigator.gpu;
-const adapter = gpu ? await gpu.requestAdapter() : null;
+let adapter = gpu ? await gpu.requestAdapter() : null;
+// intermittently null on loaded SwiftShader runners — a skip must
+// mean ABSENT, not busy
+for (let k = 0; k < 6 && !adapter; k += 1) {
+  await new Promise((r) => {
+    setTimeout(r, 250);
+  });
+  adapter = gpu ? await gpu.requestAdapter() : null;
+}
 await fetch("http://localhost:${COLLECT}/err?k=adapter-gpuboot", {
     method: "POST",
     body: JSON.stringify({
@@ -855,14 +871,51 @@ if (!adapter) {
       say("readback failed: " + String(e));
     }
   }
+  // never lit through the compositor? the game's OWN rtOut is exempt
+  // from the runner's flat-canvas law (RT readbacks map the texture
+  // directly): census the pipeline's real output via the lastFrame seam
+  let out: Uint8Array | null = src ? new Uint8Array(src.buffer) : null;
+  let ow = canvas.width;
+  let oh = canvas.height;
+  if (!out) {
+    try {
+      const m2 = await import("/src/engine/ps1.ts");
+      const f = m2.lastFrame as unknown as {
+        renderer: {
+          readRenderTargetPixelsAsync: (
+            rt: unknown,
+            x: number,
+            y: number,
+            w: number,
+            h: number
+          ) => Promise<ArrayBufferView>;
+        };
+        rtOut: unknown;
+      } | null;
+      if (f) {
+        const d = await f.renderer.readRenderTargetPixelsAsync(
+          f.rtOut,
+          0,
+          0,
+          320,
+          240
+        );
+        out = new Uint8Array(d.buffer ?? (d as ArrayBuffer));
+        ow = 320;
+        oh = 240;
+      }
+    } catch (e) {
+      say("rt census failed: " + String(e));
+    }
+  }
   fetch(
     "http://localhost:${COLLECT}/pix?key=gpuboot&w=" +
-      canvas.width +
+      ow +
       "&h=" +
-      canvas.height +
+      oh +
       "&meta=" +
-      (src ? meta : "skip:" + meta),
-    { method: "POST", body: src ? new Uint8Array(src.buffer) : new Uint8Array(4) }
+      (out ? meta : "skip:" + meta),
+    { method: "POST", body: out ?? new Uint8Array(4) }
   );
 }
 `
@@ -2305,6 +2358,9 @@ function doorLive(key: string, minColours: number): boolean {
     console.log(
       `golden: door boot: canvas never lit (${m}, adapter ${(errs.get(`adapter-${key}`) ?? ["none"])[0]}, ${e.length} errors) — boot proof ${ok ? "accepted, census skipped" : "INSUFFICIENT"}`
     );
+    for (const x of e.slice(0, 3)) {
+      console.log("   door:", x.slice(0, 300));
+    }
     return ok;
   }
   if (m !== "webgpu") {
