@@ -166,17 +166,20 @@ export class PSXFrame {
   readonly rtOut: THREE.WebGLRenderTarget;
   readonly glowA: THREE.WebGLRenderTarget;
   readonly glowB: THREE.WebGLRenderTarget;
-  readonly quantMat: THREE.Material;
-  readonly brightMat: THREE.Material;
-  readonly blurMat: THREE.Material;
-  readonly blitMat: THREE.Material;
+  /** the four pass materials/states: built in the constructor on "gl",
+   * on the FIRST awaited frame on "tsl" (buildTslPasses — the graph's
+   * sample-flip law depends on the backend init() chooses) */
+  quantMat!: THREE.Material;
+  brightMat!: THREE.Material;
+  blurMat!: THREE.Material;
+  blitMat!: THREE.Material;
   /** the passes' uniform boxes — ShaderMaterial.uniforms on "gl", the
    * node objects themselves on "tsl" (both { value }-shaped, so the
    * pass loop's writes are backend-blind) */
-  readonly quantState: Record<string, THREE.IUniform>;
-  readonly brightState: Record<string, THREE.IUniform>;
-  readonly blurState: Record<string, THREE.IUniform>;
-  readonly blitState: Record<string, THREE.IUniform>;
+  quantState!: Record<string, THREE.IUniform>;
+  brightState!: Record<string, THREE.IUniform>;
+  blurState!: Record<string, THREE.IUniform>;
+  blitState!: Record<string, THREE.IUniform>;
   /** the "gl" | "tsl" backend the passes were built for */
   readonly backend: "gl" | "tsl";
   /** tsl-only: third glow target (the V blur lands here, sampled by
@@ -186,6 +189,13 @@ export class PSXFrame {
   private readonly primeScene: THREE.Scene | null = null;
   private readonly blurVScene: THREE.Scene | null = null;
   private readonly blurVMat: THREE.Material | null = null;
+  /** tsl: the sampled attachments' isRenderTargetTexture has been set
+   * for the backend init() chose (first awaited frame, before any bind) */
+  private tslTargetsBound = false;
+  /** setLook ran before the tsl state records existed: replay after
+   * build (1 = pending; a number — biome's field-flow analysis reads a
+   * boolean latch across methods as constant) */
+  private lookPending = 0;
   view: FrameView;
   /** the picture's shape (width / height); the internal picture follows it */
   aspect: number;
@@ -207,10 +217,13 @@ export class PSXFrame {
 
   private readonly width: number;
   private readonly context: FrameOptions["context"];
-  private readonly quantScene: THREE.Scene;
-  private readonly brightScene: THREE.Scene;
-  private readonly blurScene: THREE.Scene;
-  private readonly blitScene: THREE.Scene;
+  /** the look the frame last received: a setLook before the tsl build
+   * is replayed by buildTslPasses (the state records did not exist yet) */
+  private lastLook: Look;
+  quantScene!: THREE.Scene;
+  brightScene!: THREE.Scene;
+  blurScene!: THREE.Scene;
+  blitScene!: THREE.Scene;
   private readonly blitCamera = new THREE.Camera();
   /** output size in device pixels (the viewport the frame draws into) */
   private readonly out = new THREE.Vector2(RES.x, RES.y);
@@ -276,14 +289,8 @@ export class PSXFrame {
       });
     this.rtScene = rt(THREE.NearestFilter, true);
     this.rtOut = rt(THREE.LinearFilter, false);
-    if (backend === "tsl") {
-      const quant = tslQuantPass(this.size, this.rtScene.texture);
-      this.quantMat = quant.material;
-      this.quantState = quant.state as unknown as Record<
-        string,
-        THREE.IUniform
-      >;
-    } else {
+    this.lastLook = look;
+    if (backend !== "tsl") {
       const quantMat = new THREE.ShaderMaterial({
         uniforms: {
           tScene: { value: this.rtScene.texture },
@@ -301,8 +308,8 @@ export class PSXFrame {
       });
       this.quantMat = quantMat;
       this.quantState = quantMat.uniforms;
+      this.quantScene = fullTri(this.quantMat);
     }
-    this.quantScene = fullTri(this.quantMat);
 
     this.glowSize = new THREE.Vector2(w / 2, h / 2);
     const grt = () =>
@@ -315,69 +322,14 @@ export class PSXFrame {
       });
     this.glowA = grt();
     this.glowB = grt();
-    if (backend === "tsl") {
-      // pair-ten: kill the node system's render-target uv compensation
-      // on every attachment the passes sample (the fallback binds
-      // GL-native bottom-up; the compensation mirrors away from the
-      // oracle) — and ring-buffer the glow: bright→A, H blur A→B, V
-      // blur B→C, each texture sampled only after its last write
-      for (const t of [this.rtScene, this.rtOut, this.glowA, this.glowB]) {
-        t.texture.isRenderTargetTexture = false;
-      }
-      const glowC = grt();
-      glowC.texture.isRenderTargetTexture = false;
-      (this as unknown as { glowC: THREE.WebGLRenderTarget }).glowC = glowC;
-    }
-    // the CRT constants from the look (when the look wears no CRT, the
-    // defaults ride in the uniforms inert: the uCrt flag gates them)
-    const crt = look.crt ?? CRT;
-    if (backend === "tsl") {
-      // every glow material is drawn exactly once, textures bound at
-      // construction; the blit's glow sampler is first established on
-      // an offscreen prime pass (canvas-first binds read empty on the
-      // fallback — proven by the pair-ten bisect)
-      const bright = tslBrightPass(this.glowSize, this.rtOut.texture, crt.thr);
-      this.brightMat = bright.material;
-      this.brightState = bright.state as unknown as Record<
-        string,
-        THREE.IUniform
-      >;
-      const blurH = tslBlurPass(this.glowSize, this.glowA.texture, 1, 0, 1.8);
-      this.blurMat = blurH.material;
-      this.blurState = blurH.state as unknown as Record<string, THREE.IUniform>;
-      const blurV = tslBlurPass(this.glowSize, this.glowB.texture, 0, 1, 1.35);
-      (this as unknown as { blurVScene: THREE.Scene }).blurVScene = fullTri(
-        blurV.material
-      );
-      (this as unknown as { blurVMat: THREE.Material }).blurVMat =
-        blurV.material;
-      const blit = tslBlitPass(
-        this.rtOut.texture,
-        (this.glowC ?? this.glowA).texture,
-        this.size,
-        this.gameSize,
-        crt,
-        this.crt
-      );
-      this.blitMat = blit.material;
-      this.blitState = blit.state as unknown as Record<string, THREE.IUniform>;
-      // pair-ten: the builder's RT uv compensation (isFlipY && the
-      // isRenderTargetTexture family) assumes top-down attachments —
-      // the fallback stores GL-native bottom-up, proven by the
-      // readbacks — so switch it OFF for every sampled attachment and
-      // sample raw, exactly like the GLSL does
-      const prime = tslPrimePass((this.glowC ?? this.glowA).texture);
-      (this as unknown as { primeScene: THREE.Scene }).primeScene = fullTri(
-        prime.material
-      );
-      (this as unknown as { glowPrime: THREE.WebGLRenderTarget }).glowPrime =
-        new THREE.WebGLRenderTarget(1, 1, {
-          minFilter: THREE.NearestFilter,
-          magFilter: THREE.NearestFilter,
-          generateMipmaps: false,
-          colorSpace: THREE.NoColorSpace,
-        });
-    } else {
+    // the tsl pass graph defers to buildTslPasses (first awaited frame):
+    // its sample-flip law depends on the backend init() chooses, and the
+    // glow ring (bright→A, H blur A→B, V blur B→C) plus the
+    // isRenderTargetTexture decision ride the same knowledge
+    if (backend !== "tsl") {
+      // the CRT constants from the look (when the look wears no CRT, the
+      // defaults ride in the uniforms inert: the uCrt flag gates them)
+      const crt = look.crt ?? CRT;
       const brightMat = new THREE.ShaderMaterial({
         uniforms: {
           tSrc: { value: this.rtOut.texture },
@@ -431,11 +383,115 @@ export class PSXFrame {
       this.blitMat = blitMat;
       this.blitState = blitMat.uniforms;
     }
+    if (backend !== "tsl") {
+      this.brightScene = fullTri(this.brightMat);
+      this.blurScene = fullTri(this.blurMat);
+      this.blitScene = fullTri(this.blitMat);
+    }
+    this.view = { x: 0, y: 0, w: 1, h: 1 };
+    this.setSize(RES.x, RES.y);
+  }
+
+  /** The tsl pass graph, built once when the backend is known: the four
+   * node materials, their scenes, the ring's third target and the prime
+   * pass. `native` (true on Dawn, false on the WebGL2 fallback) chooses
+   * the pair-ten raw-sample law or the pair-eleven v-flip law, and
+   * settles the sampled attachments' isRenderTargetTexture: OFF on the
+   * fallback (its isFlipY builder compensation mirrors away from the
+   * oracle), ON on native (the flag's other job: telling the texture
+   * utils an attachment has no image to upload — a false there
+   * copyExternalImageToTexture's a null source and the pass dies). */
+  private buildTslPasses(native: boolean): void {
+    const look = this.lastLook;
+    const crt = look.crt ?? CRT;
+    const quant = tslQuantPass(this.size, this.rtScene.texture, native);
+    this.quantMat = quant.material;
+    this.quantState = quant.state as unknown as Record<string, THREE.IUniform>;
+    this.quantScene = fullTri(this.quantMat);
+    const glowC = new THREE.WebGLRenderTarget(
+      this.glowSize.x,
+      this.glowSize.y,
+      {
+        minFilter: THREE.LinearFilter,
+        magFilter: THREE.LinearFilter,
+        depthBuffer: false,
+        generateMipmaps: false,
+        colorSpace: THREE.NoColorSpace,
+      }
+    );
+    (this as unknown as { glowC: THREE.WebGLRenderTarget }).glowC = glowC;
+    const bright = tslBrightPass(
+      this.glowSize,
+      this.rtOut.texture,
+      crt.thr,
+      native
+    );
+    this.brightMat = bright.material;
+    this.brightState = bright.state as unknown as Record<
+      string,
+      THREE.IUniform
+    >;
+    const blurH = tslBlurPass(
+      this.glowSize,
+      this.glowA.texture,
+      1,
+      0,
+      1.8,
+      native
+    );
+    this.blurMat = blurH.material;
+    this.blurState = blurH.state as unknown as Record<string, THREE.IUniform>;
+    const blurV = tslBlurPass(
+      this.glowSize,
+      this.glowB.texture,
+      0,
+      1,
+      1.35,
+      native
+    );
+    (this as unknown as { blurVScene: THREE.Scene }).blurVScene = fullTri(
+      blurV.material
+    );
+    (this as unknown as { blurVMat: THREE.Material }).blurVMat = blurV.material;
+    const blit = tslBlitPass(
+      this.rtOut.texture,
+      glowC.texture,
+      this.size,
+      this.gameSize,
+      crt,
+      this.crt,
+      native
+    );
+    this.blitMat = blit.material;
+    this.blitState = blit.state as unknown as Record<string, THREE.IUniform>;
+    const prime = tslPrimePass(glowC.texture);
+    (this as unknown as { primeScene: THREE.Scene }).primeScene = fullTri(
+      prime.material
+    );
+    (this as unknown as { glowPrime: THREE.WebGLRenderTarget }).glowPrime =
+      new THREE.WebGLRenderTarget(1, 1, {
+        minFilter: THREE.NearestFilter,
+        magFilter: THREE.NearestFilter,
+        generateMipmaps: false,
+        colorSpace: THREE.NoColorSpace,
+      });
     this.brightScene = fullTri(this.brightMat);
     this.blurScene = fullTri(this.blurMat);
     this.blitScene = fullTri(this.blitMat);
-    this.view = { x: 0, y: 0, w: 1, h: 1 };
-    this.setSize(RES.x, RES.y);
+    for (const tgt of [
+      this.rtScene,
+      this.rtOut,
+      this.glowA,
+      this.glowB,
+      glowC,
+    ]) {
+      tgt.texture.isRenderTargetTexture = native;
+    }
+    // a setLook before the build had no state records to write: replay it
+    if (this.lookPending > 0) {
+      this.lookPending = 0;
+      this.setLook(look);
+    }
   }
 
   /** Canvas element (append it yourself when the frame created the renderer). */
@@ -489,6 +545,16 @@ export class PSXFrame {
    * the blit constants and the internal size all move together — tuning
    * and A/B-ing a look is editing the table, never this code path. */
   setLook(look: Look): this {
+    this.lastLook = look;
+    if (this.backend === "tsl" && !this.tslTargetsBound) {
+      // the state records ride in the pass graph, which builds on the
+      // first awaited frame: take the switches now, replay the writes
+      // then (buildTslPasses)
+      this.quantize = look.quantize;
+      this.crt = look.crt !== null;
+      this.lookPending = 1;
+      return this;
+    }
     const crt = look.crt ?? CRT;
     this.quantize = look.quantize;
     this.crt = look.crt !== null;
@@ -529,6 +595,12 @@ export class PSXFrame {
 
   /** One frame: scene -> quantise -> glow -> CRT -> the view's box. */
   render(scene: THREE.Scene, camera: THREE.Camera): this {
+    if (this.backend === "tsl") {
+      // the pass graph is not even built until the first awaited frame,
+      // and the sync renderer call chains fire-and-forget there — the
+      // awaited entry is the only honest one
+      throw new Error("PSXFrame: the tsl backend renders via renderAsync()");
+    }
     const { renderer: r } = this;
     r.setRenderTarget(this.rtScene);
     r.setClearColor(0x00_00_00, 1);
@@ -564,6 +636,52 @@ export class PSXFrame {
     return this;
   }
 
+  /** The WebGPU preamble, once per frame entry: init (guarded — r180's
+   * init() THROWS when the caller already initialised, hence the private
+   * flag) and the frame-boundary push of the live per-material boxes.
+   * First awaited frame also decides the sampled attachments'
+   * isRenderTargetTexture for the backend init() chose: OFF on the
+   * WebGL2 fallback (pair-ten's compensation law — it binds GL-native
+   * bottom-up), ON on native WebGPU (the flag's other job: telling the
+   * texture utils an attachment has no image to upload — a false there
+   * copyExternalImageToTexture's a null source and the pass dies). */
+  private async prepTsl(
+    r: THREE.WebGLRenderer & {
+      isWebGPURenderer?: boolean;
+      init?: () => Promise<unknown>;
+      backend?: { isWebGLBackend?: boolean };
+      _initialized?: boolean;
+      coordinateSystem?: unknown;
+    }
+  ): Promise<void> {
+    if (!r.isWebGPURenderer) {
+      return;
+    }
+    if (r._initialized === false) {
+      await r.init?.();
+    }
+    // the identity blit camera is base THREE.Camera — r180 gives it no
+    // updateProjectionMatrix, and WebGPURenderer calls exactly that the
+    // first time a camera's coordinateSystem differs from the renderer's
+    // (the native run died there). The blit program derives everything
+    // from screenCoordinate, never the projection; adopting the
+    // renderer's system up front skips the branch on both backends
+    if (r.coordinateSystem !== undefined) {
+      this.blitCamera.coordinateSystem = r.coordinateSystem;
+    }
+    // the live boxes (the day/night sunK) push their values into their
+    // nodes at EVERY frame boundary: between frames a rebuilt bind group
+    // ships the write, mid-frame it is too late (the pair-ten law)
+    this.context?.sync?.();
+    if (this.backend === "tsl" && !this.tslTargetsBound) {
+      this.tslTargetsBound = true;
+      // the pass graph builds HERE, not in the constructor: init() has
+      // now chosen the backend, and the graph's sample-flip and
+      // isRenderTargetTexture laws are per-backend (buildTslPasses)
+      this.buildTslPasses(!r.backend?.isWebGLBackend);
+    }
+  }
+
   /** One frame, every pass awaited (required on the "tsl" backend:
    * the WebGPURenderer's sync render() is fire-and-forget — chained
    * passes would complete out of order and the blit would read an
@@ -573,16 +691,10 @@ export class PSXFrame {
       renderAsync: (s: THREE.Scene, c: THREE.Camera) => Promise<void>;
       isWebGPURenderer?: boolean;
       init?: () => Promise<unknown>;
+      backend?: { isWebGLBackend?: boolean };
+      _initialized?: boolean;
     };
-    if (r.isWebGPURenderer) {
-      // the backend must exist before the pass sequence (setRenderTarget
-      // and the bind-at-first-use laws all want it); init() is idempotent
-      await r.init?.();
-      // the live per-material boxes (the day/night sunK) push their
-      // values into their nodes HERE: between frames a rebuilt bind
-      // group ships the write, mid-frame it is too late (pair-ten law)
-      this.context?.sync?.();
-    }
+    await this.prepTsl(r);
     r.setRenderTarget(this.rtScene);
     r.setClearColor(0x00_00_00, 1);
     await r.renderAsync(scene, camera);
@@ -591,7 +703,12 @@ export class PSXFrame {
     q.uQuant.value = this.quantize ? 1 : 0;
     q.uUnder.value = this.underwater || 0;
     q.uTime.value = this.time || 0;
-    q.tHud.value = this.hud;
+    // on "tsl" a null value throws at the node builder's first compile
+    // (texture() demands a real THREE.Texture; the fallback tolerates
+    // nulls and stays as-is) — the 1x1 dummy stays bound, gated by uHud
+    if (this.hud || this.backend !== "tsl") {
+      q.tHud.value = this.hud;
+    }
     q.uHud.value = this.hud ? 1 : 0;
     r.setRenderTarget(this.rtOut);
     await r.renderAsync(this.quantScene, this.blitCamera);

@@ -16,10 +16,14 @@
 //    and the glow ring (bright→A, H blur→B, V blur→C) never writes a
 //    texture after it was already sampled.
 //  - screenCoordinate already carries the WebGPU y-DOWN convention
-//    (emitted as viewportSize.y − gl_FragCoord.y) and the render-target
-//    uv compensation is switched off (isRenderTargetTexture=false) —
-//    the fallback attaches GL-native, so passes restore gl_FragCoord
-//    semantics once (fragYUp) and sample raw coordinates.
+//    (emitted as viewportSize.y − gl_FragCoord.y on the GL builder,
+//    natively down on WGSL) so fragYUp restores gl_FragCoord semantics
+//    once, identically on both builders. The attachments themselves:
+//    the fallback binds GL-native bottom-up and samples raw with
+//    isRenderTargetTexture=false (pair ten); native WebGPU stores
+//    TOP-DOWN, and samp's flip v-flips every texture read back to the
+//    oracle's semantics (pair eleven — the rtScene mirror probe came
+//    back byte-identical under a row flip).
 //  - Mid-frame state writes never reach a built bind group: every glow
 //    material is drawn exactly once with its bindings fixed at build.
 import * as THREE from "three/webgpu";
@@ -30,7 +34,6 @@ import {
   cos,
   exp,
   float,
-  glslFn,
   mix,
   positionGeometry,
   screenCoordinate,
@@ -42,7 +45,6 @@ import {
   vec3,
   vec4,
   viewportSize,
-  wgslFn,
 } from "three/tsl";
 import type { TslNode } from "./tsl.ts";
 
@@ -97,23 +99,48 @@ const sampleRaw = (node: TslNode, uv: TslNode): TslNode => {
   return s as unknown as TslNode;
 };
 
+/** a sampler with the pair-eleven native correction: the WebGPU backend
+ * stores render targets and uploaded images TOP-DOWN (the rtScene probe
+ * reads byte-identical to the GL buffer under a row flip), while the
+ * programs compute GL bottom-up coordinates — one v-flip at every
+ * sample site restores the oracle's semantics for the whole chain
+ * (buffers, HUD and glow included). The fallback never flips: its raw
+ * samples are the proven pair-ten program. */
+const samp = (flip: boolean, node: TslNode, uv: TslNode): TslNode =>
+  sampleRaw(node, flip ? vec2(uv.x, float(1.0).sub(uv.y)) : uv);
+
 const fragYUp = (height: TslNode): TslNode =>
   vec2(screenCoordinate.x, height.sub(screenCoordinate.y));
 
-/** The GLSL's `tanh` (the whites knee): three ships no tanh node, so
- * the builtin enters as a native function per builder language — the
- * same builtin ANGLE lowered for the oracle, so the same bits come out
- * on the WebGL2 fallback pair ten runs. */
-const tanh3 = (x: TslNode): TslNode =>
-  Fn(
-    (builder: { language: string }) =>
-      (builder.language === "wgsl" ? TANH_WGSL : TANH_GLSL)(x) as TslNode
-  )() as unknown as TslNode;
+/** The GLSL's `tanh` (the whites knee): three ships no tanh node, so the
+ * builtin enters as a tiny custom node — generate() runs per builder and
+ * emits `tanh( x )` in whatever language is being built (the same
+ * builtin ANGLE lowered for the oracle on the WebGL2 fallback pair ten
+ * runs; WGSL's own on native). The earlier per-language glslFn/wgslFn
+ * pair could not work: FunctionNode parses its source with the BUILDER's
+ * parser regardless of the declared language (native crashed:
+ * "Function is not a WGSL code"), and r180's Fn body never receives the
+ * builder to choose with. */
+class TanhNode extends THREE.Node {
+  private readonly arg: TslNode;
 
-const TANH_GLSL = glslFn("vec3 psxTanh(vec3 x) { return tanh(x); }");
-const TANH_WGSL = wgslFn(
-  "fn psxTanh(x: vec3<f32>) -> vec3<f32> { return tanh(x); }"
-);
+  constructor(arg: TslNode) {
+    super("vec3");
+    this.arg = arg;
+  }
+
+  generate(builder: unknown, output: string): string {
+    const b = builder as {
+      format: (snippet: string, type: string, out: string) => string;
+    };
+    const x = (
+      this.arg as unknown as { build: (b: unknown, t: string) => string }
+    ).build(builder, "vec3");
+    return b.format(`tanh( ${x} )`, "vec3", output);
+  }
+}
+
+const tanh3 = (x: TslNode): TslNode => new TanhNode(x) as unknown as TslNode;
 
 /** The full-triangle passthrough vertex (FULL_VS): the clip position
  * IS the attribute — a full override of gl_Position (the vertexNode
@@ -138,7 +165,8 @@ const pass = (
  * graph, in the GLSL's operation order. */
 export const tslQuantPass = (
   size: THREE.Vector2,
-  sceneTex: THREE.Texture
+  sceneTex: THREE.Texture,
+  flip: boolean
 ): { material: THREE.Material; state: TslPassState } => {
   const state: TslPassState = {
     tScene: texNode(sceneTex),
@@ -168,7 +196,7 @@ export const tslQuantPass = (
         )
       );
     });
-    const c = sampleRaw(n(state.tScene), suv).xyz.toVar("c");
+    const c = samp(flip, n(state.tScene), suv).xyz.toVar("c");
     If(n(state.uUnder).greaterThan(0.5), () => {
       c.assign(c.mul(vec3(0.5, 0.82, 0.95)).add(vec3(0.0, 0.035, 0.06)));
     });
@@ -201,7 +229,7 @@ export const tslQuantPass = (
       );
     });
     If(n(state.uHud).greaterThan(0.5), () => {
-      const h = sampleRaw(n(state.tHud), qUv).toVar("hud");
+      const h = samp(flip, n(state.tHud), qUv).toVar("hud");
       c.assign(mix(c, h.xyz, h.a));
     });
     return vec4(c, 1.0);
@@ -213,7 +241,8 @@ export const tslQuantPass = (
 export const tslBrightPass = (
   glowSize: THREE.Vector2,
   src: THREE.Texture,
-  thr: number
+  thr: number,
+  flip: boolean
 ): { material: THREE.Material; state: TslPassState } => {
   const state: TslPassState = {
     tSrc: texNode(src),
@@ -223,7 +252,7 @@ export const tslBrightPass = (
   return pass(state, () => {
     const uRes = n(state.uRes);
     const uv = fragYUp(uRes.y).div(uRes);
-    const c = sampleRaw(n(state.tSrc), uv).xyz;
+    const c = samp(flip, n(state.tSrc), uv).xyz;
     return vec4(
       c
         .sub(n(state.uThr))
@@ -252,7 +281,8 @@ export const tslBlurPass = (
   tex: THREE.Texture,
   dirX: number,
   dirY: number,
-  sig: number
+  sig: number,
+  flip: boolean
 ): { material: THREE.Material; state: TslPassState } => {
   const state: TslPassState = {
     tSrc: texNode(tex),
@@ -271,7 +301,7 @@ export const tslBlurPass = (
         ii.mul(-1.0).div(float(2.0).mul(n(state.uSig)).mul(n(state.uSig)))
       );
       const tapUv = uv.add(n(state.uDir).mul(float(i)).div(uRes));
-      s = s.add(sampleRaw(n(state.tSrc), tapUv).xyz.mul(w));
+      s = s.add(samp(flip, n(state.tSrc), tapUv).xyz.mul(w));
       ws = ws.add(w);
     }
     return vec4(s.div(ws), 1.0);
@@ -298,7 +328,8 @@ export const tslBlitPass = (
     smear: number;
     curve: number;
   },
-  tube = true
+  tube = true,
+  flip = false
 ): { material: THREE.Material; state: TslPassState } => {
   const state: TslPassState = {
     tGlow: texNode(glowTex),
@@ -337,7 +368,7 @@ export const tslBlitPass = (
         .mul(sc)
         .add(0.5)
         .toVar("ff");
-      return sampleRaw(n(state.tSrc), tf.add(f).div(uSrc)).xyz;
+      return samp(flip, n(state.tSrc), tf.add(f).div(uSrc)).xyz;
     });
 
     // the luma helper (the GLSL's dot weights)
@@ -395,7 +426,8 @@ export const tslBlitPass = (
         )
       );
       sm = sm.add(
-        sampleRaw(
+        samp(
+          flip,
           n(state.tSrc),
           qc.add(vec2(float(i).sub(0.44).div(uGame.x), 0.0))
         ).xyz.mul(w)
@@ -405,7 +437,7 @@ export const tslBlitPass = (
     const smn = sm.div(sws).toVar("smn");
     c.assign(vec3(luma(c)).add(smn.sub(vec3(luma(smn))).mul(n(state.uSat))));
     // the glow composite, at the canvas uv the oracle uses
-    c = c.add(n(state.uGlow).mul(sampleRaw(n(state.tGlow), qc).xyz));
+    c = c.add(n(state.uGlow).mul(samp(flip, n(state.tGlow), qc).xyz));
 
     // scanlines per game row, swelling on bright rows, faded out where
     // the rows are too few pixels tall to hold one cleanly
