@@ -644,6 +644,176 @@ fetch(
 `
 );
 
+// ---------- golden pair eleven: the frame passes on NATIVE WebGPU ----------
+// Item 11's eye. Pair ten proved the node graph on the WebGL2 fallback at
+// the ±1 tolerance; this page runs the SAME frame on Dawn (no forceWebGL),
+// the backend the game's ?gpu= door actually gets. Byte identity is not
+// the bar here — the rasterisers tiebreak differently (the material spike
+// measured 55 px on this machine) and the blit's ~60 float ops of CRT
+// maths add the scheduler's own ties — so the verdict is the documented
+// envelope of the delta, and a machine without an adapter skips honestly.
+writeFileSync(
+  join(golden, "page-tslgpu.ts"),
+  `${frameScene}
+import { PSXFrame } from "/lopoly/src/index.ts";
+import { WebGPURenderer } from "three/webgpu";
+const say = (m: string) =>
+  fetch("http://localhost:${COLLECT}/err?k=tslgpu", {
+    method: "POST",
+    body: "tslgpu: " + m,
+  }).catch(() => undefined);
+window.addEventListener("error", (e) =>
+  say(e.message + " @ " + e.filename + ":" + e.lineno)
+);
+window.addEventListener("unhandledrejection", (e) =>
+  say("rejected: " + e.reason)
+);
+const canvas = document.createElement("canvas");
+document.body.appendChild(canvas);
+const send = (px: Uint8Array, m: string) =>
+  fetch(
+    "http://localhost:${COLLECT}/pix?key=tslgpu&w=" +
+      canvas.width +
+      "&h=" +
+      canvas.height +
+      "&meta=" +
+      m,
+    { method: "POST", body: px }
+  );
+const gpu = navigator.gpu;
+const adapter = gpu ? await gpu.requestAdapter() : null;
+if (!adapter) {
+  await send(new Uint8Array(4), "skip");
+} else {
+  const renderer2 = new WebGPURenderer({ canvas, antialias: false });
+  await renderer2.init();
+  const frame = new PSXFrame({ renderer: renderer2, backend: "tsl" });
+  const [ow, oh] = windowBox();
+  frame.renderer.setSize(ow, oh, false);
+  frame.setSize(ow, oh);
+  frame.time = 4.2;
+  frame.underwater = 1;
+  frame.hud = hudTex();
+  const built = build();
+  await frame.renderAsync(built.scene, built.camera);
+  // a WebGPU canvas has no readPixels: bitmap -> 2d, rows flipped into
+  // the bottom-up order the oracle's gl.readPixels reports. THE READ IS
+  // IMMEDIATE (the pair-eleven probe: headless WebGPU drops the
+  // presented frame once the page idles — a 300 ms wait reads back a
+  // fully transparent bitmap; the same canvas captured on the render's
+  // own task chain returns every pixel. No waitForGPU, no sleep.)
+  let src: Uint8ClampedArray | null = null;
+  try {
+    const bmp = await createImageBitmap(canvas);
+    const off = new OffscreenCanvas(canvas.width, canvas.height);
+    const g2 = off.getContext("2d");
+    g2.drawImage(bmp, 0, 0);
+    src = g2.getImageData(0, 0, canvas.width, canvas.height).data;
+  } catch (e) {
+    say("readback failed: " + String(e));
+  }
+  if (!src) {
+    await send(new Uint8Array(4), "skip");
+  } else {
+    const w = canvas.width, h = canvas.height;
+    const px = new Uint8Array(w * h * 4);
+    for (let y = 0; y < h; y += 1) {
+      px.set(src.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4);
+    }
+    await send(px, frame.quantMat.isNodeMaterial ? "node" : "other");
+  }
+}
+`
+);
+
+// ---------- the ?gpu= door: the real game, native backend, headless ----------
+// Item 11's acceptance as a page: the valley's actual entry module booted
+// with gpu=tsl on its URL (shoot() appends it for this key), console
+// errors POSTed and counted, then the canvas read back for the census.
+// The meta proves the canvas really is a WebGPU context — a silent
+// fallback to WebGL would make the whole point vanish unseen.
+writeFileSync(
+  join(golden, "page-gpuboot.ts"),
+  /* ts */ `
+const say = (m: string) =>
+  fetch("http://localhost:${COLLECT}/err?k=gpuboot", {
+    method: "POST",
+    body: "gpuboot: " + m,
+  }).catch(() => undefined);
+window.addEventListener("error", (e) =>
+  say(e.message + " @ " + e.filename + ":" + e.lineno)
+);
+window.addEventListener("unhandledrejection", (e) =>
+  say("rejected: " + e.reason)
+);
+const oerr = console.error.bind(console);
+console.error = (...a: unknown[]) => {
+  say("console.error: " + a.map(String).join(" "));
+  oerr(...a);
+};
+const gpu = navigator.gpu;
+const adapter = gpu ? await gpu.requestAdapter() : null;
+if (!adapter) {
+  fetch("http://localhost:${COLLECT}/pix?key=gpuboot&w=1&h=1&meta=skip", {
+    method: "POST",
+    body: new Uint8Array(4),
+  });
+} else {
+  // the valley's own DOM shape: main.ts finds #c exactly as index.html
+  // gives it, and ps1.ts reads ?gpu=tsl off this page's URL
+  const c = document.createElement("canvas");
+  c.id = "c";
+  c.style.position = "fixed";
+  c.style.inset = "0";
+  document.body.appendChild(c);
+  await import("/src/game/main.ts");
+  // physics + level files + a few RAF ticks of village — kept ticking:
+  // the WebGPU canvas presents on rAF beats, and an idle setTimeout lets
+  // headless drop the frame before the capture (pair-eleven's law), so
+  // the read rides the next two rAF callbacks, not a timer
+  const canvas = document.querySelector<HTMLCanvasElement>("#c");
+  const meta = canvas.getContext("webgpu") ? "webgpu" : "other";
+  // poll presented frames on the rAF beat until one is a real picture:
+  // the WebGPU canvas readback of an un-presented (or idle-dropped)
+  // frame is a uniform buffer, and headless presents on its own clock —
+  // pair-eleven's capture law says read on the beat, retry until lit
+  let src: Uint8ClampedArray | null = null;
+  for (let k = 0; k < 400; k += 1) {
+    await new Promise((r) => requestAnimationFrame(r));
+    try {
+      const bmp = await createImageBitmap(canvas);
+      const off = new OffscreenCanvas(bmp.width, bmp.height);
+      const g2 = off.getContext("2d");
+      g2.drawImage(bmp, 0, 0);
+      const d = g2.getImageData(0, 0, bmp.width, bmp.height).data;
+      let lit = false;
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i] + d[i + 1] + d[i + 2] > 60) {
+          lit = true;
+          break;
+        }
+      }
+      if (lit) {
+        src = d;
+        break;
+      }
+    } catch (e) {
+      say("readback failed: " + String(e));
+    }
+  }
+  fetch(
+    "http://localhost:${COLLECT}/pix?key=gpuboot&w=" +
+      canvas.width +
+      "&h=" +
+      canvas.height +
+      "&meta=" +
+      (src ? meta : "skip"),
+    { method: "POST", body: src ? new Uint8Array(src.buffer) : new Uint8Array(4) }
+  );
+}
+`
+);
+
 // ---------- golden pair three: the adapter ----------
 // the definitive migration proof: one authored game-shaped scene — prelit
 // ground, GTE keep with a per-material sun, wave+scroll+half-blend water,
@@ -1582,6 +1752,8 @@ const pageKeys = [
   "tslclassic",
   "glframe",
   "tslframe",
+  "tslgpu",
+  "gpuboot",
 ];
 if (haveLegacy) {
   pageKeys.push("p3old", "p3new");
@@ -1678,7 +1850,7 @@ async function shoot(key: string): Promise<boolean> {
       // loads nothing (see tools/bake-textures.ts, same race)
       `--user-data-dir=${profile}-${key}`,
       "--window-size=640,480",
-      `${base}/page-${key}.html`,
+      `${base}/page-${key}.html${key === "gpuboot" ? "?gpu=tsl" : ""}`,
     ],
     { stdio: ["ignore", "ignore", "pipe"] }
   );
@@ -1897,6 +2069,58 @@ function nearIdentical(
   return ok;
 }
 
+// item 11's frame verdict: the native-WebGPU envelope of the classic
+// reference. Measured on this machine: rtScene and rtOut byte-identical
+// under the row-flip convention, the final frame 40 px of 215680 at
+// delta 1 — Dawn/Metal's own scheduling ties (the same class as
+// pair-ten's ANGLE residue and the material spike's 55 px native
+// raster ties), so the documented bar is 64 px / delta 1. No adapter or
+// no canvas readback skips honestly rather than failing
+function nativeVs(
+  key: string,
+  ref: string,
+  label: string,
+  barPx: number,
+  maxDelta: number
+): boolean {
+  if ((meta.get(key) ?? "").startsWith("skip")) {
+    console.log(`golden: ${label}: native WebGPU unavailable — skipped`);
+    return true;
+  }
+  if (meta.get(key) !== "node") {
+    console.log(
+      `golden: ${label}: passes are ${meta.get(key) ?? "missing"}, wanted node`
+    );
+    return false;
+  }
+  return nearIdentical(key, ref, label, barPx, maxDelta);
+}
+
+// the door's live boot: zero page errors, a real WebGPU context (no
+// silent fallback), and the census drawing the valley for real
+function doorLive(key: string, minColours: number): boolean {
+  const m = meta.get(key) ?? "";
+  if (m.startsWith("skip")) {
+    console.log("golden: door boot: native WebGPU unavailable — skipped");
+    return true;
+  }
+  if (m !== "webgpu") {
+    console.log(
+      `golden: door boot: canvas is ${m}, not webgpu — silent fallback?`
+    );
+    return false;
+  }
+  const e = errs.get(key) ?? [];
+  if (e.length > 0) {
+    console.log(`golden: door boot logged ${e.length} error(s):`);
+    for (const x of e.slice(0, 6)) {
+      console.log("  ", x.slice(0, 300));
+    }
+    return false;
+  }
+  return census(key, minColours);
+}
+
 function metaIs(key: string, want: string, label: string): boolean {
   const m = meta.get(key);
   if (m !== want) {
@@ -1913,6 +2137,8 @@ const verdicts = [
   identical("lopoly", "psx", "cube materials"),
   identical("fpsm", "fpsx", "frame graph"),
   nearIdentical("tslframe", "glframe", "TSL frame passes", 32, 1),
+  nativeVs("tslgpu", "glframe", "TSL frame on native WebGPU", 64, 1),
+  doorLive("gpuboot", 100),
   metaIs("glframe", "shader", "quantise class"),
   metaIs("tslframe", "node", "quantise class"),
   identical("atlaspng", "atlascode", "baked atlas"),

@@ -245,6 +245,43 @@ this file is only _what, in what order, and how we'll know it's done_.
   maintenance notes. PSXFrame gained `backend: "tsl"` + the awaited
   renderAsync() entry (WebGPURenderer's sync render is fire-and-forget:
   chained passes complete out of order).
+- **Roadmap item 11 \u2014 backend selection + the `?gpu=` door (2026-12-04):**
+  `PSXContext({ backend: "gl" | "tsl" })` dispatches `material()` through
+  `psxTslMaterial` and hands back the SAME uniform contract: the shared
+  table's number entries are uniform nodes on a tsl context (a
+  UniformNode IS a {value} box, so `U.uTime.value = t` and the input
+  snap/affine toggles reach the GPU as they always did), per-material
+  live boxes (the day/night sunK) ride a WeakMap registry the frame
+  pushes at every awaited boundary (`sync()`). `PSXFrame` follows the
+  choice: a tsl frame owns a WebGPURenderer and builds its pass graph on
+  the FIRST awaited frame \u2014 once init() has chosen the backend, which
+  decides both laws: the WebGL2 fallback samples raw (pair ten), while
+  native WebGPU stores attachments TOP-DOWN and `samp(flip)` v-flips
+  every texture read back to the oracle's coordinates (the HUD canvas is
+  NOT flipped: three's WebGPU upload already applies flipY).
+  `isRenderTargetTexture` is per-backend too: false on the fallback (the
+  uv compensation law), and it MUST stay true on native \u2014 it is also
+  the flag telling the texture utils an RT has no image to upload; a
+  false there copyExternalImageToTexture's a null source and the pass
+  dies. The whites knee became a tiny custom Node (generate() runs per
+  builder and emits the native `tanh` in both languages: r180's
+  FunctionNode parses its source with the BUILDER's parser regardless of
+  the declared language, and Fn bodies never receive the builder to
+  choose with). init() is guarded on _initialized (r180 THROWS on a
+  second init). The game's door: `?gpu=tsl` is read where the context
+  mints (ps1.ts; `setGPUBackend` for hosts without a URL), the Frame
+  hands the backend down and its sync `render()` dispatches to the
+  awaited chain, never overlapping a tick. Golden pair eleven renders
+  pair ten's scene through Dawn: rtScene and rtOut byte-identical under
+  the row-flip convention, the final frame 40 px of 215680 at delta 1
+  under a documented 64 px / delta-1 bar (Dawn's scheduling ties, same
+  class as pair ten's ANGLE residue). Live acceptance: the valley boots
+  `?gpu=tsl` with zero errors and the census draws for real (94828
+  colours, 65.3% lit px). Bonus law for free: the game's importmap
+  needed three/webgpu + three/tsl \u2014 lopoly has statically imported both
+  since item 9 and `index.html` never mapped them: without the door the
+  live server would have been broken ever since (the golden pages each
+  carried their own importmap and hid it).
 - Everything pushed to origin.
 
 ## The queue
@@ -312,11 +349,12 @@ backend but the feature model is assembled once overall.
     blit as node graphs) verified per-stage byte-identical, final frame
     within a documented 32 px / \u00b11 tolerance (the blit's compiler-
     scheduling ties).
-11. **Backend selection in the public API (D2).** `PSXContext({ backend:
-    "gl" | "tsl" })` (and `PSXFrame` following it); the game's `?gpu=` door
-    boots the valley through `@psx/tsl` on WebGPU. Acceptance: live boot
-    zero errors, census-drawn, and the WebGPU-vs-WebGL delta documented
-    (the spike measured 55/307200 px — a raster-backend caveat, not logic).
+11. ~~Backend selection in the public API (D2)~~ **done (2026-12-04)** —
+    see Done above; `?gpu=tsl` boots the valley on native WebGPU with
+    zero errors, pair eleven holds the frame at 40 px / ±1 under a
+    documented 64 px / ±1 bar (Dawn scheduling ties, same class as
+    pair ten's), and the stage buffers are byte-identical under the
+    row-flip convention.
 
 ## On hold — do not start without an explicit go
 
@@ -364,7 +402,8 @@ backend but the feature model is assembled once overall.
   NodeMaterial.setup consumes `opacityNode` after `colorNode`), and an
   eager `m.s.tex.a` read crashed the page with an undefined-property
   TypeError at mint.
-- **TSL fallback bind laws (pair ten):** sampler binds on the WebGL
+- **TSL fallback bind laws (pair ten; native amendment pair eleven):**
+  sampler binds on the WebGL
   fallback SNAPSHOT their texture at first bind — a canvas-pass-first
   bind of a render target reads EMPTY (prime it once on an RT pass),
   and mid-frame writes to uniform/texture NODES never reach a built
@@ -377,6 +416,15 @@ backend but the feature model is assembled once overall.
   `readRenderTargetPixelsAsync(rt, x, y, w, h)` RETURNS the buffer
   (r180 signature — not an out-param; passing one crashes on a weakmap
   key).
+- **Native capture law (pair eleven):** a WebGPU canvas read back after
+  an idle beat returns a uniformly EMPTY bitmap — headless (and the
+  spec's present model) drops the frame once the page stops ticking on
+  rAF; the same canvas captured on the next rAF callback carries every
+  pixel. Static pages: render, then read immediately; live loops: poll
+  rAF beats until the readback has lit pixels (the gpuboot page).
+  `readRenderTargetPixelsAsync` is exempt (it maps the texture, not the
+  swapchain) — that is why stage dumps worked while the canvas read
+  black.
 - `bun run fix` before `bun run verify`; check verify's exit code
   DIRECTLY — piping it through `tail`/`grep` masks failures.
 - Ultracite quirks that bit us: no bitwise operators (node:zlib `crc32` and

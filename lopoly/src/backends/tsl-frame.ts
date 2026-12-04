@@ -229,7 +229,13 @@ export const tslQuantPass = (
       );
     });
     If(n(state.uHud).greaterThan(0.5), () => {
-      const h = samp(flip, n(state.tHud), qUv).toVar("hud");
+      // the HUD canvas is NOT flipped on native: three's WebGPU texture
+      // upload already applies flipY (copyExternalImageToTexture from the
+      // 2d canvas lands in the same bottom-up order as a GL upload), so
+      // the authored coordinate samples it exactly like the GLSL does —
+      // pair-eleven evidence: flipping this site alone breaks rtOut in
+      // the HUD's rectangle, unflipped it is byte-identical to the GL
+      const h = sampleRaw(n(state.tHud), qUv).toVar("hud");
       c.assign(mix(c, h.xyz, h.a));
     });
     return vec4(c, 1.0);
