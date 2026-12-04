@@ -1853,7 +1853,7 @@ function sweepShm(): void {
   }
 }
 
-async function shoot(key: string): Promise<boolean> {
+async function shootOnce(key: string): Promise<boolean> {
   sweepShm();
   // no virtual-time-budget, anywhere, since the embed bake taught us what
   // it races: createImageBitmap completions are internal tasks, not
@@ -1880,6 +1880,13 @@ async function shoot(key: string): Promise<boolean> {
       // CI run's signature: pages 1-8 POSTing fine, one silent no-show
       // per attempt, no JS errors). Off /dev/shm, the leak cannot bite
       "--disable-dev-shm-usage",
+      // the runner-sandbox class: user-namespace restrictions on CI
+      // kernels kill sandboxed renderers SILENTLY (no page console, no
+      // error POST — exactly the random-index no-shows observed); the
+      // zygote fork is where those kills surface first. Ephemeral CI
+      // machines: the sandbox's protection was never the point here
+      "--no-sandbox",
+      "--no-zygote",
       "--enable-logging=stderr",
       "--v=0",
       // a profile per page: SIGKILLed Chromes hold a shared profile's
@@ -1926,8 +1933,34 @@ async function shoot(key: string): Promise<boolean> {
     if (noise) {
       console.log(noise);
     }
+    // and the raw last lines: filtered noise hid the runner's first two
+    // failures (the pages died silent — everything useful was under the
+    // CONSOLE/ERROR filter's assumptions); a dead page now shows its
+    // browser's actual last words
+    console.log(
+      "   stderr tail:\n  " +
+        tail
+          .join("")
+          .split(/\r?\n/)
+          .filter((l) => l.trim() !== "")
+          .slice(-20)
+          .join("\n  ")
+    );
   }
   return got;
+}
+
+// one relaunch before the page counts as a no-show: the pages are
+// idempotent (fresh profile, POST overwrites its key), so a relaunch
+// costs one slow SwiftShader boot and kills the random single-renderer
+// death class at the source, instead of burning a whole suite attempt
+async function shoot(key: string): Promise<boolean> {
+  if (await shootOnce(key)) {
+    return true;
+  }
+  console.log(`golden: ${key} silent — relaunching once`);
+  rmSync(`${profile}-${key}`, { recursive: true, force: true });
+  return shootOnce(key);
 }
 
 async function shootAll(keys: string[]): Promise<boolean> {
