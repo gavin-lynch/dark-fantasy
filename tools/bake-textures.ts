@@ -18,7 +18,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { RUNNER_FLAGS } from "./chrome-flags.ts";
-import { encodePng } from "../render/lopoly/src/png.ts";
+import { encodePng } from "lopoly/png.ts";
 
 const CHROME =
   process.env.CHROME ??
@@ -44,6 +44,7 @@ const html = (key: string) => `<!doctype html>
       {
         "imports": {
           "@df/engine/": "/engine/",
+          "lopoly": "/render/lopoly/src/index.ts",
           "@df/kit/": "/kit/",
           "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
           "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.js",

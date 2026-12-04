@@ -1,19 +1,75 @@
 # lopoly
 
-lo-fi + low-poly: a PS1-style three.js renderer, in the making.
+lo-fi + low-poly: a PS1-style three.js renderer. A hardware-faithful
+feature model — vertex snapping, affine texture warps, per-vertex lighting,
+15-bit colour, ordered dithering, CLUT authoring, fog, blend modes — over an
+instance-based pipeline, ported faithful from
+[three-psx](https://github.com/codedgar/three-psx) (MIT, © codedgar) and
+grown well past it.
 
-Phase 0 (this branch): the instance-based context and the chunk-composed
-shaders, ported faithful from [three-psx](https://github.com/codedgar/three-psx)
-(MIT, © codedgar) — `test/parity.test.ts` holds the port to that contract.
-The dark-fantasy feature set (prelit vertex colour, the three-light GTE, fog
-tail, atlas windows, fade groups, hardware blend modes, the CLUT authoring
-stack, the CRT pass graph) lands on top as new fragments, one per commit.
+## Two backends, one feature model
 
-- Design: [`docs/psx-engine-design.md`](../docs/psx-engine-design.md) in the
-  dark-fantasy repo (decisions D1–D6, the combined feature matrix, the
-  dogfood plan for this game and hon-meo-murders).
-- Demo: `bun serve.ts` from the repo root, then open `/render/lopoly/example/cube.html`.
-- Tests: `bun run lopoly:test` (also part of `bun run verify`).
+Every feature is assembled once and emitted twice:
+
+- **`gl`** — a GLSL shader composer on `WebGLRenderer` (three's classic
+  pipeline). The baseline everything is proven against.
+- **`tsl`** — a TSL/`NodeMaterial` emitter on `WebGPURenderer`, native
+  WebGPU with a WebGL2 fallback, mirroring the same chunk table
+  (`src/backends/`). The three-psx path (gouraud, pointLight, gte3, both
+  fogs, soft snap, the uRepeat affine chain, the blend modes with their
+  draw states) and the game model (prelit, tile, fade, wobble, wave,
+  instancing) both port byte-identical to the GLSL composer.
+
+Select at construction or boot: `new PSXFrame({ canvas, context, look,
+backend: "tsl" })`, or `?gpu=tsl` in a host URL. A `core()` context picks
+the backend from the machine and the look presets (`LOOKS`) ride as data
+(`?look=` switches live).
+
+## The frame graph
+
+`PSXFrame` is the CRT pass chain — quantise → bright → blur → blit — and it
+runs as a real render-target graph on both backends (on WebGPU the passes
+are node graphs; the binding laws that make them schedule identically are
+documented in the dark-fantasy repo's Maintenance notes).
+
+## glTF authoring contract
+
+`applyToGLTF` + `renameAuthoredSlots` bind authored attributes to
+documented slots (**every TEXCOORD a VEC2** — Blender's importer crashes on
+vec4) and name-flag the materials (`_prelit`, `_tile`, `_fade`, `_half`,
+`_add`, `_sub`, plus three-psx's `unlit`/`nofog`/`cutout`). PS1 texture
+contract on load: nearest, no mips, raw texels.
+
+## Proof, not eyeballs
+
+`test/golden/` is a browser-driven pixel-parity suite (headless Chrome,
+golden pairs against the vendored three-psx oracle and pre-migration code):
+ten pairs byte-identical (cube materials, frame graph, game adapter, atlas,
+glb round-trip, compiled level, sprites, both TSL paths), one pair under a
+documented scheduling-tie bar (the native frame, rtOut stage dumps compared
+orientation-agnostically — row order is a per-backend STORAGE fact: top-down
+on Dawn/Metal, otherwise on the SwiftShader dialect; the adapter decides).
+CI runs the suite twice on a software-rendering Linux runner. `bun run
+lopoly:test` covers the unit side; both are part of `verify` in the host
+repo.
+
+- Design: [`docs/psx-engine-design.md`](../../docs/psx-engine-design.md)
+  (decisions D1–D6, the feature matrix, the dogfood plan).
+- Demos: `bun serve.ts` from the repo root, then
+  `/render/lopoly/example/cube.html` (and busstop, pool, rooftop).
+- Tests: `bun run lopoly:test`; the golden suite: `bun run lopoly:golden`.
+
+## Install
+
+Bun workspace in-repo today (`"lopoly": "workspace:*"`); publish-ready
+otherwise:
+
+```ts
+import { PSXContext, PSXFrame, LOOKS } from "lopoly";
+```
+
+`three` is a peer (`>=0.150.0`); subpath entry for the PNG encoder:
+`lopoly/png.ts`.
 
 ## License
 

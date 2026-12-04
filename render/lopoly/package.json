@@ -1,13 +1,35 @@
 {
   "name": "lopoly",
   "version": "0.1.0",
-  "description": "lo-fi + low-poly: a PS1-style three.js renderer — hardware-faithful feature model over an instance-based pipeline. Architecture: dark-fantasy docs/psx-engine-design.md.",
+  "description": "lo-fi + low-poly: a PS1-style three.js renderer \u2014 hardware-faithful feature model over an instance-based pipeline. Architecture: dark-fantasy docs/psx-engine-design.md.",
   "type": "module",
   "license": "MIT",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./*": "./src/*"
   },
   "peerDependencies": {
     "three": ">=0.150.0"
-  }
+  },
+  "files": [
+    "src",
+    "example",
+    "README.md",
+    "LICENSE"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gavin-lynch/dark-fantasy.git",
+    "directory": "render/lopoly"
+  },
+  "keywords": [
+    "three.js",
+    "webgpu",
+    "ps1",
+    "retro",
+    "renderer",
+    "low-poly",
+    "dither",
+    "clut"
+  ]
 }
