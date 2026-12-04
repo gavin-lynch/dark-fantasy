@@ -13,6 +13,7 @@
 // swaps every pass program for its @psx/tsl-frame node-graph twin
 // (roadmap item 10; renderAsync is the entry point there).
 import * as THREE from "three";
+import { WebGPURenderer } from "three/webgpu";
 import type { Look } from "./presets.ts";
 import { CRT, LOOKS } from "./presets.ts";
 import {
@@ -119,15 +120,23 @@ void main() {
 }`;
 
 export interface FrameOptions {
-  /** Borrow a renderer (the game's, an R3F one); PSXFrame then never owns it. */
-  renderer?: THREE.WebGLRenderer;
+  /** Borrow a renderer (the game's, an R3F one); PSXFrame then never owns
+   * it. A "tsl" frame runs on either renderer species: native WebGPU, or
+   * the WebGL2 fallback (the golden pair-ten bar) — the pass graph is
+   * written once for both (see the binding laws in backends/tsl-frame). */
+  renderer?: THREE.WebGLRenderer | WebGPURenderer;
   /** Internal picture width when low-res is on (default: the look's). */
   width?: number;
   /** Internal picture height when low-res is on (default: the look's). */
   height?: number;
   /** The context whose materials this frame draws: the internal resolution
-   * propagates to its shared uResolution, the way the game's global U did. */
-  context?: { shared: { resolution: { value: THREE.Vector2 } } };
+   * propagates to its shared uResolution, the way the game's global U did;
+   * a "tsl" context's live per-material boxes ride along through sync(),
+   * called at every awaited frame boundary. */
+  context?: {
+    shared: { resolution: { value: THREE.Vector2 } };
+    sync?: () => unknown;
+  };
   /** The look to boot with: the switches (low-res, quantise, CRT) and the
    * blit constants read from this data record (default LOOKS.hollowmere —
    * exactly the numbers every caller hardcoded before the table existed). */
@@ -215,15 +224,24 @@ export class PSXFrame {
     look = LOOKS.hollowmere,
     backend = "gl",
   }: FrameOptions & { canvas?: HTMLCanvasElement } = {}) {
-    this.renderer =
-      renderer ??
-      new THREE.WebGLRenderer({
-        canvas,
-        antialias: false,
-        alpha: false,
-        powerPreference: "high-performance",
-        preserveDrawingBuffer: true,
-      });
+    this.renderer = (renderer ??
+      (backend === "tsl"
+        ? // item 11: a tsl frame owns a WebGPURenderer by default — the
+          // node graph needs it (WebGPURenderer never draws a legacy
+          // ShaderMaterial, and the classic renderer never draws node
+          // materials); init awaits inside renderAsync
+          new WebGPURenderer({
+            canvas,
+            antialias: false,
+            powerPreference: "high-performance",
+          })
+        : new THREE.WebGLRenderer({
+            canvas,
+            antialias: false,
+            alpha: false,
+            powerPreference: "high-performance",
+            preserveDrawingBuffer: true,
+          }))) as THREE.WebGLRenderer;
     const r = this.renderer;
     this.backend = backend;
     r.outputColorSpace = THREE.LinearSRGBColorSpace;
@@ -553,7 +571,18 @@ export class PSXFrame {
   async renderAsync(scene: THREE.Scene, camera: THREE.Camera): Promise<this> {
     const r = this.renderer as unknown as THREE.WebGLRenderer & {
       renderAsync: (s: THREE.Scene, c: THREE.Camera) => Promise<void>;
+      isWebGPURenderer?: boolean;
+      init?: () => Promise<unknown>;
     };
+    if (r.isWebGPURenderer) {
+      // the backend must exist before the pass sequence (setRenderTarget
+      // and the bind-at-first-use laws all want it); init() is idempotent
+      await r.init?.();
+      // the live per-material boxes (the day/night sunK) push their
+      // values into their nodes HERE: between frames a rebuilt bind
+      // group ships the write, mid-frame it is too late (pair-ten law)
+      this.context?.sync?.();
+    }
     r.setRenderTarget(this.rtScene);
     r.setClearColor(0x00_00_00, 1);
     await r.renderAsync(scene, camera);
