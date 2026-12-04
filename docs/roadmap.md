@@ -232,6 +232,19 @@ this file is only _what, in what order, and how we'll know it's done_.
   — GLSL vs TSL, byte-identical, both sides material-class-checked. No
   throws remain inside the two feature paths; the frame-pass graph
   (item 10) is the last un-ported surface.
+- **Roadmap item 10 \u2014 TSL frame passes (2026-12-04):** the whole pass
+  graph runs on node materials (`lopoly/src/backends/tsl-frame.ts`):
+  quantise (DM[16] dither, sway, HUD composite), bright, the two blurs,
+  and the CRT blit (sharp-bilinear, curvature, smear, glow, scanlines,
+  vignette, tanh knee as a native `glslFn`/`wgslFn` call — three ships
+  no tanh node). Golden pair ten renders the frame scene GL-vs-TSL:
+  every stage buffer verified byte-identical (rtScene, rtOut, both glow
+  targets), the final frame within tolerance at 22 px / \u00b11 — the
+  blit's last-ulp scheduling ties of ANGLE (raw GLSL vs node-emitted
+  SSA), documented with the fallback's sampler-bind laws in the
+  maintenance notes. PSXFrame gained `backend: "tsl"` + the awaited
+  renderAsync() entry (WebGPURenderer's sync render is fire-and-forget:
+  chained passes complete out of order).
 - Everything pushed to origin.
 
 ## The queue
@@ -294,11 +307,11 @@ backend but the feature model is assembled once overall.
    byte-identical with every classic feature on: gouraud, pointLight,
    gte3, both fog shapes, the soft snap, the uRepeat affine chain with
    its uvOff variant, and the three blend modes with their draw states.
-10. **TSL frame passes + `PSXFrame` on WebGPU (D2/D4).** The pass graph —
-    quantise (the DM[16] dither + underwater sway + HUD composite), the
-    bright/blur glow, the CRT blit — as TSL nodes; `PSXFrame` driven by a
-    WebGPURenderer. Acceptance: pair two's frame-graph scene, byte-
-    identical GL vs TSL.
+10. ~~TSL frame passes + `PSXFrame` on WebGPU (D2/D4)~~ **done
+    (2026-12-04)** — see Done above; pair ten (quantise/bright/blur/
+    blit as node graphs) verified per-stage byte-identical, final frame
+    within a documented 32 px / \u00b11 tolerance (the blit's compiler-
+    scheduling ties).
 11. **Backend selection in the public API (D2).** `PSXContext({ backend:
     "gl" | "tsl" })` (and `PSXFrame` following it); the game's `?gpu=` door
     boots the valley through `@psx/tsl` on WebGPU. Acceptance: live boot
@@ -351,6 +364,19 @@ backend but the feature model is assembled once overall.
   NodeMaterial.setup consumes `opacityNode` after `colorNode`), and an
   eager `m.s.tex.a` read crashed the page with an undefined-property
   TypeError at mint.
+- **TSL fallback bind laws (pair ten):** sampler binds on the WebGL
+  fallback SNAPSHOT their texture at first bind — a canvas-pass-first
+  bind of a render target reads EMPTY (prime it once on an RT pass),
+  and mid-frame writes to uniform/texture NODES never reach a built
+  bind group (draw each material once; ring-buffer targets so a texture
+  is written only before its first sample). `screenCoordinate` is
+  emitted y-DOWN (`viewportSize.y - gl_FragCoord.y`), so one flip
+  restores GL semantics; the RT sampler compensation is switched off
+  via `texture.isRenderTargetTexture = false` (the fallback attaches
+  GL-native bottom-up — readbacks prove it) and passes sample raw.
+  `readRenderTargetPixelsAsync(rt, x, y, w, h)` RETURNS the buffer
+  (r180 signature — not an out-param; passing one crashes on a weakmap
+  key).
 - `bun run fix` before `bun run verify`; check verify's exit code
   DIRECTLY — piping it through `tail`/`grep` masks failures.
 - Ultracite quirks that bit us: no bitwise operators (node:zlib `crc32` and

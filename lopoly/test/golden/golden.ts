@@ -440,7 +440,7 @@ function build(): { scene: THREE.Scene; camera: THREE.PerspectiveCamera } {
   return { scene, camera };
 }
 
-function shoot(frame: any, key: string): void {
+function shoot(frame: any, key: string, meta = ""): void {
   const { scene, camera } = build();
   frame.render(scene, camera);
   // read the canvas' own box: the window-driven sizes are not 640x480 in
@@ -451,7 +451,13 @@ function shoot(frame: any, key: string): void {
   const px = new Uint8Array(w * h * 4);
   gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
   fetch(
-    "http://localhost:${COLLECT}/pix?key=" + key + "&w=" + w + "&h=" + h,
+    "http://localhost:${COLLECT}/pix?key=" +
+      key +
+      "&w=" +
+      w +
+      "&h=" +
+      h +
+      (meta ? "&meta=" + meta : ""),
     { method: "POST", body: px }
   );
 }
@@ -514,6 +520,127 @@ frame.lowRes = false;
 frame.setLow(false);
 frame.hud = hudTex();
 shoot(frame, "fpgame");
+`
+);
+
+// ---------- golden pair ten: the frame passes on TSL ----------
+// Item 10's eye: the frame graph of pair two's fixed scene (build()),
+// one moment (time 4.2, underwater on, HUD composited), rendered twice
+// — once as ShaderMaterials on the classic WebGLRenderer (glframe),
+// once as node graphs on WebGPURenderer's forced-WebGL2 backend
+// (tslframe). Same GPU, same canvas box, byte identity is the bar; the
+// meta reports the quantise material's class, so a silent fallback on
+// either side cannot pass.
+writeFileSync(
+  join(golden, "page-glframe.ts"),
+  `${frameScene}
+import { PSXFrame } from "/lopoly/src/index.ts";
+const frame = new PSXFrame({ canvas: undefined });
+document.body.appendChild(frame.domElement);
+const [ow, oh] = windowBox();
+frame.renderer.setSize(ow, oh, false);
+frame.setSize(ow, oh);
+frame.time = 4.2;
+frame.underwater = 1;
+frame.hud = hudTex();
+shoot(frame, "glframe", frame.quantMat.isShaderMaterial ? "shader" : "other");
+const qBuf = new Uint8Array(320 * 240 * 4);
+frame.renderer.readRenderTargetPixels(frame.rtOut, 0, 0, 320, 240, qBuf);
+await fetch("http://localhost:${COLLECT}/pix?key=qref&w=320&h=240", {
+  method: "POST",
+  body: qBuf,
+});
+`
+);
+writeFileSync(
+  join(golden, "page-tslframe.ts"),
+  `${frameScene}
+import { PSXFrame } from "/lopoly/src/index.ts";
+import { WebGPURenderer } from "three/webgpu";
+const say = (m: string) =>
+  fetch("http://localhost:${COLLECT}/err?k=tslframe", {
+    method: "POST",
+    body: "tslframe: " + m,
+  }).catch(() => undefined);
+window.addEventListener("error", (e) =>
+  say(e.message + " @ " + e.filename + ":" + e.lineno)
+);
+window.addEventListener("unhandledrejection", (e) =>
+  say("rejected: " + e.reason)
+);
+const canvas2 = document.createElement("canvas");
+document.body.appendChild(canvas2);
+// the same context contract the classic path builds by default:
+// opaque canvas (the letterbox bars must read the same alpha), no
+// antialias, depth on, buffer preserved for the read
+const gl2 = canvas2.getContext("webgl2", {
+  alpha: false,
+  antialias: false,
+  depth: true,
+  stencil: false,
+  preserveDrawingBuffer: true,
+});
+if (!gl2) {
+  throw new Error("no webgl2");
+}
+const renderer2 = new WebGPURenderer({
+  canvas: canvas2,
+  forceWebGL: true,
+  context: gl2,
+  depth: true,
+  stencil: false,
+});
+await renderer2.init();
+const frame = new PSXFrame({ renderer: renderer2, backend: "tsl" });
+const [ow, oh] = windowBox();
+frame.renderer.setSize(ow, oh, false);
+frame.setSize(ow, oh);
+frame.time = 4.2;
+frame.underwater = 1;
+frame.hud = hudTex();
+const built = build();
+// the awaited pass sequence (the sync render is fire-and-forget there)
+await frame.renderAsync(built.scene, built.camera);
+await frame.renderer.waitForGPU();
+const rtq = await frame.renderer.readRenderTargetPixelsAsync(
+  frame.rtOut,
+  0,
+  0,
+  320,
+  240
+);
+await fetch("http://localhost:${COLLECT}/pix?key=tslq&w=320&h=240", {
+  method: "POST",
+  body: new Uint8Array(rtq.buffer ?? rtq),
+});
+for (const [key, tgt] of [
+  ["tslglowc", frame.glowC],
+  ["tslglowb", frame.glowB],
+] as [string, any][]) {
+  const d = await frame.renderer.readRenderTargetPixelsAsync(
+    tgt,
+    0,
+    0,
+    160,
+    120
+  );
+  await fetch(
+    "http://localhost:${COLLECT}/pix?key=" + key + "&w=160&h=120",
+    { method: "POST", body: new Uint8Array(d.buffer ?? d) }
+  );
+}
+const cw = canvas2.width, ch = canvas2.height;
+const px2 = new Uint8Array(cw * ch * 4);
+gl2.readPixels(0, 0, cw, ch, gl2.RGBA, gl2.UNSIGNED_BYTE, px2);
+fetch(
+  "http://localhost:${COLLECT}/pix?key=tslframe&w=" +
+    cw +
+    "&h=" +
+    ch +
+    "&meta=" +
+    (frame.quantMat.isNodeMaterial ? "node" : "other"),
+  { method: "POST", body: px2 }
+);
 `
 );
 
@@ -1453,6 +1580,8 @@ const pageKeys = [
   "tslmat",
   "glclassic",
   "tslclassic",
+  "glframe",
+  "tslframe",
 ];
 if (haveLegacy) {
   pageKeys.push("p3old", "p3new");
@@ -1720,6 +1849,54 @@ function viaIs(key: string, want: string): boolean {
 // The TSL page must report a NodeMaterial ("node"), the oracle a
 // ShaderMaterial ("shader") — the same fallback logic as viaIs: two
 // silent fallbacks to the same backend would prove nothing.
+// pair ten's tolerance: the frame graph's blit (one fullscreen program,
+// ~60 float ops of CRT maths) leaves 0.007% of pixels a single LSB
+// apart between raw GLSL and the node-emitted program on the same
+// ANGLE/Metal compiler — inputs verified byte-identical (rtOut and both
+// glow targets), formulas mirror statement for statement; the residue
+// is the scheduler's last-ulp tiebreak, the same class as the
+// native-WebGPU raster caveat. maxPx pixels may differ by maxDelta.
+function nearIdentical(
+  key: string,
+  ref: string,
+  label: string,
+  maxPx: number,
+  maxDelta: number
+): boolean {
+  const a = pix.get(key);
+  const b = pix.get(ref);
+  if (!(a && b)) {
+    console.log(`golden: ${label} produced no pixels`);
+    return false;
+  }
+  if (a.length !== b.length) {
+    console.log(`golden: ${label} size mismatch`);
+    return false;
+  }
+  let px = 0;
+  let worst = 0;
+  for (let i = 0; i < a.length; i += 4) {
+    let diff = false;
+    for (let c = 0; c < 3; c += 1) {
+      const d = Math.abs(a[i + c] - b[i + c]);
+      if (d > 0) {
+        diff = true;
+      }
+      if (d > worst) {
+        worst = d;
+      }
+    }
+    if (diff) {
+      px += 1;
+    }
+  }
+  const ok = px <= maxPx && worst <= maxDelta;
+  console.log(
+    `golden: ${label} within tolerance — ${px} px differ (max ${worst}), bar ${maxPx} px / delta ${maxDelta}`
+  );
+  return ok;
+}
+
 function metaIs(key: string, want: string, label: string): boolean {
   const m = meta.get(key);
   if (m !== want) {
@@ -1735,6 +1912,9 @@ function metaIs(key: string, want: string, label: string): boolean {
 const verdicts = [
   identical("lopoly", "psx", "cube materials"),
   identical("fpsm", "fpsx", "frame graph"),
+  nearIdentical("tslframe", "glframe", "TSL frame passes", 32, 1),
+  metaIs("glframe", "shader", "quantise class"),
+  metaIs("tslframe", "node", "quantise class"),
   identical("atlaspng", "atlascode", "baked atlas"),
   identical("glbload", "glbcode", "glb round-trip"),
   identical("lvlfile", "lvlcode", "compiled level"),

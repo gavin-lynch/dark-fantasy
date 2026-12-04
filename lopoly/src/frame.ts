@@ -7,12 +7,21 @@
 // purpose: the golden harness compares its output against the game's,
 // pixel for pixel, so the maths must agree to the last bit-quantise step.
 // What the port does change is the skeleton: the renderer may be borrowed
-// (as in PSXContext), the resize/window coupling is the caller's, and an
+// (as in PSXContext), the resize/window coupling is the caller's, an
 // optional context link propagates the display resolution to materials the
-// way the game's single shared uniform table used to.
+// way the game's single shared uniform table used to, and `backend: "tsl"`
+// swaps every pass program for its @psx/tsl-frame node-graph twin
+// (roadmap item 10; renderAsync is the entry point there).
 import * as THREE from "three";
 import type { Look } from "./presets.ts";
 import { CRT, LOOKS } from "./presets.ts";
+import {
+  tslBlitPass,
+  tslBlurPass,
+  tslBrightPass,
+  tslPrimePass,
+  tslQuantPass,
+} from "./backends/tsl-frame.ts";
 
 /** The hardware's internal picture: 320 wide, 4:3. */
 export const RES = new THREE.Vector2(320, 240);
@@ -123,6 +132,13 @@ export interface FrameOptions {
    * blit constants read from this data record (default LOOKS.hollowmere —
    * exactly the numbers every caller hardcoded before the table existed). */
   look?: Look;
+  /** The material backend for the frame passes (item 10): "tsl" emits
+   * node graphs through @psx/tsl-frame and demands renderAsync() (the
+   * WebGPURenderer's sync render() is fire-and-forget); passes then
+   * bind at construction and every glow texture is written only before
+   * its first sampler bind (the pair-ten triage: canvas-first binds
+   * read empty, later rewrites are invisible to built bind groups). */
+  backend?: "gl" | "tsl";
 }
 
 export interface FrameView {
@@ -141,10 +157,26 @@ export class PSXFrame {
   readonly rtOut: THREE.WebGLRenderTarget;
   readonly glowA: THREE.WebGLRenderTarget;
   readonly glowB: THREE.WebGLRenderTarget;
-  readonly quantMat: THREE.ShaderMaterial;
-  readonly brightMat: THREE.ShaderMaterial;
-  readonly blurMat: THREE.ShaderMaterial;
-  readonly blitMat: THREE.ShaderMaterial;
+  readonly quantMat: THREE.Material;
+  readonly brightMat: THREE.Material;
+  readonly blurMat: THREE.Material;
+  readonly blitMat: THREE.Material;
+  /** the passes' uniform boxes — ShaderMaterial.uniforms on "gl", the
+   * node objects themselves on "tsl" (both { value }-shaped, so the
+   * pass loop's writes are backend-blind) */
+  readonly quantState: Record<string, THREE.IUniform>;
+  readonly brightState: Record<string, THREE.IUniform>;
+  readonly blurState: Record<string, THREE.IUniform>;
+  readonly blitState: Record<string, THREE.IUniform>;
+  /** the "gl" | "tsl" backend the passes were built for */
+  readonly backend: "gl" | "tsl";
+  /** tsl-only: third glow target (the V blur lands here, sampled by
+   * the blit once, after its RT-pass prime) and the prime pass */
+  readonly glowC: THREE.WebGLRenderTarget | null = null;
+  private readonly glowPrime: THREE.WebGLRenderTarget | null = null;
+  private readonly primeScene: THREE.Scene | null = null;
+  private readonly blurVScene: THREE.Scene | null = null;
+  private readonly blurVMat: THREE.Material | null = null;
   view: FrameView;
   /** the picture's shape (width / height); the internal picture follows it */
   aspect: number;
@@ -181,6 +213,7 @@ export class PSXFrame {
     height,
     context,
     look = LOOKS.hollowmere,
+    backend = "gl",
   }: FrameOptions & { canvas?: HTMLCanvasElement } = {}) {
     this.renderer =
       renderer ??
@@ -192,6 +225,7 @@ export class PSXFrame {
         preserveDrawingBuffer: true,
       });
     const r = this.renderer;
+    this.backend = backend;
     r.outputColorSpace = THREE.LinearSRGBColorSpace;
     r.setPixelRatio(1);
     r.autoClear = true;
@@ -224,21 +258,32 @@ export class PSXFrame {
       });
     this.rtScene = rt(THREE.NearestFilter, true);
     this.rtOut = rt(THREE.LinearFilter, false);
-    this.quantMat = new THREE.ShaderMaterial({
-      uniforms: {
-        tScene: { value: this.rtScene.texture },
-        tHud: { value: null },
-        uHud: { value: 0 },
-        uRes: { value: this.size },
-        uQuant: { value: 1 },
-        uUnder: { value: 0 },
-        uTime: { value: 0 },
-      },
-      vertexShader: FULL_VS,
-      fragmentShader: QUANT_FS,
-      depthTest: false,
-      depthWrite: false,
-    });
+    if (backend === "tsl") {
+      const quant = tslQuantPass(this.size, this.rtScene.texture);
+      this.quantMat = quant.material;
+      this.quantState = quant.state as unknown as Record<
+        string,
+        THREE.IUniform
+      >;
+    } else {
+      const quantMat = new THREE.ShaderMaterial({
+        uniforms: {
+          tScene: { value: this.rtScene.texture },
+          tHud: { value: null },
+          uHud: { value: 0 },
+          uRes: { value: this.size },
+          uQuant: { value: 1 },
+          uUnder: { value: 0 },
+          uTime: { value: 0 },
+        },
+        vertexShader: FULL_VS,
+        fragmentShader: QUANT_FS,
+        depthTest: false,
+        depthWrite: false,
+      });
+      this.quantMat = quantMat;
+      this.quantState = quantMat.uniforms;
+    }
     this.quantScene = fullTri(this.quantMat);
 
     this.glowSize = new THREE.Vector2(w / 2, h / 2);
@@ -252,58 +297,124 @@ export class PSXFrame {
       });
     this.glowA = grt();
     this.glowB = grt();
+    if (backend === "tsl") {
+      // pair-ten: kill the node system's render-target uv compensation
+      // on every attachment the passes sample (the fallback binds
+      // GL-native bottom-up; the compensation mirrors away from the
+      // oracle) — and ring-buffer the glow: bright→A, H blur A→B, V
+      // blur B→C, each texture sampled only after its last write
+      for (const t of [this.rtScene, this.rtOut, this.glowA, this.glowB]) {
+        t.texture.isRenderTargetTexture = false;
+      }
+      const glowC = grt();
+      glowC.texture.isRenderTargetTexture = false;
+      (this as unknown as { glowC: THREE.WebGLRenderTarget }).glowC = glowC;
+    }
     // the CRT constants from the look (when the look wears no CRT, the
     // defaults ride in the uniforms inert: the uCrt flag gates them)
     const crt = look.crt ?? CRT;
-    this.brightMat = new THREE.ShaderMaterial({
-      uniforms: {
-        tSrc: { value: this.rtOut.texture },
-        uRes: { value: this.glowSize },
-        uThr: { value: crt.thr },
-      },
-      vertexShader: FULL_VS,
-      fragmentShader: BRIGHT_FS,
-      depthTest: false,
-      depthWrite: false,
-    });
-    this.blurMat = new THREE.ShaderMaterial({
-      uniforms: {
-        tSrc: { value: null },
-        uRes: { value: this.glowSize },
-        uDir: { value: new THREE.Vector2(1, 0) },
-        uSig: { value: 1.8 },
-      },
-      vertexShader: FULL_VS,
-      fragmentShader: BLUR_FS,
-      depthTest: false,
-      depthWrite: false,
-    });
+    if (backend === "tsl") {
+      // every glow material is drawn exactly once, textures bound at
+      // construction; the blit's glow sampler is first established on
+      // an offscreen prime pass (canvas-first binds read empty on the
+      // fallback — proven by the pair-ten bisect)
+      const bright = tslBrightPass(this.glowSize, this.rtOut.texture, crt.thr);
+      this.brightMat = bright.material;
+      this.brightState = bright.state as unknown as Record<
+        string,
+        THREE.IUniform
+      >;
+      const blurH = tslBlurPass(this.glowSize, this.glowA.texture, 1, 0, 1.8);
+      this.blurMat = blurH.material;
+      this.blurState = blurH.state as unknown as Record<string, THREE.IUniform>;
+      const blurV = tslBlurPass(this.glowSize, this.glowB.texture, 0, 1, 1.35);
+      (this as unknown as { blurVScene: THREE.Scene }).blurVScene = fullTri(
+        blurV.material
+      );
+      (this as unknown as { blurVMat: THREE.Material }).blurVMat =
+        blurV.material;
+      const blit = tslBlitPass(
+        this.rtOut.texture,
+        (this.glowC ?? this.glowA).texture,
+        this.size,
+        this.gameSize,
+        crt,
+        this.crt
+      );
+      this.blitMat = blit.material;
+      this.blitState = blit.state as unknown as Record<string, THREE.IUniform>;
+      // pair-ten: the builder's RT uv compensation (isFlipY && the
+      // isRenderTargetTexture family) assumes top-down attachments —
+      // the fallback stores GL-native bottom-up, proven by the
+      // readbacks — so switch it OFF for every sampled attachment and
+      // sample raw, exactly like the GLSL does
+      const prime = tslPrimePass((this.glowC ?? this.glowA).texture);
+      (this as unknown as { primeScene: THREE.Scene }).primeScene = fullTri(
+        prime.material
+      );
+      (this as unknown as { glowPrime: THREE.WebGLRenderTarget }).glowPrime =
+        new THREE.WebGLRenderTarget(1, 1, {
+          minFilter: THREE.NearestFilter,
+          magFilter: THREE.NearestFilter,
+          generateMipmaps: false,
+          colorSpace: THREE.NoColorSpace,
+        });
+    } else {
+      const brightMat = new THREE.ShaderMaterial({
+        uniforms: {
+          tSrc: { value: this.rtOut.texture },
+          uRes: { value: this.glowSize },
+          uThr: { value: crt.thr },
+        },
+        vertexShader: FULL_VS,
+        fragmentShader: BRIGHT_FS,
+        depthTest: false,
+        depthWrite: false,
+      });
+      this.brightMat = brightMat;
+      this.brightState = brightMat.uniforms;
+      const blurMat = new THREE.ShaderMaterial({
+        uniforms: {
+          tSrc: { value: null },
+          uRes: { value: this.glowSize },
+          uDir: { value: new THREE.Vector2(1, 0) },
+          uSig: { value: 1.8 },
+        },
+        vertexShader: FULL_VS,
+        fragmentShader: BLUR_FS,
+        depthTest: false,
+        depthWrite: false,
+      });
+      this.blurMat = blurMat;
+      this.blurState = blurMat.uniforms;
+      const blitMat = new THREE.ShaderMaterial({
+        uniforms: {
+          tSrc: { value: this.rtOut.texture },
+          tGlow: { value: this.glowA.texture },
+          uSrc: { value: this.size },
+          uGame: { value: this.gameSize },
+          uOut: { value: new THREE.Vector2(1, 1) },
+          uOff: { value: new THREE.Vector2() },
+          uCrt: { value: 1 },
+          uLines: { value: crt.lines },
+          uGlow: { value: crt.glow },
+          uKnee: { value: crt.knee },
+          uWhite: { value: crt.white },
+          uVig: { value: crt.vig },
+          uSat: { value: crt.sat },
+          uSmear: { value: crt.smear },
+          uCurve: { value: crt.curve },
+        },
+        vertexShader: FULL_VS,
+        fragmentShader: BLIT_FS,
+        depthTest: false,
+        depthWrite: false,
+      });
+      this.blitMat = blitMat;
+      this.blitState = blitMat.uniforms;
+    }
     this.brightScene = fullTri(this.brightMat);
     this.blurScene = fullTri(this.blurMat);
-
-    this.blitMat = new THREE.ShaderMaterial({
-      uniforms: {
-        tSrc: { value: this.rtOut.texture },
-        tGlow: { value: this.glowA.texture },
-        uSrc: { value: this.size },
-        uGame: { value: this.gameSize },
-        uOut: { value: new THREE.Vector2(1, 1) },
-        uOff: { value: new THREE.Vector2() },
-        uCrt: { value: 1 },
-        uLines: { value: crt.lines },
-        uGlow: { value: crt.glow },
-        uKnee: { value: crt.knee },
-        uWhite: { value: crt.white },
-        uVig: { value: crt.vig },
-        uSat: { value: crt.sat },
-        uSmear: { value: crt.smear },
-        uCurve: { value: crt.curve },
-      },
-      vertexShader: FULL_VS,
-      fragmentShader: BLIT_FS,
-      depthTest: false,
-      depthWrite: false,
-    });
     this.blitScene = fullTri(this.blitMat);
     this.view = { x: 0, y: 0, w: 1, h: 1 };
     this.setSize(RES.x, RES.y);
@@ -363,10 +474,9 @@ export class PSXFrame {
     const crt = look.crt ?? CRT;
     this.quantize = look.quantize;
     this.crt = look.crt !== null;
-    const q = this.quantMat.uniforms;
+    const q = this.quantState;
     q.uQuant.value = this.quantize ? 1 : 0;
-    const b = this.blitMat.uniforms;
-    b.uThr.value = crt.thr;
+    const b = this.blitState;
     b.uLines.value = crt.lines;
     b.uGlow.value = crt.glow;
     b.uKnee.value = crt.knee;
@@ -375,7 +485,7 @@ export class PSXFrame {
     b.uSat.value = crt.sat;
     b.uSmear.value = crt.smear;
     b.uCurve.value = crt.curve;
-    this.brightMat.uniforms.uThr.value = crt.thr;
+    this.brightState.uThr.value = crt.thr;
     return this.setLow(look.lowRes !== null);
   }
 
@@ -406,7 +516,7 @@ export class PSXFrame {
     r.setClearColor(0x00_00_00, 1);
     r.render(scene, camera);
 
-    const q = this.quantMat.uniforms;
+    const q = this.quantState;
     q.uQuant.value = this.quantize ? 1 : 0;
     q.uUnder.value = this.underwater || 0;
     q.uTime.value = this.time || 0;
@@ -419,7 +529,7 @@ export class PSXFrame {
       this.glowPass();
     }
 
-    const b = this.blitMat.uniforms;
+    const b = this.blitState;
     r.setRenderTarget(null);
     r.setScissorTest(false);
     r.setViewport(0, 0, this.out.x, this.out.y);
@@ -436,10 +546,102 @@ export class PSXFrame {
     return this;
   }
 
+  /** One frame, every pass awaited (required on the "tsl" backend:
+   * the WebGPURenderer's sync render() is fire-and-forget — chained
+   * passes would complete out of order and the blit would read an
+   * empty rtOut). The classic backend may use either entry point. */
+  async renderAsync(scene: THREE.Scene, camera: THREE.Camera): Promise<this> {
+    const r = this.renderer as unknown as THREE.WebGLRenderer & {
+      renderAsync: (s: THREE.Scene, c: THREE.Camera) => Promise<void>;
+    };
+    r.setRenderTarget(this.rtScene);
+    r.setClearColor(0x00_00_00, 1);
+    await r.renderAsync(scene, camera);
+
+    const q = this.quantState;
+    q.uQuant.value = this.quantize ? 1 : 0;
+    q.uUnder.value = this.underwater || 0;
+    q.uTime.value = this.time || 0;
+    q.tHud.value = this.hud;
+    q.uHud.value = this.hud ? 1 : 0;
+    r.setRenderTarget(this.rtOut);
+    await r.renderAsync(this.quantScene, this.blitCamera);
+
+    if (this.crt) {
+      if (this.backend === "tsl") {
+        // each material draws once, targets are written before their
+        // first sampler bind, and the blit's glow sampler is primed on
+        // an RT pass (see the FrameOptions.backend note)
+        r.setRenderTarget(this.glowA);
+        await r.renderAsync(this.brightScene, this.blitCamera);
+        r.setRenderTarget(this.glowB);
+        await r.renderAsync(this.blurScene, this.blitCamera);
+        r.setRenderTarget(this.glowC ?? this.glowA);
+        await r.renderAsync(this.blurVScene ?? this.blurScene, this.blitCamera);
+        if (this.glowPrime && this.primeScene) {
+          // bind the glow texture's sampler on an RT pass, after the V
+          // blur wrote it: the canvas blit's own first bind of a fresh
+          // target reads empty (the pair-ten bisect)
+          r.setRenderTarget(this.glowPrime);
+          await r.renderAsync(this.primeScene, this.blitCamera);
+        }
+      } else {
+        await this.glowPassAsync(r);
+      }
+    }
+
+    const b = this.blitState;
+    const v = this.view;
+    r.setRenderTarget(null);
+    r.setScissorTest(false);
+    r.setViewport(0, 0, this.out.x, this.out.y);
+    r.setClearColor(0x00_00_00, 1);
+    r.clear();
+    // the view box in the backend's own y-terms: bottom-origin through
+    // on the classic WebGLRenderer, top-origin (flipped by the
+    // WebGLBackend) on the common one — both must reach gl.viewport as
+    // (x, H - h - y_top) === (x, y_bottom)
+    r.setViewport(
+      v.x,
+      this.backend === "tsl" ? this.out.y - v.h - v.y : v.y,
+      v.w,
+      v.h
+    );
+    b.uOut.value.set(v.w, v.h);
+    b.uOff.value.set(v.x, v.y);
+    b.uCrt.value = this.crt ? 1 : 0;
+    r.autoClear = false;
+    await r.renderAsync(this.blitScene, this.blitCamera);
+    r.autoClear = true;
+    return this;
+  }
+
+  /** the classic-path glow chain (tSrc swaps between the two blurs —
+   * live on the WebGLRenderer, where binds resolve at draw time) */
+  private async glowPassAsync(
+    r: THREE.WebGLRenderer & {
+      renderAsync: (s: THREE.Scene, c: THREE.Camera) => Promise<void>;
+    }
+  ): Promise<void> {
+    const b = this.blurState;
+    r.setRenderTarget(this.glowA);
+    await r.renderAsync(this.brightScene, this.blitCamera);
+    b.tSrc.value = this.glowA.texture;
+    b.uDir.value.set(1, 0);
+    b.uSig.value = 1.8;
+    r.setRenderTarget(this.glowB);
+    await r.renderAsync(this.blurScene, this.blitCamera);
+    b.tSrc.value = this.glowB.texture;
+    b.uDir.value.set(0, 1);
+    b.uSig.value = 1.35;
+    r.setRenderTarget(this.glowA);
+    await r.renderAsync(this.blurScene, this.blitCamera);
+  }
+
   /** the glow: bright parts at half size, blurred across, then down */
   private glowPass(): void {
     const { renderer: r } = this;
-    const b = this.blurMat.uniforms;
+    const b = this.blurState;
     r.setRenderTarget(this.glowA);
     r.render(this.brightScene, this.blitCamera);
     b.tSrc.value = this.glowA.texture;
@@ -463,7 +665,14 @@ export class PSXFrame {
   }
 
   dispose(): void {
-    for (const t of [this.rtScene, this.rtOut, this.glowA, this.glowB]) {
+    for (const t of [
+      this.rtScene,
+      this.rtOut,
+      this.glowA,
+      this.glowB,
+      ...(this.glowC ? [this.glowC] : []),
+      ...(this.glowPrime ? [this.glowPrime] : []),
+    ]) {
       t.dispose();
     }
     for (const m of [
@@ -471,6 +680,7 @@ export class PSXFrame {
       this.brightMat,
       this.blurMat,
       this.blitMat,
+      ...(this.blurVMat ? [this.blurVMat] : []),
     ]) {
       m.dispose();
     }

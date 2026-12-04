@@ -62,12 +62,14 @@ import type { PSXSharedUniforms } from "../context.ts";
  * member mirrors a documented TSL chain method.
  */
 export interface TslNode {
+  abs: () => TslNode;
   add: (x: TslNode | number) => TslNode;
   and: (x: TslNode | boolean) => TslNode;
   assign: (x: TslNode) => TslNode;
   clamp: (a: TslNode | number, b: TslNode | number) => TslNode;
   div: (x: TslNode | number) => TslNode;
   discard: () => TslNode;
+  dot: (x: TslNode) => TslNode;
   element: (i: TslNode | number) => TslNode;
   equal: (x: TslNode | number) => TslNode;
   floor: () => TslNode;
@@ -78,7 +80,10 @@ export interface TslNode {
   mod: (x: TslNode | number) => TslNode;
   mul: (x: TslNode | number) => TslNode;
   normalize: () => TslNode;
+  sample: (uv: TslNode) => TslNode;
+  select: (ifTrue: TslNode, ifFalse: TslNode) => TslNode;
   setInterpolation: (t: string) => TslNode;
+  sin: () => TslNode;
   sub: (x: TslNode | number) => TslNode;
   toInt: () => TslNode;
   toVar: (name?: string) => TslNode;
