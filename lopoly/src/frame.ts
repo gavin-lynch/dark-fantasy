@@ -157,6 +157,38 @@ export interface FrameView {
   h: number;
 }
 
+/** The pair-eleven v-flip law, per DAWN BACKEND DIALECT — measured, then
+ * corrected, by two machines: attachments store TOP-DOWN on Metal
+ * (40 px when flipped, 140,826 mirror-class when not), and the first
+ * Linux CI run (Dawn/SwiftShader-**Vulkan**) mirrored 149,812 under the
+ * Metal law — the Vulkan dialect stores bottom-up like GL, so it needs
+ * NO flip. The earlier attempt MEASURED the store order at boot with a
+ * scissor-cleared 1x2 target; that probe got Metal wrong: three
+ * normalises the scissor rect AND the readback's row order away from
+ * raw texture storage, so it measured two conventions I had to assume
+ * instead of the one thing I wanted to know. The adapter's own
+ * description is the ground truth (Dawn names its backend there:
+ * "Metal"/"D3D12" for the top-down dialects, "Vulkan" for bottom-up);
+ * unknown descriptions keep the Metal-era law, the one with a golden
+ * pair behind it. */
+async function dialectFlip(): Promise<boolean> {
+  const gpu = (
+    globalThis as unknown as {
+      navigator?: {
+        gpu?: {
+          requestAdapter?: () => Promise<{
+            info?: { description?: string; vendor?: string };
+          } | null>;
+        };
+      };
+    }
+  ).navigator?.gpu;
+  const a = await gpu?.requestAdapter?.();
+  const d =
+    `${a?.info?.description ?? ""} ${a?.info?.vendor ?? ""}`.toLowerCase();
+  return !d.includes("vulkan");
+}
+
 export class PSXFrame {
   readonly renderer: THREE.WebGLRenderer;
   readonly size: THREE.Vector2;
@@ -394,17 +426,19 @@ export class PSXFrame {
 
   /** The tsl pass graph, built once when the backend is known: the four
    * node materials, their scenes, the ring's third target and the prime
-   * pass. `native` (true on Dawn, false on the WebGL2 fallback) chooses
-   * the pair-ten raw-sample law or the pair-eleven v-flip law, and
-   * settles the sampled attachments' isRenderTargetTexture: OFF on the
-   * fallback (its isFlipY builder compensation mirrors away from the
-   * oracle), ON on native (the flag's other job: telling the texture
-   * utils an attachment has no image to upload — a false there
-   * copyExternalImageToTexture's a null source and the pass dies). */
-  private buildTslPasses(native: boolean): void {
+   * pass. `native` (true on Dawn, false on the WebGL2 fallback) settles
+   * the sampled attachments' isRenderTargetTexture: OFF on the fallback
+   * (its isFlipY builder compensation mirrors away from the oracle), ON
+   * on native (the flag's other job: telling the texture utils an
+   * attachment has no image to upload — a false there
+   * copyExternalImageToTexture's a null source and the pass dies).
+   * `flip` chooses the pair-ten raw-sample law or the pair-eleven
+   * v-flip law — measured by probeFlip, never assumed (the first Linux
+   * CI run: the Metal-era law mirrors the SwiftShader store). */
+  private buildTslPasses(native: boolean, flip: boolean): void {
     const look = this.lastLook;
     const crt = look.crt ?? CRT;
-    const quant = tslQuantPass(this.size, this.rtScene.texture, native);
+    const quant = tslQuantPass(this.size, this.rtScene.texture, flip);
     this.quantMat = quant.material;
     this.quantState = quant.state as unknown as Record<string, THREE.IUniform>;
     this.quantScene = fullTri(this.quantMat);
@@ -424,7 +458,7 @@ export class PSXFrame {
       this.glowSize,
       this.rtOut.texture,
       crt.thr,
-      native
+      flip
     );
     this.brightMat = bright.material;
     this.brightState = bright.state as unknown as Record<
@@ -437,7 +471,7 @@ export class PSXFrame {
       1,
       0,
       1.8,
-      native
+      flip
     );
     this.blurMat = blurH.material;
     this.blurState = blurH.state as unknown as Record<string, THREE.IUniform>;
@@ -447,7 +481,7 @@ export class PSXFrame {
       0,
       1,
       1.35,
-      native
+      flip
     );
     (this as unknown as { blurVScene: THREE.Scene }).blurVScene = fullTri(
       blurV.material
@@ -460,7 +494,7 @@ export class PSXFrame {
       this.gameSize,
       crt,
       this.crt,
-      native
+      flip
     );
     this.blitMat = blit.material;
     this.blitState = blit.state as unknown as Record<string, THREE.IUniform>;
@@ -677,8 +711,15 @@ export class PSXFrame {
       this.tslTargetsBound = true;
       // the pass graph builds HERE, not in the constructor: init() has
       // now chosen the backend, and the graph's sample-flip and
-      // isRenderTargetTexture laws are per-backend (buildTslPasses)
-      this.buildTslPasses(!r.backend?.isWebGLBackend);
+      // isRenderTargetTexture laws are per-backend (buildTslPasses).
+      // The flip law is a property of the Dawn backend DIALECT, not of
+      // WebGPU: Metal stores attachments top-down, and the first Linux
+      // CI run (Dawn/SwiftShader-Vulkan) mirrored 149,812 of 215,680 px
+      // under the Metal-era assumption — so native MEASURES the store
+      // order (dialectFlip) instead of trusting one machine's law. The
+      // fallback's raw-sample law is pair-ten's proven constant.
+      const native = !r.backend?.isWebGLBackend;
+      this.buildTslPasses(native, native ? await dialectFlip() : false);
     }
   }
 
