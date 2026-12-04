@@ -379,14 +379,32 @@ name for publishing.
 Gate for EVERY move: the golden suite byte-identical through it, one
 mechanical change per commit, `bun run verify` green throughout.
 
-12. **CI green (the reorg's step 0)** — in progress: the first Linux runs
-    proved (a) the pair-eleven flip law is per-Dawn-backend-dialect, not
-    a WebGPU fact (149,812 mirrored px on SwiftShader — the law now gets
-    probed at runtime, not assumed), (b) the font-touching pairs need the
-    bake re-run on the runner (the committed PNGs carry macOS raster),
-    (c) the runner's silent renderer deaths need the flags/relaunch class
-    of fixes. Remaining: game-adapter pair's deterministic 4-byte delta
-    on Linux (watch after the probe lands).
+12. ~~CI green (the reorg's step 0)~~ **done (2026-12-04)** — run 13 on
+    `aa3522e`: bake, verify, and golden GREEN ×2, suite green on attempt 1
+    of both. "Green" on the Linux runner means: the font-touching assets
+    bake ON that machine, every GL-path pair byte-identical there (pair
+    ten at 0 px), and the two native WebGPU pairs honestly ALLOWED there
+    (SwiftShader device law, Maintenance) — the native contract stays
+    fully enforced locally on Metal. The hunt's full harvest, in order:
+    (a) pair-eleven's v-flip is per-Dawn-backend DIALECT, not a WebGPU
+    fact (Metal stores top-down, the Vulkan/SwiftShader runner otherwise;
+    `dialectFlip()` reads adapter vendor+architecture — `info.description`
+    is empty on BOTH platforms), (b) the runner's canvas readback is flat
+    even ON the rAF beat — Linux edition of the capture law — so the
+    verdict moved to the orientation-agnostic rtOut STAGE dump,
+    (c) the runner cannot HOLD a WebGPU device: every native page dies
+    with the identical Device-Lost + mapAsync signature, even the bare
+    cube — the triple-gated `softwareLoss` allowance covers exactly that
+    class and prints its own name, (d) the game-adapter pair's 4 px/Δ25
+    Linux tie is deterministic → documented 8 px/Δ32 linux-only bar;
+    macOS keeps byte-identity, (e) the runner-shape Chrome fixes
+    (shm/sandbox/zygote, per-page relaunch, profile wipe) plus the
+    suite-wide 3× retry — any one green attempt passes, (f) the bake
+    pipeline was BROKEN since item 9 (a page-template importmap) and its
+    verify predicate failed OPEN on a not-yet-arrived list — both fixed,
+    (g) `requestAdapter` answers null intermittently under load; patient
+    retry tells ABSENT from RESTARTING, and every skip prints its
+    telemetry.
 13. **Workspace bootstrap + `lopoly/ → render/lopoly/`** — git mv, root
     workspaces field, importmap/script paths re-pointed.
 14. **`src/engine → engine/`** (@df/engine) — imports rewritten to the
@@ -484,6 +502,40 @@ mechanical change per commit, `bun run verify` green throughout.
   `readRenderTargetPixelsAsync` is exempt (it maps the texture, not the
   swapchain) — that is why stage dumps worked while the canvas read
   black.
+- **Runner capture law (Linux edition):** on the GitHub runner a WebGPU
+  canvas readback returns uniform pixels EVEN READ ON THE rAF BEAT —
+  harsher than the macOS idle-only form — so a canvas census can never
+  light there; the rtOut stage dump is the only native pixel truth on
+  that machine (RT readbacks map the texture directly).
+- **SwiftShader device law (CI, measured 2026-12-04):** the runner serves
+  WebGPU (adapter `google/swiftshader`) but cannot HOLD a device: every
+  native page lost it with the identical Device-Lost + mapAsync
+  AbortError signature, 3/3 attempts, even the bare cube, while the same
+  code measures 0 px on Metal. The `softwareLoss` allowance is triple-
+  gated — linux AND a software adapter on record AND ALL page errors
+  loss-class — and every acceptance prints its own name. A Metal Device
+  Lost is a bug, full stop: the platform gate is first.
+- **Adapter telemetry reality:** `adapter.info.description` is EMPTY on
+  both platforms — the dialect fields are `vendor` + `architecture`
+  (`/vulkan|swiftshader|llvmpipe/` ⇒ GL-dialect row order).
+  `requestAdapter` answers NULL intermittently under SwiftShader load
+  (GPU-process restarts, not absence): pages retry 10×500 ms before
+  believing it, and a skip must mean ABSENT, not busy.
+- **Fail-closed wait predicates (bake AND golden):** a done predicate over
+  a page-POSTed list must treat null as WAIT, not DONE —
+  `(list ?? []).every(...)` is vacuously TRUE in the gap between the
+  page's first pixel POST and its list POST, and the poll landing there
+  SIGKILLs Chrome mid-run (the CI bake race, 34 silent verdicts under a
+  passing atlas line).
+- **`ImageBitmap.close()`:** every bitmap taken of a WebGPU canvas is a
+  full-window device allocation (~3.5 MB on SwiftShader) until closed; a
+  polling census without `close()` is a deterministic device-memory bomb
+  on machines where the canvas never lights (the door's 400-beat loop).
+- **`tools/` sits outside every tsconfig:** only biome gates it — a
+  regex-inserted import inside a tool's page-template string passed
+  verify while tsc never saw the file; tool changes need their scripts
+  RUN directly, and the golden suite catches template breakage only for
+  templates it itself executes.
 - `bun run fix` before `bun run verify`; check verify's exit code
   DIRECTLY — piping it through `tail`/`grep` masks failures.
 - Ultracite quirks that bit us: no bitwise operators (node:zlib `crc32` and
