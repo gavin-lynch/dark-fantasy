@@ -19,6 +19,7 @@ import { createFollowCam } from "./policies/camera.ts";
 import { HOLLOWMERE_INPUT, knightInput } from "./policies/input.ts";
 import { HOLLOWMERE_FEEL } from "./policies/feel.ts";
 import { DUSK_ENV } from "./policies/climate.ts";
+import { hollowmereFx } from "./policies/fx.ts";
 import { applyEnv } from "@df/kit/env.ts";
 import {
   makePerson,
@@ -127,13 +128,10 @@ document.fonts
 const feedback = new Feedback(HOLLOWMERE_FEEL);
 
 // ---------- skulls (the collectables) and the particle bits ----------
-// the particles now live in fx.ts, the skulls in skulls.ts
+// the particles run on kit/fx.ts with Hollowmere's sprays (policies/fx.ts), the skulls in skulls.ts
 const gemGeo = gemGeometry();
-const { fx, burst, splash, dust, updateBits } = createFx({
-  scene,
-  waterY: WATER_Y,
-  gemGeo,
-});
+const { fx, updateBits } = createFx({ scene, geo: gemGeo });
+const { burst, splash, dust } = hollowmereFx(fx, WATER_Y);
 const skulls = createSkulls({
   feedback,
   scene,

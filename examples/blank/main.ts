@@ -23,6 +23,8 @@ import { G, GRAVITY, RAPIER, groups, initPhysics } from "@df/engine/physics.ts";
 import { makeHero, skinHero } from "@df/kit/hero.ts";
 import { CameraRunner, worldCameraEnv } from "@df/kit/camera.ts";
 import { KinematicMover } from "@df/kit/mover.ts";
+import { createFx } from "@df/kit/fx.ts";
+import type { Spray } from "@df/engine/particles.ts";
 import { KeyActions } from "@df/engine/bindings.ts";
 import { composeIntents } from "@df/engine/intents.ts";
 import { FIELD_INPUT, fieldInput } from "./field-input.ts";
@@ -142,6 +144,21 @@ const mover = new KinematicMover<Walker, WalkerInput>(
 );
 hero.root.position.set(walker.pos.x, walker.pos.y, walker.pos.z);
 const places = createPlaces();
+// Hon-Meo's puff: a soft cloud that floats up and swells as it fades
+const PUFF: Spray = {
+  speed: 1.2,
+  up: 0.9,
+  size: 0.22,
+  life: 0.6,
+  add: false,
+  grav: -1,
+  grow: 1.6,
+};
+const { fx, updateBits } = createFx({
+  scene,
+  geo: new THREE.OctahedronGeometry(0.5),
+});
+let wasGrounded = true;
 const glance = new FieldGlance();
 
 // the camera: the same runner the knight's chase camera uses, with a squad-
@@ -210,6 +227,16 @@ function loop(now) {
       glance.start(p.glance, walker.pos);
     }
   }
+  if (walker.grounded !== wasGrounded) {
+    fx(
+      new THREE.Vector3(walker.pos.x, walker.pos.y + 0.05, walker.pos.z),
+      "#e8dcc0",
+      walker.grounded ? 8 : 4,
+      PUFF
+    );
+    wasGrounded = walker.grounded;
+  }
+  updateBits(dt);
   solids.timestep = Math.max(dt, 1e-3);
   solids.step();
   const speed = Math.hypot(walker.vel.x, walker.vel.z);
