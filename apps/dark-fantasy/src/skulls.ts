@@ -5,8 +5,8 @@
 import type { RigidBody } from "@dimforge/rapier3d-compat";
 import { mat } from "@df/render/material/material.ts";
 import type { World } from "@df/sim/world.ts";
-import type { Feedback } from "@df/kit/feedback.ts";
-import { blobShadow } from "@df/kit/shadow.ts";
+import type { Feedback } from "@df/runtime/fx/feedback.ts";
+import { blobShadow } from "@df/runtime/fx/shadow.ts";
 import * as THREE from "three";
 import type { Player } from "./player.ts";
 import type { Sfx } from "./sfx.ts";

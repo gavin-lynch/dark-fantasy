@@ -12,8 +12,8 @@ import type { Volume } from "@df/core/volumes/volumes.ts";
 import { crosses, VolumeField } from "@df/core/volumes/volumes.ts";
 import type { World } from "@df/sim/world.ts";
 import * as THREE from "three";
-import type { makeHero } from "./hero.ts";
-import { tintHero } from "./hero.ts";
+import type { makeHero } from "../hero/hero.ts";
+import { tintHero } from "../hero/hero.ts";
 
 // the slice of the level rooms reads, typed structurally (the game's buildLevel
 // result satisfies it)

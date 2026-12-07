@@ -6,9 +6,8 @@
 //   core     nothing outside itself, not even three   (three-free, portable)
 //   render   core                                      (drawing: psx, material, mesh, texture, bake)
 //   sim      core                                      (collision world, bodies, water, mover; draws nothing)
-//   engine   core, render, sim                         (systems, content-free)
-//   kit      core, engine, render, sim                 (mechanics, no content)
-//   game     core, engine, kit, render, sim            (the content)
+//   runtime  core, render, sim                         (what a title runs on; no content)
+//   game     core, render, runtime, sim                (the content)
 //
 // render and sim never import each other: the picture and the simulation
 // meet only in the layers above them.
@@ -62,23 +61,17 @@ const RULES: Record<string, Rule> = {
     names: ["@df/sim"],
     allow: ["core"],
   },
-  engine: {
-    root: pkg("packages", "engine"),
-    dirs: [pkg("packages", "engine", "src")],
-    names: ["@df/engine"],
+  runtime: {
+    root: pkg("packages", "runtime"),
+    dirs: [pkg("packages", "runtime", "src")],
+    names: ["@df/runtime"],
     allow: ["core", "render", "sim"],
-  },
-  kit: {
-    root: pkg("packages", "kit"),
-    dirs: [pkg("packages", "kit", "src")],
-    names: ["@df/kit"],
-    allow: ["core", "engine", "render", "sim"],
   },
   game: {
     root: pkg("apps", "dark-fantasy"),
     dirs: [pkg("apps", "dark-fantasy", "src")],
     names: ["@df/dark-fantasy"],
-    allow: ["core", "engine", "kit", "render", "sim"],
+    allow: ["core", "render", "runtime", "sim"],
   },
   harness: {
     root: pkg("packages", "harness"),

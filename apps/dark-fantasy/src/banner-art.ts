@@ -1,6 +1,6 @@
 // Hollowmere's gonfalon: crimson and gold, a silver bell under a crescent moon,
-// a swallowtail hem with gold tassels — the picture the engine's cloth (see
-// engine/cloth.ts) flutters. 64 x 128, colour 0 (see-through) cuts the
+// a swallowtail hem with gold tassels — the picture the runtime's banner (see
+// @df/runtime/props/banner.ts) flutters. 64 x 128, colour 0 (see-through) cuts the
 // swallowtail.
 import { rng } from "@df/render/material/psx.ts";
 import { ps1Texture } from "@df/render/material/psx.ts";

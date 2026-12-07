@@ -1,4 +1,4 @@
-// The knight's locomotion: Hollowmere's rules on kit's kinematic mover. Runs, jumps (buffer, coyote time,
+// The knight's locomotion: Hollowmere's rules on sim's kinematic mover. Runs, jumps (buffer, coyote time,
 // variable height), dash-rolls, skids, climbs onto ledges, pushes and knocks rigid bodies about, and swims: in
 // deep water a buoyancy force floats the knight with the head out, strokes push through the water against drag,
 // waves lift and drop, and holding dive goes under. Plus footsteps, the lean and the bank.

@@ -284,19 +284,14 @@ Most of this is in `ps1.js`:
 
 ## Files
 
-All the game's modules live in `src/`, sorted into three tiers — `engine/`
-(the game-agnostic machinery), `std/` (third-person genre scaffolding) and
-`game/` (Hollowmere itself); `serve.ts` stays at the root and transpiles `.ts`
-on the fly. Names below are bare; each lives under one of the three tiers (the
-placement of every module, and the rules between them, are in
-`docs/engine-split-plan.md`).
+The game's modules live in `apps/dark-fantasy/src/`, over four packages: `@df/core` (three-free contracts), `@df/render` (the PSX renderer, materials, meshes, textures, the bake), `@df/sim` (the collision world, Rapier bodies, water, cloth) and `@df/runtime` (input, audio, runners, the hero rig, props, HUD, the world boot). `serve.ts` stays at the root and transpiles `.ts` on the fly. The list below predates the package split; names are bare.
 
 - `ps1.js`: the material, the CLUT texture cut, and `Frame`.
 - `textures.ts`: the atlas painters (including the three slate colours and verdigris), the dusk sky, and `FOG_COLOR`.
 - `level.ts`: the geometry builder; the terrain (the hill, the Grand Stair's cut, the gorge, the bluff and its road); the half-timbered houses with arched doorways; the graveyard and gibbet; `grandStair`, `castle` (walls, towers, both gatehouses, the courtyard stairs, the bell tower), `keepHall` and `bridge`; the enterable houses and their furniture; the light bake (moon, sky, afterglow, lantern and fire pools); and the collision world. `CY`, `HALL`, `KEEP`, `BRIDGE`, `STAIR`, `DAWN` are exported for main.ts.
 - `player.ts`: the knight on the character controller, the sword attacks and their hit tests, the blob shadow and the follow camera.
 - `hero.ts`: the knight's mesh, pages, skinning, animation (including the sword swings) and cloth, and the sword.
-- `physics.ts`: the Rapier world (in `@df/sim`); `props.ts`: the props over it (`@df/kit`, extended by the game's `props.ts`).
+- `physics.ts`: the Rapier world (in `@df/sim`); `props.ts`: the props over it (`@df/runtime`, extended by the game's `props.ts`).
 - `enemies.ts`: the dead: their painted page, segmented models, state machines, poses, hits and falling bones.
 - `tower.ts`: the Stargazer's Tower: its stone drums, roof, balcony, door, inside and furniture, colliders, room record and the spots main.ts hangs the magic on.
 - `trees.ts`: the fellable trees: each built and baked on its own, shudder, fall, logs and stump.

@@ -4,7 +4,7 @@
 // with a thud and a shower of leaves, and breaks into logs: real rolling, floating physics props you can push about.
 // A stump stays.
 
-import type { Props } from "@df/kit/props.ts";
+import type { Props } from "@df/runtime/props/props.ts";
 import type { Physics } from "@df/sim/physics.ts";
 import { RAPIER } from "@df/sim/rapier.ts";
 import type { Mat } from "@df/render/material/material.ts";

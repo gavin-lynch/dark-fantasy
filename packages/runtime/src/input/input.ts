@@ -3,7 +3,7 @@
 // IntentFrame the game step reads each frame (intents.ts). Also the title/pause
 // flow (start, pause, the pause pages) and the PS1 feature toggles (1-6).
 
-import type { Audio } from "./audio.ts";
+import type { Audio } from "../audio/audio.ts";
 import { KeyActions } from "@df/core/input/bindings.ts";
 import type {
   InputMap,
@@ -14,7 +14,7 @@ import { composeIntents } from "@df/core/input/intents.ts";
 import type { Frame } from "@df/render/material/frame.ts";
 import { features } from "@df/render/material/context.ts";
 import { setFeature } from "@df/render/material/context.ts";
-import { Touch } from "./touch.ts";
+import { Touch } from "../ui/touch.ts";
 
 // what input needs of the camera, the HUD and the player, typed structurally so
 // the engine doesn't reach into the std tier

@@ -4,7 +4,7 @@
 // names are @df/kit/hero.ts CH, the sampling maths is @df/engine/pose.ts.
 import { prepareClip } from "@df/core/anim/pose.ts";
 import type { PoseMap } from "@df/core/anim/pose.ts";
-import type { Gait, HeroClips } from "@df/kit/hero.ts";
+import type { Gait, HeroClips } from "@df/runtime/hero/hero.ts";
 
 export type AttackKey = [number, PoseMap];
 export interface AttackDef {

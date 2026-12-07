@@ -1,7 +1,7 @@
 // The proof for the engine split (docs/engine-split-plan.md, phase 6): a tiny
 // "game" built on engine/ and kit/ — with the knight LOOK injected as
 // content (apps/dark-fantasy/src/knight.ts), exactly as the full game composes it.
-// one walking biped on kit's kinematic mover (with its own, non-knight
+// one walking biped on sim's kinematic mover (with its own, non-knight
 // locomotion policy), one light. It imports nothing from src/game/, so every
 // import here that resolves is a piece of machinery that survived being pulled
 // out of Hollowmere. If this boots and plays, the boundary is real.
@@ -24,10 +24,10 @@ import { GROUP, GRAVITY, RAPIER, groups, initPhysics } from "@df/sim/rapier.ts";
 import { KeyActions } from "@df/core/input/bindings.ts";
 import { composeIntents } from "@df/core/input/intents.ts";
 import type { Spray } from "@df/core/fx/particles.ts";
-import { CameraRunner, worldCameraEnv } from "@df/kit/camera.ts";
-import { applyEnv, fogHex } from "@df/kit/env.ts";
-import { createFx } from "@df/kit/fx.ts";
-import { makeHero, skinHero } from "@df/kit/hero.ts";
+import { CameraRunner, worldCameraEnv } from "@df/runtime/camera/camera.ts";
+import { applyEnv, fogHex } from "@df/runtime/env/env.ts";
+import { createFx } from "@df/runtime/fx/particles.ts";
+import { makeHero, skinHero } from "@df/runtime/hero/hero.ts";
 import { KinematicMover } from "@df/sim/mover.ts";
 import type { FieldInput, FieldSubject } from "./field-camera.ts";
 import { FieldFraming } from "./field-camera.ts";

@@ -27,7 +27,7 @@ import { ps1Texture } from "@df/render/material/psx.ts";
 import { defineSprite, spriteTex } from "@df/render/texture/textures.ts";
 import { clamp } from "@df/core/math/scalar.ts";
 import type { World } from "@df/sim/world.ts";
-import { blobShadow } from "@df/kit/shadow.ts";
+import { blobShadow } from "@df/runtime/fx/shadow.ts";
 import * as THREE from "three";
 import type { Player } from "./player.ts";
 import type { Sfx } from "./sfx.ts";

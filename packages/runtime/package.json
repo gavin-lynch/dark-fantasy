@@ -1,0 +1,42 @@
+{
+  "name": "@df/runtime",
+  "version": "0.2.0",
+  "description": "dark-fantasy runtime: what a title runs on — input devices and touch controls, audio, the camera/env/fx runners, rooms, the hero rig, the props layer and banners over @df/sim, the HUD, and the world boot. Built on @df/core, @df/render and @df/sim; no content.",
+  "type": "module",
+  "exports": {
+    "./audio/audio.ts": "./src/audio/audio.ts",
+    "./audio/song.ts": "./src/audio/song.ts",
+    "./camera/camera.ts": "./src/camera/camera.ts",
+    "./env/env.ts": "./src/env/env.ts",
+    "./fx/feedback.ts": "./src/fx/feedback.ts",
+    "./fx/particles.ts": "./src/fx/particles.ts",
+    "./fx/shadow.ts": "./src/fx/shadow.ts",
+    "./hero/hero.ts": "./src/hero/hero.ts",
+    "./input/input.ts": "./src/input/input.ts",
+    "./props/banner.ts": "./src/props/banner.ts",
+    "./props/props.ts": "./src/props/props.ts",
+    "./rooms/rooms.ts": "./src/rooms/rooms.ts",
+    "./ui/hud.ts": "./src/ui/hud.ts",
+    "./ui/touch.ts": "./src/ui/touch.ts",
+    "./world/load-world.ts": "./src/world/load-world.ts",
+    "./world/world-spec.ts": "./src/world/world-spec.ts"
+  },
+  "files": [
+    "src",
+    "README.md"
+  ],
+  "dependencies": {
+    "@df/core": "workspace:^",
+    "@df/render": "workspace:^",
+    "@df/sim": "workspace:^"
+  },
+  "peerDependencies": {
+    "three": ">=0.150.0",
+    "@dimforge/rapier3d-compat": "^0.21.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gavin-lynch/dark-fantasy.git",
+    "directory": "packages/runtime"
+  }
+}

@@ -29,10 +29,9 @@
   "devDependencies": {
     "@biomejs/biome": "^2.6.9",
     "@df/core": "workspace:*",
-    "@df/engine": "workspace:*",
     "@df/harness": "workspace:*",
-    "@df/kit": "workspace:*",
     "@df/render": "workspace:*",
+    "@df/runtime": "workspace:*",
     "@df/sim": "workspace:*",
     "@types/bun": "^1.4.5",
     "@types/three": "0.180.0",

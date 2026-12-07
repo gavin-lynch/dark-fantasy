@@ -1,4 +1,4 @@
-// A second walker on kit's kinematic mover: a squad captain in Hon-Meo's
+// A second walker on sim's kinematic mover: a squad captain in Hon-Meo's
 // manner, not the knight. It walks or jogs at an even pace, turns smoothly
 // toward the stick, hops a little (not while carrying), and slows under a
 // load. No roll, no sword, no water: the same mover, a different policy.

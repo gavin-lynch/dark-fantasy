@@ -1,4 +1,4 @@
-// The player: the knight. Its body is kit's kinematic mover; how it runs, jumps, dash-rolls, skids, climbs,
+// The player: the knight. Its body is sim's kinematic mover; how it runs, jumps, dash-rolls, skids, climbs,
 // pushes and swims is the knight's LocomotionPolicy (policies/locomotion.ts). This file is the rest of him:
 // health and getting hurt, the sword, and the picture (pose, skin, scarf, shade, blob shadow).
 
@@ -9,10 +9,10 @@ import type { Physics } from "@df/sim/physics.ts";
 import { waveY } from "@df/sim/water.ts";
 import { clamp } from "@df/core/math/scalar.ts";
 import type { World } from "@df/sim/world.ts";
-import type { HeroShape } from "@df/kit/hero.ts";
-import { makeHero, skinHero, updateScarf } from "@df/kit/hero.ts";
+import type { HeroShape } from "@df/runtime/hero/hero.ts";
+import { makeHero, skinHero, updateScarf } from "@df/runtime/hero/hero.ts";
 import { KinematicMover } from "@df/sim/mover.ts";
-import { blobShadow } from "@df/kit/shadow.ts";
+import { blobShadow } from "@df/runtime/fx/shadow.ts";
 import type { RigidBody } from "@dimforge/rapier3d-compat";
 import * as THREE from "three";
 import type { AttackDef } from "./knight-clips.ts";

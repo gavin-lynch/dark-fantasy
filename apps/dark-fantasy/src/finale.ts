@@ -8,7 +8,7 @@ import type { MatMesh } from "@df/render/material/material.ts";
 import { mat } from "@df/render/material/material.ts";
 import { setFog } from "@df/render/material/context.ts";
 import { Timeline } from "@df/core/time/timeline.ts";
-import { applyEnv, fogHex } from "@df/kit/env.ts";
+import { applyEnv, fogHex } from "@df/runtime/env/env.ts";
 import * as THREE from "three";
 import type { Enemies } from "./enemies.ts";
 import type { buildLevel } from "./level.ts";

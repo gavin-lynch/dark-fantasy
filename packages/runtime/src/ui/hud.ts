@@ -3,7 +3,7 @@
 // tabs, glyphs, prompts, life/boss bars. Title / pause / victory / collectable chrome is host content —
 // subclass Hud (see apps/dark-fantasy/src/hud-screens.ts) the same way HeroShape injects the knight.
 import { texFromCanvas } from "@df/render/texture/canvas.ts";
-import type { Feedback } from "./feedback.ts";
+import type { Feedback } from "../fx/feedback.ts";
 
 const WIDTH = 320,
   HEIGHT = 240;

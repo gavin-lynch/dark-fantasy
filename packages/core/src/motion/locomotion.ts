@@ -1,7 +1,7 @@
 // Character locomotion as a contract: what a walking body is (MoverState),
 // what a kinematic solve reports (Contact, MoveFrame), and the policy a title
 // writes to turn intent into velocity (LocomotionPolicy). The solver itself is
-// kit's (a Rapier character controller); the rules — a knight's roll and swim,
+// sim's (a Rapier character controller); the rules — a knight's roll and swim,
 // a captain's carry pace — are the title's. Everything here is three.js-free.
 import type { Vec3 } from "../math/vec3.ts";
 import { damp, wrapA } from "../math/scalar.ts";

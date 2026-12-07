@@ -2,11 +2,11 @@
 // D minor, DAWN the same melody transposed to D major) over a drone of
 // detuned sawtooths; the keep's cracked bell is a set of inharmonic partials;
 // the fanfare is a note list. The effects — steps, shards, sword, bones,
-// spells — compose the engine's primitives (see engine/audio.ts).
-import { Audio } from "@df/engine/audio.ts";
+// spells — compose the engine's primitives (see @df/runtime/audio/audio.ts).
+import { Audio } from "@df/runtime/audio/audio.ts";
 import { Timer } from "@df/core/time/timer.ts";
-import type { BellPartial, BellVoice, Song } from "@df/engine/song.ts";
-import { SongPlayer, startDrone, strikeBell } from "@df/engine/song.ts";
+import type { BellPartial, BellVoice, Song } from "@df/runtime/audio/song.ts";
+import { SongPlayer, startDrone, strikeBell } from "@df/runtime/audio/song.ts";
 
 // the dusk's phrase: mostly steps of the scale, a fall to the low A now and then
 const DUSK_SONG: Song = {

@@ -1,6 +1,6 @@
 // Talk-box runtime: paging long lines, advancing dialog, TALK/CLIMB prompts.
 // Scripts stay in dialogue.ts; this is the genre shell main.ts used to own.
-import { wrap } from "@df/kit/hud.ts";
+import { wrap } from "@df/runtime/ui/hud.ts";
 
 /** Split long NPC lines into HUD pages (four rows of 34). */
 export function pages(lines: string[]): string[] {

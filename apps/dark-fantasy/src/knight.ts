@@ -4,11 +4,11 @@
 // sabatons, a cream scarf, a teal cloak with a gold border and a longsword at his
 // hip. Built the way PS1 lead characters were: one low-poly mesh of shaped
 // polygons, every vertex tied to one bone (no blending), skinned on the CPU by the
-// kit's rig machinery, textured from two hand-painted 256x256 pages.
+// runtime's rig machinery, textured from two hand-painted 256x256 pages.
 //
 // This is CONTENT: the kit supplies the skeleton contract (bone names, the 2x3
 // expression grid, the L/R symmetry) and the animation; this file decides what
-// the hero LOOKS like. Pass KNIGHT to the kit's makeHero and the rig assembles
+// the hero LOOKS like. Pass KNIGHT to the runtime's makeHero and the rig assembles
 // any such HeroShape definition.
 
 import { lerp3 } from "@df/core/math/vec3.ts";
@@ -23,7 +23,7 @@ import {
   sub,
 } from "@df/core/math/vec3.ts";
 import { clamp } from "@df/core/math/scalar.ts";
-import type { BoneDef, HeroMesh, Vec3 } from "@df/kit/hero.ts";
+import type { BoneDef, HeroMesh, Vec3 } from "@df/runtime/hero/hero.ts";
 import * as THREE from "three";
 import { KNIGHT_CLIPS } from "./knight-clips.ts";
 
@@ -1888,7 +1888,7 @@ function paintHead() {
 }
 
 // ---------- the knight as a HeroShape ----------
-// Everything the kit's rig machinery needs to assemble this hero: the bone
+// Everything the runtime's rig machinery needs to assemble this hero: the bone
 // tree, the two paint pages, the mesh, the sword's hit geometry, and its
 // motion clips (knight-clips.ts). The animation's pose keys (thL/knL/shL/helm...) name bones from BONES.
 export const KNIGHT = {

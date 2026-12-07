@@ -2,7 +2,7 @@
 // split, loaves, the inn's stools, chairs, cups and grain sacks.
 
 import * as THREE from "three";
-import { Props } from "@df/kit/props.ts";
+import { Props } from "@df/runtime/props/props.ts";
 import { Builder } from "@df/render/mesh/builder.ts";
 import { mat } from "@df/render/material/material.ts";
 import { RAPIER } from "@df/sim/rapier.ts";

@@ -19,8 +19,8 @@ import { wrapA } from "@df/core/math/scalar.ts";
 import { waveY } from "@df/sim/water.ts";
 import { clamp } from "@df/core/math/scalar.ts";
 import type { World } from "@df/sim/world.ts";
-import { CameraRunner, worldCameraEnv } from "@df/kit/camera.ts";
-import type { RoomFocus } from "@df/kit/rooms.ts";
+import { CameraRunner, worldCameraEnv } from "@df/runtime/camera/camera.ts";
+import type { RoomFocus } from "@df/runtime/rooms/rooms.ts";
 
 /** The slice of the knight the camera reads. */
 export interface ChaseSubject {
