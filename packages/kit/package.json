@@ -10,7 +10,6 @@
     "./fx.ts": "./src/fx.ts",
     "./hero.ts": "./src/hero.ts",
     "./hud.ts": "./src/hud.ts",
-    "./mover.ts": "./src/mover.ts",
     "./rooms.ts": "./src/rooms.ts",
     "./shadow.ts": "./src/shadow.ts",
     "./sword.ts": "./src/sword.ts"
@@ -22,7 +21,8 @@
   "dependencies": {
     "@df/core": "workspace:^",
     "@df/engine": "workspace:^",
-    "@df/render": "workspace:^"
+    "@df/render": "workspace:^",
+    "@df/sim": "workspace:^"
   },
   "peerDependencies": {
     "three": ">=0.150.0"

@@ -9,6 +9,7 @@ import type {
   CollCyl,
   CollSphere,
   GroundHit,
+  HeightGrid,
   OrientedBox,
   PointLight,
   Room,
@@ -192,7 +193,7 @@ export class World {
   /** the water's rest height (the game's WATER_Y); the wave functions take it */
   waterY: number;
 
-  constructor(sunDir: Vec3) {
+  constructor(sunDir: Vec3, grid: HeightGrid) {
     this.sunDir = sunDir;
     this.waterY = 0;
     this.boxes = [];
@@ -202,10 +203,10 @@ export class World {
     this.rooms = [];
     this.lights = [];
     this.orientedBoxes = []; // obbs: turned boxes { c, h, yaw } (colliders only)
-    this.originX = -72;
-    this.originZ = -120;
-    this.cell = 2;
-    this.n = 92;
+    this.originX = grid.originX;
+    this.originZ = grid.originZ;
+    this.cell = grid.cell;
+    this.n = grid.n;
     this.heights = new Float32Array((this.n + 1) * (this.n + 1));
   }
   box(

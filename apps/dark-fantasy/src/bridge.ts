@@ -4,7 +4,7 @@
 
 import { norm } from "@df/core/math/vec3.ts";
 import type { Builder } from "@df/render/mesh/builder.ts";
-import type { World } from "@df/engine/world.ts";
+import type { World } from "@df/sim/world.ts";
 import type { FireSpot, Vec3 } from "./structures.ts";
 import { brazier, decal, deco2 } from "./structures.ts";
 import { KEEP_Y } from "./terrain.ts";

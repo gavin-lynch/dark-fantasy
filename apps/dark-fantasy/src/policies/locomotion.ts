@@ -15,9 +15,10 @@ import {
   turnToward,
 } from "@df/core/motion/locomotion.ts";
 import { damp, wrapA } from "@df/core/math/scalar.ts";
-import { flags, GRAVITY, GROUP, groups, waveY } from "@df/engine/physics.ts";
+import { flags, GRAVITY, GROUP, groups } from "@df/sim/rapier.ts";
+import { waveY } from "@df/sim/water.ts";
 import { clamp } from "@df/core/math/scalar.ts";
-import type { MoverSpec } from "@df/kit/mover.ts";
+import type { MoverSpec } from "@df/sim/mover.ts";
 import type { RigidBody } from "@dimforge/rapier3d-compat";
 import * as THREE from "three";
 import type { Mantle, Player, Prop, StepCtx, StepInput } from "../player.ts";

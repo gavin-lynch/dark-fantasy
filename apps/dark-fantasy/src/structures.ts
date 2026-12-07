@@ -5,7 +5,7 @@
 
 import type { Builder } from "@df/render/mesh/builder.ts";
 import { add, cross, len, mul, norm, sub } from "@df/core/math/vec3.ts";
-import type { World, WorldBoxOpts } from "@df/engine/world.ts";
+import type { World, WorldBoxOpts } from "@df/sim/world.ts";
 import * as THREE from "three";
 
 export type Vec3 = number[];

@@ -16,9 +16,9 @@ import type {
 } from "@df/core/camera/framing.ts";
 import type { Vec3 } from "@df/core/math/vec3.ts";
 import { wrapA } from "@df/core/math/scalar.ts";
-import { waveY } from "@df/engine/physics.ts";
+import { waveY } from "@df/sim/water.ts";
 import { clamp } from "@df/core/math/scalar.ts";
-import type { World } from "@df/engine/world.ts";
+import type { World } from "@df/sim/world.ts";
 import { CameraRunner, worldCameraEnv } from "@df/kit/camera.ts";
 import type { RoomFocus } from "@df/kit/rooms.ts";
 

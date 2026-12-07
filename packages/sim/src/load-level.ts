@@ -27,12 +27,13 @@ export async function parseWorldState(files?: LevelFiles): Promise<{
       return null;
     }
     const state = await resp.json();
-    const world = new World(state.sun);
+    const world = new World(state.sun, {
+      originX: state.originX,
+      originZ: state.originZ,
+      cell: state.cell,
+      n: state.n,
+    });
     world.waterY = state.waterY ?? 0;
-    world.cell = state.cell;
-    world.n = state.n;
-    world.originX = state.originX;
-    world.originZ = state.originZ;
     world.boxes = state.boxes;
     world.casters = state.casters;
     world.cylinders = state.cylinders;

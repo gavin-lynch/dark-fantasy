@@ -4,48 +4,14 @@
 // Things float (buoyancy sampled at points against the same waves the water shader draws), pots shatter into
 // shards when hit hard (contact-force events), and heavy knocks make a thud.
 
-import * as RapierNS from "@dimforge/rapier3d-compat";
+import type * as RapierNS from "@dimforge/rapier3d-compat";
 import * as THREE from "three";
 import { Builder } from "@df/render/mesh/builder.ts";
 import type { MatOpts } from "@df/render/material/material.ts";
 import { mat } from "@df/render/material/material.ts";
-import type { World } from "./world.ts";
-
-export const RAPIER = RapierNS;
-export const GROUP = {
-  STATIC: 1,
-  PROP: 2,
-  PLANK: 4,
-  CHAR: 8,
-  SHARD: 16,
-  ENEMY: 32,
-};
-export const groups = (member: number, filter: number) =>
-  (member % 65_536) * 65_536 + (filter % 65_536);
-/** OR of distinct power-of-two group flags (same as bitwise OR when the
- * bits don't overlap) — plain addition, the lint's bitwise ban. */
-export function flags(...bits: number[]): number {
-  let sum = 0;
-  for (const bit of bits) {
-    sum += bit;
-  }
-  return sum;
-}
-export async function initPhysics() {
-  await RAPIER.init();
-}
-export const GRAVITY = 20;
-
-// the same waves the water's vertex shader makes; level is the water's rest
-// height, which the game decides (the mere's WATER_Y)
-export function waveY(x: number, z: number, t: number, level = 0) {
-  return (
-    level +
-    (Math.sin(t * 1.3 + x * 0.55 + z * 0.35) +
-      Math.sin(t * 0.9 - x * 0.23 + z * 0.71) * 0.6) *
-      0.06
-  );
-}
+import type { World } from "@df/sim/world.ts";
+import { flags, GRAVITY, GROUP, groups, RAPIER } from "@df/sim/rapier.ts";
+import { waveY } from "@df/sim/water.ts";
 
 const _scratchQuat = new THREE.Quaternion(),
   _scratchVec = new THREE.Vector3();

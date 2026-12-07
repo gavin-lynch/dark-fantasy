@@ -8,7 +8,7 @@
 
 import * as THREE from "three";
 import type { Physics } from "./physics.ts";
-import { RAPIER } from "./physics.ts";
+import { RAPIER } from "@df/sim/rapier.ts";
 import { mat } from "@df/render/material/material.ts";
 
 const COLS = 11,

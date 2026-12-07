@@ -16,16 +16,10 @@ import { setAmbient } from "@df/render/material/context.ts";
 import { setLight } from "@df/render/material/context.ts";
 import type { AtlasSpec } from "@df/render/texture/textures.ts";
 import { makeAtlas } from "@df/render/texture/textures.ts";
-import { World } from "@df/engine/world.ts";
+import { World } from "@df/sim/world.ts";
 import * as THREE from "three";
 
-import {
-  GROUP,
-  GRAVITY,
-  RAPIER,
-  groups,
-  initPhysics,
-} from "@df/engine/physics.ts";
+import { GROUP, GRAVITY, RAPIER, groups, initPhysics } from "@df/sim/rapier.ts";
 
 import { KeyActions } from "@df/core/input/bindings.ts";
 import { composeIntents } from "@df/core/input/intents.ts";
@@ -34,7 +28,7 @@ import { CameraRunner, worldCameraEnv } from "@df/kit/camera.ts";
 import { applyEnv, fogHex } from "@df/kit/env.ts";
 import { createFx } from "@df/kit/fx.ts";
 import { makeHero, skinHero } from "@df/kit/hero.ts";
-import { KinematicMover } from "@df/kit/mover.ts";
+import { KinematicMover } from "@df/sim/mover.ts";
 import type { FieldInput, FieldSubject } from "./field-camera.ts";
 import { FieldFraming } from "./field-camera.ts";
 import { FIELD_CLIMATE } from "./field-day.ts";
@@ -87,7 +81,7 @@ const atlasSpec: AtlasSpec = {
 };
 
 // the world boots from data, through the engine's own front door
-const world = new World(SUN);
+const world = new World(SUN, { originX: -72, originZ: -120, cell: 2, n: 92 });
 world.waterY = 0;
 const atlas = makeAtlas(atlasSpec);
 

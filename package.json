@@ -33,6 +33,7 @@
     "@df/harness": "workspace:*",
     "@df/kit": "workspace:*",
     "@df/render": "workspace:*",
+    "@df/sim": "workspace:*",
     "@types/bun": "^1.4.5",
     "@types/three": "0.180.0",
     "lil-gui": "^0.21.0",

@@ -9,6 +9,7 @@
     "@df/engine": "workspace:*",
     "@df/kit": "workspace:*",
     "@df/render": "workspace:*",
+    "@df/sim": "workspace:*",
     "@dimforge/rapier3d-compat": "^0.21.0",
     "three": "^0.180.0"
   }

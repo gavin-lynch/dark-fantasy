@@ -11,7 +11,7 @@
 
 import type { Builder } from "@df/render/mesh/builder.ts";
 import { lerp3 } from "@df/core/math/vec3.ts";
-import type { World } from "@df/engine/world.ts";
+import type { World } from "@df/sim/world.ts";
 import * as THREE from "three";
 import type * as Structures from "./structures.ts";
 import type { FireSpot, WallFace } from "./structures.ts";

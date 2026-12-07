@@ -6,13 +6,13 @@ import { bake } from "@df/render/bake/bake.ts";
 import { Builder } from "@df/render/mesh/builder.ts";
 import type { LevelContent } from "@df/core/world/data.ts";
 import { loadCompiledMeshes } from "@df/render/load/load-compiled.ts";
-import { parseWorldState } from "@df/engine/load-level.ts";
+import { parseWorldState } from "@df/sim/load-level.ts";
 import { loadWorld } from "@df/engine/load-world.ts";
 import type { MooringLine } from "@df/engine/physics.ts";
 import type { MatMesh } from "@df/render/material/material.ts";
 import { mat } from "@df/render/material/material.ts";
 import { rng } from "@df/render/material/psx.ts";
-import { World } from "@df/engine/world.ts";
+import { World } from "@df/sim/world.ts";
 import type { WorldSpec } from "@df/engine/world-spec.ts";
 import * as THREE from "three";
 import { bridge } from "./bridge.ts";
@@ -197,7 +197,7 @@ const BUSH_SPOTS: [number, number, number][] = [
 
 export { bake } from "@df/render/bake/bake.ts";
 export type { CollBox, CollCyl, CollSphere } from "@df/core/world/data.ts";
-export { STEP, World } from "@df/engine/world.ts";
+export { STEP, World } from "@df/sim/world.ts";
 export { KEEP } from "./castle.ts";
 export { HALL, keepHall } from "./hall.ts";
 export {
@@ -1843,12 +1843,8 @@ export async function buildLevel(
       }),
       ghost: spot("ghost", { pos: new THREE.Vector3(0, 1, 0), yaw: 0 }),
     };
-    const scratchWorld = new World(spec.sun);
+    const scratchWorld = new World(spec.sun, fileWorld);
     scratchWorld.waterY = fileWorld.waterY;
-    scratchWorld.cell = fileWorld.cell;
-    scratchWorld.n = fileWorld.n;
-    scratchWorld.originX = fileWorld.originX;
-    scratchWorld.originZ = fileWorld.originZ;
     scratchWorld.heights = fileWorld.heights;
     const tower = wizardTower({
       B: new Builder(true),

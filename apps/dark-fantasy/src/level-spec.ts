@@ -8,6 +8,7 @@ import type { WorldSpec } from "@df/engine/world-spec.ts";
 
 export const HOLLOWMERE: WorldSpec = {
   sun: SUN,
+  grid: { originX: -72, originZ: -120, cell: 2, n: 92 }, // x -72..112, z -120..64
   waterY: 0, // the mere's surface
   spawn: [1.9, 1.0, 8.0],
   spawnYaw: Math.PI,

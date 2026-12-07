@@ -67,6 +67,15 @@ export interface OrientedBox {
   yaw: number;
 }
 
+/** the terrain grid's extents: its (minX, minZ) corner, the cell size, and
+ * n cells a side (n + 1 heights a side) */
+export interface HeightGrid {
+  originX: number;
+  originZ: number;
+  cell: number;
+  n: number;
+}
+
 /** where the feet stand: the terrain, or the box or cylinder top under them */
 export interface GroundHit {
   y: number;

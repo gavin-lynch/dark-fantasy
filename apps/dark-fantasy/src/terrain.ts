@@ -10,7 +10,7 @@ import { cross, norm, sub } from "@df/core/math/vec3.ts";
 import { smoothstep } from "@df/core/math/scalar.ts";
 import { clamp } from "@df/core/math/scalar.ts";
 import type { Builder } from "@df/render/mesh/builder.ts";
-import type { World } from "@df/engine/world.ts";
+import type { World } from "@df/sim/world.ts";
 
 type Rng = () => number;
 type PathPoint = readonly [x: number, z: number];

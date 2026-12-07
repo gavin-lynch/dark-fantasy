@@ -1,0 +1,29 @@
+{
+  "name": "@df/sim",
+  "version": "0.2.0",
+  "description": "dark-fantasy simulation: the heightfield collision world and its queries, the compiled-level data loader, Rapier rigid bodies, water and the kinematic character mover. Built on @df/core; draws nothing.",
+  "type": "module",
+  "exports": {
+    "./load-level.ts": "./src/load-level.ts",
+    "./mover.ts": "./src/mover.ts",
+    "./rapier.ts": "./src/rapier.ts",
+    "./water.ts": "./src/water.ts",
+    "./world.ts": "./src/world.ts"
+  },
+  "files": [
+    "src",
+    "README.md"
+  ],
+  "dependencies": {
+    "@df/core": "workspace:^"
+  },
+  "peerDependencies": {
+    "three": ">=0.150.0",
+    "@dimforge/rapier3d-compat": "^0.21.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gavin-lynch/dark-fantasy.git",
+    "directory": "packages/sim"
+  }
+}

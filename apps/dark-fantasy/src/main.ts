@@ -35,14 +35,9 @@ import { HOLLOWMERE_INPUT, knightInput } from "./policies/input.ts";
 import { Sfx } from "./sfx.ts";
 import { FOG_COLOR } from "./texture-painters.ts";
 
-import {
-  initPhysics,
-  Physics,
-  waveY,
-  RAPIER,
-  GROUP,
-  groups,
-} from "@df/engine/physics.ts";
+import { initPhysics, RAPIER, GROUP, groups } from "@df/sim/rapier.ts";
+import { waveY } from "@df/sim/water.ts";
+import { Physics } from "@df/engine/physics.ts";
 
 import { Banner } from "@df/engine/cloth.ts";
 import { EventRouter } from "@df/core/time/events.ts";

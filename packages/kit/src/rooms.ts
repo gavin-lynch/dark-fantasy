@@ -10,7 +10,7 @@ import { uniforms } from "@df/render/material/uniforms.ts";
 import { smoothstep as smooth } from "@df/core/math/scalar.ts";
 import type { Volume } from "@df/core/volumes/volumes.ts";
 import { crosses, VolumeField } from "@df/core/volumes/volumes.ts";
-import type { World } from "@df/engine/world.ts";
+import type { World } from "@df/sim/world.ts";
 import * as THREE from "three";
 import type { makeHero } from "./hero.ts";
 import { tintHero } from "./hero.ts";

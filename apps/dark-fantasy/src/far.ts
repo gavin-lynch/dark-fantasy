@@ -8,7 +8,7 @@
 //    chapel on an islet with a broken causeway, two ships with lanterns, a town on the far shore and the Lantern Bearer, a
 //    colossal hooded statue holding a fire basket aloft on a headland
 //  - west: high moor, a ruined watchtower with its beacon fire, a ring of standing stones
-// The ground is a ring mesh round the valley's own height field (World in level.js: x -72..112, z -120..64): the
+// The ground is a ring mesh round the valley's own height field (the grid in level-spec.ts: x -72..112, z -120..64): the
 // first ring tucks just under the valley's edge, then it blends out into the far landscape over 70 m.
 
 import { bake } from "@df/render/bake/bake.ts";
@@ -18,7 +18,7 @@ import { mat } from "@df/render/material/material.ts";
 import { rng } from "@df/render/material/psx.ts";
 import { smoothstep } from "@df/core/math/scalar.ts";
 import { clamp } from "@df/core/math/scalar.ts";
-import type { World } from "@df/engine/world.ts";
+import type { World } from "@df/sim/world.ts";
 import * as THREE from "three";
 import type { buildLevel } from "./level.ts";
 import { LIGHT, SUN } from "./lights.ts";

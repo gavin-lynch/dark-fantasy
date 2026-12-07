@@ -3,7 +3,7 @@
 // at the top looking down, a paved forecourt at the foot behind the bakery, and an arched gate in the alley
 // that leads to it. (The stair's own geometry — the flights it climbs — is terrain.ts's STAIR.)
 import type { Builder } from "@df/render/mesh/builder.ts";
-import type { World } from "@df/engine/world.ts";
+import type { World } from "@df/sim/world.ts";
 import * as THREE from "three";
 import { brazier, decal, lamp, statue } from "./structures.ts";
 import { FLIGHTS, KEEP_Y, STAIR, STAIR_TOP } from "./terrain.ts";

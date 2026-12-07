@@ -4,7 +4,7 @@
 // its content (terrain, structures, lights, rooms) on top of what this
 // returns.
 import type * as THREE from "three";
-import { World } from "./world.ts";
+import { World } from "@df/sim/world.ts";
 import {
   layoutAtlas,
   loadBakedAtlas,
@@ -14,7 +14,7 @@ import {
 import type { WorldSpec } from "./world-spec.ts";
 
 export async function loadWorld(spec: WorldSpec) {
-  const world = new World(spec.sun);
+  const world = new World(spec.sun, spec.grid);
   world.waterY = spec.waterY ?? 0;
   let atlas: THREE.Texture | null = null;
   if (spec.spritesFile) {

@@ -6,7 +6,7 @@
 import type { Collider } from "@dimforge/rapier3d-compat";
 import { Builder } from "@df/render/mesh/builder.ts";
 import type { Physics } from "@df/engine/physics.ts";
-import { RAPIER } from "@df/engine/physics.ts";
+import { RAPIER } from "@df/sim/rapier.ts";
 import type { MatMesh } from "@df/render/material/material.ts";
 import { mat } from "@df/render/material/material.ts";
 import * as THREE from "three";

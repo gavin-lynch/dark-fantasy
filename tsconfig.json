@@ -18,6 +18,7 @@
     "packages/core/**/*.ts",
     "packages/engine/**/*.ts",
     "packages/kit/**/*.ts",
+    "packages/sim/**/*.ts",
     "examples/**/*.ts"
   ],
   "exclude": ["node_modules", "serve.ts", "packages/*/test"]

@@ -6,7 +6,7 @@
 
 import type { Builder } from "@df/render/mesh/builder.ts";
 import { add, dot, len, lerp3, mul, norm, sub } from "@df/core/math/vec3.ts";
-import type { World } from "@df/engine/world.ts";
+import type { World } from "@df/sim/world.ts";
 import * as THREE from "three";
 import type { Hint, OpenMap, OpenSlot, PropDef } from "./structures.ts";
 import { chimney, GLOW, gable, timbers } from "./structures.ts";

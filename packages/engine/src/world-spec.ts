@@ -6,11 +6,13 @@
 // what this boots.
 
 import type { AtlasSpec } from "@df/render/texture/textures.ts";
-import type { LevelFiles } from "@df/core/world/data.ts";
+import type { HeightGrid, LevelFiles } from "@df/core/world/data.ts";
 
 export interface WorldSpec {
   /** the sun's direction, for shadow queries and the light bake */
   sun: { x: number; y: number; z: number };
+  /** the terrain grid's extents (the height field the level is built on) */
+  grid: HeightGrid;
   /** the water's rest height (waves, splashes, fog; default 0) */
   waterY?: number;
   /** where the player starts, and which way they face (radians) */

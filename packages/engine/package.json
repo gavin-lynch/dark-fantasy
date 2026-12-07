@@ -1,19 +1,17 @@
 {
   "name": "@df/engine",
   "version": "0.2.0",
-  "description": "dark-fantasy systems layer: input devices, physics, audio and the heightfield world, built on @df/core and @df/render.",
+  "description": "dark-fantasy systems layer: input devices, audio, cloth, the physics props over @df/sim and the world boot, built on @df/core, @df/render and @df/sim.",
   "type": "module",
   "exports": {
     "./audio.ts": "./src/audio.ts",
     "./cloth.ts": "./src/cloth.ts",
     "./input.ts": "./src/input.ts",
-    "./load-level.ts": "./src/load-level.ts",
     "./load-world.ts": "./src/load-world.ts",
     "./physics.ts": "./src/physics.ts",
     "./song.ts": "./src/song.ts",
     "./touch.ts": "./src/touch.ts",
-    "./world-spec.ts": "./src/world-spec.ts",
-    "./world.ts": "./src/world.ts"
+    "./world-spec.ts": "./src/world-spec.ts"
   },
   "files": [
     "src",
@@ -21,7 +19,8 @@
   ],
   "dependencies": {
     "@df/core": "workspace:^",
-    "@df/render": "workspace:^"
+    "@df/render": "workspace:^",
+    "@df/sim": "workspace:^"
   },
   "peerDependencies": {
     "three": ">=0.150.0",

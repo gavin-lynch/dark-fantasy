@@ -17,7 +17,7 @@ import {
 } from "@df/core/camera/framing.ts";
 import { damp } from "@df/core/math/scalar.ts";
 import { clamp } from "@df/core/math/scalar.ts";
-import type { World } from "@df/engine/world.ts";
+import type { World } from "@df/sim/world.ts";
 
 export class CameraRunner<
   S extends { pos: Vec3 },

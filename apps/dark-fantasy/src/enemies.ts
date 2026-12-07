@@ -19,14 +19,14 @@ import type {
 } from "@dimforge/rapier3d-compat";
 import { damp, wrapA } from "@df/core/math/scalar.ts";
 import type { Physics } from "@df/engine/physics.ts";
-import { flags, GRAVITY, GROUP, groups, RAPIER } from "@df/engine/physics.ts";
+import { flags, GRAVITY, GROUP, groups, RAPIER } from "@df/sim/rapier.ts";
 import type { Mat } from "@df/render/material/material.ts";
 import { mat } from "@df/render/material/material.ts";
 import { rng } from "@df/render/material/psx.ts";
 import { ps1Texture } from "@df/render/material/psx.ts";
 import { defineSprite, spriteTex } from "@df/render/texture/textures.ts";
 import { clamp } from "@df/core/math/scalar.ts";
-import type { World } from "@df/engine/world.ts";
+import type { World } from "@df/sim/world.ts";
 import { blobShadow } from "@df/kit/shadow.ts";
 import * as THREE from "three";
 import type { Player } from "./player.ts";

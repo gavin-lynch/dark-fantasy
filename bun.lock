@@ -14,6 +14,7 @@
         "@df/harness": "workspace:*",
         "@df/kit": "workspace:*",
         "@df/render": "workspace:*",
+        "@df/sim": "workspace:*",
         "@types/bun": "^1.4.5",
         "@types/three": "0.180.0",
         "lil-gui": "^0.21.0",
@@ -29,6 +30,7 @@
         "@df/engine": "workspace:*",
         "@df/kit": "workspace:*",
         "@df/render": "workspace:*",
+        "@df/sim": "workspace:*",
         "@dimforge/rapier3d-compat": "^0.21.0",
         "three": "^0.180.0",
       },
@@ -43,6 +45,7 @@
       "dependencies": {
         "@df/core": "workspace:^",
         "@df/render": "workspace:^",
+        "@df/sim": "workspace:^",
       },
       "peerDependencies": {
         "@dimforge/rapier3d-compat": "^0.21.0",
@@ -63,6 +66,7 @@
         "@df/core": "workspace:^",
         "@df/engine": "workspace:^",
         "@df/render": "workspace:^",
+        "@df/sim": "workspace:^",
       },
       "peerDependencies": {
         "three": ">=0.150.0",
@@ -81,6 +85,17 @@
       "optionalPeers": [
         "lil-gui",
       ],
+    },
+    "packages/sim": {
+      "name": "@df/sim",
+      "version": "0.2.0",
+      "dependencies": {
+        "@df/core": "workspace:^",
+      },
+      "peerDependencies": {
+        "@dimforge/rapier3d-compat": "^0.21.0",
+        "three": ">=0.150.0",
+      },
     },
   },
   "packages": {
@@ -129,6 +144,8 @@
     "@df/kit": ["@df/kit@workspace:packages/kit"],
 
     "@df/render": ["@df/render@workspace:packages/render"],
+
+    "@df/sim": ["@df/sim@workspace:packages/sim"],
 
     "@dimforge/rapier3d-compat": ["@dimforge/rapier3d-compat@0.21.0", "", {}, "sha512-tCl1HPGwOhn5aCQbgqWbOH+Nx/5fnr3IPAnzQuR7zIhC/raqi2yxC6LhvZqjdI2El5hQgY5RDAwDrAjAi2FdPA=="],
 

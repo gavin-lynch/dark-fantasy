@@ -4,7 +4,7 @@
 // ground, tracks the fall for the landing, and leaves every rule — speeds,
 // jumps, modes, what a push does — to the title's LocomotionPolicy.
 import type * as R from "@dimforge/rapier3d-compat";
-import { RAPIER } from "@df/engine/physics.ts";
+import { RAPIER } from "@df/sim/rapier.ts";
 import type { Vec3 } from "@df/core/math/vec3.ts";
 import type {
   Contact,

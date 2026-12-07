@@ -2,7 +2,7 @@
 // manner, not the knight. It walks or jogs at an even pace, turns smoothly
 // toward the stick, hops a little (not while carrying), and slows under a
 // load. No roll, no sword, no water: the same mover, a different policy.
-import { GROUP, GRAVITY, groups } from "@df/engine/physics.ts";
+import { GROUP, GRAVITY, groups } from "@df/sim/rapier.ts";
 import type { Vec3 } from "@df/core/math/vec3.ts";
 import type {
   JumpGate,
@@ -17,7 +17,7 @@ import {
 } from "@df/core/motion/locomotion.ts";
 import type { IntentFrame } from "@df/core/input/intents.ts";
 import { axis, held, hit } from "@df/core/input/intents.ts";
-import type { MoverSpec } from "@df/kit/mover.ts";
+import type { MoverSpec } from "@df/sim/mover.ts";
 
 const WALK = 2.6,
   JOG = 5,
