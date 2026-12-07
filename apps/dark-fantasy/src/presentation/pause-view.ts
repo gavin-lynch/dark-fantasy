@@ -1,7 +1,8 @@
 // The condition screen's view: the knight (on layer 1) framed off-centre and
 // slowly orbited, in front of a backdrop of dark leather with faint swirls.
-import { mat } from "@df/render/material/material.ts";
 import * as THREE from "three";
+import { canvas2d } from "@df/render/texture/canvas.ts";
+import { mat } from "@df/render/material/material.ts";
 import type { Player } from "../actors/player/player.ts";
 
 export interface PauseViewDeps {
@@ -18,13 +19,12 @@ export function createPauseView({
   vfov,
 }: PauseViewDeps) {
   const backdrop = (() => {
-    const backCanvas = document.createElement("canvas");
-    backCanvas.width = 256;
-    backCanvas.height = 192;
-    const ctx = backCanvas.getContext("2d");
-    if (!ctx) {
-      throw new Error("main: no 2D canvas context for the pause backdrop");
-    }
+    const { canvas: backCanvas, g: ctx } = canvas2d(
+      256,
+      192,
+      "pause backdrop",
+      false
+    );
     for (let y = 0; y < 192; y += 1) {
       for (let x = 0; x < 256; x += 1) {
         const grain =

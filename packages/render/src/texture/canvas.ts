@@ -4,19 +4,33 @@
 import "../color.ts";
 import * as THREE from "three";
 
+/** a canvas of this size and its 2d context; readback (the default) tells the browser the
+ * painter reads its pixels back (getImageData, ps1Texture), so it keeps them on the CPU */
+export function canvas2d(
+  width: number,
+  height: number,
+  who: string,
+  readback = true
+) {
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const g = readback
+    ? canvas.getContext("2d", { willReadFrequently: true })
+    : canvas.getContext("2d");
+  if (!g) {
+    throw new Error(`${who}: no 2d canvas context`);
+  }
+  return { canvas, g };
+}
+
 export function canvasTex(
   width: number,
   height: number,
   draw: (g: CanvasRenderingContext2D, w: number, h: number) => void,
   { repeat = true } = {}
 ) {
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  const g = canvas.getContext("2d", { willReadFrequently: true });
-  if (!g) {
-    throw new Error("canvasTex: no 2d canvas context");
-  }
+  const { canvas, g } = canvas2d(width, height, "canvasTex");
   draw(g, width, height);
   return texFromCanvas(canvas, repeat);
 }

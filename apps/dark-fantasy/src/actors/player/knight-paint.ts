@@ -1,8 +1,8 @@
 // The knight's two hand-painted pages: armour and cloth on one, helm, crest, plume and glowing eyes
 // on the other, painted in code and cut to the PS1 palette.
 import type * as THREE from "three";
+import { canvas2d, texFromCanvas } from "@df/render/texture/canvas.ts";
 import { mixHex, shadeRgb } from "@df/render/texture/paint.ts";
-import { texFromCanvas } from "@df/render/texture/canvas.ts";
 import { ps1Texture } from "@df/render/material/psx.ts";
 import { clamp } from "@df/core/math/scalar.ts";
 import { PAGE_A, PAGE_B, TEX_SIZE } from "./knight-atlas.ts";
@@ -76,13 +76,7 @@ const steelK = (u: number, v: number) => {
 };
 
 export function paintBody() {
-  const canvas = document.createElement("canvas");
-  canvas.width = TEX_SIZE;
-  canvas.height = TEX_SIZE;
-  const ctx = canvas.getContext("2d", { willReadFrequently: true });
-  if (!ctx) {
-    throw new Error("paintBody: no 2d canvas context");
-  }
+  const { canvas, g: ctx } = canvas2d(TEX_SIZE, TEX_SIZE, "paintBody");
   const { px: plot, ell, rnd } = painter(ctx, 7);
   const plate = (
     reg: number[],
@@ -465,13 +459,7 @@ export function paintBody() {
 
 // page B: the helm, its crest, the plume, and the glowing eyes in six moods
 export function paintHead() {
-  const canvas = document.createElement("canvas");
-  canvas.width = TEX_SIZE;
-  canvas.height = TEX_SIZE;
-  const ctx = canvas.getContext("2d", { willReadFrequently: true });
-  if (!ctx) {
-    throw new Error("paintHead: no 2d canvas context");
-  }
+  const { canvas, g: ctx } = canvas2d(TEX_SIZE, TEX_SIZE, "paintHead");
   const { px: plot, rnd } = painter(ctx, 23);
   const helmReg = PAGE_B.helm;
   const [, , helmW, helmH] = helmReg;

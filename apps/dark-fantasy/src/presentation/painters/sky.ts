@@ -1,9 +1,9 @@
 // The dusk sky: a band that wraps round the dome, with stars, torn clouds, the pale moon and jagged
 // mountains in the haze, and the fog colours of night and dawn.
 import * as THREE from "three";
+import { canvas2d, texFromCanvas } from "@df/render/texture/canvas.ts";
 import { pick } from "@df/core/math/random.ts";
 import type { Rng } from "@df/core/math/random.ts";
-import { texFromCanvas } from "@df/render/texture/canvas.ts";
 import { ps1Texture, rng } from "@df/render/material/psx.ts";
 import type { Ctx } from "./kit.ts";
 
@@ -195,13 +195,7 @@ function paintSkyMountains(
 export function makeSky(moonDir: THREE.Vector3, dawn = false) {
   const width = SKY_W,
     height = SKY_H;
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext("2d", { willReadFrequently: true });
-  if (ctx === null) {
-    throw new Error("makeSky: no 2d context");
-  }
+  const { canvas, g: ctx } = canvas2d(width, height, "makeSky");
   const rand = rng(77);
   const horizon = skyElevRow(0);
   paintSkyGradient(ctx, horizon, dawn);

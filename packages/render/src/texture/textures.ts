@@ -4,10 +4,8 @@
 // in as a spec (from the game's presentation/painters/atlas.ts); this file only knows how to
 // lay out, paint and quantize a grid of tiles.
 import * as THREE from "three";
-import { texFromCanvas } from "./canvas.ts";
-import { canvasTex } from "./canvas.ts";
-import { rng } from "../material/psx.ts";
-import { ps1Texture } from "../material/psx.ts";
+import { ps1Texture, rng } from "../material/psx.ts";
+import { canvas2d, canvasTex, texFromCanvas } from "./canvas.ts";
 
 const ATLAS_W = 512,
   ATLAS_H = 576;
@@ -77,26 +75,18 @@ export function makeAtlas({
   noQuant = new Set(),
 }: AtlasSpec) {
   layoutAtlas({ tiles, paint, cut, noQuant });
-  const canvas = document.createElement("canvas");
-  canvas.width = ATLAS_W;
-  canvas.height = ATLAS_H;
-  const ctx = canvas.getContext("2d", { willReadFrequently: true });
-  if (ctx === null) {
-    throw new Error("makeAtlas: no 2d context");
-  }
+  const { canvas, g: ctx } = canvas2d(ATLAS_W, ATLAS_H, "makeAtlas");
   let seed = 11;
   for (const [name, rect] of Object.entries(tiles)) {
     if (!rect) {
       continue;
     } // placeholder rects, split further in the spec
     const [x, y, w, h] = rect;
-    const tileCanvas = document.createElement("canvas");
-    tileCanvas.width = w;
-    tileCanvas.height = h;
-    const tileCtx = tileCanvas.getContext("2d", { willReadFrequently: true });
-    if (tileCtx === null) {
-      throw new Error(`makeAtlas: no 2d context for tile "${name}"`);
-    }
+    const { canvas: tileCanvas, g: tileCtx } = canvas2d(
+      w,
+      h,
+      `makeAtlas tile "${name}"`
+    );
     seed += 101;
     paint[name](tileCtx, w, h, rng(seed));
     if (!noQuant.has(name)) {
@@ -160,13 +150,11 @@ export function paintSprite(name: string): HTMLCanvasElement {
   if (!entry) {
     throw new Error(`paintSprite: no sprite registered as "${name}"`);
   }
-  const canvas = document.createElement("canvas");
-  canvas.width = entry.w;
-  canvas.height = entry.h;
-  const ctx = canvas.getContext("2d", { willReadFrequently: true });
-  if (ctx === null) {
-    throw new Error(`paintSprite: no 2d context for "${name}"`);
-  }
+  const { canvas, g: ctx } = canvas2d(
+    entry.w,
+    entry.h,
+    `paintSprite "${name}"`
+  );
   entry.draw(ctx, entry.w, entry.h);
   return canvas;
 }
