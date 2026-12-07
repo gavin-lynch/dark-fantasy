@@ -18,6 +18,7 @@ import type { PlayerEvent } from "./player.ts";
 import { Player } from "./player.ts";
 import { createFollowCam } from "./policies/camera.ts";
 import { HOLLOWMERE_INPUT, knightInput } from "./policies/input.ts";
+import { HOLLOWMERE_FEEL } from "./policies/feel.ts";
 import {
   makePerson,
   seat,
@@ -124,7 +125,7 @@ document.fonts
   });
 
 // the hit-feel numbers (hit-stop, shake, the HUD flashes) live in one system
-const feedback = new Feedback();
+const feedback = new Feedback(HOLLOWMERE_FEEL);
 
 // ---------- skulls (the collectables) and the particle bits ----------
 // the particles now live in fx.ts, the skulls in skulls.ts
