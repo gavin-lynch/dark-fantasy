@@ -1,7 +1,7 @@
 // The hero rig: assembles a HeroShape (bones, mesh, painted pages) into a
 // scene object with one-bone CPU skinning, and hangs its animation (anim.ts)
 // and cloth (cloth.ts) on it. CONTENT lives in the game:
-// apps/dark-fantasy/src/knight.ts is the knight; this is the generic
+// apps/dark-fantasy/src/actors/player/knight.ts is the knight; this is the generic
 // machinery any such definition rides.
 
 import type { Mat } from "@df/render/material/material.ts";
@@ -191,7 +191,7 @@ function makeSkinned(
 
 /** A hero's whole CONTENT, injected: the rig machinery assembles any shape
  * satisfying this contract (the knight's definition lives in the game at
- * apps/dark-fantasy/src/knight.ts). Bone names are the pose-key contract the animation
+ * apps/dark-fantasy/src/actors/player/knight.ts). Bone names are the pose-key contract the animation
  * rides: hips/torso/head/spin plus L/R limbs (th/kn/ank/sh/el/hand), and
  * scarf/plume/cloak anchors for the cloth. */
 export interface HeroShape {

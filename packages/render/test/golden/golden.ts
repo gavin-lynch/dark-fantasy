@@ -482,7 +482,7 @@ writeFileSync(
   join(golden, "page-fpsx.ts"),
   `${frameScene}
 import { Frame } from "/packages/render/src/material/frame.ts";
-import { HOLLOWMERE_LOOK } from "/apps/dark-fantasy/src/look.ts";
+import { HOLLOWMERE_LOOK } from "/apps/dark-fantasy/src/presentation/look.ts";
 const frame = new Frame(document.createElement("canvas"), HOLLOWMERE_LOOK);
 // the game's Frame exposes its renderer directly (no domElement getter)
 document.body.appendChild(frame.renderer.domElement);
@@ -497,7 +497,7 @@ writeFileSync(
   join(golden, "page-fpsm.ts"),
   `${frameScene}
 import { PSXFrame } from "/packages/render/src/psx/index.ts";
-import { HOLLOWMERE_LOOK } from "/apps/dark-fantasy/src/look.ts";
+import { HOLLOWMERE_LOOK } from "/apps/dark-fantasy/src/presentation/look.ts";
 const frame = new PSXFrame({ canvas: undefined, look: HOLLOWMERE_LOOK });
 document.body.appendChild(frame.domElement);
 // match the game's resize(): window-driven box, same canvas, same view math
@@ -514,7 +514,7 @@ writeFileSync(
   join(golden, "page-fpgame.ts"),
   `${frameScene}
 import { PSXFrame } from "/packages/render/src/psx/index.ts";
-import { HOLLOWMERE_LOOK } from "/apps/dark-fantasy/src/look.ts";
+import { HOLLOWMERE_LOOK } from "/apps/dark-fantasy/src/presentation/look.ts";
 // every runtime switch of lopoly's own frame, one GPU: 15-bit path OFF (the
 // blit-only variant), low-res OFF (window-sized internals), CRT OFF — plus
 // the full chain on, in one page each is a different frame; this one is the
@@ -544,7 +544,7 @@ writeFileSync(
   join(golden, "page-glframe.ts"),
   `${frameScene}
 import { PSXFrame } from "/packages/render/src/psx/index.ts";
-import { HOLLOWMERE_LOOK } from "/apps/dark-fantasy/src/look.ts";
+import { HOLLOWMERE_LOOK } from "/apps/dark-fantasy/src/presentation/look.ts";
 const frame = new PSXFrame({ canvas: undefined, look: HOLLOWMERE_LOOK });
 document.body.appendChild(frame.domElement);
 const [ow, oh] = windowBox();
@@ -566,7 +566,7 @@ writeFileSync(
   join(golden, "page-tslframe.ts"),
   `${frameScene}
 import { PSXFrame } from "/packages/render/src/psx/index.ts";
-import { HOLLOWMERE_LOOK } from "/apps/dark-fantasy/src/look.ts";
+import { HOLLOWMERE_LOOK } from "/apps/dark-fantasy/src/presentation/look.ts";
 import { WebGPURenderer } from "three/webgpu";
 const say = (m: string) =>
   fetch("http://localhost:${COLLECT}/err?k=tslframe", {
@@ -672,7 +672,7 @@ writeFileSync(
   join(golden, "page-tslgpu.ts"),
   `${frameScene}
 import { PSXFrame } from "/packages/render/src/psx/index.ts";
-import { HOLLOWMERE_LOOK } from "/apps/dark-fantasy/src/look.ts";
+import { HOLLOWMERE_LOOK } from "/apps/dark-fantasy/src/presentation/look.ts";
 import { WebGPURenderer } from "three/webgpu";
 const say = (m: string) =>
   fetch("http://localhost:${COLLECT}/err?k=tslgpu", {
@@ -850,7 +850,7 @@ if (!adapter) {
   c.style.position = "fixed";
   c.style.inset = "0";
   document.body.appendChild(c);
-  await import("/apps/dark-fantasy/src/main.ts");
+  await import("/apps/dark-fantasy/src/shell/main.ts");
   // physics + level files + a few RAF ticks of village — kept ticking:
   // the WebGPU canvas presents on rAF beats, and an idle setTimeout lets
   // headless drop the frame before the capture (pair-eleven's law), so
@@ -960,7 +960,7 @@ const pair3Page = (
 ) => /* ts */ `
 import * as THREE from "three";
 ${imports}
-${withLook ? 'import { HOLLOWMERE_LOOK } from "/apps/dark-fantasy/src/look.ts";' : ""}
+${withLook ? 'import { HOLLOWMERE_LOOK } from "/apps/dark-fantasy/src/presentation/look.ts";' : ""}
 
 const canvas = document.createElement("canvas");
 document.body.appendChild(canvas);
@@ -1136,7 +1136,7 @@ const atlasPair = (key: string, tex: string) => /* ts */ `
 import * as THREE from "three";
 import { Frame } from "/packages/render/src/material/frame.ts";
 import { mat } from "/packages/render/src/material/material.ts";
-import { HOLLOWMERE_LOOK } from "/apps/dark-fantasy/src/look.ts";
+import { HOLLOWMERE_LOOK } from "/apps/dark-fantasy/src/presentation/look.ts";
 ${tex}
 
 const canvas = document.createElement("canvas");
@@ -1175,7 +1175,7 @@ writeFileSync(
   join(golden, "page-atlascode.ts"),
   atlasPair(
     "atlascode",
-    `import { atlasSpec } from "/apps/dark-fantasy/src/texture-painters.ts";
+    `import { atlasSpec } from "/apps/dark-fantasy/src/presentation/texture-painters.ts";
 import { makeAtlas } from "/packages/render/src/texture/textures.ts";
 const atlas = makeAtlas(atlasSpec());`
   )
@@ -1203,7 +1203,7 @@ atlas.colorSpace = THREE.NoColorSpace;`
 const glbPair = (key: string, subject: string) => /* ts */ `
 import * as THREE from "three";
 import { PSXContext, PSXFrame } from "/packages/render/src/psx/index.ts";
-import { HOLLOWMERE_LOOK } from "/apps/dark-fantasy/src/look.ts";
+import { HOLLOWMERE_LOOK } from "/apps/dark-fantasy/src/presentation/look.ts";
 import { authored, pageTex } from "/packages/render/test/golden/glb-scene.ts";
 
 const canvas = document.createElement("canvas");
@@ -1278,10 +1278,10 @@ import * as THREE from "three";
 import { Frame } from "/packages/render/src/material/frame.ts";
 import { setAmbient, setFog, setLight } from "/packages/render/src/material/context.ts";
 import { uniforms } from "/packages/render/src/material/uniforms.ts";
-import { HOLLOWMERE_LOOK } from "/apps/dark-fantasy/src/look.ts";
-import { buildLevel, LIGHT, SUN } from "/apps/dark-fantasy/src/level.ts";
-import { HOLLOWMERE } from "/apps/dark-fantasy/src/level-spec.ts";
-import { FOG_COLOR } from "/apps/dark-fantasy/src/texture-painters.ts";
+import { HOLLOWMERE_LOOK } from "/apps/dark-fantasy/src/presentation/look.ts";
+import { buildLevel, LIGHT, SUN } from "/apps/dark-fantasy/src/world/level.ts";
+import { HOLLOWMERE } from "/apps/dark-fantasy/src/content/level-spec.ts";
+import { FOG_COLOR } from "/apps/dark-fantasy/src/presentation/texture-painters.ts";
 
 const canvas = document.createElement("canvas");
 document.body.appendChild(canvas);
@@ -1367,17 +1367,17 @@ window.addEventListener("unhandledrejection", (e) =>
 import * as THREE from "three";
 import { Frame } from "/packages/render/src/material/frame.ts";
 import { mat } from "/packages/render/src/material/material.ts";
-import { HOLLOWMERE_LOOK } from "/apps/dark-fantasy/src/look.ts";
+import { HOLLOWMERE_LOOK } from "/apps/dark-fantasy/src/presentation/look.ts";
 import {
   loadBakedSprites,
   spriteIsBaked,
   spriteTex,
 } from "/packages/render/src/texture/textures.ts";
-import "/apps/dark-fantasy/src/texture-painters.ts";
-import "/apps/dark-fantasy/src/enemies.ts";
-import "/apps/dark-fantasy/src/fish.ts";
-import "/apps/dark-fantasy/src/banner-art.ts";
-import "/apps/dark-fantasy/src/people.ts";
+import "/apps/dark-fantasy/src/presentation/texture-painters.ts";
+import "/apps/dark-fantasy/src/actors/enemies/enemies.ts";
+import "/apps/dark-fantasy/src/actors/fauna/fish.ts";
+import "/apps/dark-fantasy/src/presentation/banner-art.ts";
+import "/apps/dark-fantasy/src/actors/people/people.ts";
 
 if (${load}) {
   await loadBakedSprites("/apps/dark-fantasy/assets/textures/manifest.json");

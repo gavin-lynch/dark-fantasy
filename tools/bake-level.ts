@@ -56,8 +56,8 @@ window.addEventListener("error", (e) => {
 });
 import * as THREE from "three";
 import { GLTFExporter } from "/node_modules/three/examples/jsm/exporters/GLTFExporter.js";
-import { buildLevel } from "/apps/dark-fantasy/src/level.ts";
-import { HOLLOWMERE } from "/apps/dark-fantasy/src/level-spec.ts";
+import { buildLevel } from "/apps/dark-fantasy/src/world/level.ts";
+import { HOLLOWMERE } from "/apps/dark-fantasy/src/content/level-spec.ts";
 
 const scene = new THREE.Scene();
 // "never": the export must file what the CODE builds, never re-export a

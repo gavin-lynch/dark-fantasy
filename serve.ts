@@ -55,7 +55,7 @@ function contentType(path: string): string {
 async function serveStatic(pathname: string): Promise<Response> {
   let rel = decodeURIComponent(pathname);
   // redirect so the browser URL owns the app base — otherwise
-  // ./src/main.ts on a / URL resolves to /src/main.ts and 404s
+  // ./src/shell/main.ts on a / URL resolves to /src/shell/main.ts and 404s
   if (rel === "/" || rel === "/game" || rel === "/game/") {
     return Response.redirect("/apps/dark-fantasy/", 302);
   }

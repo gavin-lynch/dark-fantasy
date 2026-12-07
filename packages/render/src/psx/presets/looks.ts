@@ -104,7 +104,7 @@ export interface Look {
 /**
  * The library's named looks. Constructors default to `period`. A title's
  * own look is a Look record it keeps and passes in (Hollowmere's lives in
- * apps/dark-fantasy/src/look.ts).
+ * apps/dark-fantasy/src/presentation/look.ts).
  */
 export const LOOKS: Record<string, Look> = {
   /** library default — hardware faithful: 320x240, 15-bit dither, snap,

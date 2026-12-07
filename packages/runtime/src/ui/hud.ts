@@ -1,7 +1,7 @@
 // The 2D layer, drawn at the same 320x240 as the 3D picture so its pixels line up. Styled after the late-90s
 // PlayStation RPG and action menus: framed panels with a bone-white bevelled border over a dark half-clear fill,
 // tabs, glyphs, prompts, life/boss bars. Title / pause / victory / collectable chrome is host content —
-// subclass Hud (see apps/dark-fantasy/src/hud-screens.ts) the same way HeroShape injects the knight.
+// subclass Hud (see apps/dark-fantasy/src/presentation/hud-screens.ts) the same way HeroShape injects the knight.
 import { texFromCanvas } from "@df/render/texture/canvas.ts";
 import type { Feedback } from "../fx/feedback.ts";
 import type { UiTheme } from "./theme.ts";

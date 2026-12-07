@@ -1,6 +1,6 @@
 // The proof for the engine split (docs/engine-split-plan.md, phase 6): a tiny
 // "game" built on engine/ and kit/ — with the knight LOOK injected as
-// content (apps/dark-fantasy/src/knight.ts), exactly as the full game composes it.
+// content (apps/dark-fantasy/src/actors/player/knight.ts), exactly as the full game composes it.
 // one walking biped on sim's kinematic mover (with its own, non-knight
 // locomotion policy), one light. It imports nothing from src/game/, so every
 // import here that resolves is a piece of machinery that survived being pulled
@@ -44,7 +44,7 @@ import {
   walkerInput,
 } from "./field-walker.ts";
 
-import { KNIGHT } from "../../apps/dark-fantasy/src/knight.ts";
+import { KNIGHT } from "../../apps/dark-fantasy/src/actors/player/knight.ts";
 
 // ---------- the blank game's spec: its own sky, its own ground tile ----------
 const SUN = new THREE.Vector3(0.5, 0.8, -0.3).normalize();
