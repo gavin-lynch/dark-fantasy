@@ -73,6 +73,12 @@ const RULES: Record<string, Rule> = {
     names: ["@df/dark-fantasy"],
     allow: ["core", "render", "runtime", "sim"],
   },
+  blank: {
+    root: pkg("examples", "blank"),
+    dirs: [pkg("examples", "blank")],
+    names: [],
+    allow: ["core", "render", "runtime", "sim"],
+  },
   harness: {
     root: pkg("packages", "harness"),
     dirs: [pkg("packages", "harness", "src")],
