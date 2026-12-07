@@ -48,19 +48,19 @@ export async function loadCompiledMeshes(
       }
       const mesh = child as THREE.Mesh;
       const src = mesh.material as THREE.MeshStandardMaterial;
-      let m = rebuilt.get(src);
-      if (!m) {
+      let material = rebuilt.get(src);
+      if (!material) {
         // the MatOpts the exporter filed in the material extras; a file
         // without them (a third-party glb) gets the plain defaults —
         // spreading undefined is spreading nothing
-        const o = src.userData.psx as MatOpts;
-        m = mat({ ...o, map: atlas });
-        rebuilt.set(src, m);
+        const opts = src.userData.psx as MatOpts;
+        material = mat({ ...opts, map: atlas });
+        rebuilt.set(src, material);
       }
-      mesh.material = m;
+      mesh.material = material;
       renameAuthoredSlots(mesh.geometry);
-      const ro = mesh.userData.renderOrder as number | undefined;
-      mesh.renderOrder = ro ?? 0;
+      const order = mesh.userData.renderOrder as number | undefined;
+      mesh.renderOrder = order ?? 0;
       meshes[mesh.name] = mesh as MatMesh;
     });
     return meshes;
@@ -105,30 +105,30 @@ export async function parseWorldState(files?: LevelFiles): Promise<{
     return null;
   }
   try {
-    const [resp, hb] = await Promise.all([
+    const [resp, heightsResp] = await Promise.all([
       fetch(files.json),
       fetch(files.heights),
     ]);
-    if (!(resp.ok && hb.ok)) {
+    if (!(resp.ok && heightsResp.ok)) {
       return null;
     }
     const state = await resp.json();
-    const W = new World(state.sun);
-    W.waterY = state.waterY ?? 0;
-    W.cell = state.cell;
-    W.n = state.n;
-    W.originX = state.originX;
-    W.originZ = state.originZ;
-    W.boxes = state.boxes;
-    W.casters = state.casters;
-    W.cylinders = state.cylinders;
-    W.spheres = state.spheres;
-    W.orientedBoxes = state.orientedBoxes;
-    W.rooms = state.rooms;
-    W.lights = state.lights;
-    W.heights = new Float32Array(await hb.arrayBuffer());
+    const world = new World(state.sun);
+    world.waterY = state.waterY ?? 0;
+    world.cell = state.cell;
+    world.n = state.n;
+    world.originX = state.originX;
+    world.originZ = state.originZ;
+    world.boxes = state.boxes;
+    world.casters = state.casters;
+    world.cylinders = state.cylinders;
+    world.spheres = state.spheres;
+    world.orientedBoxes = state.orientedBoxes;
+    world.rooms = state.rooms;
+    world.lights = state.lights;
+    world.heights = new Float32Array(await heightsResp.arrayBuffer());
     return {
-      W,
+      W: world,
       content: (state.content ?? {}) as LevelContent,
       regions: state.regions ?? [],
     };

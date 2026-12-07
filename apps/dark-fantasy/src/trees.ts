@@ -71,7 +71,7 @@ export class Trees {
     this.sfx = sfx;
     this.list = [];
     this.events = [];
-    const { world: W, atlas } = level;
+    const { world, atlas } = level;
     this.trunkMat = mat({ map: atlas, tiled: true, mode: "prelit" });
     this.cardMat = mat({
       map: atlas,
@@ -85,65 +85,96 @@ export class Trees {
       const v = Math.sin((seed - 1) * 91.17) * 43_758.5;
       return v - Math.floor(v);
     };
-    for (const t of level.trees) {
-      const { s } = t,
-        S = SHAPE[t.variant as TreeVariant],
-        g = W.H(t.x, t.z) - (t.variant === "tree" ? 0.1 : 0.15),
-        a0 = rnd() * Math.PI;
-      const B = new Builder(),
-        BD = new Builder();
+    for (const tree of level.trees) {
+      const { s: scale } = tree,
+        shape = SHAPE[tree.variant as TreeVariant],
+        groundY =
+          world.H(tree.x, tree.z) - (tree.variant === "tree" ? 0.1 : 0.15),
+        cardAngle = rnd() * Math.PI;
+      const trunk = new Builder(),
+        crown = new Builder();
       // built where it stands (so the bake lights it right), then moved so it pivots at its foot
-      if (t.variant === "tree") {
-        B.prism(t.x, t.z, g, g + 2.6 * s, 0.24 * s, 0.12 * s, 6, {
-          tile: "bark",
-          top: false,
-          uRep: 1,
-          vRep: 1.2,
-        });
-        BD.cards(t.x, g + 1.6 * s, t.z, 3.8 * s, 3.6 * s, "leaves", {
+      if (tree.variant === "tree") {
+        trunk.prism(
+          tree.x,
+          tree.z,
+          groundY,
+          groundY + 2.6 * scale,
+          0.24 * scale,
+          0.12 * scale,
+          6,
+          {
+            tile: "bark",
+            top: false,
+            uRep: 1,
+            vRep: 1.2,
+          }
+        );
+        crown.cards(
+          tree.x,
+          groundY + 1.6 * scale,
+          tree.z,
+          3.8 * scale,
+          3.6 * scale,
+          "leaves",
+          {
+            n: 3,
+            a0: cardAngle,
+          }
+        );
+      } else if (tree.variant === "pine") {
+        crown.cards(tree.x, groundY, tree.z, 3.0 * scale, 5.6 * scale, "pine", {
           n: 3,
-          a0,
+          a0: cardAngle,
         });
-      } else if (t.variant === "pine") {
-        BD.cards(t.x, g, t.z, 3.0 * s, 5.6 * s, "pine", { n: 3, a0 });
       } else {
-        BD.cards(t.x, g, t.z, 4.2 * s, 5.4 * s, "deadTree", { n: 2, a0 });
+        crown.cards(
+          tree.x,
+          groundY,
+          tree.z,
+          4.2 * scale,
+          5.4 * scale,
+          "deadTree",
+          { n: 2, a0: cardAngle }
+        );
       }
       const group = new THREE.Group();
-      group.position.set(t.x, g, t.z);
-      for (const [b, m] of [
-        [B, this.trunkMat],
-        [BD, this.cardMat],
+      group.position.set(tree.x, groundY, tree.z);
+      for (const [builder, material] of [
+        [trunk, this.trunkMat],
+        [crown, this.cardMat],
       ] as const) {
-        if (!b.positions.length) {
+        if (!builder.positions.length) {
           continue;
         }
-        const geo = b.geometry({ colors: bake(b, W, LIGHT, SUN) });
-        geo.translate(-t.x, -g, -t.z);
-        group.add(new THREE.Mesh(geo, m));
+        const geo = builder.geometry({
+          colors: bake(builder, world, LIGHT, SUN),
+        });
+        geo.translate(-tree.x, -groundY, -tree.z);
+        group.add(new THREE.Mesh(geo, material));
       }
       scene.add(group);
       const col = phys.staticCol(
-        RAPIER.ColliderDesc.cylinder(1.5 * s, 0.3 * s).setTranslation(
-          t.x,
-          g + 1.5 * s,
-          t.z
+        RAPIER.ColliderDesc.cylinder(1.5 * scale, 0.3 * scale).setTranslation(
+          tree.x,
+          groundY + 1.5 * scale,
+          tree.z
         )
       );
       this.list.push({
-        ...t,
+        ...tree,
         tree: true,
         kind: "tree",
-        K: { rad: 0.3 * s },
-        pos: new THREE.Vector3(t.x, g, t.z),
-        g,
+        K: { rad: 0.3 * scale },
+        pos: new THREE.Vector3(tree.x, groundY, tree.z),
+        g: groundY,
         group,
         col,
         hp: 3,
         wob: 0,
         wobAxis: new THREE.Vector3(1, 0, 0),
         state: "up",
-        h: S.h * s,
+        h: shape.h * scale,
       });
     }
   }
@@ -152,131 +183,136 @@ export class Trees {
     return this.list.filter((t) => t.state === "up");
   }
   // a hit from the knight's side `dir` (x, z): it shudders; at no strength left, it falls away from him
-  hit(t, dir, _power, dmg) {
-    if (t.state !== "up") {
+  hit(tree, dir, _power, dmg) {
+    if (tree.state !== "up") {
       return false;
     }
-    t.hp -= dmg;
-    t.wob = 1;
-    t.wobAxis.set(dir.z, 0, -dir.x).normalize();
-    const p = t.pos
+    tree.hp -= dmg;
+    tree.wob = 1;
+    tree.wobAxis.set(dir.z, 0, -dir.x).normalize();
+    const chipAt = tree.pos
       .clone()
       .add(new THREE.Vector3(-dir.x * 0.3, 1.0, -dir.z * 0.3));
     this.events.push(
-      { chips: p },
-      { leaves: t.pos.clone().add(new THREE.Vector3(0, t.h * 0.7, 0)), n: 5 }
+      { chips: chipAt },
+      {
+        leaves: tree.pos.clone().add(new THREE.Vector3(0, tree.h * 0.7, 0)),
+        n: 5,
+      }
     );
     this.sfx?.chop();
-    if (t.hp <= 0) {
-      this.fell(t, dir);
+    if (tree.hp <= 0) {
+      this.fell(tree, dir);
     }
-    return t.hp <= 0;
+    return tree.hp <= 0;
   }
-  fell(t, dir) {
-    t.state = "falling";
-    t.ang = 0.06;
-    t.angV = 0.35;
-    t.dir = new THREE.Vector3(dir.x, 0, dir.z).normalize();
-    t.axis = new THREE.Vector3(t.dir.z, 0, -t.dir.x); // tips over toward dir
-    this.phys.world.removeCollider(t.col, false);
+  fell(tree, dir) {
+    tree.state = "falling";
+    tree.ang = 0.06;
+    tree.angV = 0.35;
+    tree.dir = new THREE.Vector3(dir.x, 0, dir.z).normalize();
+    tree.axis = new THREE.Vector3(tree.dir.z, 0, -tree.dir.x); // tips over toward dir
+    this.phys.world.removeCollider(tree.col, false);
     this.sfx?.timber();
     // the stump
-    const { s } = t,
-      r = (t.variant === "tree" ? 0.25 : 0.24) * s,
-      B = new Builder();
-    B.prism(0, 0, -0.2, 0.42, r * 1.15, r, 7, {
+    const { s: scale } = tree,
+      radius = (tree.variant === "tree" ? 0.25 : 0.24) * scale,
+      builder = new Builder();
+    builder.prism(0, 0, -0.2, 0.42, radius * 1.15, radius, 7, {
       tile: "bark",
       capTile: "wood",
       uRep: 1,
       vRep: 0.3,
     });
     const stump = new THREE.Mesh(
-      B.geometry({ colors: new Float32Array(B.positions.length).fill(0.85) }),
+      builder.geometry({
+        colors: new Float32Array(builder.positions.length).fill(0.85),
+      }),
       this.trunkMat
     );
-    stump.position.copy(t.pos);
+    stump.position.copy(tree.pos);
     this.scene.add(stump);
     this.phys.staticCol(
-      RAPIER.ColliderDesc.cylinder(0.31, r * 1.1).setTranslation(
-        t.pos.x,
-        t.pos.y + 0.11,
-        t.pos.z
+      RAPIER.ColliderDesc.cylinder(0.31, radius * 1.1).setTranslation(
+        tree.pos.x,
+        tree.pos.y + 0.11,
+        tree.pos.z
       )
     );
   }
   update(dt) {
-    const q = new THREE.Quaternion();
-    for (const t of this.list) {
-      if (t.state === "up") {
-        if (t.wob > 0) {
-          t.wob = Math.max(0, t.wob - dt * 2.2);
-          t.group.quaternion.setFromAxisAngle(
-            t.wobAxis,
-            Math.sin(t.wob * 22) * 0.07 * t.wob
+    const quat = new THREE.Quaternion();
+    for (const tree of this.list) {
+      if (tree.state === "up") {
+        if (tree.wob > 0) {
+          tree.wob = Math.max(0, tree.wob - dt * 2.2);
+          tree.group.quaternion.setFromAxisAngle(
+            tree.wobAxis,
+            Math.sin(tree.wob * 22) * 0.07 * tree.wob
           );
         }
         continue;
       }
-      if (t.state !== "falling") {
+      if (tree.state !== "falling") {
         continue;
       }
       // a falling pole: the further it leans, the harder it goes
-      t.angV += ((1.5 * 9.8) / t.h) * Math.sin(t.ang) * dt;
-      t.ang += t.angV * dt;
+      tree.angV += ((1.5 * 9.8) / tree.h) * Math.sin(tree.ang) * dt;
+      tree.ang += tree.angV * dt;
       const stop = Math.PI / 2 - 0.08;
-      if (t.ang >= stop) {
-        t.ang = stop;
-        t.angV = -Math.abs(t.angV) * 0.16;
-        if (!t.landed) {
-          t.landed = true;
-          t.landT = 0;
-          const tip = t.pos
+      if (tree.ang >= stop) {
+        tree.ang = stop;
+        tree.angV = -Math.abs(tree.angV) * 0.16;
+        if (!tree.landed) {
+          tree.landed = true;
+          tree.landT = 0;
+          const tip = tree.pos
             .clone()
-            .addScaledVector(t.dir, t.h * 0.85)
-            .setY(t.pos.y + 0.3);
+            .addScaledVector(tree.dir, tree.h * 0.85)
+            .setY(tree.pos.y + 0.3);
           this.events.push({
             fell: tip,
-            along: t.pos
+            along: tree.pos
               .clone()
-              .addScaledVector(t.dir, t.h * 0.45)
-              .setY(t.pos.y + 0.4),
-            heavy: t.h > 4,
+              .addScaledVector(tree.dir, tree.h * 0.45)
+              .setY(tree.pos.y + 0.4),
+            heavy: tree.h > 4,
           });
         }
       }
-      t.group.quaternion.copy(q.setFromAxisAngle(t.axis, t.ang));
-      if (t.landed) {
-        t.landT = (t.landT ?? 0) + dt;
-        if (t.landT > 0.5) {
-          this.toLogs(t);
+      tree.group.quaternion.copy(quat.setFromAxisAngle(tree.axis, tree.ang));
+      if (tree.landed) {
+        tree.landT = (tree.landT ?? 0) + dt;
+        if (tree.landT > 0.5) {
+          this.toLogs(tree);
         }
       }
     }
   }
   // the fallen tree breaks into logs along where it lay, and its crown into a shower of leaves
-  toLogs(t) {
-    t.state = "gone";
-    this.scene.remove(t.group);
-    const [n, len, r] = SHAPE[t.variant as TreeVariant].logs,
-      { s } = t;
-    for (let i = 0; i < n; i += 1) {
-      const along = 0.5 * s + i * (len * s + 0.12) + (len * s) / 2,
-        p = t.pos.clone().addScaledVector(t.dir, along);
+  toLogs(tree) {
+    tree.state = "gone";
+    this.scene.remove(tree.group);
+    const [count, len, radius] = SHAPE[tree.variant as TreeVariant].logs,
+      { s: scale } = tree;
+    for (let i = 0; i < count; i += 1) {
+      const along = 0.5 * scale + i * (len * scale + 0.12) + (len * scale) / 2,
+        pos = tree.pos.clone().addScaledVector(tree.dir, along);
       this.phys.log(
-        p.x,
-        t.pos.y + r * s + 0.25 + i * 0.05,
-        p.z,
-        len * s,
-        r * s,
-        t.dir,
-        { x: t.dir.x * 0.6, y: 0.8, z: t.dir.z * 0.6 }
+        pos.x,
+        tree.pos.y + radius * scale + 0.25 + i * 0.05,
+        pos.z,
+        len * scale,
+        radius * scale,
+        tree.dir,
+        { x: tree.dir.x * 0.6, y: 0.8, z: tree.dir.z * 0.6 }
       );
     }
     this.events.push({
-      leaves: t.pos
+      leaves: tree.pos
         .clone()
-        .addScaledVector(t.dir, t.h * 0.7)
-        .setY(t.pos.y + 0.8),
+        .addScaledVector(tree.dir, tree.h * 0.7)
+        .setY(tree.pos.y + 0.8),
       n: 22,
       wide: true,
     });

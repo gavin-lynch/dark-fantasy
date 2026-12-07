@@ -32,39 +32,39 @@ interface MottleLayer {
 }
 
 function mottleLayer(
-  r: () => number,
+  rand: () => number,
   w: number,
   h: number,
-  cx: number,
-  wt: number
+  cellsX: number,
+  weight: number
 ): MottleLayer {
-  const cy = Math.max(1, Math.round((cx * h) / w));
-  const L = new Float32Array(cx * cy);
-  for (let i = 0; i < L.length; i += 1) {
-    L[i] = r() * 2 - 1;
+  const cellsY = Math.max(1, Math.round((cellsX * h) / w));
+  const cells = new Float32Array(cellsX * cellsY);
+  for (let i = 0; i < cells.length; i += 1) {
+    cells[i] = rand() * 2 - 1;
   }
-  return { cx, cy, L, wt };
+  return { cx: cellsX, cy: cellsY, L: cells, wt: weight };
 }
 
 const smoothStep = (t: number) => t * t * (3 - 2 * t);
 
 function mottleNoise(
-  { cx, cy, L, wt }: MottleLayer,
+  { cx: cellsX, cy: cellsY, L: cells, wt: weight }: MottleLayer,
   x: number,
   y: number,
   w: number,
   h: number
 ): number {
-  const fx = ((x + 0.5) / w) * cx,
-    fy = ((y + 0.5) / h) * cy,
+  const fx = ((x + 0.5) / w) * cellsX,
+    fy = ((y + 0.5) / h) * cellsY,
     xi = Math.floor(fx),
     yi = Math.floor(fy),
     tx = smoothStep(fx - xi),
     ty = smoothStep(fy - yi);
   const sample = (si: number, sj: number) =>
-    L[((sj + cy) % cy) * cx + ((si + cx) % cx)];
+    cells[((sj + cellsY) % cellsY) * cellsX + ((si + cellsX) % cellsX)];
   return (
-    wt *
+    weight *
     ((sample(xi, yi) * (1 - tx) + sample(xi + 1, yi) * tx) * (1 - ty) +
       (sample(xi, yi + 1) * (1 - tx) + sample(xi + 1, yi + 1) * tx) * ty)
   );
@@ -73,27 +73,27 @@ function mottleNoise(
 type Pixels = Uint8ClampedArray;
 
 function applyMottle(
-  d: Pixels,
+  pixels: Pixels,
   w: number,
   h: number,
   mottle: number,
   seed: number
 ) {
-  const r = rng(seed * 977 + w * 31 + h);
+  const rand = rng(seed * 977 + w * 31 + h);
   const layers = [
-    mottleLayer(r, w, h, Math.max(2, Math.floor(w / 8)), 1),
-    mottleLayer(r, w, h, Math.max(2, Math.floor(w / 4)), 0.45),
+    mottleLayer(rand, w, h, Math.max(2, Math.floor(w / 8)), 1),
+    mottleLayer(rand, w, h, Math.max(2, Math.floor(w / 4)), 0.45),
   ];
   for (let y = 0; y < h; y += 1) {
     for (let x = 0; x < w; x += 1) {
-      let n = 0;
+      let noise = 0;
       for (const layer of layers) {
-        n += mottleNoise(layer, x, y, w, h);
+        noise += mottleNoise(layer, x, y, w, h);
       }
-      const k = 1 + (n * mottle) / 1.45,
+      const gain = 1 + (noise * mottle) / 1.45,
         i = (y * w + x) * 4;
       for (let c = 0; c < 3; c += 1) {
-        d[i + c] = Math.max(0, Math.min(255, d[i + c] * k));
+        pixels[i + c] = Math.max(0, Math.min(255, pixels[i + c] * gain));
       }
     }
   }
@@ -119,53 +119,53 @@ function widestChannel(box: number[][]): { c: number; range: number } {
 // median cut: split the box with the widest colour spread (false when
 // nothing is left to split)
 function medianCutStep(boxes: number[][][]): boolean {
-  let bi = -1,
-    br = -1,
-    bc = 0;
+  let bestBox = -1,
+    bestRange = -1,
+    bestChannel = 0;
   boxes.forEach((box, biIdx) => {
     if (box.length < 2) {
       return;
     }
-    const { c, range } = widestChannel(box);
-    if (range > br) {
-      br = range;
-      bi = biIdx;
-      bc = c;
+    const { c: channel, range } = widestChannel(box);
+    if (range > bestRange) {
+      bestRange = range;
+      bestBox = biIdx;
+      bestChannel = channel;
     }
   });
-  if (bi < 0 || br <= 0) {
+  if (bestBox < 0 || bestRange <= 0) {
     return false;
   }
-  const b = boxes[bi].sort((p, q) => p[bc] - q[bc]),
-    m = Math.floor(b.length / 2);
-  boxes.splice(bi, 1, b.slice(0, m), b.slice(m));
+  const sorted = boxes[bestBox].sort((p, q) => p[bestChannel] - q[bestChannel]),
+    mid = Math.floor(sorted.length / 2);
+  boxes.splice(bestBox, 1, sorted.slice(0, mid), sorted.slice(mid));
   return true;
 }
 
 // a palette of at most `colors` entries for the opaque pixels, or null when
 // there are few enough already (the 15-bit cut alone will do)
-function buildPalette(d: Pixels, colors: number): number[][] | null {
-  const px: number[][] = [];
-  for (let i = 0; i < d.length; i += 4) {
-    if (d[i + 3] > 127) {
-      px.push([d[i], d[i + 1], d[i + 2]]);
+function buildPalette(pixels: Pixels, colors: number): number[][] | null {
+  const opaque: number[][] = [];
+  for (let i = 0; i < pixels.length; i += 4) {
+    if (pixels[i + 3] > 127) {
+      opaque.push([pixels[i], pixels[i + 1], pixels[i + 2]]);
     }
   }
-  const seen = new Set(px.map((p) => p[0] * 65_536 + p[1] * 256 + p[2]));
+  const seen = new Set(opaque.map((p) => p[0] * 65_536 + p[1] * 256 + p[2]));
   if (seen.size <= colors) {
     return null;
   }
-  const boxes = [px];
+  const boxes = [opaque];
   while (boxes.length < colors) {
     if (!medianCutStep(boxes)) {
       break;
     }
   }
-  return boxes.map((b) =>
+  return boxes.map((box) =>
     [0, 1, 2].map((c) =>
       Math.min(
         248,
-        Math.round(b.reduce((a, p) => a + p[c], 0) / b.length / 8) * 8
+        Math.round(box.reduce((a, p) => a + p[c], 0) / box.length / 8) * 8
       )
     )
   );
@@ -174,15 +174,15 @@ function buildPalette(d: Pixels, colors: number): number[][] | null {
 // the nearest palette entry (weighted like the eye) to a colour
 function nearestPalette(pal: number[][], r0: number, g0: number, b0: number) {
   let best = 0,
-    bd = Number.POSITIVE_INFINITY;
+    bestDist = Number.POSITIVE_INFINITY;
   for (let k = 0; k < pal.length; k += 1) {
-    const p = pal[k],
-      e =
-        (p[0] - r0) ** 2 * 0.3 +
-        (p[1] - g0) ** 2 * 0.59 +
-        (p[2] - b0) ** 2 * 0.11;
-    if (e < bd) {
-      bd = e;
+    const entry = pal[k],
+      dist =
+        (entry[0] - r0) ** 2 * 0.3 +
+        (entry[1] - g0) ** 2 * 0.59 +
+        (entry[2] - b0) ** 2 * 0.11;
+    if (dist < bestDist) {
+      bestDist = dist;
       best = k;
     }
   }
@@ -190,27 +190,35 @@ function nearestPalette(pal: number[][], r0: number, g0: number, b0: number) {
 }
 
 function quantizePixel(
-  d: Pixels,
-  i: number,
+  pixels: Pixels,
+  offset: number,
   x: number,
   y: number,
   pal: number[][] | null,
   dither: number
 ) {
-  if (d[i + 3] <= 127) {
+  if (pixels[offset + 3] <= 127) {
     return;
   }
   if (!pal) {
     for (let c = 0; c < 3; c += 1) {
-      d[i + c] = Math.min(248, Math.round(d[i + c] / 8) * 8);
+      pixels[offset + c] = Math.min(
+        248,
+        Math.round(pixels[offset + c] / 8) * 8
+      );
     }
     return;
   }
-  const t = (BAYER4[(y % 4) * 4 + (x % 4)] / 15 - 0.5) * dither;
-  const best = nearestPalette(pal, d[i] + t, d[i + 1] + t, d[i + 2] + t);
-  d[i] = pal[best][0];
-  d[i + 1] = pal[best][1];
-  d[i + 2] = pal[best][2];
+  const ditherBias = (BAYER4[(y % 4) * 4 + (x % 4)] / 15 - 0.5) * dither;
+  const best = nearestPalette(
+    pal,
+    pixels[offset] + ditherBias,
+    pixels[offset + 1] + ditherBias,
+    pixels[offset + 2] + ditherBias
+  );
+  pixels[offset] = pal[best][0];
+  pixels[offset + 1] = pal[best][1];
+  pixels[offset + 2] = pal[best][2];
 }
 
 export interface Ps1TextureOptions {
@@ -230,7 +238,7 @@ export interface Ps1TextureOptions {
 /** Cut a canvas region to PS1 colour, in place: alpha on/off, mottle,
  * median-cut CLUT on the 15-bit grid, 4x4 ordered dither on the way down. */
 export function ps1Texture(
-  g: CanvasRenderingContext2D,
+  ctx: CanvasRenderingContext2D,
   w: number,
   h: number,
   {
@@ -242,21 +250,21 @@ export function ps1Texture(
     y0 = 0,
   }: Ps1TextureOptions = {}
 ) {
-  const id = g.getImageData(x0, y0, w, h),
-    d = id.data as Pixels;
-  for (let i = 3; i < d.length; i += 4) {
-    d[i] = d[i] > 127 ? 255 : 0;
+  const image = ctx.getImageData(x0, y0, w, h),
+    pixels = image.data as Pixels;
+  for (let i = 3; i < pixels.length; i += 4) {
+    pixels[i] = pixels[i] > 127 ? 255 : 0;
   }
   if (mottle > 0) {
-    applyMottle(d, w, h, mottle, seed);
+    applyMottle(pixels, w, h, mottle, seed);
   }
   if (colors > 0) {
-    const pal = buildPalette(d, colors);
+    const pal = buildPalette(pixels, colors);
     for (let y = 0; y < h; y += 1) {
       for (let x = 0; x < w; x += 1) {
-        quantizePixel(d, (y * w + x) * 4, x, y, pal, dither);
+        quantizePixel(pixels, (y * w + x) * 4, x, y, pal, dither);
       }
     }
   }
-  g.putImageData(id, x0, y0);
+  ctx.putImageData(image, x0, y0);
 }

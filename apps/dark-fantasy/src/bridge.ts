@@ -2,7 +2,7 @@
 // deck with edge walls, lamp posts, and the approach that lands at the keep's west gate. BRIDGE's numbers
 // are the span; the west gate towers themselves are castle.ts's.
 import { brazier, decal, deco2 } from "./structures.ts";
-import { CY } from "./terrain.ts";
+import { KEEP_Y } from "./terrain.ts";
 import { norm } from "@df/engine/v3.ts";
 
 type Vec3 = number[];
@@ -16,41 +16,58 @@ export const BRIDGE = {
   z: -96,
   hw: 2.4,
   piers: [-44, -37],
-  top: CY,
+  top: KEEP_Y,
 };
-export function bridge(B, BD, BDec, W, fires) {
-  const { x0, x1, z, hw, piers } = BRIDGE,
-    zA = z - hw,
-    zB = z + hw,
-    deck = CY,
+export function bridge(builder, twoSided, decals, world, fires) {
+  const { x0, x1, z, hw: halfWidth, piers } = BRIDGE,
+    zMin = z - halfWidth,
+    zMax = z + halfWidth,
+    deck = KEEP_Y,
     under = deck - 1.3;
-  const cast = (a0, y0, b0, a1, y1, b1, sc = 3, solid = true) => {
-    B.box(a0, y0, b0, a1, y1, b1, {
+  const cast = (
+    fromX,
+    fromY,
+    fromZ,
+    toX,
+    toY,
+    toZ,
+    scale = 3,
+    solid = true
+  ) => {
+    builder.box(fromX, fromY, fromZ, toX, toY, toZ, {
       tiles: { side: "castle", top: "castleTop" },
-      scale: sc,
+      scale,
       skip: ["bottom"],
     });
     if (solid) {
-      W.box(a0, y0, b0, a1, y1, b1);
+      world.box(fromX, fromY, fromZ, toX, toY, toZ);
     }
   };
-  cast(x0, under, zA, x1, deck, zB);
+  cast(x0, under, zMin, x1, deck, zMax);
   const bDeck = () => {
-    B.box(x0, under - 0.01, zA, x1, under, zB, {
+    builder.box(x0, under - 0.01, zMin, x1, under, zMax, {
       tile: "castle",
       skip: ["top", "n", "s", "e", "w"],
     });
-    for (const [za, zb] of [
-      [zA, zA + 0.45],
-      [zB - 0.45, zB],
+    for (const [wallZ0, wallZ1] of [
+      [zMin, zMin + 0.45],
+      [zMax - 0.45, zMax],
     ]) {
-      cast(x0, deck, za, x1, deck + 0.95, zb, 2);
-      B.box(x0, deck + 0.95, za - 0.08, x1, deck + 1.1, zb + 0.08, {
-        tiles: { side: "castle", top: "castleTop" },
-        scale: 2,
-      });
+      cast(x0, deck, wallZ0, x1, deck + 0.95, wallZ1, 2);
+      builder.box(
+        x0,
+        deck + 0.95,
+        wallZ0 - 0.08,
+        x1,
+        deck + 1.1,
+        wallZ1 + 0.08,
+        {
+          tiles: { side: "castle", top: "castleTop" },
+          scale: 2,
+        }
+      );
     }
-    B.box(x0, under - 0.35, zA - 0.25, x1, under, zB + 0.25, {
+    builder.box(x0, under - 0.35, zMin - 0.25, x1, under, zMax + 0.25, {
       tiles: { side: "castle", top: "castle" },
       scale: 2,
     });
@@ -59,24 +76,33 @@ export function bridge(B, BD, BDec, W, fires) {
   const bPiers = () => {
     // the piers: battered, with cutwater points up and down the gorge, standing on the floor
     const floor = -1;
-    for (const px of piers) {
-      cast(px - 1.1, floor, zA, px + 1.1, under, zB);
-      cast(px - 1.6, floor, zA - 0.4, px + 1.6, 4.5, zB + 0.4);
-      for (const s of [-1, 1]) {
-        B.prism(px, z + s * (hw + 0.4), floor, 4.5, 1.6, 1.25, 4, {
-          tile: "castle",
-          a0: 0,
-          scale: 3,
-        });
+    for (const pierX of piers) {
+      cast(pierX - 1.1, floor, zMin, pierX + 1.1, under, zMax);
+      cast(pierX - 1.6, floor, zMin - 0.4, pierX + 1.6, 4.5, zMax + 0.4);
+      for (const side of [-1, 1]) {
+        builder.prism(
+          pierX,
+          z + side * (halfWidth + 0.4),
+          floor,
+          4.5,
+          1.6,
+          1.25,
+          4,
+          {
+            tile: "castle",
+            a0: 0,
+            scale: 3,
+          }
+        );
       }
       deco2(
-        B,
-        px - 1.25,
+        builder,
+        pierX - 1.25,
         under - 0.9,
-        zA - 0.12,
-        px + 1.25,
+        zMin - 0.12,
+        pierX + 1.25,
         under - 0.45,
-        zB + 0.12
+        zMax + 0.12
       );
     }
     return { floor };
@@ -86,131 +112,149 @@ export function bridge(B, BD, BDec, W, fires) {
     // the arches between the abutments and the piers, with the spandrels filled in on both faces
     const faces = [
       x0 + 3.0,
-      ...piers.flatMap((p) => [p - 1.1, p + 1.1]),
+      ...piers.flatMap((pierX) => [pierX - 1.1, pierX + 1.1]),
       x1 - 2.0,
     ];
-    const archFace = (a, b, c, ys, pts, zf, nz) => {
+    const archFace = (leftX, rightX, centerX, centerY, pts, faceZ, normalZ) => {
       for (let i = 0; i < 10; i += 1) {
-        const corner = i < 5 ? [a, under] : [b, under];
-        const A = [corner[0], corner[1], zf],
-          P0 = [pts[i][0], pts[i][1], zf],
-          P1 = [pts[i + 1][0], pts[i + 1][1], zf];
-        B.tri(
-          A,
-          P0,
-          P1,
-          [A[0] / 3, A[1] / 3],
-          [P0[0] / 3, P0[1] / 3],
-          [P1[0] / 3, P1[1] / 3],
+        const corner = i < 5 ? [leftX, under] : [rightX, under];
+        const base = [corner[0], corner[1], faceZ],
+          rim0 = [pts[i][0], pts[i][1], faceZ],
+          rim1 = [pts[i + 1][0], pts[i + 1][1], faceZ];
+        builder.tri(
+          base,
+          rim0,
+          rim1,
+          [base[0] / 3, base[1] / 3],
+          [rim0[0] / 3, rim0[1] / 3],
+          [rim1[0] / 3, rim1[1] / 3],
           "castle",
-          { want: [0, 0, nz] }
+          { want: [0, 0, normalZ] }
         );
       }
-      B.tri(
-        [a, under, zf],
-        [pts[5][0], pts[5][1], zf],
-        [b, under, zf],
-        [a / 3, under / 3],
+      builder.tri(
+        [leftX, under, faceZ],
+        [pts[5][0], pts[5][1], faceZ],
+        [rightX, under, faceZ],
+        [leftX / 3, under / 3],
         [pts[5][0] / 3, pts[5][1] / 3],
-        [b / 3, under / 3],
+        [rightX / 3, under / 3],
         "castle",
-        { want: [0, 0, nz] }
+        { want: [0, 0, normalZ] }
       );
       // the voussoirs: a ring of lighter stone round the arch
       for (let i = 0; i < 10; i += 1) {
-        const q0 = pts[i],
-          q1 = pts[i + 1],
-          o0 = [c + (q0[0] - c) * 1.12, ys + (q0[1] - ys) * 1.12],
-          o1 = [c + (q1[0] - c) * 1.12, ys + (q1[1] - ys) * 1.12];
-        BDec.patch(
-          [q0[0], q0[1], zf],
-          [q1[0], q1[1], zf],
-          [o1[0], o1[1], zf],
-          [o0[0], o0[1], zf],
+        const inner0 = pts[i],
+          inner1 = pts[i + 1],
+          outer0 = [
+            centerX + (inner0[0] - centerX) * 1.12,
+            centerY + (inner0[1] - centerY) * 1.12,
+          ],
+          outer1 = [
+            centerX + (inner1[0] - centerX) * 1.12,
+            centerY + (inner1[1] - centerY) * 1.12,
+          ];
+        decals.patch(
+          [inner0[0], inner0[1], faceZ],
+          [inner1[0], inner1[1], faceZ],
+          [outer1[0], outer1[1], faceZ],
+          [outer0[0], outer0[1], faceZ],
           {
             tile: "stone",
             nu: 1,
             nv: 1,
             uRep: 0.5,
             vRep: 0.15,
-            want: [0, 0, nz],
+            want: [0, 0, normalZ],
           }
         );
       }
     };
-    const archSoffit = (c, ys, pts) => {
+    const archSoffit = (centerX, centerY, pts) => {
       for (let i = 0; i < 10; i += 1) {
-        const q0 = pts[i],
-          q1 = pts[i + 1],
-          mid = [(q0[0] + q1[0]) / 2, (q0[1] + q1[1]) / 2];
-        B.patch(
-          [q0[0], q0[1], zA],
-          [q1[0], q1[1], zA],
-          [q1[0], q1[1], zB],
-          [q0[0], q0[1], zB],
+        const rim0 = pts[i],
+          rim1 = pts[i + 1],
+          mid = [(rim0[0] + rim1[0]) / 2, (rim0[1] + rim1[1]) / 2];
+        builder.patch(
+          [rim0[0], rim0[1], zMin],
+          [rim1[0], rim1[1], zMin],
+          [rim1[0], rim1[1], zMax],
+          [rim0[0], rim0[1], zMax],
           {
             tile: "castle",
             nu: 1,
             nv: 2,
             uRep: 0.4,
             vRep: 1.6,
-            want: norm([c - mid[0], ys - mid[1], 0]),
+            want: norm([centerX - mid[0], centerY - mid[1], 0]),
           }
         );
       }
     };
     for (let k = 0; k < faces.length; k += 2) {
-      const a = faces[k],
-        b = faces[k + 1],
-        r = (b - a) / 2,
-        c = (a + b) / 2,
-        ys = under - 1.0 - r;
+      const leftX = faces[k],
+        rightX = faces[k + 1],
+        radius = (rightX - leftX) / 2,
+        centerX = (leftX + rightX) / 2,
+        centerY = under - 1.0 - radius;
       const pts: Vec3[] = [];
       for (let i = 0; i <= 10; i += 1) {
-        const th = (Math.PI * i) / 10;
-        pts.push([c - r * Math.cos(th), ys + r * Math.sin(th)]);
+        const angle = (Math.PI * i) / 10;
+        pts.push([
+          centerX - radius * Math.cos(angle),
+          centerY + radius * Math.sin(angle),
+        ]);
       }
-      for (const [zf, nz] of [
-        [zA, -1],
-        [zB, 1],
+      for (const [faceZ, normalZ] of [
+        [zMin, -1],
+        [zMax, 1],
       ]) {
-        archFace(a, b, c, ys, pts, zf, nz);
+        archFace(leftX, rightX, centerX, centerY, pts, faceZ, normalZ);
       }
-      archSoffit(c, ys, pts);
+      archSoffit(centerX, centerY, pts);
     }
   };
   bArches();
   const bluffGate = () => {
     // the gate arch at the bluff end
-    for (const s of [-1, 1]) {
+    for (const side of [-1, 1]) {
       cast(
         x0 - 1.4,
         deck - 0.5,
-        z + s * (hw + 0.05) - (s > 0 ? 0 : 1.3),
+        z + side * (halfWidth + 0.05) - (side > 0 ? 0 : 1.3),
         x0,
         deck + 6.4,
-        z + s * (hw + 0.05) + (s > 0 ? 1.3 : 0)
+        z + side * (halfWidth + 0.05) + (side > 0 ? 1.3 : 0)
       );
     }
-    cast(x0 - 1.4, deck + 5.0, zA - 1.3, x0, deck + 6.4, zB + 1.3, 3);
-    for (let a = zA - 1.3; a < zB + 1.2; a += 1.4) {
-      cast(x0 - 1.4, deck + 6.4, a, x0, deck + 7.4, a + 0.8, 2, false);
+    cast(x0 - 1.4, deck + 5.0, zMin - 1.3, x0, deck + 6.4, zMax + 1.3, 3);
+    for (let merlonZ = zMin - 1.3; merlonZ < zMax + 1.2; merlonZ += 1.4) {
+      cast(
+        x0 - 1.4,
+        deck + 6.4,
+        merlonZ,
+        x0,
+        deck + 7.4,
+        merlonZ + 0.8,
+        2,
+        false
+      );
     }
-    for (const nx of [1, -1]) {
+    for (const facing of [1, -1]) {
       decal(
-        BD,
-        [nx > 0 ? x0 + 0.03 : x0 - 1.43, deck + 5.7, z],
-        [nx, 0, 0],
+        twoSided,
+        [facing > 0 ? x0 + 0.03 : x0 - 1.43, deck + 5.7, z],
+        [facing, 0, 0],
         2.4,
         1.2,
         "banner",
         { k: 1.05 }
       );
     }
-    for (const s of [-1, 1]) {
+    for (const side of [-1, 1]) {
       decal(
-        BD,
-        [x0 + 0.03, deck + 2.6, z + s * (hw + 0.7)],
+        twoSided,
+        [x0 + 0.03, deck + 2.6, z + side * (halfWidth + 0.7)],
         [1, 0, 0],
         1.0,
         3.2,
@@ -221,12 +265,20 @@ export function bridge(B, BD, BDec, W, fires) {
   };
   const bEnds = () => {
     // the abutments at each end, solid up to the deck
-    cast(x0, floor, zA, x0 + 3.0, under, zB);
-    cast(x1 - 2.0, floor, zA, x1, under, zB);
+    cast(x0, floor, zMin, x0 + 3.0, under, zMax);
+    cast(x1 - 2.0, floor, zMin, x1, under, zMax);
     // braziers over the piers, and at both ends
-    for (const px of [...piers, x0 + 1.4, x1 - 1.0]) {
-      for (const s of [-1, 1]) {
-        brazier(B, W, fires, px, deck + 1.1, z + s * (hw - 0.22), 0.75);
+    for (const postX of [...piers, x0 + 1.4, x1 - 1.0]) {
+      for (const side of [-1, 1]) {
+        brazier(
+          builder,
+          world,
+          fires,
+          postX,
+          deck + 1.1,
+          z + side * (halfWidth - 0.22),
+          0.75
+        );
       }
     }
     bluffGate();

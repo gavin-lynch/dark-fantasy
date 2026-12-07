@@ -7,8 +7,8 @@ import { sampleEnv } from "@df/engine/env.ts";
 export const DAY = 120;
 
 const unit = ({ x, y, z }: EnvState["sunDir"]) => {
-  const l = Math.hypot(x, y, z);
-  return { x: x / l, y: y / l, z: z / l };
+  const len = Math.hypot(x, y, z);
+  return { x: x / len, y: y / len, z: z / len };
 };
 const FILL = unit({ x: -0.4, y: 0.5, z: 0.6 });
 const key = (

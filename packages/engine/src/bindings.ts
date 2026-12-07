@@ -63,8 +63,8 @@ export class KeyActions {
 
   /** the menu command a key carries for this mode, if any */
   menuCmd(code: string, mode: string) {
-    const m = this.binds[code]?.menu;
-    return m ? (m[mode] ?? m["*"]) : undefined;
+    const menu = this.binds[code]?.menu;
+    return menu ? (menu[mode] ?? menu["*"]) : undefined;
   }
 
   hit(name: string) {

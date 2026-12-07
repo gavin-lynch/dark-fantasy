@@ -6,7 +6,7 @@ import type { Spray } from "@df/engine/particles.ts";
 type Fire = (
   pos: THREE.Vector3,
   color: THREE.ColorRepresentation,
-  n: number,
+  count: number,
   spray?: Spray
 ) => void;
 
@@ -27,13 +27,18 @@ export const DUST: Spray = {
   grav: 4,
 };
 
-export function hollowmereFx(fx: Fire, waterY: number) {
+export function hollowmereFx(fire: Fire, waterY: number) {
   return {
     burst: (pos: THREE.Vector3, color: THREE.ColorRepresentation) =>
-      fx(pos, color, 12),
-    splash: (p: { x: number; z: number }, n = 10) =>
-      fx(new THREE.Vector3(p.x, waterY + 0.05, p.z), "#9ab0c8", n, SPLASH),
-    dust: (p: { x: number; y: number; z: number }) =>
-      fx(new THREE.Vector3(p.x, p.y, p.z), "#8a7a68", 8, DUST),
+      fire(pos, color, 12),
+    splash: (pos: { x: number; z: number }, count = 10) =>
+      fire(
+        new THREE.Vector3(pos.x, waterY + 0.05, pos.z),
+        "#9ab0c8",
+        count,
+        SPLASH
+      ),
+    dust: (pos: { x: number; y: number; z: number }) =>
+      fire(new THREE.Vector3(pos.x, pos.y, pos.z), "#8a7a68", 8, DUST),
   };
 }

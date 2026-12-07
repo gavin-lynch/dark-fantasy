@@ -133,20 +133,24 @@ export function orbitDir(yaw: number, pitch: number, out: Vec3): Vec3 {
 
 /** Advance yaw (and, for a sprung pull, its velocity) one step toward the pull. */
 export function applyYawPull(
-  s: { yaw: number; yawVel: number },
+  state: { yaw: number; yawVel: number },
   pull: YawPull,
   dt: number
 ): void {
-  const sp = pull.spring;
-  if (!sp) {
-    s.yaw +=
-      wrapA(pull.toward - s.yaw) * damp(pull.rate, dt) * (pull.gain ?? 1);
+  const { spring } = pull;
+  if (!spring) {
+    state.yaw +=
+      wrapA(pull.toward - state.yaw) * damp(pull.rate, dt) * (pull.gain ?? 1);
     return;
   }
-  const err = pull.toward - s.yaw;
-  s.yawVel += (err * sp.k * sp.k - 2 * sp.k * s.yawVel) * dt;
-  s.yawVel = Math.max(-sp.maxSpeed, Math.min(sp.maxSpeed, s.yawVel));
-  s.yaw += s.yawVel * dt;
+  const err = pull.toward - state.yaw;
+  state.yawVel +=
+    (err * spring.k * spring.k - 2 * spring.k * state.yawVel) * dt;
+  state.yawVel = Math.max(
+    -spring.maxSpeed,
+    Math.min(spring.maxSpeed, state.yawVel)
+  );
+  state.yaw += state.yawVel * dt;
 }
 
 /** Snap in to a wall at once, ease back out at `recover`. */

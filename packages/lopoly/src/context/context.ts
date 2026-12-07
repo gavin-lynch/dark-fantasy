@@ -262,13 +262,13 @@ export class PSXContext {
   ][] = [];
 
   live = (box: { value: unknown }): TslNode => {
-    let n = this.liveNodes.get(box);
-    if (!n) {
-      n = uniform(box.value, "float") as unknown as TslNode;
-      this.liveNodes.set(box, n);
-      this.liveSyncs.push([n as TslNode & { value: unknown }, box]);
+    let node = this.liveNodes.get(box);
+    if (!node) {
+      node = uniform(box.value, "float") as unknown as TslNode;
+      this.liveNodes.set(box, node);
+      this.liveSyncs.push([node as TslNode & { value: unknown }, box]);
     }
-    return n;
+    return node;
   };
 
   /** Push the live boxes into their nodes. The frame boundary is the
@@ -277,8 +277,8 @@ export class PSXContext {
    * ships; mid-frame writes arrive too late for the built bindings
    * (the pair-ten law). */
   sync(): this {
-    for (const [n, box] of this.liveSyncs) {
-      n.value = box.value;
+    for (const [node, box] of this.liveSyncs) {
+      node.value = box.value;
     }
     return this;
   }
@@ -310,8 +310,8 @@ export class PSXContext {
     color: THREE.ColorRepresentation,
     ambient: THREE.ColorRepresentation
   ): this {
-    const d = Array.isArray(dir) ? new THREE.Vector3(...dir) : dir;
-    this.shared.lightDir.value.copy(d).normalize();
+    const direction = Array.isArray(dir) ? new THREE.Vector3(...dir) : dir;
+    this.shared.lightDir.value.copy(direction).normalize();
     this.shared.lightColor.value.set(color);
     this.shared.ambient.value.set(ambient);
     return this;
@@ -322,8 +322,8 @@ export class PSXContext {
     color: THREE.ColorRepresentation,
     range: number
   ): this {
-    const p = Array.isArray(pos) ? new THREE.Vector3(...pos) : pos;
-    this.shared.pointPos.value.copy(p);
+    const position = Array.isArray(pos) ? new THREE.Vector3(...pos) : pos;
+    this.shared.pointPos.value.copy(position);
     this.shared.pointColor.value.set(color);
     this.shared.pointRange.value = range;
     return this;
@@ -347,30 +347,34 @@ export class PSXContext {
    * toward the light. Slots left unset stay black — they add nothing.
    */
   setGteLight(
-    i: number,
+    slot: number,
     dir: THREE.Vector3 | [number, number, number],
     color: THREE.ColorRepresentation,
-    k = 1
+    scale = 1
   ): this {
-    const d = Array.isArray(dir) ? new THREE.Vector3(...dir) : dir;
-    this.shared.gteDirs.value[i].copy(d).normalize();
-    const c = new THREE.Color(color);
-    this.shared.gteCols.value[i].set(c.r * k, c.g * k, c.b * k);
+    const direction = Array.isArray(dir) ? new THREE.Vector3(...dir) : dir;
+    this.shared.gteDirs.value[slot].copy(direction).normalize();
+    const col = new THREE.Color(color);
+    this.shared.gteCols.value[slot].set(
+      col.r * scale,
+      col.g * scale,
+      col.b * scale
+    );
     return this;
   }
 
   /** the GTE back colour (ambient), scaled by k — the game's setAmbient */
-  setGteAmbient(color: THREE.ColorRepresentation, k = 1): this {
-    const c = new THREE.Color(color);
-    this.shared.ambient.value.set(c.r * k, c.g * k, c.b * k);
+  setGteAmbient(color: THREE.ColorRepresentation, scale = 1): this {
+    const col = new THREE.Color(color);
+    this.shared.ambient.value.set(col.r * scale, col.g * scale, col.b * scale);
     return this;
   }
 
   /** Raise or lower fade group `i` (0..23): 0 solid, 1 gone. Shared state —
    * one call moves every material that opted into the fade chunk, which is
    * how the game dissolves whole occluding walls as the player walks. */
-  setFade(i: number, v: number): this {
-    this.shared.fade.value[i] = v;
+  setFade(group: number, level: number): this {
+    this.shared.fade.value[group] = level;
     return this;
   }
 
@@ -415,41 +419,41 @@ export class PSXContext {
    * reaches every material at once (entries whose chunk is compiled out are
    * simply unused — three drops them at link) */
   private contextUniforms(): Record<string, THREE.IUniform> {
-    const s = this.shared;
+    const { shared } = this;
     return {
-      uTime: s.time,
-      uResolution: s.resolution,
-      uJitter: s.jitter,
-      uWobbleAmp: s.wobbleAmp,
-      uWobbleTime: s.wobbleTime,
-      uAmbient: s.ambient,
-      uLightColor: s.lightColor,
-      uLightDir: s.lightDir,
-      uPointPos: s.pointPos,
-      uPointColor: s.pointColor,
-      uPointRange: s.pointRange,
-      uFogColor: s.fogColor,
-      uFogNear: s.fogNear,
-      uFogFar: s.fogFar,
-      uFogTail: s.fogTail,
+      uTime: shared.time,
+      uResolution: shared.resolution,
+      uJitter: shared.jitter,
+      uWobbleAmp: shared.wobbleAmp,
+      uWobbleTime: shared.wobbleTime,
+      uAmbient: shared.ambient,
+      uLightColor: shared.lightColor,
+      uLightDir: shared.lightDir,
+      uPointPos: shared.pointPos,
+      uPointColor: shared.pointColor,
+      uPointRange: shared.pointRange,
+      uFogColor: shared.fogColor,
+      uFogNear: shared.fogNear,
+      uFogFar: shared.fogFar,
+      uFogTail: shared.fogTail,
       // the GTE path's state (harmless when the chunk is compiled out)
-      uGteDir: s.gteDirs,
-      uGteCol: s.gteCols,
-      uFade: s.fade,
+      uGteDir: shared.gteDirs,
+      uGteCol: shared.gteCols,
+      uFade: shared.fade,
     };
   }
 
   /** Create a PSX material bound to this context, assembled from feature
    * chunks. Each sugar option switches on its gated chunk; explicit
    * `features` entries still win (docs/psx-engine-design.md D3). */
-  material(o: PSXMaterialOptions = {}): PSXMaterial {
+  material(opts: PSXMaterialOptions = {}): PSXMaterial {
     if (this.backend === "tsl") {
       // the same option sugar, feature derivation and assembly order,
       // emitted as node graphs (compose/tsl/material.ts); the draw flags are
       // base-Material state, the blend block rides inside the emitter
-      const m = psxTslMaterial(this.shared, o, this.live);
-      applyDrawFlags(m, o);
-      return m;
+      const mat = psxTslMaterial(this.shared, opts, this.live);
+      applyDrawFlags(mat, opts);
+      return mat;
     }
     const {
       map = null,
@@ -469,7 +473,7 @@ export class PSXContext {
       sunK,
       affine,
       filter = true,
-    } = o;
+    } = opts;
     if (map && filter) {
       // the PS1 filtered nothing and did not decode colour: nearest texels,
       // no mipmaps, no sRGB (the blit pass does no re-encode either)
@@ -482,8 +486,8 @@ export class PSXContext {
       map.needsUpdate = true;
     }
 
-    const active: Features = { ...DEFAULT_FEATURES, ...deriveFeatures(o) };
-    const m = new THREE.ShaderMaterial({
+    const active: Features = { ...DEFAULT_FEATURES, ...deriveFeatures(opts) };
+    const mat = new THREE.ShaderMaterial({
       vertexShader: composeVertex(active),
       fragmentShader: composeFragment(active),
       transparent: opacity < 1 || blend !== null,
@@ -522,18 +526,18 @@ export class PSXContext {
       // the hardware drew these straight onto the framebuffer: no depth
       // writes (transparent things never occluded), and B-F as
       // dst - src — the PS1's own subtraction order
-      m.depthWrite = false;
+      mat.depthWrite = false;
       if (blend === "add") {
-        m.blending = THREE.AdditiveBlending;
+        mat.blending = THREE.AdditiveBlending;
       } else if (blend === "sub") {
-        m.blending = THREE.CustomBlending;
-        m.blendEquation = THREE.ReverseSubtractEquation;
-        m.blendSrc = THREE.OneFactor;
-        m.blendDst = THREE.OneFactor;
+        mat.blending = THREE.CustomBlending;
+        mat.blendEquation = THREE.ReverseSubtractEquation;
+        mat.blendSrc = THREE.OneFactor;
+        mat.blendDst = THREE.OneFactor;
       }
     }
-    applyDrawFlags(m, o);
-    return m;
+    applyDrawFlags(mat, opts);
+    return mat;
   }
 
   /**
@@ -555,7 +559,7 @@ export class PSXContext {
    */
   applyToGLTF(
     root: THREE.Object3D,
-    o: {
+    opts: {
       /** texture for every rebound material (authored geometry-only files;
        * a material's own map from the file wins when there is one) */
       map?: THREE.Texture | null;
@@ -573,7 +577,7 @@ export class PSXContext {
       const name = src?.name ?? "";
       const toks = new Set<string>(name.split("_"));
       renameAuthoredSlots(mesh.geometry);
-      const map = src?.map ?? o.map ?? null;
+      const map = src?.map ?? opts.map ?? null;
       if (map) {
         // the PSX contract for any sampled map: raw texels, point
         // sampling. A map from the file arrives tagged sRGB with
@@ -594,34 +598,37 @@ export class PSXContext {
         tile: toks.has("tile"),
         fade: toks.has("fade"),
         blend: blendFlag(toks),
-        features: o.features,
+        features: opts.features,
       });
     });
     return this;
   }
 
   private viewport(): [number, number, number, number] {
-    const cw = this.outputWidth;
-    const ch = this.outputHeight;
+    const outW = this.outputWidth;
+    const outH = this.outputHeight;
     const res = this.resolution;
 
     if (this.scaleMode === "integer") {
-      const k = Math.max(1, Math.floor(Math.min(cw / res.x, ch / res.y)));
-      const w = res.x * k;
-      const h = res.y * k;
-      return [(cw - w) / 2, (ch - h) / 2, w, h];
+      const scale = Math.max(
+        1,
+        Math.floor(Math.min(outW / res.x, outH / res.y))
+      );
+      const w = res.x * scale;
+      const h = res.y * scale;
+      return [(outW - w) / 2, (outH - h) / 2, w, h];
     }
     if (this.scaleMode === "fit") {
       const aspect = 4 / 3;
-      let w = cw;
+      let w = outW;
       let h = w / aspect;
-      if (h > ch) {
-        h = ch;
+      if (h > outH) {
+        h = outH;
         w = h * aspect;
       }
-      return [(cw - w) / 2, (ch - h) / 2, w, h];
+      return [(outW - w) / 2, (outH - h) / 2, w, h];
     }
-    return [0, 0, cw, ch];
+    return [0, 0, outW, outH];
   }
 
   /** Render one frame. `time` (seconds) drives scroll/wobble animation. */
@@ -631,19 +638,19 @@ export class PSXContext {
     this.shared.wobbleTime.value =
       Math.floor(time * this.wobbleHoldFps) / this.wobbleHoldFps;
 
-    const r = this.renderer;
+    const { renderer } = this;
     // setRenderTarget applies the target's own viewport in raw texels;
     // setViewport would take CSS pixels and scale by pixelRatio, which under
     // a borrowed renderer (dpr > 1, say R3F's) overshoots the target and
     // captures only its lower-left corner
-    r.setRenderTarget(this.target);
-    r.render(scene, camera);
+    renderer.setRenderTarget(this.target);
+    renderer.render(scene, camera);
 
-    r.setRenderTarget(null);
-    r.setViewport(0, 0, this.outputWidth, this.outputHeight);
-    r.clear();
-    r.setViewport(...this.viewport());
-    r.render(this.blitScene, this.blitCamera);
+    renderer.setRenderTarget(null);
+    renderer.setViewport(0, 0, this.outputWidth, this.outputHeight);
+    renderer.clear();
+    renderer.setViewport(...this.viewport());
+    renderer.render(this.blitScene, this.blitCamera);
     return this;
   }
 

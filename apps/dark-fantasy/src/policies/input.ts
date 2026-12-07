@@ -70,10 +70,10 @@ export const HOLLOWMERE_INPUT: InputMap = {
     // the button you need blinks: square when someone's there to talk to,
     // cross for a climb or the next line
     lit: (state) => {
-      const s = state as { prompt?: string | null; dialog?: unknown };
+      const gameState = state as { prompt?: string | null; dialog?: unknown };
       return {
-        s: s.prompt === "TALK" && !s.dialog,
-        x: s.prompt === "CLIMB" || !!s.dialog,
+        s: gameState.prompt === "TALK" && !gameState.dialog,
+        x: gameState.prompt === "CLIMB" || !!gameState.dialog,
       };
     },
   },
@@ -101,21 +101,21 @@ export interface KnightInput {
   shoulder: boolean;
 }
 
-export function knightInput(f: IntentFrame): KnightInput {
+export function knightInput(frame: IntentFrame): KnightInput {
   return {
-    x: axis(f, "x"),
-    y: axis(f, "y"),
-    camX: axis(f, "camX"),
-    camY: axis(f, "camY"),
-    mouseX: f.lookX,
-    mouseY: f.lookY,
-    jump: hit(f, "jump"),
-    jumpHeld: held(f, "jump"),
-    use: hit(f, "use"),
-    dash: hit(f, "dash"),
-    diveHeld: held(f, "dive"),
-    attack: hit(f, "attack"),
-    start: hit(f, "start"),
-    shoulder: hit(f, "shoulder"),
+    x: axis(frame, "x"),
+    y: axis(frame, "y"),
+    camX: axis(frame, "camX"),
+    camY: axis(frame, "camY"),
+    mouseX: frame.lookX,
+    mouseY: frame.lookY,
+    jump: hit(frame, "jump"),
+    jumpHeld: held(frame, "jump"),
+    use: hit(frame, "use"),
+    dash: hit(frame, "dash"),
+    diveHeld: held(frame, "dive"),
+    attack: hit(frame, "attack"),
+    start: hit(frame, "start"),
+    shoulder: hit(frame, "shoulder"),
   };
 }

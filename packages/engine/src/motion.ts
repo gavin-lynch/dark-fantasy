@@ -2,7 +2,7 @@
 // same at 30 or 60 fps (damp gives the blend factor for a rate k over dt
 // seconds), angle wrapping to (-pi, pi], and the scalar/vector interpolations.
 // These were re-declared in a dozen files; they are the engine's, once.
-export const damp = (k: number, dt: number) => 1 - Math.exp(-k * dt);
+export const damp = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
 
 export const wrapA = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -25,8 +25,10 @@ export class Timer {
     this.t = initial ?? Timer.pick(period);
   }
 
-  static pick(p: number | [number, number]) {
-    return Array.isArray(p) ? p[0] + Math.random() * (p[1] - p[0]) : p;
+  static pick(period: number | [number, number]) {
+    return Array.isArray(period)
+      ? period[0] + Math.random() * (period[1] - period[0])
+      : period;
   }
 
   tick(dt: number) {

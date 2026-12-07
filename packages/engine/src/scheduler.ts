@@ -12,24 +12,24 @@ export interface FrameCtx {
 export interface System {
   /** shown in profilers and errors */
   name?: string;
-  when?: (c: FrameCtx) => boolean;
-  update: (dt: number, c: FrameCtx) => void;
+  when?: (ctx: FrameCtx) => boolean;
+  update: (dt: number, ctx: FrameCtx) => void;
 }
 
 export class Scheduler {
   private readonly systems: System[] = [];
 
-  add(s: System) {
-    this.systems.push(s);
+  add(system: System) {
+    this.systems.push(system);
     return this;
   }
 
-  run(c: FrameCtx) {
-    for (const s of this.systems) {
-      if (s.when && !s.when(c)) {
+  run(ctx: FrameCtx) {
+    for (const system of this.systems) {
+      if (system.when && !system.when(ctx)) {
         continue;
       }
-      s.update(c.dt, c);
+      system.update(ctx.dt, ctx);
     }
   }
 }

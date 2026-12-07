@@ -53,70 +53,78 @@ export interface TslUniform extends TslNode {
   value: unknown;
 }
 
-type N = TslNode | number;
-type Unary = (x: N) => TslNode;
-type Ctor = (...parts: N[]) => TslNode;
+type NodeArg = TslNode | number;
+type Unary = (x: NodeArg) => TslNode;
+type Ctor = (...parts: NodeArg[]) => TslNode;
 interface IfChain {
   ElseIf: (cond: TslNode, body: () => void) => IfChain;
   Else: (body: () => void) => void;
 }
-const as = <F>(f: unknown) => f as F;
+const typed = <F>(f: unknown) => f as F;
 
 /** hand an expression to a node material's slot (vertexNode, colorNode…),
  * typed as whatever the host's @types/three says that slot holds */
 export function setNode<M extends object, K extends keyof M>(
   mat: M,
   slot: K,
-  n: TslNode
+  node: TslNode
 ): void {
-  mat[slot] = n as unknown as M[K];
+  mat[slot] = node as unknown as M[K];
 }
 
-export const Fn = as<
+export const Fn = typed<
   (body: (...args: never[]) => unknown) => (...args: unknown[]) => TslNode
 >(T.Fn);
-export const If = as<(cond: TslNode, body: () => void) => IfChain>(T.If);
+export const If = typed<(cond: TslNode, body: () => void) => IfChain>(T.If);
 
-export const float = as<(x: N | boolean) => TslNode>(T.float);
-export const vec2 = as<Ctor>(T.vec2);
-export const vec3 = as<Ctor>(T.vec3);
-export const vec4 = as<Ctor>(T.vec4);
-export const mat3 = as<Ctor>(T.mat3);
-export const array = as<(values: TslNode[]) => TslNode>(T.array);
+export const float = typed<(x: NodeArg | boolean) => TslNode>(T.float);
+export const vec2 = typed<Ctor>(T.vec2);
+export const vec3 = typed<Ctor>(T.vec3);
+export const vec4 = typed<Ctor>(T.vec4);
+export const mat3 = typed<Ctor>(T.mat3);
+export const array = typed<(values: TslNode[]) => TslNode>(T.array);
 
-export const sin = as<Unary>(T.sin);
-export const cos = as<Unary>(T.cos);
-export const exp = as<Unary>(T.exp);
-export const fract = as<Unary>(T.fract);
-export const length = as<Unary>(T.length);
-export const dot = as<(a: N, b: N) => TslNode>(T.dot);
-export const step = as<(edge: N, x: N) => TslNode>(T.step);
-export const mix = as<(a: N, b: N, t: N) => TslNode>(T.mix);
-export const smoothstep = as<(lo: N, hi: N, x: N) => TslNode>(T.smoothstep);
-export const select = as<(cond: TslNode, a: N, b: N) => TslNode>(T.select);
+export const sin = typed<Unary>(T.sin);
+export const cos = typed<Unary>(T.cos);
+export const exp = typed<Unary>(T.exp);
+export const fract = typed<Unary>(T.fract);
+export const length = typed<Unary>(T.length);
+export const dot = typed<(a: NodeArg, b: NodeArg) => TslNode>(T.dot);
+export const step = typed<(edge: NodeArg, x: NodeArg) => TslNode>(T.step);
+export const mix = typed<(a: NodeArg, b: NodeArg, t: NodeArg) => TslNode>(
+  T.mix
+);
+export const smoothstep = typed<
+  (lo: NodeArg, hi: NodeArg, x: NodeArg) => TslNode
+>(T.smoothstep);
+export const select = typed<(cond: TslNode, a: NodeArg, b: NodeArg) => TslNode>(
+  T.select
+);
 
-export const uniform = as<(value: unknown, type?: string) => TslUniform>(
+export const uniform = typed<(value: unknown, type?: string) => TslUniform>(
   T.uniform
 );
-export const uniformArray = as<(values: unknown[], type?: string) => TslNode>(
-  T.uniformArray
-);
-export const attribute = as<(name: string, type?: string) => TslNode>(
+export const uniformArray = typed<
+  (values: unknown[], type?: string) => TslNode
+>(T.uniformArray);
+export const attribute = typed<(name: string, type?: string) => TslNode>(
   T.attribute
 );
-export const varying = as<(node: N, name?: string) => TslNode>(T.varying);
-export const buffer = as<
+export const varying = typed<(node: NodeArg, name?: string) => TslNode>(
+  T.varying
+);
+export const buffer = typed<
   (array: ArrayLike<number>, type: string, count: number) => TslNode
 >(T.buffer);
-export const texture = as<
+export const texture = typed<
   (tex: THREE.Texture | null, uv?: TslNode) => TslUniform
 >(T.texture);
-export const uv = as<(index?: number) => TslNode>(T.uv);
+export const uv = typed<(index?: number) => TslNode>(T.uv);
 
-export const cameraProjectionMatrix = as<TslNode>(T.cameraProjectionMatrix);
-export const cameraViewMatrix = as<TslNode>(T.cameraViewMatrix);
-export const instanceIndex = as<TslNode>(T.instanceIndex);
-export const modelWorldMatrix = as<TslNode>(T.modelWorldMatrix);
-export const positionGeometry = as<TslNode>(T.positionGeometry);
-export const screenCoordinate = as<TslNode>(T.screenCoordinate);
-export const viewportSize = as<TslNode>(T.viewportSize);
+export const cameraProjectionMatrix = typed<TslNode>(T.cameraProjectionMatrix);
+export const cameraViewMatrix = typed<TslNode>(T.cameraViewMatrix);
+export const instanceIndex = typed<TslNode>(T.instanceIndex);
+export const modelWorldMatrix = typed<TslNode>(T.modelWorldMatrix);
+export const positionGeometry = typed<TslNode>(T.positionGeometry);
+export const screenCoordinate = typed<TslNode>(T.screenCoordinate);
+export const viewportSize = typed<TslNode>(T.viewportSize);

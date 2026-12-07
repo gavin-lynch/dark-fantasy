@@ -14,11 +14,11 @@ export class EventRouter<E> {
   }
 
   drain(events: E[]) {
-    for (const e of events) {
-      const fields = e as Record<string, unknown>;
+    for (const record of events) {
+      const fields = record as Record<string, unknown>;
       for (const [name, fn] of this.handlers) {
         if (fields[name]) {
-          fn(e);
+          fn(record);
         }
       }
     }

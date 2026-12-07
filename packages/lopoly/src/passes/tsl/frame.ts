@@ -58,10 +58,10 @@ export type TslPassState = Record<string, { value: unknown }>;
 
 /** A state slot is a live uniform/texture node; the frame types
  * boxes structurally, the emitter knows them as nodes. */
-const n = (v: { value: unknown }): TslNode => v as unknown as TslNode;
+const asNode = (v: { value: unknown }): TslNode => v as unknown as TslNode;
 
 /** The quantise pass's dither table, the GLSL `const float DM[16]`. */
-const DM = [-4, 0, -3, 1, 2, -2, 3, -1, -3, 1, -4, 0, 3, -1, 2, -2];
+const DITHER_MATRIX = [-4, 0, -3, 1, 2, -2, 3, -1, -3, 1, -4, 0, 3, -1, 2, -2];
 
 /** A 1x1 transparent stand-in for a sampler until its texture lands —
  * the gates never sample it, but WebGPU bind groups want a real
@@ -92,11 +92,11 @@ const texNode = (tex: THREE.Texture): { value: unknown } =>
 
 /** sample() with the clone's matrix wrapper switched off */
 const sampleRaw = (node: TslNode, uv: TslNode): TslNode => {
-  const s = node.sample(uv) as unknown as {
+  const sampled = node.sample(uv) as unknown as {
     setUpdateMatrix: (v: boolean) => unknown;
   };
-  s.setUpdateMatrix(false);
-  return s as unknown as TslNode;
+  sampled.setUpdateMatrix(false);
+  return sampled as unknown as TslNode;
 };
 
 /** a sampler with the pair-eleven native correction: the WebGPU backend
@@ -178,30 +178,34 @@ export const tslQuantPass = (
     uTime: uniform(0, "float"),
   };
   return pass(state, () => {
-    const uRes = n(state.uRes);
+    const uRes = asNode(state.uRes);
     const frag = fragYUp(uRes.y);
     const qUv = frag.div(uRes).toVar("uv");
     const suv = qUv.toVar("suv");
-    If(n(state.uUnder).greaterThan(0.5), () => {
+    If(asNode(state.uUnder).greaterThan(0.5), () => {
       // the sway, in the GLSL's order: sin(uv.y·26 + t·2.3)·0.0045
       // first, then + sin(uv.y·9 − t·1.1)·0.002, both on uv.y
       suv.x.assign(
         suv.x.add(
-          n(state.uTime)
+          asNode(state.uTime)
             .mul(2.3)
             .add(qUv.y.mul(26.0))
             .sin()
             .mul(0.0045)
-            .add(qUv.y.mul(9.0).sub(n(state.uTime).mul(1.1)).sin().mul(0.002))
+            .add(
+              qUv.y.mul(9.0).sub(asNode(state.uTime).mul(1.1)).sin().mul(0.002)
+            )
         )
       );
     });
-    const c = samp(flip, n(state.tScene), suv).xyz.toVar("c");
-    If(n(state.uUnder).greaterThan(0.5), () => {
-      c.assign(c.mul(vec3(0.5, 0.82, 0.95)).add(vec3(0.0, 0.035, 0.06)));
+    const color = samp(flip, asNode(state.tScene), suv).xyz.toVar("c");
+    If(asNode(state.uUnder).greaterThan(0.5), () => {
+      color.assign(
+        color.mul(vec3(0.5, 0.82, 0.95)).add(vec3(0.0, 0.035, 0.06))
+      );
     });
-    If(n(state.uQuant).greaterThan(0.5), () => {
-      const dmx = array(DM.map((v) => float(v)));
+    If(asNode(state.uQuant).greaterThan(0.5), () => {
+      const dmx = array(DITHER_MATRIX.map((v) => float(v)));
       // ivec2(gl_FragCoord.xy): int(x) truncates toward zero, and
       // fragment coords are positive; the & 3 masks are exactly mod-4
       // here (TSL ships no bitwise node, and both operands —
@@ -216,8 +220,8 @@ export const tslQuantPass = (
         .mul(4)
         .add(px.mod(4))
         .toVar("dmi");
-      c.assign(
-        c
+      color.assign(
+        color
           .mul(255.0)
           .add(0.5)
           .floor()
@@ -228,17 +232,17 @@ export const tslQuantPass = (
           .div(31.0)
       );
     });
-    If(n(state.uHud).greaterThan(0.5), () => {
+    If(asNode(state.uHud).greaterThan(0.5), () => {
       // the HUD canvas is NOT flipped on native: three's WebGPU texture
       // upload already applies flipY (copyExternalImageToTexture from the
       // 2d canvas lands in the same bottom-up order as a GL upload), so
       // the authored coordinate samples it exactly like the GLSL does —
       // pair-eleven evidence: flipping this site alone breaks rtOut in
       // the HUD's rectangle, unflipped it is byte-identical to the GL
-      const h = sampleRaw(n(state.tHud), qUv).toVar("hud");
-      c.assign(mix(c, h.xyz, h.a));
+      const hud = sampleRaw(asNode(state.tHud), qUv).toVar("hud");
+      color.assign(mix(color, hud.xyz, hud.a));
     });
-    return vec4(c, 1.0);
+    return vec4(color, 1.0);
   });
 };
 
@@ -256,14 +260,14 @@ export const tslBrightPass = (
     uThr: uniform(thr, "float"),
   };
   return pass(state, () => {
-    const uRes = n(state.uRes);
+    const uRes = asNode(state.uRes);
     const uv = fragYUp(uRes.y).div(uRes);
-    const c = samp(flip, n(state.tSrc), uv).xyz;
+    const color = samp(flip, asNode(state.tSrc), uv).xyz;
     return vec4(
-      c
-        .sub(n(state.uThr))
+      color
+        .sub(asNode(state.uThr))
         .max(0.0)
-        .div(float(1.0).sub(n(state.uThr))),
+        .div(float(1.0).sub(asNode(state.uThr))),
       1.0
     );
   });
@@ -297,20 +301,22 @@ export const tslBlurPass = (
     uSig: uniform(sig, "float"),
   };
   return pass(state, () => {
-    const uRes = n(state.uRes);
+    const uRes = asNode(state.uRes);
     const uv = fragYUp(uRes.y).div(uRes).toVar("buv");
-    let s = vec3(0.0) as TslNode;
-    let ws = float(0.0) as TslNode;
+    let sum = vec3(0.0) as TslNode;
+    let weightSum = float(0.0) as TslNode;
     for (let i = -4; i <= 4; i += 1) {
-      const ii = float(i * i);
-      const w = exp(
-        ii.mul(-1.0).div(float(2.0).mul(n(state.uSig)).mul(n(state.uSig)))
+      const distSq = float(i * i);
+      const weight = exp(
+        distSq
+          .mul(-1.0)
+          .div(float(2.0).mul(asNode(state.uSig)).mul(asNode(state.uSig)))
       );
-      const tapUv = uv.add(n(state.uDir).mul(float(i)).div(uRes));
-      s = s.add(samp(flip, n(state.tSrc), tapUv).xyz.mul(w));
-      ws = ws.add(w);
+      const tapUv = uv.add(asNode(state.uDir).mul(float(i)).div(uRes));
+      sum = sum.add(samp(flip, asNode(state.tSrc), tapUv).xyz.mul(weight));
+      weightSum = weightSum.add(weight);
     }
-    return vec4(s.div(ws), 1.0);
+    return vec4(sum.div(weightSum), 1.0);
   });
 };
 
@@ -355,26 +361,27 @@ export const tslBlitPass = (
     uCurve: uniform(crt.curve, "float"),
   };
   return pass(state, () => {
-    const uSrc = n(state.uSrc);
-    const uGame = n(state.uGame);
-    const uOut = n(state.uOut);
+    const uSrc = asNode(state.uSrc);
+    const uGame = asNode(state.uGame);
+    const uOut = asNode(state.uOut);
 
     // the "sharp bilinear" helper: whole-pixel blocks, one-pixel blend
     // only at block edges (the GLSL's sharp(), verbatim order). The
     // canvas pass: the RT compensation is switched off at the textures,
     // so samplers take coordinates exactly as authored
-    const sharp = Fn(([qn]: [TslNode]) => {
-      const texel = qn.mul(uSrc).toVar("texel");
-      const sc = uOut.div(uSrc).floor().max(vec2(1.0)).toVar("sc");
-      const tf = texel.floor().toVar("tf");
-      const sf = texel.fract().sub(0.5).toVar("sf");
-      const rr = float(0.5).sub(float(0.5).div(sc)).toVar("rr");
-      const f = sf
-        .sub(sf.clamp(rr.mul(-1.0), rr))
-        .mul(sc)
+    const sharp = Fn(([coord]: [TslNode]) => {
+      const texel = coord.mul(uSrc).toVar("texel");
+      const scale = uOut.div(uSrc).floor().max(vec2(1.0)).toVar("sc");
+      const texelFloor = texel.floor().toVar("tf");
+      const texelFrac = texel.fract().sub(0.5).toVar("sf");
+      const blendRange = float(0.5).sub(float(0.5).div(scale)).toVar("rr");
+      const offset = texelFrac
+        .sub(texelFrac.clamp(blendRange.mul(-1.0), blendRange))
+        .mul(scale)
         .add(0.5)
         .toVar("ff");
-      return samp(flip, n(state.tSrc), tf.add(f).div(uSrc)).xyz;
+      return samp(flip, asNode(state.tSrc), texelFloor.add(offset).div(uSrc))
+        .xyz;
     });
 
     // the luma helper (the GLSL's dot weights)
@@ -386,35 +393,40 @@ export const tslBlitPass = (
     // the samplers themselves take coordinates as authored (the RT uv
     // compensation is switched off at the textures)
     const frag = fragYUp(viewportSize.y as TslNode);
-    const q0 = frag.sub(n(state.uOff)).div(uOut).toVar("q");
-    const plain = sharp(q0);
+    const screenUv = frag.sub(asNode(state.uOff)).div(uOut).toVar("q");
+    const plain = sharp(screenUv);
 
     // the tube path — all of it lives under the uCrt select
-    const uv = q0.mul(2.0).sub(1.0).toVar("tuv");
-    const A = uOut.x.div(uOut.y).toVar("A");
-    const r2 = uv.x.mul(uv.x).mul(A).mul(A).add(uv.y.mul(uv.y)).toVar("r2");
-    const cv = uv
-      .mul(float(1.0).add(n(state.uCurve).mul(0.5).mul(r2)))
+    const uv = screenUv.mul(2.0).sub(1.0).toVar("tuv");
+    const aspect = uOut.x.div(uOut.y).toVar("A");
+    const radiusSq = uv.x
+      .mul(uv.x)
+      .mul(aspect)
+      .mul(aspect)
+      .add(uv.y.mul(uv.y))
+      .toVar("r2");
+    const curved = uv
+      .mul(float(1.0).add(asNode(state.uCurve).mul(0.5).mul(radiusSq)))
       .div(
         vec2(
-          float(1.0).add(n(state.uCurve).mul(0.5).mul(A).mul(A)),
-          float(1.0).add(n(state.uCurve).mul(0.5))
+          float(1.0).add(asNode(state.uCurve).mul(0.5).mul(aspect).mul(aspect)),
+          float(1.0).add(asNode(state.uCurve).mul(0.5))
         )
       )
       .toVar("cv");
     const soft = vec2(0.006, 0.008).max(float(2.5).div(uOut));
     const edge = float(1.0)
-      .sub(smoothstep(float(1.0).sub(soft.x), float(1.0), cv.x.abs()))
+      .sub(smoothstep(float(1.0).sub(soft.x), float(1.0), curved.x.abs()))
       .mul(
         float(1.0).sub(
-          smoothstep(float(1.0).sub(soft.y), float(1.0), cv.y.abs())
+          smoothstep(float(1.0).sub(soft.y), float(1.0), curved.y.abs())
         )
       )
       .toVar("edge");
-    const qc = cv.mul(0.5).add(0.5).toVar("qc");
+    const curvedUv = curved.mul(0.5).add(0.5).toVar("qc");
     // bind the sharp result to `c` at its oracle position (statement
     // order follows the variable graph through the builder)
-    let c = sharp(qc).toVar("c");
+    let color = sharp(curvedUv).toVar("c");
 
     // the composite smear: colour runs sideways over about a pixel,
     // landing a hair right (the GLSL's (i - 0.44) offset), five taps
@@ -423,35 +435,41 @@ export const tslBlitPass = (
     // runtime float subtraction — a static unroll hands the compiler a
     // folder full of constant expressions that fold through different
     // doors than the loop's runtime ops (the pair-ten ±1 residue)
-    let sm = vec3(0.0) as TslNode;
-    let sws = float(0.0) as TslNode;
+    let smearSum = vec3(0.0) as TslNode;
+    let smearWeights = float(0.0) as TslNode;
     for (let i = -2; i <= 2; i += 1) {
-      const w = exp(
+      const weight = exp(
         float(-(i * i)).div(
-          float(2.0).mul(n(state.uSmear)).mul(n(state.uSmear))
+          float(2.0).mul(asNode(state.uSmear)).mul(asNode(state.uSmear))
         )
       );
-      sm = sm.add(
+      smearSum = smearSum.add(
         samp(
           flip,
-          n(state.tSrc),
-          qc.add(vec2(float(i).sub(0.44).div(uGame.x), 0.0))
-        ).xyz.mul(w)
+          asNode(state.tSrc),
+          curvedUv.add(vec2(float(i).sub(0.44).div(uGame.x), 0.0))
+        ).xyz.mul(weight)
       );
-      sws = sws.add(w);
+      smearWeights = smearWeights.add(weight);
     }
-    const smn = sm.div(sws).toVar("smn");
-    c.assign(vec3(luma(c)).add(smn.sub(vec3(luma(smn))).mul(n(state.uSat))));
+    const smeared = smearSum.div(smearWeights).toVar("smn");
+    color.assign(
+      vec3(luma(color)).add(
+        smeared.sub(vec3(luma(smeared))).mul(asNode(state.uSat))
+      )
+    );
     // the glow composite, at the canvas uv the oracle uses
-    c = c.add(n(state.uGlow).mul(samp(flip, n(state.tGlow), qc).xyz));
+    color = color.add(
+      asNode(state.uGlow).mul(samp(flip, asNode(state.tGlow), curvedUv).xyz)
+    );
 
     // scanlines per game row, swelling on bright rows, faded out where
     // the rows are too few pixels tall to hold one cleanly
-    const lines = n(state.uLines).mul(
+    const lines = asNode(state.uLines).mul(
       smoothstep(1.6, 3.0, uOut.y.div(uGame.y))
     );
     const depth = lines.mul(
-      float(1.0).sub(float(0.55).mul(luma(c).clamp(0.0, 1.0)))
+      float(1.0).sub(float(0.55).mul(luma(color).clamp(0.0, 1.0)))
     );
     // the GLSL's association: c *= (A)/(B) — the quotient first, then
     // one multiply ((c*A)/B rounds differently)
@@ -460,37 +478,37 @@ export const tslBlitPass = (
         depth.mul(
           float(0.5).add(
             float(0.5).mul(
-              cos(float(6.283_185_3).mul(qc.y.mul(uGame.y).fract()))
+              cos(float(6.283_185_3).mul(curvedUv.y.mul(uGame.y).fract()))
             )
           )
         )
       )
       .div(float(1.0).sub(lines.mul(0.3)))
       .toVar("slFactor");
-    c = c.mul(slFactor);
+    color = color.mul(slFactor);
 
     // darker corners
-    c = c.mul(
+    color = color.mul(
       float(1.0)
         .sub(
-          n(state.uVig).mul(
-            cv.x
-              .mul(cv.x)
-              .mul(cv.y)
-              .mul(cv.y)
+          asNode(state.uVig).mul(
+            curved.x
+              .mul(curved.x)
+              .mul(curved.y)
+              .mul(curved.y)
               .mul(0.6)
-              .add(cv.dot(cv).mul(0.25))
+              .add(curved.dot(curved).mul(0.25))
           )
         )
         .clamp(0.0, 1.0)
     );
 
     // whites ease off, never clip (the tanh knee)
-    const sh = n(state.uWhite).sub(n(state.uKnee));
-    const eased = n(state.uKnee).add(
-      sh.mul(tanh3(c.sub(n(state.uKnee)).div(sh)))
+    const kneeSpan = asNode(state.uWhite).sub(asNode(state.uKnee));
+    const eased = asNode(state.uKnee).add(
+      kneeSpan.mul(tanh3(color.sub(asNode(state.uKnee)).div(kneeSpan)))
     );
-    c = mix(c, eased, step(n(state.uKnee), c));
+    color = mix(color, eased, step(asNode(state.uKnee), color));
 
     // the material is built in the shape the look runs: the uCrt switch
     // as a construct-time branch (the oracle's early return is a
@@ -500,7 +518,7 @@ export const tslBlitPass = (
     if (!tube) {
       return vec4(plain, 1.0);
     }
-    return vec4(c.mul(edge), 1.0);
+    return vec4(color.mul(edge), 1.0);
   });
 };
 
@@ -513,5 +531,5 @@ export const tslPrimePass = (
   tex: THREE.Texture
 ): { material: THREE.Material; state: TslPassState } => {
   const state: TslPassState = { tSrc: texture(tex) };
-  return pass(state, () => sampleRaw(n(state.tSrc), vec2(0.5, 0.5)));
+  return pass(state, () => sampleRaw(asNode(state.tSrc), vec2(0.5, 0.5)));
 };

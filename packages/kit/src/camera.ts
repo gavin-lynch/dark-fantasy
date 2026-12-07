@@ -36,14 +36,14 @@ export class CameraRunner<
     this.cam = camera;
     this.env = env;
     this.policy = policy;
-    const f = policy.initial;
+    const { initial } = policy;
     this.state = {
-      ...f,
+      ...initial,
       yaw: 0,
       yawVel: 0,
       pitchUser: 0,
       manualT: 9,
-      curDist: f.dist,
+      curDist: initial.dist,
       target: { x: 0, y: 0, z: 0 },
       focus: { x: 0, y: 0, z: 0 },
     };
@@ -51,95 +51,97 @@ export class CameraRunner<
 
   /** Cut: face the subject's heading and drop the followed point on it. */
   snap(subject: S) {
-    const s = this.state;
-    s.yaw = this.policy.snapYaw(subject);
-    s.yawVel = 0;
-    s.target.x = subject.pos.x;
-    s.target.y = subject.pos.y + s.height;
-    s.target.z = subject.pos.z;
-    focusOf(s.target, undefined, s.focus);
+    const { state } = this;
+    state.yaw = this.policy.snapYaw(subject);
+    state.yawVel = 0;
+    state.target.x = subject.pos.x;
+    state.target.y = subject.pos.y + state.height;
+    state.target.z = subject.pos.z;
+    focusOf(state.target, undefined, state.focus);
     this.apply(subject);
   }
 
   update(dt: number, subject: S, input: I) {
-    const s = this.state,
-      p = this.policy;
-    const o = p.orbit(input, dt, s, subject);
-    s.manualT = o.active ? 0 : s.manualT + dt;
-    s.yaw -= o.yaw;
-    s.pitchUser = clamp(
-      s.pitchUser + o.pitch,
-      p.pitchUserRange[0],
-      p.pitchUserRange[1]
+    const { state, policy } = this;
+    const orbit = policy.orbit(input, dt, state, subject);
+    state.manualT = orbit.active ? 0 : state.manualT + dt;
+    state.yaw -= orbit.yaw;
+    state.pitchUser = clamp(
+      state.pitchUser + orbit.pitch,
+      policy.pitchUserRange[0],
+      policy.pitchUserRange[1]
     );
 
-    const f = p.framing(s, subject);
-    const k = damp(p.ease, dt);
-    s.pitch += (f.pitch - s.pitch) * k;
-    s.dist += (f.dist - s.dist) * k;
-    s.height += (f.height - s.height) * k;
-    if (Math.abs(f.fov - s.fov) > 0.01) {
-      s.fov += (f.fov - s.fov) * k;
-      this.cam.fov = s.fov;
+    const framing = policy.framing(state, subject);
+    const blend = damp(policy.ease, dt);
+    state.pitch += (framing.pitch - state.pitch) * blend;
+    state.dist += (framing.dist - state.dist) * blend;
+    state.height += (framing.height - state.height) * blend;
+    if (Math.abs(framing.fov - state.fov) > 0.01) {
+      state.fov += (framing.fov - state.fov) * blend;
+      this.cam.fov = state.fov;
       this.cam.updateProjectionMatrix();
     }
 
-    const pull = p.yawPull(s, subject);
+    const pull = policy.yawPull(state, subject);
     if (pull) {
-      applyYawPull(s, pull, dt);
+      applyYawPull(state, pull, dt);
     }
 
     this.want.x = subject.pos.x;
-    this.want.y = subject.pos.y + s.height;
+    this.want.y = subject.pos.y + state.height;
     this.want.z = subject.pos.z;
-    const follow = p.follow(s, subject);
-    followStep(s.target, this.want, follow, dt);
-    focusOf(s.target, follow.lead, s.focus);
+    const follow = policy.follow(state, subject);
+    followStep(state.target, this.want, follow, dt);
+    focusOf(state.target, follow.lead, state.focus);
     this.apply(subject, dt);
   }
 
   private apply(subject: S, dt = 1) {
-    const s = this.state,
-      p = this.policy,
-      c = s.focus,
-      d = orbitDir(s.yaw, s.pitch, this.dir),
-      b = p.boom(s, subject);
-    this.probe.x = c.x + d.x * s.dist;
-    this.probe.y = c.y + d.y * s.dist;
-    this.probe.z = c.z + d.z * s.dist;
+    const { state, policy } = this,
+      { focus } = state,
+      dir = orbitDir(state.yaw, state.pitch, this.dir),
+      boom = policy.boom(state, subject);
+    this.probe.x = focus.x + dir.x * state.dist;
+    this.probe.y = focus.y + dir.y * state.dist;
+    this.probe.z = focus.z + dir.z * state.dist;
     const free = this.env.clearance(
-      c,
+      focus,
       this.probe,
-      b.radius,
-      b.seeThrough ?? null
+      boom.radius,
+      boom.seeThrough ?? null
     );
-    s.curDist = boomStep(
-      s.curDist,
-      Math.max(b.minDist, Math.min(s.dist, free)),
-      b.recover,
+    state.curDist = boomStep(
+      state.curDist,
+      Math.max(boom.minDist, Math.min(state.dist, free)),
+      boom.recover,
       dt
     );
     const pos = this.cam.position;
     pos.set(
-      c.x + d.x * s.curDist,
-      c.y + d.y * s.curDist,
-      c.z + d.z * s.curDist
+      focus.x + dir.x * state.curDist,
+      focus.y + dir.y * state.curDist,
+      focus.z + dir.z * state.curDist
     );
-    p.adjust?.(pos, s, subject);
-    const lo = p.lookOffset;
-    this.cam.lookAt(c.x + (lo?.x ?? 0), c.y + (lo?.y ?? 0), c.z + (lo?.z ?? 0));
+    policy.adjust?.(pos, state, subject);
+    const lookOff = policy.lookOffset;
+    this.cam.lookAt(
+      focus.x + (lookOff?.x ?? 0),
+      focus.y + (lookOff?.y ?? 0),
+      focus.z + (lookOff?.z ?? 0)
+    );
   }
 }
 
 /** The engine's collision World answers the camera's clearance query. */
 export function worldCameraEnv(world: World): CameraEnv {
-  const a = new THREE.Vector3(),
-    b = new THREE.Vector3();
+  const fromVec = new THREE.Vector3(),
+    toVec = new THREE.Vector3();
   return {
     clearance: (from, to, radius, seeThrough) =>
       world.clearance(
-        a.set(from.x, from.y, from.z),
-        b.set(to.x, to.y, to.z),
+        fromVec.set(from.x, from.y, from.z),
+        toVec.set(to.x, to.y, to.z),
         radius,
         seeThrough ?? null
       ),

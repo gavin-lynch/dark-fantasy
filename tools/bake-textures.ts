@@ -251,18 +251,18 @@ async function shoot(
       .join("")
       .split(/\r?\n/)
       .filter(
-        (l) =>
-          (l.includes("CONSOLE") || l.includes("ERROR")) &&
-          !l.includes("CVDisplayLink") &&
-          !l.includes("task_policy") &&
-          !l.includes("crashpad") &&
-          !l.includes("Crashpad")
+        (line) =>
+          (line.includes("CONSOLE") || line.includes("ERROR")) &&
+          !line.includes("CVDisplayLink") &&
+          !line.includes("task_policy") &&
+          !line.includes("crashpad") &&
+          !line.includes("Crashpad")
       )
       .slice(-8)
       .join("\n");
     console.log(`bake: ${key} page produced no pixels`);
-    for (const e of pageErrs) {
-      console.log("   page:", e.slice(0, 300));
+    for (const err of pageErrs) {
+      console.log("   page:", err.slice(0, 300));
     }
     if (noise) {
       console.log(noise);
@@ -276,11 +276,11 @@ if (!(await shoot("paint", () => pix.has("paint")))) {
   serve.kill("SIGKILL");
   process.exit(1);
 }
-const p = pix.get("paint") as Pixels;
-const { png, mode, colors } = encodePng(p.w, p.h, p.bytes);
+const atlasPix = pix.get("paint") as Pixels;
+const { png, mode, colors } = encodePng(atlasPix.w, atlasPix.h, atlasPix.bytes);
 writeFileSync(join(assets, "atlas.png"), png);
 console.log(
-  `bake: atlas ${p.w}x${p.h} -> assets/textures/atlas.png (${mode}${
+  `bake: atlas ${atlasPix.w}x${atlasPix.h} -> assets/textures/atlas.png (${mode}${
     mode === "indexed" ? `, ${colors}-colour CLUT` : ""
   }, ${png.length} bytes)`
 );
@@ -289,7 +289,7 @@ console.log(
 if (
   !(await shoot(
     "sprites",
-    () => spriteList?.every((s) => pix.has(`sprite:${s.name}`)),
+    () => spriteList?.every((sprite) => pix.has(`sprite:${sprite.name}`)),
     900
   ))
 ) {
@@ -307,28 +307,28 @@ interface SpriteRec {
 }
 const spriteRecs = new Map<string, SpriteRec>();
 const refused: [string, number][] = [];
-for (const s of spriteList ?? []) {
-  const px = pix.get(`sprite:${s.name}`) as Pixels;
-  const partial = alphaStats(px.bytes);
+for (const sprite of spriteList ?? []) {
+  const spritePix = pix.get(`sprite:${sprite.name}`) as Pixels;
+  const partial = alphaStats(spritePix.bytes);
   if (partial > 0) {
     // a canvas texture reaches the GPU premultiplied, a PNG straight: a
     // paint with antialiased edges has no file that renders the same
-    refused.push([s.name, partial]);
+    refused.push([sprite.name, partial]);
     continue;
   }
-  const enc = encodePng(s.w, s.h, px.bytes);
-  writeFileSync(join(assets, "sprites", `${s.name}.png`), enc.png);
-  spriteRecs.set(s.name, {
-    file: `sprites/${s.name}.png`,
-    w: s.w,
-    h: s.h,
+  const enc = encodePng(sprite.w, sprite.h, spritePix.bytes);
+  writeFileSync(join(assets, "sprites", `${sprite.name}.png`), enc.png);
+  spriteRecs.set(sprite.name, {
+    file: `sprites/${sprite.name}.png`,
+    w: sprite.w,
+    h: sprite.h,
     mode: enc.mode,
     colors: enc.colors,
     bytes: enc.png.length,
-    repeat: s.repeat,
+    repeat: sprite.repeat,
   });
   console.log(
-    `bake: sprite ${s.name} ${s.w}x${s.h} -> assets/textures/sprites/${s.name}.png (${enc.mode}${
+    `bake: sprite ${sprite.name} ${sprite.w}x${sprite.h} -> assets/textures/sprites/${sprite.name}.png (${enc.mode}${
       enc.mode === "indexed" ? `, ${enc.colors}-colour CLUT` : ""
     }, ${enc.png.length} bytes)`
   );
@@ -344,8 +344,8 @@ writeFileSync(
     {
       atlas: {
         file: "atlas.png",
-        w: p.w,
-        h: p.h,
+        w: atlasPix.w,
+        h: atlasPix.h,
         mode,
         colors,
         bytes: png.length,
@@ -369,7 +369,7 @@ if (
     () =>
       verifyList !== null &&
       pix.has("verify") &&
-      verifyList.every((n) => pix.has(`sprite-v:${n}`)),
+      verifyList.every((spriteName) => pix.has(`sprite-v:${spriteName}`)),
     900
   ))
 ) {
@@ -389,40 +389,48 @@ function alphaStats(bytes: Uint8Array): number {
   return partial;
 }
 
-function verdict(name: string, a: Pixels, b: Pixels | undefined): boolean {
-  if (!b) {
+function verdict(
+  name: string,
+  painted: Pixels,
+  decoded: Pixels | undefined
+): boolean {
+  if (!decoded) {
     console.log(`bake: ${name}: the verify page never answered`);
     return false;
   }
-  if (b.w !== a.w || b.h !== a.h || b.bytes.length !== a.bytes.length) {
+  if (
+    decoded.w !== painted.w ||
+    decoded.h !== painted.h ||
+    decoded.bytes.length !== painted.bytes.length
+  ) {
     console.log(
-      `bake: ${name}: size mismatch (painted ${a.w}x${a.h}, decoded ${b.w}x${b.h})`
+      `bake: ${name}: size mismatch (painted ${painted.w}x${painted.h}, decoded ${decoded.w}x${decoded.h})`
     );
     return false;
   }
   let diff = 0;
-  for (let i = 0; i < a.bytes.length; i += 1) {
-    if (a.bytes[i] !== b.bytes[i]) {
+  for (let i = 0; i < painted.bytes.length; i += 1) {
+    if (painted.bytes[i] !== decoded.bytes[i]) {
       diff += 1;
     }
   }
   if (diff === 0) {
     console.log(
       `bake: ${name}: decoded PNG is the painted canvas, byte for byte (${
-        a.w * a.h
-      } px, ${alphaStats(a.bytes)} partial-alpha px)`
+        painted.w * painted.h
+      } px, ${alphaStats(painted.bytes)} partial-alpha px)`
     );
     return true;
   }
   console.log(
-    `bake: ${name}: ${diff} of ${a.bytes.length} bytes differ (${alphaStats(
-      a.bytes
+    `bake: ${name}: ${diff} of ${painted.bytes.length} bytes differ (${alphaStats(
+      painted.bytes
     )} partial-alpha px — premultiply round-trip?)`
   );
   return false;
 }
 
-let ok = verdict("atlas", p, pix.get("verify"));
+let ok = verdict("atlas", atlasPix, pix.get("verify"));
 for (const name of spriteRecs.keys()) {
   ok =
     verdict(

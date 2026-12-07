@@ -17,7 +17,7 @@ import { wizardTower } from "./tower.ts";
 import { Builder } from "@df/engine/builder.ts";
 import { SUN, LIGHT, DAWN_SUN } from "./lights.ts";
 import { cart, mushrooms, netRack } from "./structures.ts";
-import { CY, FLIGHTS, STAIR_TOP, buildTerrain } from "./terrain.ts";
+import { KEEP_Y, FLIGHTS, STAIR_TOP, buildTerrain } from "./terrain.ts";
 import { gibbet, graveyard } from "./graveyard.ts";
 import { grandStair } from "./stair.ts";
 import { castle } from "./castle.ts";
@@ -101,7 +101,7 @@ export const REGIONS = [
     x1: -29,
     z0: -98.5,
     z1: -93.5,
-    y0: CY - 1,
+    y0: KEEP_Y - 1,
   },
   { name: "THE GRAND STAIR", x0: -8, x1: 8, z0: -54, z1: -25.5 },
   { name: "THE BLUFF ROAD", x0: -66, x1: -46, z0: -94, z1: -17 },
@@ -185,7 +185,7 @@ const BUSH_SPOTS: [number, number, number][] = [
 ];
 export { STEP, World } from "@df/engine/world.ts";
 export {
-  CY,
+  KEEP_Y as CY,
   STAIR,
   FLIGHTS,
   STAIR_TOP,
@@ -203,19 +203,33 @@ export type { CollBox, CollCyl, CollSphere } from "@df/engine/world.ts";
 export { Builder } from "@df/engine/builder.ts";
 
 // a sign hung on a bracket beside a door
-function hangSign(BDec, x, y, z, name, axis) {
-  const w = 0.75,
-    A = axis === "x" ? [x - 0.03, y, z - w / 2] : [x - w / 2, y, z + 0.03];
-  const quad = (o) => {
-    const Bq = axis === "x" ? add(A, [o, 0, w]) : add(A, [w, 0, o]);
-    const A2 = axis === "x" ? add(A, [o, 0, 0]) : add(A, [0, 0, o]);
-    BDec.patch(A2, Bq, add(Bq, [0, w, 0]), add(A2, [0, w, 0]), {
-      tile: name,
-      uv: "cell",
-      nu: 1,
-      nv: 1,
-      want: axis === "x" ? [o > 0 ? 1 : -1, 0, 0] : [0, 0, o > 0 ? 1 : -1],
-    });
+function hangSign(decals, x, y, z, name, axis) {
+  const size = 0.75,
+    base =
+      axis === "x" ? [x - 0.03, y, z - size / 2] : [x - size / 2, y, z + 0.03];
+  const quad = (offset) => {
+    const farCorner =
+      axis === "x"
+        ? add(base, [offset, 0, size])
+        : add(base, [size, 0, offset]);
+    const nearCorner =
+      axis === "x" ? add(base, [offset, 0, 0]) : add(base, [0, 0, offset]);
+    decals.patch(
+      nearCorner,
+      farCorner,
+      add(farCorner, [0, size, 0]),
+      add(nearCorner, [0, size, 0]),
+      {
+        tile: name,
+        uv: "cell",
+        nu: 1,
+        nv: 1,
+        want:
+          axis === "x"
+            ? [offset > 0 ? 1 : -1, 0, 0]
+            : [0, 0, offset > 0 ? 1 : -1],
+      }
+    );
   };
   quad(0.06);
   quad(-0.0);
@@ -223,7 +237,7 @@ function hangSign(BDec, x, y, z, name, axis) {
 
 // the rowing boat's hull, thwarts and mast (a moving mesh, lit by the GTE lights, not baked)
 function boatGeometry() {
-  const BB = new Builder();
+  const boat = new Builder();
   const stations = [
     [-2.5, 0.05, 0.95, 0.75],
     [-1.8, 0.6, 0.85, 0.15],
@@ -239,13 +253,15 @@ function boatGeometry() {
     [w * 0.92, (top + bot) / 2 + 0.1, z] as Vec3,
     [w, top, z] as Vec3,
   ];
-  const S = stations.map((st) => sec(st as [number, number, number, number]));
-  for (let i = 0; i < S.length - 1; i += 1) {
+  const sections = stations.map((station) =>
+    sec(station as [number, number, number, number])
+  );
+  for (let i = 0; i < sections.length - 1; i += 1) {
     for (let j = 0; j < 4; j += 1) {
-      const a = S[i][j],
-        b = S[i][j + 1],
-        c = S[i + 1][j + 1],
-        d = S[i + 1][j];
+      const a = sections[i][j],
+        b = sections[i][j + 1],
+        c = sections[i + 1][j + 1],
+        d = sections[i + 1][j];
       const out = norm([
         (a[0] + b[0]) / 2 || 0.001,
         j === 1 || j === 2 ? -0.6 : 0.1,
@@ -253,7 +269,7 @@ function boatGeometry() {
       ]);
       const v0 = j < 2 ? j / 2 : (4 - j) / 2,
         v1 = j < 2 ? (j + 1) / 2 : (3 - j) / 2;
-      BB.tri(
+      boat.tri(
         a,
         b,
         c,
@@ -263,7 +279,7 @@ function boatGeometry() {
         "hull",
         { want: out }
       );
-      BB.tri(
+      boat.tri(
         a,
         c,
         d,
@@ -273,22 +289,22 @@ function boatGeometry() {
         "hull",
         { want: out }
       );
-      BB.tri(a, c, b, [0, 0], [1, 1], [0, 1], "wood", {
+      boat.tri(a, c, b, [0, 0], [1, 1], [0, 1], "wood", {
         want: mul(out, -1),
         hint: { k: 0.8 },
       });
-      BB.tri(a, d, c, [0, 0], [1, 0], [1, 1], "wood", {
+      boat.tri(a, d, c, [0, 0], [1, 0], [1, 1], "wood", {
         want: mul(out, -1),
         hint: { k: 0.8 },
       });
     }
   }
-  BB.box(-0.75, 0.32, -1.6, 0.75, 0.4, 1.7, { tile: "planks" });
+  boat.box(-0.75, 0.32, -1.6, 0.75, 0.4, 1.7, { tile: "planks" });
   for (const z of [-0.9, 0.9]) {
-    BB.box(-0.8, 0.55, z - 0.18, 0.8, 0.62, z + 0.18, { tile: "planks" });
+    boat.box(-0.8, 0.55, z - 0.18, 0.8, 0.62, z + 0.18, { tile: "planks" });
   }
-  BB.prism(0, 1.4, 0.4, 2.6, 0.05, 0.04, 5, { tile: "wood" });
-  return BB.geometry();
+  boat.prism(0, 1.4, 0.4, 2.6, 0.05, 0.04, 5, { tile: "wood" });
+  return boat.geometry();
 }
 
 // ---------- the whole place ----------
@@ -297,7 +313,7 @@ export async function buildLevel(
   spec: WorldSpec,
   compiled: "auto" | "never" = "auto"
 ) {
-  const { world: W, atlas } = await loadWorld(spec);
+  const { world, atlas } = await loadWorld(spec);
   // roadmap 3b: the compiled level decides the builders BEFORE they run.
   // When the bake is served, the six static builders are made idle — the
   // whole build sequence below still runs for its side effects (collision,
@@ -352,18 +368,18 @@ export async function buildLevel(
       side: THREE.DoubleSide,
       alphaTest: 0.5,
     });
-    const fireMeshes = list.map((f) => {
-      const FB = new Builder();
-      FB.cards(0, 0, 0, f.w, f.h, "fire", {
+    const fireMeshes = list.map((flame) => {
+      const flameBuilder = new Builder();
+      flameBuilder.cards(0, 0, 0, flame.w, flame.h, "fire", {
         n: 2,
-        a0: Math.atan2(f.dir[2], f.dir[0]) + Math.PI / 2,
+        a0: Math.atan2(flame.dir[2], flame.dir[0]) + Math.PI / 2,
         hint: {},
       });
-      const m = new THREE.Mesh(FB.geometry(), fireMat);
-      m.position.fromArray(f.p);
-      m.renderOrder = 2;
-      scene.add(m);
-      return m;
+      const mesh = new THREE.Mesh(flameBuilder.geometry(), fireMat);
+      mesh.position.fromArray(flame.p);
+      mesh.renderOrder = 2;
+      scene.add(mesh);
+      return mesh;
     });
     return { fireMat, fireMeshes };
   };
@@ -372,35 +388,48 @@ export async function buildLevel(
     const sails = new THREE.Group();
     sails.position.copy(hub);
     {
-      const SB = new Builder();
-      SB.box(-0.22, -0.22, -0.15, 0.22, 0.22, 0.3, { tile: "wood" });
+      const sailBuilder = new Builder();
+      sailBuilder.box(-0.22, -0.22, -0.15, 0.22, 0.22, 0.3, { tile: "wood" });
       for (let k = 0; k < 4; k += 1) {
-        const a = (k * Math.PI) / 2,
-          d = [Math.cos(a), Math.sin(a), 0],
-          s = [-Math.sin(a), Math.cos(a), 0];
-        const P = (along, across) => add(mul(d, along), mul(s, across));
-        SB.patch(P(0.3, -0.06), P(5.4, -0.06), P(5.4, 0.06), P(0.3, 0.06), {
-          tile: "wood",
-          nu: 2,
-          nv: 1,
-          uRep: 2,
-          vRep: 0.1,
-          want: [0, 0, 1],
-        });
-        SB.patch(P(1.0, 0.08), P(5.3, 0.08), P(5.3, 1.05), P(1.0, 1.05), {
-          tile: "tatter",
-          nu: 2,
-          nv: 1,
-          uRep: 1,
-          vRep: 0.5,
-          want: [0, 0, 1],
-        });
+        const angle = (k * Math.PI) / 2,
+          dir = [Math.cos(angle), Math.sin(angle), 0],
+          perp = [-Math.sin(angle), Math.cos(angle), 0];
+        const point = (along, across) =>
+          add(mul(dir, along), mul(perp, across));
+        sailBuilder.patch(
+          point(0.3, -0.06),
+          point(5.4, -0.06),
+          point(5.4, 0.06),
+          point(0.3, 0.06),
+          {
+            tile: "wood",
+            nu: 2,
+            nv: 1,
+            uRep: 2,
+            vRep: 0.1,
+            want: [0, 0, 1],
+          }
+        );
+        sailBuilder.patch(
+          point(1.0, 0.08),
+          point(5.3, 0.08),
+          point(5.3, 1.05),
+          point(1.0, 1.05),
+          {
+            tile: "tatter",
+            nu: 2,
+            nv: 1,
+            uRep: 1,
+            vRep: 0.5,
+            want: [0, 0, 1],
+          }
+        );
       }
-      const m = new THREE.Mesh(
-        SB.geometry(),
+      const mesh = new THREE.Mesh(
+        sailBuilder.geometry(),
         mat({ map: atlas, tiled: true, side: THREE.DoubleSide, amb: 0.45 })
       );
-      sails.add(m);
+      sails.add(mesh);
     }
     scene.add(sails);
 
@@ -431,15 +460,15 @@ export async function buildLevel(
   // the code path: the whole build sequence, exactly as it has always
   // run — the golden oracle's source, call order and all
   const codeBuild = () => {
-    const B = new Builder(idle),
-      BD = new Builder(idle),
-      BW = new Builder(idle),
-      BDec = new Builder(idle);
-    const r = rng(2024);
+    const level = new Builder(idle),
+      twoSided = new Builder(idle),
+      water = new Builder(idle),
+      decals = new Builder(idle);
+    const rand = rng(2024);
     resetProps();
     CHIMNEYS.length = 0;
 
-    buildTerrain(B, W);
+    buildTerrain(level, world);
 
     const villageHouses = () => {
       // --- the village round the square ---
@@ -449,7 +478,7 @@ export async function buildLevel(
         w?: number;
         h?: number;
       }> = [];
-      const cottage = enterable(B, W, {
+      const cottage = enterable(level, world, {
         hi: 0,
         name: "TAM'S COTTAGE",
         roof: "roofRed",
@@ -472,7 +501,7 @@ export async function buildLevel(
         },
       });
       // the bakery stands on the south side of the square, facing it (it used to stand where the avenue to the Grand Stair is)
-      const bakery = enterable(B, W, {
+      const bakery = enterable(level, world, {
         hi: 1,
         name: "THE BAKERY",
         roof: "roof",
@@ -497,7 +526,7 @@ export async function buildLevel(
           ],
         },
       });
-      const tavern = house(B, W, {
+      const tavern = house(level, world, {
         roof: "roofPlum",
         x0: -19.5,
         z0: -12,
@@ -515,7 +544,7 @@ export async function buildLevel(
           n: [{ at: 0.5, k: "window" }],
         },
       });
-      house(B, W, {
+      house(level, world, {
         roof: "roofTeal",
         x0: 6.5,
         z0: -24,
@@ -533,7 +562,7 @@ export async function buildLevel(
           w: [{ at: 0.5, k: "window" }],
         },
       });
-      house(B, W, {
+      house(level, world, {
         roof: "roofRed",
         x0: -19.5,
         z0: 7,
@@ -550,7 +579,7 @@ export async function buildLevel(
           s: [{ at: 0.5, k: "window" }],
         },
       });
-      house(B, W, {
+      house(level, world, {
         roof: "roofPlum",
         x0: 6.5,
         z0: 7,
@@ -572,38 +601,50 @@ export async function buildLevel(
     const { fires, cottage, bakery, tavern } = villageHouses();
     const villageSigns = () => {
       // signs hung on brackets beside the doors
-      const sign = (x, y, z, name, axis) => hangSign(BDec, x, y, z, name, axis);
-      B.box(-4.46, 4.25, 6.28, -4.38, 4.33, 6.95, { tile: "iron" });
-      B.box(-4.84, 4.21, 6.32, -4.0, 4.25, 6.36, { tile: "iron" });
-      const ty = tavern.y0 + 2.55;
-      B.box(-15.3, ty + 0.04, -5.9, -15.22, ty + 0.12, -5.25, { tile: "iron" });
-      B.box(-15.68, ty, -5.33, -14.84, ty + 0.04, -5.29, { tile: "iron" });
+      const sign = (x, y, z, name, axis) =>
+        hangSign(decals, x, y, z, name, axis);
+      level.box(-4.46, 4.25, 6.28, -4.38, 4.33, 6.95, { tile: "iron" });
+      level.box(-4.84, 4.21, 6.32, -4.0, 4.25, 6.36, { tile: "iron" });
+      const signY = tavern.y0 + 2.55;
+      level.box(-15.3, signY + 0.04, -5.9, -15.22, signY + 0.12, -5.25, {
+        tile: "iron",
+      });
+      level.box(-15.68, signY, -5.33, -14.84, signY + 0.04, -5.29, {
+        tile: "iron",
+      });
       const signs = [
         { pivot: [-4.42, 4.21, 6.34], tile: "signBread" },
-        { pivot: [-15.26, ty, -5.31], tile: "signTankard" },
+        { pivot: [-15.26, signY, -5.31], tile: "signTankard" },
       ];
 
-      furnishCottage(B, BDec, W, cottage, fires, allProps());
+      furnishCottage(level, decals, world, cottage, fires, allProps());
       {
         // the bakery's furniture, laid out for its old spot, turned to face the square from its new one
-        const t = halfTurn(-2, -5),
-          nF = fires.length,
-          nP = allProps().length,
-          nL = bakery.lights.length;
-        furnishBakery(t.B(B), t.B(BDec), t.W(W), bakery, fires, allProps());
-        for (const f of fires.slice(nF)) {
-          f.p = t.P(f.p);
-          f.dir = t.V(f.dir);
+        const turn = halfTurn(-2, -5),
+          fireCount = fires.length,
+          propCount = allProps().length,
+          lightCount = bakery.lights.length;
+        furnishBakery(
+          turn.B(level),
+          turn.B(decals),
+          turn.W(world),
+          bakery,
+          fires,
+          allProps()
+        );
+        for (const fire of fires.slice(fireCount)) {
+          fire.p = turn.P(fire.p);
+          fire.dir = turn.V(fire.dir);
         }
-        for (const q of allProps().slice(nP)) {
-          q.x = t.X(q.x);
-          q.z = t.Z(q.z);
-          if (q.rot !== null) {
-            q.rot += Math.PI;
+        for (const prop of allProps().slice(propCount)) {
+          prop.x = turn.X(prop.x);
+          prop.z = turn.Z(prop.z);
+          if (prop.rot !== null) {
+            prop.rot += Math.PI;
           }
         }
-        for (const l of bakery.lights.slice(nL)) {
-          l.p = t.P(l.p);
+        for (const light of bakery.lights.slice(lightCount)) {
+          light.p = turn.P(light.p);
         }
       }
       return { sign, signs };
@@ -611,183 +652,253 @@ export async function buildLevel(
     const { sign, signs } = villageSigns();
     const granary = () => {
       // --- the old granary (flat roof, climb the crates) ---
-      B.box(6.5, 0.4, -14, 10.5, 4.05, -9.5, {
+      level.box(6.5, 0.4, -14, 10.5, 4.05, -9.5, {
         tiles: { side: "stone", top: "planks" },
         skip: ["bottom"],
       });
-      W.box(6.5, 0.4, -14, 10.5, 4.05, -9.5);
-      BDec.patch(
+      world.box(6.5, 0.4, -14, 10.5, 4.05, -9.5);
+      decals.patch(
         [6.47, 1.0, -12.4],
         [6.47, 1.0, -11.15],
         [6.47, 3.0, -11.15],
         [6.47, 3.0, -12.4],
         { tile: "doorArch", uv: "cell", nu: 1, nv: 1, want: [-1, 0, 0] }
       );
-      crate(B, W, 8.0, 1.0, -8.85, 1, { mass: 140 });
-      crate(B, W, 8.0, 2.0, -8.85, 1, { mass: 140 });
-      crate(B, W, 8.0, 1.0, -7.8, 1, { mass: 140 });
-      crate(B, W, 9.6, 1.0, -8.9, 0.8);
-      barrel(B, W, 5.7, 1.0, -9.0);
-      barrel(B, W, 5.75, 1.0, -10.0);
-      crate(B, W, 9.0, 4.05, -13.2, 0.8);
+      crate(level, world, 8.0, 1.0, -8.85, 1, { mass: 140 });
+      crate(level, world, 8.0, 2.0, -8.85, 1, { mass: 140 });
+      crate(level, world, 8.0, 1.0, -7.8, 1, { mass: 140 });
+      crate(level, world, 9.6, 1.0, -8.9, 0.8);
+      barrel(level, world, 5.7, 1.0, -9.0);
+      barrel(level, world, 5.75, 1.0, -10.0);
+      crate(level, world, 9.0, 4.05, -13.2, 0.8);
     };
     granary();
     const fountain = () => {
       // --- the fountain in the square ---
-      const fx = 0,
-        fz = -4;
-      B.prism(fx, fz, 0.6, 1.55, 2.4, 2.4, 8, {
+      const fountainX = 0,
+        fountainZ = -4;
+      level.prism(fountainX, fountainZ, 0.6, 1.55, 2.4, 2.4, 8, {
         tile: "stone",
         top: false,
         a0: Math.PI / 8,
       });
-      B.prism(fx, fz, 1.55, 1.62, 2.5, 2.5, 8, {
+      level.prism(fountainX, fountainZ, 1.55, 1.62, 2.5, 2.5, 8, {
         tile: "stone",
         top: false,
         a0: Math.PI / 8,
       });
       for (let k = 0; k < 8; k += 1) {
-        const a = Math.PI / 8 + (k / 8) * Math.PI * 2,
-          b = Math.PI / 8 + ((k + 1) / 8) * Math.PI * 2;
-        const O = (t, rr) => [
-          fx + Math.cos(t) * rr,
+        const angle0 = Math.PI / 8 + (k / 8) * Math.PI * 2,
+          angle1 = Math.PI / 8 + ((k + 1) / 8) * Math.PI * 2;
+        const rimPoint = (angle, radius) => [
+          fountainX + Math.cos(angle) * radius,
           1.62,
-          fz + Math.sin(t) * rr,
+          fountainZ + Math.sin(angle) * radius,
         ];
-        B.patch(O(a, 2.5), O(b, 2.5), O(b, 2.05), O(a, 2.05), {
-          tile: "stone",
-          nu: 1,
-          nv: 1,
-          uRep: 1,
-          vRep: 0.25,
-          want: [0, 1, 0],
-        });
-        const I0 = [fx + Math.cos(a) * 2.05, 1.62, fz + Math.sin(a) * 2.05],
-          I1 = [fx + Math.cos(b) * 2.05, 1.62, fz + Math.sin(b) * 2.05];
-        B.patch(add(I0, [0, -0.6, 0]), add(I1, [0, -0.6, 0]), I1, I0, {
-          tile: "stone",
-          nu: 1,
-          nv: 1,
-          uRep: 0.8,
-          vRep: 0.3,
-          want: [-Math.cos((a + b) / 2), 0, -Math.sin((a + b) / 2)],
-        });
+        level.patch(
+          rimPoint(angle0, 2.5),
+          rimPoint(angle1, 2.5),
+          rimPoint(angle1, 2.05),
+          rimPoint(angle0, 2.05),
+          {
+            tile: "stone",
+            nu: 1,
+            nv: 1,
+            uRep: 1,
+            vRep: 0.25,
+            want: [0, 1, 0],
+          }
+        );
+        const inner0 = [
+            fountainX + Math.cos(angle0) * 2.05,
+            1.62,
+            fountainZ + Math.sin(angle0) * 2.05,
+          ],
+          inner1 = [
+            fountainX + Math.cos(angle1) * 2.05,
+            1.62,
+            fountainZ + Math.sin(angle1) * 2.05,
+          ];
+        level.patch(
+          add(inner0, [0, -0.6, 0]),
+          add(inner1, [0, -0.6, 0]),
+          inner1,
+          inner0,
+          {
+            tile: "stone",
+            nu: 1,
+            nv: 1,
+            uRep: 0.8,
+            vRep: 0.3,
+            want: [
+              -Math.cos((angle0 + angle1) / 2),
+              0,
+              -Math.sin((angle0 + angle1) / 2),
+            ],
+          }
+        );
       }
-      B.prism(fx, fz, 0.9, 1.18, 2.05, 2.05, 8, {
+      level.prism(fountainX, fountainZ, 0.9, 1.18, 2.05, 2.05, 8, {
         tile: "stone",
         a0: Math.PI / 8,
         hint: { k: 0.8 },
       }); // the basin floor, well clear of the cobbles under it
-      B.prism(fx, fz, 1.0, 2.35, 0.36, 0.3, 8, { tile: "stone", top: false });
-      B.prism(fx, fz, 2.25, 2.55, 0.45, 0.95, 8, {
+      level.prism(fountainX, fountainZ, 1.0, 2.35, 0.36, 0.3, 8, {
+        tile: "stone",
+        top: false,
+      });
+      level.prism(fountainX, fountainZ, 2.25, 2.55, 0.45, 0.95, 8, {
         tile: "stone",
         a0: Math.PI / 8,
       });
-      B.prism(fx, fz, 2.55, 2.95, 0.16, 0.05, 6, { tile: "stone" });
-      BW.prism(fx, fz, 1.36, 1.36, 2.05, 2.05, 8, {
+      level.prism(fountainX, fountainZ, 2.55, 2.95, 0.16, 0.05, 6, {
+        tile: "stone",
+      });
+      water.prism(fountainX, fountainZ, 1.36, 1.36, 2.05, 2.05, 8, {
         tile: "water",
         a0: Math.PI / 8,
         uRep: 2,
       });
-      BW.prism(fx, fz, 2.5, 2.5, 0.88, 0.88, 8, {
+      water.prism(fountainX, fountainZ, 2.5, 2.5, 0.88, 0.88, 8, {
         tile: "water",
         a0: Math.PI / 8,
         uRep: 1,
       });
-      W.cyl(fx, fz, 2.5, 0.5, 1.62, { ri: 2.05, innerTop: 1.18 });
-      W.cyl(fx, fz, 0.42, 0.5, 2.25);
-      W.cyl(fx, fz, 0.95, 2.25, 2.55);
-      W.casters.push({
-        x0: fx - 0.7,
-        y0: 2.25,
-        z0: fz - 0.7,
-        x1: fx + 0.7,
-        y1: 2.55,
-        z1: fz + 0.7,
+      world.cyl(fountainX, fountainZ, 2.5, 0.5, 1.62, {
+        ri: 2.05,
+        innerTop: 1.18,
       });
-      return { fz };
+      world.cyl(fountainX, fountainZ, 0.42, 0.5, 2.25);
+      world.cyl(fountainX, fountainZ, 0.95, 2.25, 2.55);
+      world.casters.push({
+        x0: fountainX - 0.7,
+        y0: 2.25,
+        z0: fountainZ - 0.7,
+        x1: fountainX + 0.7,
+        y1: 2.55,
+        z1: fountainZ + 0.7,
+      });
+      return { fz: fountainZ };
     };
-    const { fz } = fountain();
+    const { fz: fountainZ } = fountain();
     const stall = () => {
       // --- the market stall ---
-      const sx = -7,
-        sz = -6.2;
-      B.box(sx - 1.6, 1.0, sz - 0.4, sx + 1.6, 2.0, sz + 0.4, {
-        tiles: { side: "planks", top: "wood" },
-      });
-      W.box(sx - 1.6, 1.0, sz - 0.4, sx + 1.6, 2.0, sz + 0.4);
-      for (const [px, pz] of [
-        [sx - 1.75, sz - 1.4],
-        [sx + 1.75, sz - 1.4],
-        [sx - 1.75, sz + 0.55],
-        [sx + 1.75, sz + 0.55],
+      const stallX = -7,
+        stallZ = -6.2;
+      level.box(
+        stallX - 1.6,
+        1.0,
+        stallZ - 0.4,
+        stallX + 1.6,
+        2.0,
+        stallZ + 0.4,
+        {
+          tiles: { side: "planks", top: "wood" },
+        }
+      );
+      world.box(
+        stallX - 1.6,
+        1.0,
+        stallZ - 0.4,
+        stallX + 1.6,
+        2.0,
+        stallZ + 0.4
+      );
+      for (const [postX, postZ] of [
+        [stallX - 1.75, stallZ - 1.4],
+        [stallX + 1.75, stallZ - 1.4],
+        [stallX - 1.75, stallZ + 0.55],
+        [stallX + 1.75, stallZ + 0.55],
       ]) {
-        B.prism(px, pz, 1.0, 3.25, 0.08, 0.08, 4, {
+        level.prism(postX, postZ, 1.0, 3.25, 0.08, 0.08, 4, {
           tile: "wood",
           a0: Math.PI / 4,
         });
-        W.cyl(px, pz, 0.12, 1.0, 3.3);
+        world.cyl(postX, postZ, 0.12, 1.0, 3.3);
       }
-      BD.patch(
-        [sx - 2.0, 2.75, sz + 1.0],
-        [sx + 2.0, 2.75, sz + 1.0],
-        [sx + 2.0, 3.4, sz - 1.6],
-        [sx - 2.0, 3.4, sz - 1.6],
+      twoSided.patch(
+        [stallX - 2.0, 2.75, stallZ + 1.0],
+        [stallX + 2.0, 2.75, stallZ + 1.0],
+        [stallX + 2.0, 3.4, stallZ - 1.6],
+        [stallX - 2.0, 3.4, stallZ - 1.6],
         { tile: "awning", nu: 3, nv: 1, uRep: 2, vRep: 1, hint: { k: 1.05 } }
       );
-      W.box(sx - 2.0, 2.7, sz - 1.6, sx + 2.0, 3.4, sz + 1.0, { solid: false });
+      world.box(
+        stallX - 2.0,
+        2.7,
+        stallZ - 1.6,
+        stallX + 2.0,
+        3.4,
+        stallZ + 1.0,
+        { solid: false }
+      );
       for (let i = 0; i < 5; i += 1) {
         addProp({
           kind: "loaf",
-          x: sx - 1.12 + i * 0.55,
+          x: stallX - 1.12 + i * 0.55,
           y: 2.0,
-          z: sz + 0.02,
+          z: stallZ + 0.02,
         });
       }
-      sign(sx - 0.37, 1.12, sz + 0.4, "signBread", "z");
-      crate(B, W, sx + 2.6, 1.0, sz - 0.6, 0.8);
-      crate(B, W, sx + 2.6, 1.8, sz - 0.6, 0.6);
-      barrel(B, W, sx - 2.6, 1.0, sz - 0.9);
+      sign(stallX - 0.37, 1.12, stallZ + 0.4, "signBread", "z");
+      crate(level, world, stallX + 2.6, 1.0, stallZ - 0.6, 0.8);
+      crate(level, world, stallX + 2.6, 1.8, stallZ - 0.6, 0.6);
+      barrel(level, world, stallX - 2.6, 1.0, stallZ - 0.9);
       // a candle lantern on the stall
-      B.prism(sx + 1.2, sz, 2.0, 2.3, 0.1, 0.12, 4, {
+      level.prism(stallX + 1.2, stallZ, 2.0, 2.3, 0.1, 0.12, 4, {
         tile: "lamp",
         a0: Math.PI / 4,
         top: false,
         hint: { mode: 2, k: 1.3 },
       });
-      W.lights.push({
-        p: [sx + 1.2, 2.5, sz + 0.4],
+      world.lights.push({
+        p: [stallX + 1.2, 2.5, stallZ + 0.4],
         col: new THREE.Color("#ffb060"),
         k: 1.0,
         r: 5,
       });
-      return { sx, sz };
+      return { sx: stallX, sz: stallZ };
     };
-    const { sx, sz } = stall();
+    const { sx: stallX, sz: stallZ } = stall();
     const benches = () => {
       // --- benches and lanterns ---
-      for (const [bx, bz] of [
+      for (const [benchX, benchZ] of [
         [3.6, 0.4],
         [-3.6, 0.4],
       ]) {
-        B.box(bx - 1.0, 1.42, bz - 0.25, bx + 1.0, 1.52, bz + 0.25, {
-          tile: "planks",
-        });
-        for (const lx of [-0.75, 0.75]) {
-          B.box(
-            bx + lx - 0.12,
+        level.box(
+          benchX - 1.0,
+          1.42,
+          benchZ - 0.25,
+          benchX + 1.0,
+          1.52,
+          benchZ + 0.25,
+          {
+            tile: "planks",
+          }
+        );
+        for (const legX of [-0.75, 0.75]) {
+          level.box(
+            benchX + legX - 0.12,
             1.0,
-            bz - 0.22,
-            bx + lx + 0.12,
+            benchZ - 0.22,
+            benchX + legX + 0.12,
             1.42,
-            bz + 0.22,
+            benchZ + 0.22,
             {
               tile: "stone",
               skip: ["bottom", "top"],
             }
           );
         }
-        W.box(bx - 1.0, 1.0, bz - 0.25, bx + 1.0, 1.52, bz + 0.25);
+        world.box(
+          benchX - 1.0,
+          1.0,
+          benchZ - 0.25,
+          benchX + 1.0,
+          1.52,
+          benchZ + 0.25
+        );
       }
       for (const [x, z] of [
         [-10.5, -15.6],
@@ -801,9 +912,9 @@ export async function buildLevel(
         [-57.6, -30.5],
         [-61.0, -41.0],
       ]) {
-        lamp(B, W, x, z);
+        lamp(level, world, x, z);
       }
-      lamp(B, W, -2.9, 26.9, 1.15);
+      lamp(level, world, -2.9, 26.9, 1.15);
     };
     benches();
     const weeds = () => {
@@ -814,11 +925,11 @@ export async function buildLevel(
         [-8.6, -7.4, 5.75, 6.5],
         [-2.6, -1.4, 5.75, 6.5],
       ]) {
-        B.box(x0, 1.0, z0, x1, 1.35, z1, {
+        level.box(x0, 1.0, z0, x1, 1.35, z1, {
           tiles: { side: "stone", top: "flowers" },
           skip: ["bottom"],
         });
-        W.box(x0, 1.0, z0, x1, 1.35, z1);
+        world.box(x0, 1.0, z0, x1, 1.35, z1);
       }
     };
     weeds();
@@ -830,74 +941,115 @@ export async function buildLevel(
         rise = 3.0 / steps,
         run = (sx1 - sx0) / steps;
       for (let i = 0; i < steps; i += 1) {
-        const xa = sx0 + i * run,
-          xb = xa + run,
+        const stepX0 = sx0 + i * run,
+          stepX1 = stepX0 + run,
           top = 1.0 + (i + 1) * rise;
-        B.box(xa, 0.4, -5.7, xb, top, -2.3, {
+        level.box(stepX0, 0.4, -5.7, stepX1, top, -2.3, {
           tile: "stone",
           skip: ["bottom", "e"],
         });
-        W.box(xa, 0.4, -5.7, xb + (i === steps - 1 ? 0.5 : 0), top, -2.3);
+        world.box(
+          stepX0,
+          0.4,
+          -5.7,
+          stepX1 + (i === steps - 1 ? 0.5 : 0),
+          top,
+          -2.3
+        );
         for (const [z0, z1] of [
           [-6.15, -5.7],
           [-2.3, -1.85],
         ]) {
-          B.box(xa, 0.4, z0, xb, top + 0.55, z1, {
+          level.box(stepX0, 0.4, z0, stepX1, top + 0.55, z1, {
             tile: "stone",
             skip: ["bottom"],
           });
-          W.box(xa, 0.4, z0, xb, top + 0.55, z1);
+          world.box(stepX0, 0.4, z0, stepX1, top + 0.55, z1);
         }
       }
     };
     millStairs();
     const terrace = () => {
       // --- the terrace: the old mill with its torn sails, a fence, crates ---
-      const mx = 25,
-        mz = -13,
-        mb = W.H(mx, mz) - 0.3;
-      B.prism(mx, mz, mb, mb + 7.2, 2.6, 1.85, 8, {
+      const millX = 25,
+        millZ = -13,
+        millBase = world.H(millX, millZ) - 0.3;
+      level.prism(millX, millZ, millBase, millBase + 7.2, 2.6, 1.85, 8, {
         tile: (_k) => "stone",
         top: false,
         nv: 4,
         a0: Math.PI / 8,
       });
       {
-        const a = Math.PI / 8 + (4 / 8) * Math.PI * 2,
-          b = Math.PI / 8 + (3 / 8) * Math.PI * 2;
-        const midA = (a + b) / 2,
+        const edgeA = Math.PI / 8 + (4 / 8) * Math.PI * 2,
+          edgeB = Math.PI / 8 + (3 / 8) * Math.PI * 2;
+        const midA = (edgeA + edgeB) / 2,
           out = [Math.cos(midA), 0, Math.sin(midA)],
           side = [-out[2], 0, out[0]];
-        const ap = (y) =>
-          (2.6 - (0.75 * (y - mb)) / 7.2) * Math.cos(Math.PI / 8) + 0.03;
-        const y0 = mb + 0.32,
+        const apothem = (y) =>
+          (2.6 - (0.75 * (y - millBase)) / 7.2) * Math.cos(Math.PI / 8) + 0.03;
+        const y0 = millBase + 0.32,
           y1 = y0 + 2.2;
-        const c0 = [mx + out[0] * ap(y0), y0, mz + out[2] * ap(y0)],
-          c1 = [mx + out[0] * ap(y1), y1, mz + out[2] * ap(y1)];
-        BDec.patch(
-          add(c0, mul(side, 0.65)),
-          add(c0, mul(side, -0.65)),
-          add(c1, mul(side, -0.65)),
-          add(c1, mul(side, 0.65)),
+        const doorBottom = [
+            millX + out[0] * apothem(y0),
+            y0,
+            millZ + out[2] * apothem(y0),
+          ],
+          doorTop = [
+            millX + out[0] * apothem(y1),
+            y1,
+            millZ + out[2] * apothem(y1),
+          ];
+        decals.patch(
+          add(doorBottom, mul(side, 0.65)),
+          add(doorBottom, mul(side, -0.65)),
+          add(doorTop, mul(side, -0.65)),
+          add(doorTop, mul(side, 0.65)),
           { tile: "doorArch", uv: "cell", nu: 1, nv: 1, want: out }
         );
       }
-      B.prism(mx, mz, mb + 7.2, mb + 7.45, 2.15, 2.15, 8, {
-        tile: "wood",
-        a0: Math.PI / 8,
-        top: false,
-      });
-      B.prism(mx, mz, mb + 7.45, mb + 10.6, 2.3, 0.05, 8, {
-        tile: "roofRed",
-        a0: Math.PI / 8,
-        uRep: 4,
-        vRep: 1.5,
-      });
-      W.cyl(mx, mz, 2.55, mb, mb + 10);
-      const hub = new THREE.Vector3(mx, mb + 7.0, mz + 2.35);
-      B.box(mx - 0.3, mb + 6.7, mz + 1.6, mx + 0.3, mb + 7.3, mz + 2.3, {
-        tile: "wood",
-      });
+      level.prism(
+        millX,
+        millZ,
+        millBase + 7.2,
+        millBase + 7.45,
+        2.15,
+        2.15,
+        8,
+        {
+          tile: "wood",
+          a0: Math.PI / 8,
+          top: false,
+        }
+      );
+      level.prism(
+        millX,
+        millZ,
+        millBase + 7.45,
+        millBase + 10.6,
+        2.3,
+        0.05,
+        8,
+        {
+          tile: "roofRed",
+          a0: Math.PI / 8,
+          uRep: 4,
+          vRep: 1.5,
+        }
+      );
+      world.cyl(millX, millZ, 2.55, millBase, millBase + 10);
+      const hub = new THREE.Vector3(millX, millBase + 7.0, millZ + 2.35);
+      level.box(
+        millX - 0.3,
+        millBase + 6.7,
+        millZ + 1.6,
+        millX + 0.3,
+        millBase + 7.3,
+        millZ + 2.3,
+        {
+          tile: "wood",
+        }
+      );
       for (const [x0, z0, x1, z1] of [
         [14.6, -24, 14.75, -15.5],
         [14.6, -1.2, 14.75, 1.5],
@@ -905,46 +1057,71 @@ export async function buildLevel(
         const n = Math.round((z1 - z0) / 1.6);
         for (let i = 0; i <= n; i += 1) {
           const z = z0 + ((z1 - z0) * i) / n,
-            g = W.H(14.7, z);
-          B.box(14.55, g - 0.2, z - 0.08, 14.8, g + 1.05, z + 0.08, {
-            tile: "wood",
-            skip: ["bottom"],
-          });
+            ground = world.H(14.7, z);
+          level.box(
+            14.55,
+            ground - 0.2,
+            z - 0.08,
+            14.8,
+            ground + 1.05,
+            z + 0.08,
+            {
+              tile: "wood",
+              skip: ["bottom"],
+            }
+          );
         }
         for (const y of [0.45, 0.85]) {
-          const g = W.H(14.7, (z0 + z1) / 2);
-          B.box(x0, g + y, z0, x1, g + y + 0.1, z1, { tile: "wood" });
+          const ground = world.H(14.7, (z0 + z1) / 2);
+          level.box(x0, ground + y, z0, x1, ground + y + 0.1, z1, {
+            tile: "wood",
+          });
         }
-        W.box(
+        world.box(
           x0 - 0.05,
-          W.H(14.7, z0) - 0.5,
+          world.H(14.7, z0) - 0.5,
           z0,
           x1 + 0.05,
-          W.H(14.7, z0) + 1.0,
+          world.H(14.7, z0) + 1.0,
           z1
         );
       }
-      crate(B, W, 21.5, W.H(21.5, -17.5), -17.5);
-      crate(B, W, 22.6, W.H(22.6, -17.6), -17.6, 0.9);
-      barrel(B, W, 21.6, W.H(21.6, -16.2), -16.2);
+      crate(level, world, 21.5, world.H(21.5, -17.5), -17.5);
+      crate(level, world, 22.6, world.H(22.6, -17.6), -17.6, 0.9);
+      barrel(level, world, 21.6, world.H(21.6, -16.2), -16.2);
       // a bench at the terrace's edge, off the path to the bridge, looking out to the tower
-      for (const [bx, bz] of [[26.0, 1.3]]) {
-        const g = W.H(bx, bz);
-        B.box(bx - 1, g + 0.42, bz - 0.25, bx + 1, g + 0.52, bz + 0.25, {
-          tile: "planks",
-        });
-        for (const lx of [-0.75, 0.75]) {
-          B.box(
-            bx + lx - 0.1,
-            g - 0.1,
-            bz - 0.2,
-            bx + lx + 0.1,
-            g + 0.42,
-            bz + 0.2,
+      for (const [benchX, benchZ] of [[26.0, 1.3]]) {
+        const ground = world.H(benchX, benchZ);
+        level.box(
+          benchX - 1,
+          ground + 0.42,
+          benchZ - 0.25,
+          benchX + 1,
+          ground + 0.52,
+          benchZ + 0.25,
+          {
+            tile: "planks",
+          }
+        );
+        for (const legX of [-0.75, 0.75]) {
+          level.box(
+            benchX + legX - 0.1,
+            ground - 0.1,
+            benchZ - 0.2,
+            benchX + legX + 0.1,
+            ground + 0.42,
+            benchZ + 0.2,
             { tile: "wood", skip: ["bottom"] }
           );
         }
-        W.box(bx - 1, g, bz - 0.25, bx + 1, g + 0.52, bz + 0.25);
+        world.box(
+          benchX - 1,
+          ground,
+          benchZ - 0.25,
+          benchX + 1,
+          ground + 0.52,
+          benchZ + 0.25
+        );
       }
       return { hub };
     };
@@ -952,18 +1129,18 @@ export async function buildLevel(
     const jetty = () => {
       // --- the jetty out into the mere ---
       const deck = 1.15;
-      B.box(0.5, deck - 0.22, 10.2, 3.5, deck, 24.0, {
+      level.box(0.5, deck - 0.22, 10.2, 3.5, deck, 24.0, {
         tiles: { top: "planks", side: "wood", bottom: "wood" },
       });
-      B.box(-3.5, deck - 0.22, 24.0, 7.5, deck, 27.6, {
+      level.box(-3.5, deck - 0.22, 24.0, 7.5, deck, 27.6, {
         tiles: { top: "planks", side: "wood", bottom: "wood" },
       });
-      W.box(0.5, deck - 0.22, 10.2, 3.5, deck, 24.0);
-      W.box(-3.5, deck - 0.22, 24.0, 7.5, deck, 27.6);
+      world.box(0.5, deck - 0.22, 10.2, 3.5, deck, 24.0);
+      world.box(-3.5, deck - 0.22, 24.0, 7.5, deck, 27.6);
       for (let z = 12; z <= 24; z += 3) {
         for (const x of [0.6, 3.4]) {
-          B.prism(x, z, -3.5, deck + 0.25, 0.14, 0.14, 6, { tile: "wood" });
-          W.cyl(x, z, 0.16, -3.5, deck + 0.25);
+          level.prism(x, z, -3.5, deck + 0.25, 0.14, 0.14, 6, { tile: "wood" });
+          world.cyl(x, z, 0.16, -3.5, deck + 0.25);
         }
       }
       for (const [x, z] of [
@@ -975,28 +1152,34 @@ export async function buildLevel(
         [-0.8, 27.5],
         [4.8, 27.5],
       ]) {
-        B.prism(x, z, -3.5, deck + 0.3, 0.16, 0.16, 6, { tile: "wood" });
-        W.cyl(x, z, 0.18, -3.5, deck + 0.3);
+        level.prism(x, z, -3.5, deck + 0.3, 0.16, 0.16, 6, { tile: "wood" });
+        world.cyl(x, z, 0.18, -3.5, deck + 0.3);
       }
       for (const [x, z] of [
         [-2.6, 24.6],
         [6.6, 24.6],
       ]) {
-        B.prism(x, z, deck, deck + 0.4, 0.16, 0.13, 6, { tile: "iron" });
-        B.prism(x, z, deck + 0.4, deck + 0.48, 0.2, 0.2, 6, { tile: "iron" });
-        W.cyl(x, z, 0.2, deck, deck + 0.48);
+        level.prism(x, z, deck, deck + 0.4, 0.16, 0.13, 6, { tile: "iron" });
+        level.prism(x, z, deck + 0.4, deck + 0.48, 0.2, 0.2, 6, {
+          tile: "iron",
+        });
+        world.cyl(x, z, 0.2, deck, deck + 0.48);
       }
-      crate(B, W, 4.3, deck, 25.0, 0.9);
-      crate(B, W, 5.25, deck, 25.05, 0.9);
-      crate(B, W, 4.75, deck + 0.9, 25.0, 0.8);
-      barrel(B, W, 3.2, deck, 25.0);
-      barrel(B, W, 1.2, deck, 22.8);
+      crate(level, world, 4.3, deck, 25.0, 0.9);
+      crate(level, world, 5.25, deck, 25.05, 0.9);
+      crate(level, world, 4.75, deck + 0.9, 25.0, 0.8);
+      barrel(level, world, 3.2, deck, 25.0);
+      barrel(level, world, 1.2, deck, 22.8);
       {
-        const g = W.H(-0.4, 10.6);
-        B.prism(-0.4, 10.6, g - 0.3, g + 2.5, 0.08, 0.07, 5, { tile: "wood" });
-        W.cyl(-0.4, 10.6, 0.12, g - 0.3, g + 2.5);
-        B.box(-0.45, g + 2.3, 10.56, 0.5, g + 2.38, 10.64, { tile: "wood" });
-        signs.push({ pivot: [0.1, g + 2.3, 10.6], tile: "signFish" });
+        const ground = world.H(-0.4, 10.6);
+        level.prism(-0.4, 10.6, ground - 0.3, ground + 2.5, 0.08, 0.07, 5, {
+          tile: "wood",
+        });
+        world.cyl(-0.4, 10.6, 0.12, ground - 0.3, ground + 2.5);
+        level.box(-0.45, ground + 2.3, 10.56, 0.5, ground + 2.38, 10.64, {
+          tile: "wood",
+        });
+        signs.push({ pivot: [0.1, ground + 2.3, 10.6], tile: "signFish" });
       }
       return { deck };
     };
@@ -1010,16 +1193,16 @@ export async function buildLevel(
         [-18.8, 23.6, 2.85],
       ];
       for (const [x, z, top] of pillars) {
-        const g = W.H(x, z) - 0.3;
-        B.prism(x, z, g, top, 1.05, 0.85, 7, {
+        const ground = world.H(x, z) - 0.3;
+        level.prism(x, z, ground, top, 1.05, 0.85, 7, {
           tile: "seaRock",
           capTile: "stone",
           uRep: 3,
           vRep: 1,
         });
-        W.cyl(x, z, 0.88, g, top);
+        world.cyl(x, z, 0.88, ground, top);
       }
-      for (const [x, z, s, h] of [
+      for (const [x, z, size, height] of [
         [10.5, 19.5, 1.4, 2.0],
         [-23, 15.5, 1.8, 2.6],
         [24, 16.5, 1.6, 2.2],
@@ -1028,9 +1211,9 @@ export async function buildLevel(
         [-4.5, 15.5, 0.8, 0.9],
         [8.5, 14.2, 0.7, 0.8],
       ]) {
-        rock(B, W, x, z, s, h, "seaRock", r);
+        rock(level, world, x, z, size, height, "seaRock", rand);
       }
-      for (const [x, z, s, h] of [
+      for (const [x, z, size, height] of [
         [-29.5, 0.8, 1.6, 2.0],
         [-19, 2.5, 0.9, 0.9],
         [19, -22, 1.2, 1.4],
@@ -1041,20 +1224,27 @@ export async function buildLevel(
         [-38, -27, 1.0, 1.2],
         [-44.5, -30, 1.2, 1.4],
       ]) {
-        rock(B, W, x, z, s, h, "rock", r);
+        rock(level, world, x, z, size, height, "rock", rand);
       }
     };
     drowned();
     const westHill = () => {
       // --- the west hill: the graveyard; the keep road with its gibbet; the keep on its crag ---
-      const gy = graveyard(B, BD, BDec, W, fires, r);
-      gibbet(B, BD, W, -55.5, -27.5);
-      const keep = castle(B, BD, BDec, W, fires);
-      const hall = keepHall(B, BD, BDec, W, fires);
-      const stair = grandStair(B, BD, BDec, W, fires);
-      const br = bridge(B, BD, BDec, W, fires);
+      const graveyardParts = graveyard(
+        level,
+        twoSided,
+        decals,
+        world,
+        fires,
+        rand
+      );
+      gibbet(level, twoSided, world, -55.5, -27.5);
+      const keep = castle(level, twoSided, decals, world, fires);
+      const hall = keepHall(level, twoSided, decals, world, fires);
+      const stair = grandStair(level, twoSided, decals, world, fires);
+      const bridgeParts = bridge(level, twoSided, decals, world, fires);
       // the gorge under the bridge: glowing mushrooms, rocks, dead trees
-      for (const [x, z, n, c] of [
+      for (const [x, z, count, tile] of [
         [-40, -30, 6, "ember"],
         [-37, -44, 5, "roofPlum"],
         [-42, -52, 6, "bronze"],
@@ -1067,44 +1257,73 @@ export async function buildLevel(
         [-38, -1.6, 3, "roofPlum"],
         [-30.8, -13.4, 3, "bronze"],
       ] as [number, number, number, string][]) {
-        mushrooms(B, W, x, z, n, c, r);
+        mushrooms(level, world, x, z, count, tile, rand);
       }
-      return { gy, keep, hall, stair, br };
+      return { gy: graveyardParts, keep, hall, stair, br: bridgeParts };
     };
-    const { gy, keep, hall, stair, br } = westHill();
+    const {
+      gy: graveyardParts,
+      keep,
+      hall,
+      stair,
+      br: bridgeParts,
+    } = westHill();
     const byWater = () => {
       // by the water: reeds already; a rack of nets, a hay cart by the granary, a notice board in the square
-      netRack(B, BD, W, -16.2, 13.8, 0.15);
-      netRack(B, BD, W, 11.8, 13.0, -0.2);
-      cart(B, W, 11.8, -7.6);
-      for (const [x, z, h] of [
+      netRack(level, twoSided, world, -16.2, 13.8, 0.15);
+      netRack(level, twoSided, world, 11.8, 13.0, -0.2);
+      cart(level, world, 11.8, -7.6);
+      for (const [x, z, height] of [
         [12.6, -12.6, 0.8],
         [12.6, -13.8, 0.8],
         [12.6, -13.2, 1.6],
       ]) {
-        const g = W.H(x, z);
-        B.box(x - 0.45, g + h - 0.8, z - 0.6, x + 0.45, g + h, z + 0.6, {
-          tile: "hay",
-          skip: ["bottom"],
-        });
-        W.box(x - 0.45, g + h - 0.8, z - 0.6, x + 0.45, g + h, z + 0.6);
+        const ground = world.H(x, z);
+        level.box(
+          x - 0.45,
+          ground + height - 0.8,
+          z - 0.6,
+          x + 0.45,
+          ground + height,
+          z + 0.6,
+          {
+            tile: "hay",
+            skip: ["bottom"],
+          }
+        );
+        world.box(
+          x - 0.45,
+          ground + height - 0.8,
+          z - 0.6,
+          x + 0.45,
+          ground + height,
+          z + 0.6
+        );
       }
       {
         const x = -11.7,
           z = -1.5;
         for (const dz of [-0.8, 0.8]) {
-          B.box(x - 0.06, 1.0, z + dz - 0.06, x + 0.06, 2.5, z + dz + 0.06, {
-            tile: "wood",
-          });
+          level.box(
+            x - 0.06,
+            1.0,
+            z + dz - 0.06,
+            x + 0.06,
+            2.5,
+            z + dz + 0.06,
+            {
+              tile: "wood",
+            }
+          );
         }
-        B.box(x - 0.08, 1.4, z - 1.0, x + 0.08, 2.4, z + 1.0, {
+        level.box(x - 0.08, 1.4, z - 1.0, x + 0.08, 2.4, z + 1.0, {
           tile: "planks",
         });
-        noticeRoof(B, x, z);
-        W.box(x - 0.1, 1.0, z - 1.0, x + 0.1, 2.5, z + 1.0);
-        decal(BDec, [x + 0.08, 2.0, z - 0.45], [1, 0, 0], 0.5, 0.6, "sail");
+        noticeRoof(level, x, z);
+        world.box(x - 0.1, 1.0, z - 1.0, x + 0.1, 2.5, z + 1.0);
+        decal(decals, [x + 0.08, 2.0, z - 0.45], [1, 0, 0], 0.5, 0.6, "sail");
         decal(
-          BDec,
+          decals,
           [x + 0.08, 1.95, z + 0.4],
           [1, 0, 0],
           0.5,
@@ -1118,80 +1337,95 @@ export async function buildLevel(
       // --- trees: dead ones in the village and the graveyard, black firs on the ridges (placements only: trees.js
       //     builds each one on its own, so it can be felled) ---
       const TREES = [
-        ...TREE_SPOTS.map(([x, z, s]) => ({ variant: "tree", x, z, s })),
-        ...PINE_SPOTS.map(([x, z, s]) => ({ variant: "pine", x, z, s })),
-        ...DEAD_SPOTS.map(([x, z, s]) => ({ variant: "dead", x, z, s })),
+        ...TREE_SPOTS.map(([x, z, scale]) => ({
+          variant: "tree",
+          x,
+          z,
+          s: scale,
+        })),
+        ...PINE_SPOTS.map(([x, z, scale]) => ({
+          variant: "pine",
+          x,
+          z,
+          s: scale,
+        })),
+        ...DEAD_SPOTS.map(([x, z, scale]) => ({
+          variant: "dead",
+          x,
+          z,
+          s: scale,
+        })),
       ];
-      for (const [x, z, s] of BUSH_SPOTS) {
-        bush(BD, W, x, z, s, r);
+      for (const [x, z, scale] of BUSH_SPOTS) {
+        bush(twoSided, world, x, z, scale, rand);
       }
       for (let x = -24; x < 26; x += 2.6) {
         if ((x > -0.5 && x < 4.5) || (x > -10.5 && x < -0.5)) {
           continue;
         }
-        const z = 12.2 + r() * 2.2;
-        if (W.H(x, z) > 0.4 || W.H(x, z) < -0.9) {
+        const z = 12.2 + rand() * 2.2;
+        if (world.H(x, z) > 0.4 || world.H(x, z) < -0.9) {
           continue;
         }
-        reeds(BD, W, x + (r() - 0.5), z, 0.8 + r() * 0.5, r);
+        reeds(twoSided, world, x + (rand() - 0.5), z, 0.8 + rand() * 0.5, rand);
       }
       return { TREES };
     };
     const { TREES } = trees();
     const wizTower = () => {
       // --- the Stargazer's tower on the mill terrace (tower.js): its own builders, baked outside / inside apart ---
-      const TB = new Builder(idle),
-        TI = new Builder(idle);
+      const towerOut = new Builder(idle),
+        towerIn = new Builder(idle);
       const tower = wizardTower({
-        B: TB,
-        BI: TI,
-        BD,
-        BDec,
-        W,
+        B: towerOut,
+        BI: towerIn,
+        BD: twoSided,
+        BDec: decals,
+        W: world,
         fires,
         rbox,
         decal,
         lamp,
         GLOW,
       });
-      return { TB, TI, tower };
+      return { TB: towerOut, TI: towerIn, tower };
     };
-    const { TB, TI, tower } = wizTower();
+    const { TB: towerOut, TI: towerIn, tower } = wizTower();
     const mere = () => {
       // --- the mere ---
       // one sheet out to the horizon: 4 m cells round the valley, each further one a little bigger (so the texture
       // never jumps from fine to smeared at a seam); the bed under it is the valley's ground, then far.js's
-      const graded = (lo, hi, a, b) => {
+      const graded = (lo, hi, fineFrom, fineTo) => {
         const out: number[] = [];
-        for (let v = a; v <= b + 1e-6; v += 4) {
+        for (let v = fineFrom; v <= fineTo + 1e-6; v += 4) {
           out.push(v);
         }
-        let st = 4,
-          v = b;
-        while (v < hi) {
-          st *= 1.16;
-          v = Math.min(hi, v + st);
-          out.push(v);
+        let stepSize = 4,
+          coord = fineTo;
+        while (coord < hi) {
+          stepSize *= 1.16;
+          coord = Math.min(hi, coord + stepSize);
+          out.push(coord);
         }
-        st = 4;
-        v = a;
+        stepSize = 4;
+        coord = fineFrom;
         const neg: number[] = [];
-        while (v > lo) {
-          st *= 1.16;
-          v = Math.max(lo, v - st);
-          neg.push(v);
+        while (coord > lo) {
+          stepSize *= 1.16;
+          coord = Math.max(lo, coord - stepSize);
+          neg.push(coord);
         }
         return [...neg.reverse(), ...out];
       };
-      const wx = graded(-1000, 1000, -120, 120),
-        wz = graded(10, 1000, 10, 160).filter((z) => z >= 10);
-      for (let j = 0; j < wz.length - 1; j += 1) {
-        for (let i = 0; i < wx.length - 1; i += 1) {
-          const x0 = wx[i],
-            x1 = wx[i + 1],
-            z0 = wz[j],
-            z1 = wz[j + 1];
-          BW.patch(
+      const gridX = graded(-1000, 1000, -120, 120),
+        gridZ = graded(10, 1000, 10, 160).filter((z) => z >= 10);
+      for (let j = 0; j < gridZ.length - 1; j += 1) {
+        for (let i = 0; i < gridX.length - 1; i += 1) {
+          const x0 = gridX[i],
+            x1 = gridX[i + 1],
+            z0 = gridZ[j],
+            z1 = gridZ[j + 1];
+          water.patch(
             [x0, WATER_Y, z1],
             [x1, WATER_Y, z1],
             [x1, WATER_Y, z0],
@@ -1248,7 +1482,7 @@ export async function buildLevel(
     const { levelMat, dsMat, decalMat, waterMat, meshes } = mats();
     const towerMeshes = () => {
       // the tower: outside lit like the valley (no room), inside lit only by its own candles, cauldron and crystal
-      const outW = Object.create(W, { rooms: { value: [] } }),
+      const outW = Object.create(world, { rooms: { value: [] } }),
         big = {
           ...tower.room,
           x0: -1e9,
@@ -1258,18 +1492,18 @@ export async function buildLevel(
           y0: -1e9,
           y1: 1e9,
         },
-        inW = Object.create(W, { rooms: { value: [big] } });
-      for (const [nm, b, ww] of [
-        ["towerOut", TB, outW],
-        ["towerIn", TI, inW],
+        inW = Object.create(world, { rooms: { value: [big] } });
+      for (const [key, builder, lightWorld] of [
+        ["towerOut", towerOut, outW],
+        ["towerIn", towerIn, inW],
       ] as const) {
         const mesh = new THREE.Mesh(
-          b.geometry({ colors: bake(b, ww, LIGHT, SUN) }),
+          builder.geometry({ colors: bake(builder, lightWorld, LIGHT, SUN) }),
           levelMat
         );
         mesh.matrixAutoUpdate = false;
         scene.add(mesh);
-        meshes[nm] = mesh; // part of the static layer: the export files it
+        meshes[key] = mesh; // part of the static layer: the export files it
       }
     };
     const meshing = () => {
@@ -1284,17 +1518,17 @@ export async function buildLevel(
         // it, materials shared by identity as the code shares them
         return;
       }
-      for (const [name, b, m] of [
-        ["level", B, levelMat],
-        ["foliage", BD, dsMat],
-        ["decals", BDec, decalMat],
-        ["water", BW, waterMat],
+      for (const [name, builder, material] of [
+        ["level", level, levelMat],
+        ["foliage", twoSided, dsMat],
+        ["decals", decals, decalMat],
+        ["water", water, waterMat],
       ] as const) {
         const colors =
           name === "water"
-            ? new Float32Array(b.positions.length).fill(0.95)
-            : bake(b, W, LIGHT, SUN);
-        const mesh = new THREE.Mesh(b.geometry({ colors }), m);
+            ? new Float32Array(builder.positions.length).fill(0.95)
+            : bake(builder, world, LIGHT, SUN);
+        const mesh = new THREE.Mesh(builder.geometry({ colors }), material);
         mesh.matrixAutoUpdate = false;
         if (name === "water") {
           mesh.renderOrder = 2;
@@ -1322,11 +1556,11 @@ export async function buildLevel(
         [12, -45],
         [-13, -60],
       ]) {
-        addProp({ kind: "pot", x, y: W.H(x, z), z });
+        addProp({ kind: "pot", x, y: world.H(x, z), z });
       }
       // things to smash: pumpkins by the houses, the stall, the graveyard and the mill; urns on the stair's landings,
       // in the courtyard, the great hall and the crypt; more pots, small crates and barrels
-      for (const [x, z, sc] of [
+      for (const [x, z, scale] of [
         [-13.2, -15.8, 1],
         [-12.5, -16.3, 0.75],
         [-16.2, -13.4, 1.1],
@@ -1340,14 +1574,14 @@ export async function buildLevel(
         [-20.8, 6.0, 0.9],
         [-26.5, -14.2, 1.1],
       ]) {
-        addProp({ kind: "pumpkin", x, y: W.H(x, z), z, s: sc });
+        addProp({ kind: "pumpkin", x, y: world.H(x, z), z, s: scale });
       }
       for (let i = 0; i < 2; i += 1) {
         const y = FLIGHTS[i].y1,
-          za = FLIGHTS[i + 1].z0,
-          zb = FLIGHTS[i].z1;
+          landingZ0 = FLIGHTS[i + 1].z0,
+          landingZ1 = FLIGHTS[i].z1;
         for (const sideX of [-1, 1]) {
-          for (const z of [za + 0.45, zb - 0.45]) {
+          for (const z of [landingZ0 + 0.45, landingZ1 - 0.45]) {
             addProp({ kind: "urn", x: sideX * 3.15, y, z });
           }
         }
@@ -1356,16 +1590,16 @@ export async function buildLevel(
     knockAbout();
     const smash2 = () => {
       for (const [x, z, y] of [
-        [10, -69.8, CY],
-        [-10, -69.8, CY],
-        [13.2, -69.8, CY],
-        [-13.2, -69.8, CY],
-        [4.2, -103.0, CY + 0.6],
-        [-4.2, -103.0, CY + 0.6],
-        [9.4, -88.5, CY],
-        [-9.7, -86.4, CY],
-        [9.4, -100.5, CY],
-        [-9.7, -101.4, CY],
+        [10, -69.8, KEEP_Y],
+        [-10, -69.8, KEEP_Y],
+        [13.2, -69.8, KEEP_Y],
+        [-13.2, -69.8, KEEP_Y],
+        [4.2, -103.0, KEEP_Y + 0.6],
+        [-4.2, -103.0, KEEP_Y + 0.6],
+        [9.4, -88.5, KEEP_Y],
+        [-9.7, -86.4, KEEP_Y],
+        [9.4, -100.5, KEEP_Y],
+        [-9.7, -101.4, KEEP_Y],
       ]) {
         addProp({ kind: "urn", x, y, z });
       }
@@ -1373,7 +1607,7 @@ export async function buildLevel(
         [-34.0, -11.2],
         [-34.0, -4.8],
       ]) {
-        addProp({ kind: "urn", x, y: W.H(x, z), z });
+        addProp({ kind: "urn", x, y: world.H(x, z), z });
       }
       for (const [x, z] of [
         [5.4, -17.6],
@@ -1389,26 +1623,26 @@ export async function buildLevel(
       ]) {
         addProp({ kind: "pot", x, y: deck, z });
       }
-      for (const [x, y, z, sc] of [
+      for (const [x, y, z, scale] of [
         [-4.6, 1.0, -7.0, 0.6],
         [-4.15, 1.0, -5.9, 0.5],
         [3.4, deck, 26.4, 0.6],
-        [13.8, CY, -73.8, 0.6],
-        [-13.8, CY, -73.8, 0.6],
-        [-14.4, CY, -74.6, 0.5],
+        [13.8, KEEP_Y, -73.8, 0.6],
+        [-13.8, KEEP_Y, -73.8, 0.6],
+        [-14.4, KEEP_Y, -74.6, 0.5],
         [9.0, 1.0, -16.6, 0.6],
       ]) {
-        crate(B, W, x, y, z, sc);
+        crate(level, world, x, y, z, scale);
       }
     };
     smash2();
     const smash3 = () => {
       for (const [x, y, z] of [
         [10.0, 1.0, -16.9],
-        [-15.5, CY, -90.5],
-        [17.6, CY, -70.8],
+        [-15.5, KEEP_Y, -90.5],
+        [17.6, KEEP_Y, -70.8],
       ]) {
-        barrel(B, W, x, y, z);
+        barrel(level, world, x, y, z);
       }
       addProp({
         kind: "ball",
@@ -1420,7 +1654,7 @@ export async function buildLevel(
         mass: 0.45,
         restitution: 0.6,
       });
-      for (const [i, j, k] of [
+      for (const [col, tier, row] of [
         [0, 0, 0],
         [1, 0, 0],
         [2, 0, 0],
@@ -1433,9 +1667,9 @@ export async function buildLevel(
       ]) {
         addProp({
           kind: "crate",
-          x: 5.8 + i * 0.62,
-          y: 1.0 + j * 0.6,
-          z: 1.6 + k * 0.62,
+          x: 5.8 + col * 0.62,
+          y: 1.0 + tier * 0.6,
+          z: 1.6 + row * 0.62,
           s: 0.6,
         });
       }
@@ -1449,21 +1683,21 @@ export async function buildLevel(
       ]) {
         addProp({ kind: "barrel", x, y: -0.5, z });
       }
-      for (const [x, z, s] of [
+      for (const [x, z, scale] of [
         [-16.5, -84.5, 0.9],
         [-15.6, -84.6, 0.8],
         [-16.1, -84.5 + 0.0, 0.7],
         [18.6, -84.4, 1.0],
         [17.7, -84.6, 0.8],
       ]) {
-        crate(B, W, x, CY + (s === 0.7 ? 0.9 : 0), z, s);
+        crate(level, world, x, KEEP_Y + (scale === 0.7 ? 0.9 : 0), z, scale);
       }
       for (const [x, z] of [
         [-14.6, -84.6],
         [-13.8, -83.6],
         [16.6, -84.6],
       ]) {
-        barrel(B, W, x, CY, z);
+        barrel(level, world, x, KEEP_Y, z);
       }
     };
     smash4();
@@ -1471,32 +1705,33 @@ export async function buildLevel(
     const spots = () => {
       // --- where things go: the fifteen soul shards ---
       const gemSpots = [
-        [0, 3.3, fz],
+        [0, 3.3, fountainZ],
         [8.5, 4.9, -12],
         [4.75, deck + 1.7 + 0.85, 25.0],
         [-5.6, 1.35, 25.0],
         [-18.8, 2.85 + 0.85, 23.6],
         [28.8, null, -12.5],
         [stair.landing2[0], stair.landing2[1] + 0.85, stair.landing2[2]],
-        [gy.crypt[0] + 0.4, null, gy.crypt[2]],
+        [graveyardParts.crypt[0] + 0.4, null, graveyardParts.crypt[2]],
         [tower.bridge.x, tower.bridge.y + 0.85, tower.bridge.z],
         [-61.6, null, -33],
-        [br.mid[0], CY + 0.85, br.mid[2]],
+        [bridgeParts.mid[0], KEEP_Y + 0.85, bridgeParts.mid[2]],
         [-40.5, null, -31.5],
-        [keep.wellTop[0], CY + 3.1, keep.wellTop[2]],
+        [keep.wellTop[0], KEEP_Y + 3.1, keep.wellTop[2]],
         [0, keep.wallTop + 0.85, -67.5],
         [22.5, keep.wallTop + 0.85, -106.5],
       ].map(
-        ([x, y, z]) => new THREE.Vector3(x, y ?? W.ground(x, z, 99).y + 0.85, z)
+        ([x, y, z]) =>
+          new THREE.Vector3(x, y ?? world.ground(x, z, 99).y + 0.85, z)
       );
 
       // named places, for the cards that slide in as you arrive
       return { gemSpots, regions: REGIONS };
     };
     const { gemSpots, regions } = spots();
-    const gwg = W.H(-29.0, -10.6);
+    const diggerY = world.H(-29.0, -10.6);
     return {
-      W,
+      W: world,
       meshes,
       fires,
       TREES,
@@ -1507,17 +1742,17 @@ export async function buildLevel(
       bell: keep.bell,
       hall,
       npcSpots: {
-        baker: { pos: new THREE.Vector3(sx, 1.0, sz - 1.0), yaw: 0 },
+        baker: { pos: new THREE.Vector3(stallX, 1.0, stallZ - 1.0), yaw: 0 },
         fisher: { pos: new THREE.Vector3(7.28, deck, 26.4), yaw: Math.PI / 2 },
         digger: {
-          pos: new THREE.Vector3(-29.0, gwg, -10.6),
+          pos: new THREE.Vector3(-29.0, diggerY, -10.6),
           yaw: Math.PI / 2 + 0.4,
         },
         warden: {
-          pos: new THREE.Vector3(3.0, CY, STAIR_TOP - 1.8),
+          pos: new THREE.Vector3(3.0, KEEP_Y, STAIR_TOP - 1.8),
           yaw: -0.15,
         },
-        ghost: { pos: new THREE.Vector3(0, CY + 0.6, -101.9), yaw: 0 },
+        ghost: { pos: new THREE.Vector3(0, KEEP_Y + 0.6, -101.9), yaw: 0 },
       },
       sky,
       dawnSky,
@@ -1540,19 +1775,19 @@ export async function buildLevel(
   // are dropped: the real W already carries them. Its room record is then
   // grafted from the file, so the fade ids main.js queries are the ones
   // the baked geometry in the glb actually carries (16..20).
-  const dataBuild = (st: {
+  const dataBuild = (worldState: {
     W: World;
     content: LevelContent;
     regions: unknown[];
   }) => {
-    const { W: Wd, content } = st;
+    const { W: fileWorld, content } = worldState;
     resetProps();
     CHIMNEYS.length = 0;
-    for (const p of content.props ?? []) {
-      addProp(p as unknown as Parameters<typeof addProp>[0]);
+    for (const prop of content.props ?? []) {
+      addProp(prop as unknown as Parameters<typeof addProp>[0]);
     }
-    for (const c of content.chimneys ?? []) {
-      CHIMNEYS.push(c as [number, number, number]);
+    for (const chimney of content.chimneys ?? []) {
+      CHIMNEYS.push(chimney as [number, number, number]);
     }
     const fires = content.fires ?? [];
     const TREES = content.trees ?? [];
@@ -1562,10 +1797,12 @@ export async function buildLevel(
     );
     const hub = new THREE.Vector3(...(content.hub ?? [0, 0, 0]));
     const bell = new THREE.Vector3(...(content.bell ?? [0, 0, 0]));
-    const v3 = (a: number[]) => new THREE.Vector3(a[0], a[1], a[2]);
-    const ns = content.npcSpots ?? {};
-    const spot = (k: keyof NpcSpots, d: NpcSpot): NpcSpot =>
-      ns[k] ? { pos: v3(ns[k].pos), yaw: ns[k].yaw } : d;
+    const toVec3 = (a: number[]) => new THREE.Vector3(a[0], a[1], a[2]);
+    const spotData = content.npcSpots ?? {};
+    const spot = (role: keyof NpcSpots, fallback: NpcSpot): NpcSpot =>
+      spotData[role]
+        ? { pos: toVec3(spotData[role].pos), yaw: spotData[role].yaw }
+        : fallback;
     const npcSpots: NpcSpots = {
       baker: spot("baker", { pos: new THREE.Vector3(0, 1, 0), yaw: 0 }),
       fisher: spot("fisher", {
@@ -1582,26 +1819,28 @@ export async function buildLevel(
       }),
       ghost: spot("ghost", { pos: new THREE.Vector3(0, 1, 0), yaw: 0 }),
     };
-    const SW = new World(spec.sun);
-    SW.waterY = Wd.waterY;
-    SW.cell = Wd.cell;
-    SW.n = Wd.n;
-    SW.originX = Wd.originX;
-    SW.originZ = Wd.originZ;
-    SW.heights = Wd.heights;
+    const scratchWorld = new World(spec.sun);
+    scratchWorld.waterY = fileWorld.waterY;
+    scratchWorld.cell = fileWorld.cell;
+    scratchWorld.n = fileWorld.n;
+    scratchWorld.originX = fileWorld.originX;
+    scratchWorld.originZ = fileWorld.originZ;
+    scratchWorld.heights = fileWorld.heights;
     const tower = wizardTower({
       B: new Builder(true),
       BI: new Builder(true),
       BD: new Builder(true),
       BDec: new Builder(true),
-      W: SW,
+      W: scratchWorld,
       fires: [],
       rbox,
       decal,
       lamp,
       GLOW,
     });
-    const fileRoom = Wd.rooms.find((rm) => rm.name === "THE STARGAZER'S TOWER");
+    const fileRoom = fileWorld.rooms.find(
+      (room) => room.name === "THE STARGAZER'S TOWER"
+    );
     if (fileRoom) {
       tower.room = fileRoom as typeof tower.room;
     }
@@ -1616,13 +1855,13 @@ export async function buildLevel(
     const { sails, boatGeo } = makeSailsAndBoat(hub);
     const { dawnSky, sky } = skyPart();
     return {
-      W: Wd,
+      W: fileWorld,
       meshes,
       fires,
       TREES,
       signs,
       gemSpots,
-      regions: st.regions as typeof REGIONS,
+      regions: worldState.regions as typeof REGIONS,
       tower,
       bell,
       hall: null,
@@ -1641,7 +1880,7 @@ export async function buildLevel(
     ? dataBuild(state as NonNullable<typeof state>)
     : codeBuild();
   const {
-    W: Wb,
+    W: builtWorld,
     meshes,
     fires,
     TREES,
@@ -1661,7 +1900,7 @@ export async function buildLevel(
     via,
   } = built;
   return {
-    world: Wb,
+    world: builtWorld,
     atlas,
     meshes,
     sails,
@@ -1677,7 +1916,7 @@ export async function buildLevel(
     boatGeo,
     hall,
     bell,
-    rooms: Wb.rooms,
+    rooms: builtWorld.rooms,
     fireMat,
     fireMeshes,
     regions,
@@ -1702,17 +1941,17 @@ function skyDome() {
   const _B = new Builder(),
     segs = 16,
     rings = [SKY_EL0, -8, 0, 8, 20, 36, 56, 76, 90],
-    R = 300;
-  const P = (az, el) => {
-    const e = (el * Math.PI) / 180;
+    radius = 300;
+  const domePoint = (az, el) => {
+    const elevRad = (el * Math.PI) / 180;
     return [
-      Math.cos(az) * Math.cos(e) * R,
-      Math.sin(e) * R,
-      Math.sin(az) * Math.cos(e) * R,
+      Math.cos(az) * Math.cos(elevRad) * radius,
+      Math.sin(elevRad) * radius,
+      Math.sin(az) * Math.cos(elevRad) * radius,
     ];
   };
-  const V = (el) => (el - SKY_EL0) / (SKY_EL1 - SKY_EL0);
-  const p: number[] = [],
+  const vCoord = (el) => (el - SKY_EL0) / (SKY_EL1 - SKY_EL0);
+  const positions: number[] = [],
     uv: number[] = [];
   for (let j = 0; j < rings.length - 1; j += 1) {
     for (let i = 0; i < segs; i += 1) {
@@ -1720,24 +1959,27 @@ function skyDome() {
         a1 = ((i + 1) / segs) * Math.PI * 2,
         e0 = rings[j],
         e1 = rings[j + 1];
-      const q = [
+      const quad = [
         [a0, e0],
         [a1, e0],
         [a1, e1],
         [a0, e1],
       ];
       for (const k of [0, 1, 2, 0, 2, 3]) {
-        p.push(...P(q[k][0], q[k][1]));
-        uv.push(q[k][0] / (Math.PI * 2), V(q[k][1]));
+        positions.push(...domePoint(quad[k][0], quad[k][1]));
+        uv.push(quad[k][0] / (Math.PI * 2), vCoord(quad[k][1]));
       }
     }
   }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3));
-  g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
-  g.setAttribute(
-    "normal",
-    new THREE.Float32BufferAttribute(new Array(p.length).fill(0), 3)
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute(
+    "position",
+    new THREE.Float32BufferAttribute(positions, 3)
   );
-  return g;
+  geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  geometry.setAttribute(
+    "normal",
+    new THREE.Float32BufferAttribute(new Array(positions.length).fill(0), 3)
+  );
+  return geometry;
 }

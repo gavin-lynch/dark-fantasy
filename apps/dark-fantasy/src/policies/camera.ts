@@ -52,12 +52,15 @@ const chaseOrbit = (inp: ChaseInput, dt: number) => ({
   pitch: inp.camY * 1.4 * dt + inp.mouseY * 0.003,
 });
 
-const behind = (pl: ChaseSubject) => pl.facing + Math.PI;
+const behind = (subject: ChaseSubject) => subject.facing + Math.PI;
 
 // tight sideways, loose vertically in the air (so jumps don't shake the view)
-const chaseFollow = (_s: Readonly<CameraState>, pl: ChaseSubject): Follow => ({
+const chaseFollow = (
+  _s: Readonly<CameraState>,
+  subject: ChaseSubject
+): Follow => ({
   xz: 10,
-  y: pl.grounded || pl.swim ? 7 : 2.2,
+  y: subject.grounded || subject.swim ? 7 : 2.2,
   maxDrop: 2.5,
 });
 
@@ -80,48 +83,48 @@ export class HollowmereFraming
   readonly snapYaw = behind;
   readonly follow = chaseFollow;
 
-  framing(s: Readonly<CameraState>, pl: ChaseSubject): Framing {
-    const w = this.roomW;
-    let pitch = 0.24 + (0.84 - 0.24) * w,
-      dist = 4.8 + (5.6 - 4.8) * w,
-      height = 1.3 - 0.15 * w;
-    if (pl.swim) {
+  framing(state: Readonly<CameraState>, subject: ChaseSubject): Framing {
+    const { roomW } = this;
+    let pitch = 0.24 + (0.84 - 0.24) * roomW,
+      dist = 4.8 + (5.6 - 4.8) * roomW,
+      height = 1.3 - 0.15 * roomW;
+    if (subject.swim) {
       pitch = 0.32;
       dist = 5.2;
       height = 1.0;
     }
-    if (pl.dive) {
+    if (subject.dive) {
       pitch = 0.12;
       dist = 4.4;
       height = 1.3;
     }
     return {
-      pitch: clamp(pitch + s.pitchUser * (1 - w * 0.6), -0.15, 1.3),
+      pitch: clamp(pitch + state.pitchUser * (1 - roomW * 0.6), -0.15, 1.3),
       dist,
       height,
-      fov: 56 - 8 * w,
+      fov: 56 - 8 * roomW,
     };
   }
 
   // indoors, drift toward the room's best viewing side; outdoors, swing in behind when running
-  yawPull(s: Readonly<CameraState>, pl: ChaseSubject): YawPull | null {
-    const w = this.roomW;
-    if (w > 0.05 && this.room && s.manualT > 0.6) {
-      return { toward: this.room.yaw ?? s.yaw, rate: 2.2, gain: w };
+  yawPull(state: Readonly<CameraState>, subject: ChaseSubject): YawPull | null {
+    const { roomW } = this;
+    if (roomW > 0.05 && this.room && state.manualT > 0.6) {
+      return { toward: this.room.yaw ?? state.yaw, rate: 2.2, gain: roomW };
     }
     if (
-      s.manualT > 1.0 &&
-      Math.hypot(pl.vel.x, pl.vel.z) > 0.5 &&
-      pl.dashT < 0
+      state.manualT > 1.0 &&
+      Math.hypot(subject.vel.x, subject.vel.z) > 0.5 &&
+      subject.dashT < 0
     ) {
-      const toward = pl.facing + Math.PI,
-        d = wrapA(toward - s.yaw);
+      const toward = subject.facing + Math.PI,
+        offAngle = wrapA(toward - state.yaw);
       return {
         toward,
-        rate: pl.swim ? 0.8 : 1.1,
+        rate: subject.swim ? 0.8 : 1.1,
         gain:
-          Math.min(1, Math.abs(Math.sin(d)) + 0.25) *
-          (Math.cos(d) < -0.5 ? 0.25 : 1),
+          Math.min(1, Math.abs(Math.sin(offAngle)) + 0.25) *
+          (Math.cos(offAngle) < -0.5 ? 0.25 : 1),
       };
     }
     return null;
@@ -137,10 +140,10 @@ export class HollowmereFraming
   }
 
   // never sit right on the water surface (it would cut the picture in two)
-  adjust(pos: Vec3, _s: Readonly<CameraState>, pl: ChaseSubject) {
-    const s = waveY(pos.x, pos.z, pl.t, this.waterY());
-    if (Math.abs(pos.y - s) < 0.2) {
-      pos.y = s + (pos.y >= s ? 0.2 : -0.2);
+  adjust(pos: Vec3, _s: Readonly<CameraState>, subject: ChaseSubject) {
+    const surfaceY = waveY(pos.x, pos.z, subject.t, this.waterY());
+    if (Math.abs(pos.y - surfaceY) < 0.2) {
+      pos.y = surfaceY + (pos.y >= surfaceY ? 0.2 : -0.2);
     }
   }
 }

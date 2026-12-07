@@ -128,15 +128,15 @@ export function effectiveFeatures(features: Features): Features {
   return eff;
 }
 
-export function gateOn(f: Gate, eff: Features | BlitFeatures): boolean {
-  const on = eff as Partial<
+export function gateOn(gate: Gate, eff: Features | BlitFeatures): boolean {
+  const enabled = eff as Partial<
     Record<keyof Features | keyof BlitFeatures, boolean>
   >;
   return Boolean(
-    (!f.when || on[f.when]) &&
-      !(Array.isArray(f.unless)
-        ? f.unless.some((k) => on[k])
-        : f.unless && on[f.unless]) &&
-      (!f.also || on[f.also])
+    (!gate.when || enabled[gate.when]) &&
+      !(Array.isArray(gate.unless)
+        ? gate.unless.some((k) => enabled[k])
+        : gate.unless && enabled[gate.unless]) &&
+      (!gate.also || enabled[gate.also])
   );
 }

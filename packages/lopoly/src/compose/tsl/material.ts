@@ -76,8 +76,8 @@ export type PsxNodeMaterial = THREE.MeshBasicNodeMaterial & {
 /** One emitted chunk: the same gating as a shaders.ts Fragment, but
  * contributing node work to the shared model instead of text. */
 interface TslChunk extends Gate {
-  vs?: (m: PsxModel) => void;
-  fs?: (m: PsxModel) => void;
+  vs?: (model: PsxModel) => void;
+  fs?: (model: PsxModel) => void;
 }
 
 /** The model the chunks assemble in order: bound uniforms, the varyings,
@@ -106,13 +106,13 @@ const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
  * the buffer lives on the InstancedMesh, which only the builder knows
  * at build time. Non-instanced materials keep the plain accessor.
  */
-const modelMatrixNode = (m: PsxModel): TslNode => {
-  if (!m.eff.instancing) {
+const modelMatrixNode = (model: PsxModel): TslNode => {
+  if (!model.eff.instancing) {
     return modelWorldMatrix;
   }
   return Fn((builder: { object: THREE.Object3D }) => {
-    const im = builder.object as THREE.InstancedMesh;
-    const matrices = buffer(im.instanceMatrix.array, "mat4", im.count);
+    const mesh = builder.object as THREE.InstancedMesh;
+    const matrices = buffer(mesh.instanceMatrix.array, "mat4", mesh.count);
     return modelWorldMatrix.mul(matrices.element(instanceIndex));
   })();
 };
@@ -132,8 +132,8 @@ const VERTEX_CHUNKS: TslChunk[] = [
     // the instance matrix TWICE under the composite-model-matrix chunk
     // below — and the GLSL seeds its wobble hash from the raw position
     // regardless of instancing, so raw is the faithful read either way
-    vs: (m) => {
-      m.s.pos = (positionGeometry as TslNode).toVar("pos");
+    vs: (model) => {
+      model.s.pos = (positionGeometry as TslNode).toVar("pos");
     },
   },
   {
@@ -141,25 +141,27 @@ const VERTEX_CHUNKS: TslChunk[] = [
     // the hash-seeded displacement in the GLSL's exact operation order
     // (and note the seed reads `position`, not the displaced `pos`)
     when: "wobble",
-    vs: (m) => {
-      const K = vec3(12.9898, 78.233, 45.164);
+    vs: (model) => {
+      const hashKey = vec3(12.9898, 78.233, 45.164);
       const hash = Fn(([p]: [TslNode]) =>
-        fract(sin(dot(p, K)).mul(43_758.5453))
+        fract(sin(dot(p, hashKey)).mul(43_758.5453))
       );
       If(
-        m.u.uWobbleAmp.x
-          .add(m.u.uWobbleAmp.y)
-          .add(m.u.uWobbleAmp.z)
+        model.u.uWobbleAmp.x
+          .add(model.u.uWobbleAmp.y)
+          .add(model.u.uWobbleAmp.z)
           .greaterThan(0.0),
         () => {
           const seed = positionGeometry
             .mul(37.0)
-            .add(m.u.uWobbleTime)
+            .add(model.u.uWobbleTime)
             .toVar("seed");
-          const n = vec3(hash(seed.xyz), hash(seed.yzx), hash(seed.zxy))
+          const noise = vec3(hash(seed.xyz), hash(seed.yzx), hash(seed.zxy))
             .sub(0.5)
             .toVar("n");
-          m.s.pos.assign(m.s.pos.add(n.mul(2.0).mul(m.u.uWobbleAmp)));
+          model.s.pos.assign(
+            model.s.pos.add(noise.mul(2.0).mul(model.u.uWobbleAmp))
+          );
         }
       );
     },
@@ -168,13 +170,13 @@ const VERTEX_CHUNKS: TslChunk[] = [
     // vec4 worldPos = modelMatrix * vec4(pos, 1.0);
     // vec4 clip = projectionMatrix * viewMatrix * worldPos;
     unless: "wave",
-    vs: (m) => {
-      m.s.worldPos = modelMatrixNode(m)
-        .mul(vec4(m.s.pos, 1.0))
+    vs: (model) => {
+      model.s.worldPos = modelMatrixNode(model)
+        .mul(vec4(model.s.pos, 1.0))
         .toVar("worldPos");
-      m.s.clip = cameraProjectionMatrix
+      model.s.clip = cameraProjectionMatrix
         .mul(cameraViewMatrix)
-        .mul(m.s.worldPos)
+        .mul(model.s.worldPos)
         .toVar("clip");
     },
   },
@@ -184,26 +186,28 @@ const VERTEX_CHUNKS: TslChunk[] = [
     // operation order: ((t·1.3 + x·0.55) + z·0.35) and
     // ((t·0.9 − x·0.23) + z·0.71)·0.6, summed, scaled by uWave
     when: "wave",
-    vs: (m) => {
-      m.s.worldPos = modelMatrixNode(m)
-        .mul(vec4(m.s.pos, 1.0))
+    vs: (model) => {
+      model.s.worldPos = modelMatrixNode(model)
+        .mul(vec4(model.s.pos, 1.0))
         .toVar("worldPos");
-      If(m.u.uWave.greaterThan(0.0), () => {
-        const a = m.u.uTime
+      If(model.u.uWave.greaterThan(0.0), () => {
+        const swellA = model.u.uTime
           .mul(1.3)
-          .add(m.s.worldPos.x.mul(0.55))
-          .add(m.s.worldPos.z.mul(0.35));
-        const b = m.u.uTime
+          .add(model.s.worldPos.x.mul(0.55))
+          .add(model.s.worldPos.z.mul(0.35));
+        const swellB = model.u.uTime
           .mul(0.9)
-          .sub(m.s.worldPos.x.mul(0.23))
-          .add(m.s.worldPos.z.mul(0.71));
-        m.s.worldPos.y.assign(
-          m.s.worldPos.y.add(sin(a).add(sin(b).mul(0.6)).mul(m.u.uWave))
+          .sub(model.s.worldPos.x.mul(0.23))
+          .add(model.s.worldPos.z.mul(0.71));
+        model.s.worldPos.y.assign(
+          model.s.worldPos.y.add(
+            sin(swellA).add(sin(swellB).mul(0.6)).mul(model.u.uWave)
+          )
         );
       });
-      m.s.clip = cameraProjectionMatrix
+      model.s.clip = cameraProjectionMatrix
         .mul(cameraViewMatrix)
-        .mul(m.s.worldPos)
+        .mul(model.s.worldPos)
         .toVar("clip");
     },
   },
@@ -214,18 +218,18 @@ const VERTEX_CHUNKS: TslChunk[] = [
     // never crosses clip.w <= 0, the game's crushed decals can)
     when: "snap",
     unless: "affineLight",
-    vs: (m) => {
-      If(m.u.uJitter.greaterThan(0.0), () => {
-        const grid = m.u.uResolution.mul(0.5).toVar("grid");
-        const snapped = m.s.clip.xy
-          .div(m.s.clip.w)
+    vs: (model) => {
+      If(model.u.uJitter.greaterThan(0.0), () => {
+        const grid = model.u.uResolution.mul(0.5).toVar("grid");
+        const snapped = model.s.clip.xy
+          .div(model.s.clip.w)
           .mul(grid)
           .add(0.5)
           .floor()
           .div(grid)
-          .mul(m.s.clip.w)
+          .mul(model.s.clip.w)
           .toVar("snapped");
-        m.s.clip.xy.assign(mix(m.s.clip.xy, snapped, m.u.uJitter));
+        model.s.clip.xy.assign(mix(model.s.clip.xy, snapped, model.u.uJitter));
       });
     },
   },
@@ -234,19 +238,22 @@ const VERTEX_CHUNKS: TslChunk[] = [
     // against clip.w <= 0 — vertices behind the camera must not divide
     when: "snap",
     also: "affineLight",
-    vs: (m) => {
-      If(m.u.uJitter.greaterThan(0.5).and(m.s.clip.w.greaterThan(0.0)), () => {
-        const grid = m.u.uResolution.mul(0.5).toVar("grid");
-        m.s.clip.xy.assign(
-          m.s.clip.xy
-            .div(m.s.clip.w)
-            .mul(grid)
-            .add(0.5)
-            .floor()
-            .div(grid)
-            .mul(m.s.clip.w)
-        );
-      });
+    vs: (model) => {
+      If(
+        model.u.uJitter.greaterThan(0.5).and(model.s.clip.w.greaterThan(0.0)),
+        () => {
+          const grid = model.u.uResolution.mul(0.5).toVar("grid");
+          model.s.clip.xy.assign(
+            model.s.clip.xy
+              .div(model.s.clip.w)
+              .mul(grid)
+              .add(0.5)
+              .floor()
+              .div(grid)
+              .mul(model.s.clip.w)
+          );
+        }
+      );
     },
   },
   {
@@ -256,11 +263,14 @@ const VERTEX_CHUNKS: TslChunk[] = [
     // alternative lives only in the game model's runtime switch)
     when: "affine",
     unless: ["uvOff", "affineLight"],
-    vs: (m) => {
-      m.v.vAffineUv.assign(
+    vs: (model) => {
+      model.v.vAffineUv.assign(
         vec3(
-          uv().mul(m.u.uRepeat).add(m.u.uScroll.mul(m.u.uTime)).mul(m.s.clip.w),
-          m.s.clip.w
+          uv()
+            .mul(model.u.uRepeat)
+            .add(model.u.uScroll.mul(model.u.uTime))
+            .mul(model.s.clip.w),
+          model.s.clip.w
         )
       );
     },
@@ -271,15 +281,15 @@ const VERTEX_CHUNKS: TslChunk[] = [
     when: "affine",
     also: "uvOff",
     unless: "affineLight",
-    vs: (m) => {
-      m.v.vAffineUv.assign(
+    vs: (model) => {
+      model.v.vAffineUv.assign(
         vec3(
           uv()
-            .mul(m.u.uRepeat)
-            .add(m.u.uScroll.mul(m.u.uTime))
-            .add(m.u.uUvOff)
-            .mul(m.s.clip.w),
-          m.s.clip.w
+            .mul(model.u.uRepeat)
+            .add(model.u.uScroll.mul(model.u.uTime))
+            .add(model.u.uUvOff)
+            .mul(model.s.clip.w),
+          model.s.clip.w
         )
       );
     },
@@ -290,13 +300,13 @@ const VERTEX_CHUNKS: TslChunk[] = [
     // uv2 shipped alongside as the perspective-correct fallback
     when: "affine",
     also: "affineLight",
-    vs: (m) => {
+    vs: (model) => {
       const uv2 = uv()
-        .add(m.u.uScroll.mul(m.u.uTime))
-        .add(m.u.uUvOff)
+        .add(model.u.uScroll.mul(model.u.uTime))
+        .add(model.u.uUvOff)
         .toVar("uv2");
-      m.v.vAffineUv.assign(vec3(uv2.mul(m.s.clip.w), m.s.clip.w));
-      m.v.vUvP.assign(uv2);
+      model.v.vAffineUv.assign(vec3(uv2.mul(model.s.clip.w), model.s.clip.w));
+      model.v.vUvP.assign(uv2);
     },
   },
   {
@@ -307,29 +317,29 @@ const VERTEX_CHUNKS: TslChunk[] = [
     // inner branch in the same else body
     when: "gouraud",
     unless: "gte3",
-    vs: (m) => {
-      If(m.u.uUnlit.greaterThan(0.5), () => {
-        m.v.vLight.assign(vec3(1.0));
+    vs: (model) => {
+      If(model.u.uUnlit.greaterThan(0.5), () => {
+        model.v.vLight.assign(vec3(1.0));
       }).Else(() => {
-        const worldNormal = mat3(modelMatrixNode(m))
+        const worldNormal = mat3(modelMatrixNode(model))
           .mul(attribute("normal", "vec3") as TslNode)
           .normalize()
           .toVar("worldNormal");
         const diff = worldNormal
-          .dot(m.u.uLightDir.mul(-1.0))
+          .dot(model.u.uLightDir.mul(-1.0))
           .max(0.0)
           .toVar("diff");
-        m.v.vLight.assign(
-          m.u.uAmbient.add(m.u.uLightColor.mul(diff)).toVar("litDir")
+        model.v.vLight.assign(
+          model.u.uAmbient.add(model.u.uLightColor.mul(diff)).toVar("litDir")
         );
-        if (m.eff.pointLight) {
-          If(m.u.uPointRange.greaterThan(0.0), () => {
-            const toLight = m.u.uPointPos
-              .sub(m.s.worldPos.xyz)
+        if (model.eff.pointLight) {
+          If(model.u.uPointRange.greaterThan(0.0), () => {
+            const toLight = model.u.uPointPos
+              .sub(model.s.worldPos.xyz)
               .toVar("toLight");
             const dist = length(toLight).toVar("dist");
             const att = float(1.0)
-              .sub(dist.div(m.u.uPointRange))
+              .sub(dist.div(model.u.uPointRange))
               .clamp(0.0, 1.0)
               .toVar("att");
             att.assign(att.mul(att));
@@ -337,9 +347,9 @@ const VERTEX_CHUNKS: TslChunk[] = [
               .dot(toLight.div(dist.max(0.001)))
               .max(0.0)
               .toVar("pdiff");
-            m.v.vLight.assign(
-              m.v.vLight.add(
-                m.u.uPointColor
+            model.v.vLight.assign(
+              model.v.vLight.add(
+                model.u.uPointColor
                   .mul(att)
                   .mul(mix(float(0.35), float(1.0), pdiff))
               )
@@ -355,11 +365,11 @@ const VERTEX_CHUNKS: TslChunk[] = [
     // sun on slot 0, per-material floor), landing in the PLAIN vLight
     // varying — perspective-correct, no w packed, no swim
     when: "gte3",
-    vs: (m) => {
-      If(m.u.uUnlit.greaterThan(0.5), () => {
-        m.v.vLight.assign(vec3(1.0));
+    vs: (model) => {
+      If(model.u.uUnlit.greaterThan(0.5), () => {
+        model.v.vLight.assign(vec3(1.0));
       }).Else(() => {
-        const gteNormal = mat3(modelMatrixNode(m))
+        const gteNormal = mat3(modelMatrixNode(model))
           .mul(attribute("normal", "vec3") as TslNode)
           .toVar("gteNormal");
         const safe = select(
@@ -367,14 +377,18 @@ const VERTEX_CHUNKS: TslChunk[] = [
           gteNormal.normalize(),
           vec3(0.0, 1.0, 0.0)
         ).toVar("safeNormal");
-        m.v.vLight.assign(
-          m.u.uAmbient
+        model.v.vLight.assign(
+          model.u.uAmbient
             .add(
-              safe.dot(m.u.uGteDir0).max(0.0).mul(m.u.uGteCol0).mul(m.u.uSunK)
+              safe
+                .dot(model.u.uGteDir0)
+                .max(0.0)
+                .mul(model.u.uGteCol0)
+                .mul(model.u.uSunK)
             )
-            .add(safe.dot(m.u.uGteDir1).max(0.0).mul(m.u.uGteCol1))
-            .add(safe.dot(m.u.uGteDir2).max(0.0).mul(m.u.uGteCol2))
-            .max(vec3(m.u.uAmbFloor))
+            .add(safe.dot(model.u.uGteDir1).max(0.0).mul(model.u.uGteCol1))
+            .add(safe.dot(model.u.uGteDir2).max(0.0).mul(model.u.uGteCol2))
+            .max(vec3(model.u.uAmbFloor))
         );
       });
     },
@@ -388,12 +402,12 @@ const VERTEX_CHUNKS: TslChunk[] = [
     // the fragment packed with w so the rasteriser's interpolation
     // becomes the swim.
     when: "affineLight",
-    vs: (m) => {
+    vs: (model) => {
       // raw normal attribute (not the normalLocal varying, which
       // InstanceNode also rewrites) times the RAW mat3 of the
       // (possibly composite) model matrix — the GLSL alias expands
       // `mat3(modelMatrix) * normal` the same way
-      const gteNormal = mat3(modelMatrixNode(m))
+      const gteNormal = mat3(modelMatrixNode(model))
         .mul(attribute("normal", "vec3") as TslNode)
         .toVar("gteNormal");
       const safe = select(
@@ -401,11 +415,17 @@ const VERTEX_CHUNKS: TslChunk[] = [
         gteNormal.normalize(),
         vec3(0.0, 1.0, 0.0)
       ).toVar("safeNormal");
-      const litGte = m.u.uAmbient
-        .add(safe.dot(m.u.uGteDir0).max(0.0).mul(m.u.uGteCol0).mul(m.u.uSunK))
-        .add(safe.dot(m.u.uGteDir1).max(0.0).mul(m.u.uGteCol1))
-        .add(safe.dot(m.u.uGteDir2).max(0.0).mul(m.u.uGteCol2))
-        .max(vec3(m.u.uAmbFloor))
+      const litGte = model.u.uAmbient
+        .add(
+          safe
+            .dot(model.u.uGteDir0)
+            .max(0.0)
+            .mul(model.u.uGteCol0)
+            .mul(model.u.uSunK)
+        )
+        .add(safe.dot(model.u.uGteDir1).max(0.0).mul(model.u.uGteCol1))
+        .add(safe.dot(model.u.uGteDir2).max(0.0).mul(model.u.uGteCol2))
+        .max(vec3(model.u.uAmbFloor))
         .toVar("litGte");
       // uUnlit first, then prelit. The prelit branch reads the vertex
       // colour attribute — the GLSL #ifdef USE_COLOR form, since
@@ -416,34 +436,36 @@ const VERTEX_CHUNKS: TslChunk[] = [
       // colorNode result (NodeMaterial.js COLOR/VERTEX-COLORS), and our
       // colorNode already applies the colour AS LIGHT — the flag would
       // double-apply it.
-      const prelitLight = m.o.prelit
+      const prelitLight = model.o.prelit
         ? (attribute("color", "vec3") as TslNode)
         : vec3(1.0);
       const lit = select(
-        m.u.uUnlit.greaterThan(0.5),
+        model.u.uUnlit.greaterThan(0.5),
         vec3(1.0),
-        select(m.u.uPrelit.greaterThan(0.5), prelitLight, litGte)
+        select(model.u.uPrelit.greaterThan(0.5), prelitLight, litGte)
       ).toVar("lit");
       const viewDepth = cameraViewMatrix
-        .mul(m.s.worldPos)
+        .mul(model.s.worldPos)
         .z.mul(-1.0)
         .toVar("viewDepth");
       const near = viewDepth
-        .sub(m.u.uFogNear)
-        .div(m.u.uFogFar.sub(m.u.uFogNear))
+        .sub(model.u.uFogNear)
+        .div(model.u.uFogFar.sub(model.u.uFogNear))
         .clamp(0.0, 1.0)
         .toVar("near");
       const tail = viewDepth
-        .sub(m.u.uFogTail.y)
-        .div(m.u.uFogTail.z.sub(m.u.uFogTail.y))
+        .sub(model.u.uFogTail.y)
+        .div(model.u.uFogTail.z.sub(model.u.uFogTail.y))
         .clamp(0.0, 1.0)
         .toVar("tail");
       const fog = select(
-        m.u.uNoFog.greaterThan(0.5),
+        model.u.uNoFog.greaterThan(0.5),
         float(0.0),
-        m.u.uFogTail.x.mul(near).add(float(1.0).sub(m.u.uFogTail.x).mul(tail))
+        model.u.uFogTail.x
+          .mul(near)
+          .add(float(1.0).sub(model.u.uFogTail.x).mul(tail))
       );
-      m.v.vLitW.assign(vec4(lit, fog).mul(m.s.clip.w));
+      model.v.vLitW.assign(vec4(lit, fog).mul(model.s.clip.w));
     },
   },
   {
@@ -453,12 +475,12 @@ const VERTEX_CHUNKS: TslChunk[] = [
     // arrays pack floats one-per-vec4 slot and only this accessor formats
     // the padded slot back to the element type (the spike's finding).
     when: "fade",
-    vs: (m) => {
+    vs: (model) => {
       const fadeAttr = attribute("fade", "float");
-      m.v.vFade.assign(
+      model.v.vFade.assign(
         select(
           fadeAttr.greaterThan(0.5),
-          m.u.uFadeArr.element(fadeAttr.add(0.5).floor().toInt()),
+          model.u.uFadeArr.element(fadeAttr.add(0.5).floor().toInt()),
           float(0.0)
         )
       );
@@ -471,8 +493,8 @@ const VERTEX_CHUNKS: TslChunk[] = [
     // rect (and an interpolating rect would smear the window across the
     // shared edge between two faces)
     when: "tile",
-    vs: (m) => {
-      m.v.vTile.assign(attribute("tile", "vec4"));
+    vs: (model) => {
+      model.v.vTile.assign(attribute("tile", "vec4"));
     },
   },
   {
@@ -480,15 +502,15 @@ const VERTEX_CHUNKS: TslChunk[] = [
     // band (the game model's screen-depth twin lands with its family)
     when: "fog",
     unless: ["fogTail", "affineLight"],
-    vs: (m) => {
+    vs: (model) => {
       const depth = cameraViewMatrix
-        .mul(m.s.worldPos)
+        .mul(model.s.worldPos)
         .xyz.length()
         .toVar("depth");
-      m.v.vFog.assign(
+      model.v.vFog.assign(
         depth
-          .sub(m.u.uFogNear)
-          .div(m.u.uFogFar.sub(m.u.uFogNear))
+          .sub(model.u.uFogNear)
+          .div(model.u.uFogFar.sub(model.u.uFogNear))
           .clamp(0.0, 1.0)
       );
     },
@@ -500,23 +522,25 @@ const VERTEX_CHUNKS: TslChunk[] = [
     when: "fog",
     also: "fogTail",
     unless: "affineLight",
-    vs: (m) => {
+    vs: (model) => {
       const depth = cameraViewMatrix
-        .mul(m.s.worldPos)
+        .mul(model.s.worldPos)
         .z.mul(-1.0)
         .toVar("depth");
       const near = depth
-        .sub(m.u.uFogNear)
-        .div(m.u.uFogFar.sub(m.u.uFogNear))
+        .sub(model.u.uFogNear)
+        .div(model.u.uFogFar.sub(model.u.uFogNear))
         .clamp(0.0, 1.0)
         .toVar("near");
       const tail = depth
-        .sub(m.u.uFogTail.y)
-        .div(m.u.uFogTail.z.sub(m.u.uFogTail.y))
+        .sub(model.u.uFogTail.y)
+        .div(model.u.uFogTail.z.sub(model.u.uFogTail.y))
         .clamp(0.0, 1.0)
         .toVar("tail");
-      m.v.vFog.assign(
-        m.u.uFogTail.x.mul(near).add(float(1.0).sub(m.u.uFogTail.x).mul(tail))
+      model.v.vFog.assign(
+        model.u.uFogTail.x
+          .mul(near)
+          .add(float(1.0).sub(model.u.uFogTail.x).mul(tail))
       );
     },
   },
@@ -536,16 +560,16 @@ const FRAGMENT_CHUNKS: TslChunk[] = [
     // chunks' y-up gl_FragCoord, so flip back (the spike's finding —
     // identical on both builders).
     when: "fade",
-    fs: (m) => {
+    fs: (model) => {
       const fragYUp = vec2(
         screenCoordinate.x,
         viewportSize.y.sub(screenCoordinate.y)
       );
-      const q = fragYUp.mod(4.0);
-      const cell = q.x.toInt().add(q.y.toInt().mul(4));
+      const cellXY = fragYUp.mod(4.0);
+      const cell = cellXY.x.toInt().add(cellXY.y.toInt().mul(4));
       const matrix = array(BAYER.map((v) => float(v)));
-      If(m.v.vFade.greaterThan(0.0), () => {
-        m.v.vFade
+      If(model.v.vFade.greaterThan(0.0), () => {
+        model.v.vFade
           .mul(16.0)
           .greaterThan(matrix.element(cell).add(0.5))
           .discard();
@@ -557,8 +581,10 @@ const FRAGMENT_CHUNKS: TslChunk[] = [
     // the only sampling (the varying's z is the clip w it rode out on)
     when: "affine",
     unless: "affineLight",
-    fs: (m) => {
-      m.s.psxUv = m.v.vAffineUv.xy.div(m.v.vAffineUv.z).toVar("psxUv");
+    fs: (model) => {
+      model.s.psxUv = model.v.vAffineUv.xy
+        .div(model.v.vAffineUv.z)
+        .toVar("psxUv");
     },
   },
   {
@@ -566,11 +592,11 @@ const FRAGMENT_CHUNKS: TslChunk[] = [
     // both sampling paths live in one shader
     when: "affine",
     also: "affineLight",
-    fs: (m) => {
-      m.s.psxUv = select(
-        m.u.uAffine.greaterThan(0.5),
-        m.v.vAffineUv.xy.div(m.v.vAffineUv.z),
-        m.v.vUvP
+    fs: (model) => {
+      model.s.psxUv = select(
+        model.u.uAffine.greaterThan(0.5),
+        model.v.vAffineUv.xy.div(model.v.vAffineUv.z),
+        model.v.vUvP
       ).toVar("psxUv");
     },
   },
@@ -580,9 +606,9 @@ const FRAGMENT_CHUNKS: TslChunk[] = [
     // rect — the GLSL's `uv = vTile.xy + fract(uv) * vTile.zw;`, in
     // the same slot: after the divide, before the sample
     when: "tile",
-    fs: (m) => {
-      m.s.psxUv = m.v.vTile.xy
-        .add(m.s.psxUv.fract().mul(m.v.vTile.zw))
+    fs: (model) => {
+      model.s.psxUv = model.v.vTile.xy
+        .add(model.s.psxUv.fract().mul(model.v.vTile.zw))
         .toVar("psxUvTiled");
     },
   },
@@ -590,13 +616,15 @@ const FRAGMENT_CHUNKS: TslChunk[] = [
     // the sample and the cutout: uUseMap is known at mint (this family
     // never swaps a material between mapped and flat), the alpha test
     // keeps the two GLSL variants
-    fs: (m) => {
-      m.s.tex = m.o.map ? texture(m.o.map, m.s.psxUv) : (vec4(1.0) as TslNode);
-      if (m.eff.alphaTest) {
-        m.s.tex.a.lessThan(m.u.uAlphaTest).discard();
+    fs: (model) => {
+      model.s.tex = model.o.map
+        ? texture(model.o.map, model.s.psxUv)
+        : (vec4(1.0) as TslNode);
+      if (model.eff.alphaTest) {
+        model.s.tex.a.lessThan(model.u.uAlphaTest).discard();
       } else {
         // the PS1's "colour 0 is see-through": three-psx's fixed 0.3
-        m.s.tex.a.lessThan(0.3).discard();
+        model.s.tex.a.lessThan(0.3).discard();
       }
     },
   },
@@ -606,40 +634,49 @@ const FRAGMENT_CHUNKS: TslChunk[] = [
     // is the game model's own (w-packed, un-divided, clamped)
     when: "gouraud",
     unless: "gte3",
-    fs: (m) => {
-      m.s.color = m.s.tex.xyz.mul(m.u.uColor).mul(m.v.vLight).toVar("color");
+    fs: (model) => {
+      model.s.color = model.s.tex.xyz
+        .mul(model.u.uColor)
+        .mul(model.v.vLight)
+        .toVar("color");
     },
   },
   {
     // the gte3 twin (the composer carries the same statement twice —
     // same maths, different feature gate)
     when: "gte3",
-    fs: (m) => {
-      m.s.color = m.s.tex.xyz.mul(m.u.uColor).mul(m.v.vLight).toVar("color");
+    fs: (model) => {
+      model.s.color = model.s.tex.xyz
+        .mul(model.u.uColor)
+        .mul(model.v.vLight)
+        .toVar("color");
     },
   },
   {
     // the game model's fragment side: undo the w the GTE never applied,
     // per pixel — the same divide the affine uv already does
     when: "affineLight",
-    fs: (m) => {
-      const lf = m.v.vLitW.div(m.v.vAffineUv.z);
-      m.s.color = m.s.tex.xyz.mul(m.u.uColor).mul(lf.xyz).toVar("color");
+    fs: (model) => {
+      const litFog = model.v.vLitW.div(model.v.vAffineUv.z);
+      model.s.color = model.s.tex.xyz
+        .mul(model.u.uColor)
+        .mul(litFog.xyz)
+        .toVar("color");
       // the game's fog: runtime tint-or-blacken, reading the affine fog
       // back out of the packed varying. The FREE mix: the chain method
       // rotates its arguments (the spike's finding).
-      m.s.color.assign(
+      model.s.color.assign(
         select(
-          m.u.uFogToBlack.greaterThan(0.5),
-          m.s.color.mul(float(1.0).sub(lf.a)),
-          mix(m.s.color, m.u.uFogColor, lf.a)
+          model.u.uFogToBlack.greaterThan(0.5),
+          model.s.color.mul(float(1.0).sub(litFog.a)),
+          mix(model.s.color, model.u.uFogColor, litFog.a)
         )
       );
       // the game's output: the clamp to display range (the model carries
       // 2x lighting headroom), the NaN guard (thin triangles squeezed by
       // the snap); the fixed blend alpha rides in opacityNode
-      const clamped = m.s.color.clamp(0.0, 1.0).toVar("clamped");
-      m.s.outColor = select(clamped.equal(clamped), clamped, vec3(0.0));
+      const clamped = model.s.color.clamp(0.0, 1.0).toVar("clamped");
+      model.s.outColor = select(clamped.equal(clamped), clamped, vec3(0.0));
     },
   },
   {
@@ -648,9 +685,11 @@ const FRAGMENT_CHUNKS: TslChunk[] = [
     // that family
     when: "fog",
     unless: ["blend", "affineLight"],
-    fs: (m) => {
-      If(m.u.uNoFog.lessThan(0.5), () => {
-        m.s.color.assign(mix(m.s.color, m.u.uFogColor, m.v.vFog));
+    fs: (model) => {
+      If(model.u.uNoFog.lessThan(0.5), () => {
+        model.s.color.assign(
+          mix(model.s.color, model.u.uFogColor, model.v.vFog)
+        );
       });
     },
   },
@@ -660,13 +699,13 @@ const FRAGMENT_CHUNKS: TslChunk[] = [
     // haze — a runtime select on uFogToBlack (add/sub set it)
     when: "fog",
     also: "blend",
-    fs: (m) => {
-      If(m.u.uNoFog.lessThan(0.5), () => {
-        m.s.color.assign(
+    fs: (model) => {
+      If(model.u.uNoFog.lessThan(0.5), () => {
+        model.s.color.assign(
           select(
-            m.u.uFogToBlack.greaterThan(0.5),
-            m.s.color.mul(float(1.0).sub(m.v.vFog)),
-            mix(m.s.color, m.u.uFogColor, m.v.vFog)
+            model.u.uFogToBlack.greaterThan(0.5),
+            model.s.color.mul(float(1.0).sub(model.v.vFog)),
+            mix(model.s.color, model.u.uFogColor, model.v.vFog)
           )
         );
       });
@@ -677,8 +716,8 @@ const FRAGMENT_CHUNKS: TslChunk[] = [
     // demo never crushes thin triangles), fixed alpha uOpacity * tex.a
     // riding in the material's opacity node (see the assembly tail)
     unless: ["blend", "affineLight"],
-    fs: (m) => {
-      m.s.outColor = m.s.color;
+    fs: (model) => {
+      model.s.outColor = model.s.color;
     },
   },
   {
@@ -686,8 +725,8 @@ const FRAGMENT_CHUNKS: TslChunk[] = [
     // replaces the texel multiply — the hardware's B/2+F/2 register
     when: "blend",
     unless: "affineLight",
-    fs: (m) => {
-      m.s.outColor = m.s.color;
+    fs: (model) => {
+      model.s.outColor = model.s.color;
     },
   },
 ];
@@ -707,14 +746,14 @@ const liveNum = (
   box: { value: number },
   make: (v: number) => TslNode
 ): TslNode => {
-  const n = box as unknown as TslNode & { isNode?: boolean };
-  return n.isNode ? n : make(box.value);
+  const node = box as unknown as TslNode & { isNode?: boolean };
+  return node.isNode ? node : make(box.value);
 };
 
 const bindShared = (
-  m: PsxModel,
+  model: PsxModel,
   shared: PSXSharedUniforms,
-  o: PSXMaterialOptions,
+  opts: PSXMaterialOptions,
   live?: (box: { value: unknown }) => TslNode
 ): void => {
   // uTime is a UNIFORM here, not a float() constant: the oracle reads
@@ -722,43 +761,43 @@ const bindShared = (
   // wave sines into FMAs the uniform path never forms — 1-ulp argument
   // shifts, silhouette coverage flips. The value is current at mint and
   // the pages render static, so the binding stays true.
-  m.u.uTime = liveNum(shared.time, (v) => uniform(v, "float"));
+  model.u.uTime = liveNum(shared.time, (v) => uniform(v, "float"));
   // uJitter rides the classic snap's MIX weight — a folded constant
   // there invites an FMA the oracle's uniform path never forms (the
   // binding law), so it is a uniform node too
-  m.u.uJitter = liveNum(shared.jitter, (v) => uniform(v, "float"));
+  model.u.uJitter = liveNum(shared.jitter, (v) => uniform(v, "float"));
   // the hold-frame wobble state: the amp is a live Vector3 (the game
   // drives it per scene), the hold-time a frozen scalar at mint
-  m.u.uWobbleAmp = uniform(shared.wobbleAmp.value);
-  m.u.uWobbleTime = liveNum(shared.wobbleTime, (v) => float(v));
-  m.u.uResolution = uniform(shared.resolution.value);
-  m.u.uAmbient = uniform(shared.ambient.value);
-  m.u.uFogColor = uniform(shared.fogColor.value);
-  m.u.uFogNear = liveNum(shared.fogNear, (v) => float(v));
-  m.u.uFogFar = liveNum(shared.fogFar, (v) => float(v));
-  m.u.uFogTail = uniform(shared.fogTail.value);
-  m.u.uGteDir0 = uniform(shared.gteDirs.value[0]);
-  m.u.uGteDir1 = uniform(shared.gteDirs.value[1]);
-  m.u.uGteDir2 = uniform(shared.gteDirs.value[2]);
-  m.u.uGteCol0 = uniform(shared.gteCols.value[0]);
-  m.u.uGteCol1 = uniform(shared.gteCols.value[1]);
-  m.u.uGteCol2 = uniform(shared.gteCols.value[2]);
-  m.u.uFadeArr = uniformArray(shared.fade.value, "float");
+  model.u.uWobbleAmp = uniform(shared.wobbleAmp.value);
+  model.u.uWobbleTime = liveNum(shared.wobbleTime, (v) => float(v));
+  model.u.uResolution = uniform(shared.resolution.value);
+  model.u.uAmbient = uniform(shared.ambient.value);
+  model.u.uFogColor = uniform(shared.fogColor.value);
+  model.u.uFogNear = liveNum(shared.fogNear, (v) => float(v));
+  model.u.uFogFar = liveNum(shared.fogFar, (v) => float(v));
+  model.u.uFogTail = uniform(shared.fogTail.value);
+  model.u.uGteDir0 = uniform(shared.gteDirs.value[0]);
+  model.u.uGteDir1 = uniform(shared.gteDirs.value[1]);
+  model.u.uGteDir2 = uniform(shared.gteDirs.value[2]);
+  model.u.uGteCol0 = uniform(shared.gteCols.value[0]);
+  model.u.uGteCol1 = uniform(shared.gteCols.value[1]);
+  model.u.uGteCol2 = uniform(shared.gteCols.value[2]);
+  model.u.uFadeArr = uniformArray(shared.fade.value, "float");
   // the three-psx lighting state: the single directional and the point
   // light, all live shared objects (the demo drives setLight/setPoint-
   // Light through the context); ambient and the fog band are bound above
-  m.u.uLightDir = uniform(shared.lightDir.value);
-  m.u.uLightColor = uniform(shared.lightColor.value);
-  m.u.uPointPos = uniform(shared.pointPos.value);
-  m.u.uPointColor = uniform(shared.pointColor.value);
-  m.u.uPointRange = liveNum(shared.pointRange, (v) => uniform(v, "float"));
+  model.u.uLightDir = uniform(shared.lightDir.value);
+  model.u.uLightColor = uniform(shared.lightColor.value);
+  model.u.uPointPos = uniform(shared.pointPos.value);
+  model.u.uPointColor = uniform(shared.pointColor.value);
+  model.u.uPointRange = liveNum(shared.pointRange, (v) => uniform(v, "float"));
   // the game's per-material sun (its own { value } handle) and the
   // runtime affine switch, at the material's own level — exactly
   // material()'s rule: the option wins, else the shared value
-  const sunBox = o.sunK ?? shared.sunK;
-  m.u.uSunK = liveNum(sunBox, (v) => (live ? live(sunBox) : float(v)));
-  m.u.uAffine =
-    o.affine === false ? float(0) : liveNum(shared.affine, (v) => float(v));
+  const sunBox = opts.sunK ?? shared.sunK;
+  model.u.uSunK = liveNum(sunBox, (v) => (live ? live(sunBox) : float(v)));
+  model.u.uAffine =
+    opts.affine === false ? float(0) : liveNum(shared.affine, (v) => float(v));
 };
 
 /** What the per-material binding reads back for the assembly tail. */
@@ -768,7 +807,10 @@ interface MaterialState {
 }
 
 /** The per-material uniforms — the same values material() assembles. */
-const bindMaterial = (m: PsxModel, o: PSXMaterialOptions): MaterialState => {
+const bindMaterial = (
+  model: PsxModel,
+  opts: PSXMaterialOptions
+): MaterialState => {
   const {
     map = null,
     color = 0xff_ff_ff,
@@ -782,7 +824,7 @@ const bindMaterial = (m: PsxModel, o: PSXMaterialOptions): MaterialState => {
     alphaTest,
     wave = 0,
     opacity = 1.0,
-  } = o;
+  } = opts;
   if (map) {
     // the PS1 filtered nothing and did not decode colour: nearest texels,
     // no mipmaps, no sRGB — material()'s contract, no sugar here
@@ -794,27 +836,27 @@ const bindMaterial = (m: PsxModel, o: PSXMaterialOptions): MaterialState => {
     map.colorSpace = THREE.NoColorSpace;
     map.needsUpdate = true;
   }
-  m.u.uColor = uniform(new THREE.Color(color));
-  m.u.uScroll = uniform(new THREE.Vector2(scroll[0], scroll[1]));
-  m.u.uUvOff = uniform(new THREE.Vector2(uvOff[0], uvOff[1]));
-  m.u.uAmbFloor = float(amb);
-  m.u.uUnlit = float(unlit ? 1 : 0);
-  m.u.uPrelit = float(prelit ? 1 : 0);
-  m.u.uNoFog = float(noFog ? 1 : 0);
-  m.u.uAlphaTest = float(alphaTest ?? 0.5);
+  model.u.uColor = uniform(new THREE.Color(color));
+  model.u.uScroll = uniform(new THREE.Vector2(scroll[0], scroll[1]));
+  model.u.uUvOff = uniform(new THREE.Vector2(uvOff[0], uvOff[1]));
+  model.u.uAmbFloor = float(amb);
+  model.u.uUnlit = float(unlit ? 1 : 0);
+  model.u.uPrelit = float(prelit ? 1 : 0);
+  model.u.uNoFog = float(noFog ? 1 : 0);
+  model.u.uAlphaTest = float(alphaTest ?? 0.5);
   // the water swell amplitude: a per-material UNIFORM, as material()
   // assembles it (uWave: { value: wave }) — same fold-structure rule
   // as uTime (the wave sines FMA against it)
-  m.u.uWave = uniform(wave, "float");
+  model.u.uWave = uniform(wave, "float");
   // the classic-path per-material pair: the fixed output alpha and the
   // texture repeat, snapshotted the way material() assembles them
   // (uOpacity: { value: opacity }; uRepeat: map.repeat.clone())
-  m.u.uOpacity = uniform(opacity, "float");
-  m.u.uRepeat = uniform(map ? map.repeat.clone() : new THREE.Vector2(1, 1));
+  model.u.uOpacity = uniform(opacity, "float");
+  model.u.uRepeat = uniform(map ? map.repeat.clone() : new THREE.Vector2(1, 1));
   // the blend-mode pair: B/2+F/2 writes 0.5 into the fixed output alpha;
   // add/sub tint toward black instead of toward the haze
-  m.u.uOut = float(blend === "half" ? 0.5 : 1);
-  m.u.uFogToBlack = float(blend === "add" || blend === "sub" ? 1 : 0);
+  model.u.uOut = float(blend === "half" ? 0.5 : 1);
+  model.u.uFogToBlack = float(blend === "add" || blend === "sub" ? 1 : 0);
   return { blend, opacity };
 };
 
@@ -830,27 +872,27 @@ const bindMaterial = (m: PsxModel, o: PSXMaterialOptions): MaterialState => {
  * rect, and an interpolating rect would smear across the shared edge
  * between two neighbouring tiles); both gated on the feature.
  */
-const declareVaryings = (m: PsxModel): void => {
-  const { eff } = m;
+const declareVaryings = (model: PsxModel): void => {
+  const { eff } = model;
   if (eff.affine) {
-    m.v.vAffineUv = varying(vec3(0.0, 0.0, 1.0)) as TslNode;
+    model.v.vAffineUv = varying(vec3(0.0, 0.0, 1.0)) as TslNode;
   }
   if (eff.affineLight) {
-    m.v.vUvP = varying(vec2(0.0, 0.0)) as TslNode;
-    m.v.vLitW = varying(vec4(0.0, 0.0, 0.0, 1.0)) as TslNode;
+    model.v.vUvP = varying(vec2(0.0, 0.0)) as TslNode;
+    model.v.vLitW = varying(vec4(0.0, 0.0, 0.0, 1.0)) as TslNode;
   } else {
     if (eff.gouraud || eff.gte3) {
-      m.v.vLight = varying(vec3(0.0, 0.0, 0.0)) as TslNode;
+      model.v.vLight = varying(vec3(0.0, 0.0, 0.0)) as TslNode;
     }
     if (eff.fog) {
-      m.v.vFog = varying(float(0.0)) as TslNode;
+      model.v.vFog = varying(float(0.0)) as TslNode;
     }
   }
   if (eff.fade) {
-    m.v.vFade = varying(float(0.0)).setInterpolation("flat") as TslNode;
+    model.v.vFade = varying(float(0.0)).setInterpolation("flat") as TslNode;
   }
   if (eff.tile) {
-    m.v.vTile = varying(vec4(0.0, 0.0, 1.0, 1.0)).setInterpolation(
+    model.v.vTile = varying(vec4(0.0, 0.0, 1.0, 1.0)).setInterpolation(
       "flat"
     ) as TslNode;
   }
@@ -864,23 +906,23 @@ const declareVaryings = (m: PsxModel): void => {
  */
 export function psxTslMaterial(
   shared: PSXSharedUniforms,
-  o: PSXMaterialOptions = {},
+  opts: PSXMaterialOptions = {},
   live?: (box: { value: unknown }) => TslNode
 ): PsxNodeMaterial {
   const eff = effectiveFeatures({
     ...DEFAULT_FEATURES,
-    ...deriveFeatures(o),
+    ...deriveFeatures(opts),
   });
-  const m: PsxModel = { u: {}, v: {}, s: {}, o, eff };
-  bindShared(m, shared, o, live);
-  const { blend, opacity } = bindMaterial(m, o);
-  declareVaryings(m);
+  const model: PsxModel = { u: {}, v: {}, s: {}, o: opts, eff };
+  bindShared(model, shared, opts, live);
+  const { blend, opacity } = bindMaterial(model, opts);
+  declareVaryings(model);
 
-  const chosenV = VERTEX_CHUNKS.filter((f) => gateOn(f, eff));
-  const chosenF = FRAGMENT_CHUNKS.filter((f) => gateOn(f, eff));
+  const chosenV = VERTEX_CHUNKS.filter((chunk) => gateOn(chunk, eff));
+  const chosenF = FRAGMENT_CHUNKS.filter((chunk) => gateOn(chunk, eff));
 
   const mat = new THREE.MeshBasicNodeMaterial();
-  mat.side = o.doubleSide ? THREE.DoubleSide : THREE.FrontSide;
+  mat.side = opts.doubleSide ? THREE.DoubleSide : THREE.FrontSide;
   mat.transparent = blend !== null || opacity < 1;
   if (blend) {
     // the hardware drew these straight onto the framebuffer (the same
@@ -900,20 +942,20 @@ export function psxTslMaterial(
     mat,
     "vertexNode",
     Fn(() => {
-      for (const c of chosenV) {
-        c.vs?.(m);
+      for (const chunk of chosenV) {
+        chunk.vs?.(model);
       }
-      return m.s.clip;
+      return model.s.clip;
     })()
   );
   setNode(
     mat,
     "colorNode",
     Fn(() => {
-      for (const c of chosenF) {
-        c.fs?.(m);
+      for (const chunk of chosenF) {
+        chunk.fs?.(model);
       }
-      return m.s.outColor;
+      return model.s.outColor;
     })()
   );
   // the fixed alpha: the game model writes its blend-mode constant, the
@@ -926,8 +968,8 @@ export function psxTslMaterial(
     mat,
     "opacityNode",
     eff.affineLight || eff.blend
-      ? m.u.uOut
-      : Fn(() => m.u.uOpacity.mul(m.s.tex.a))()
+      ? model.u.uOut
+      : Fn(() => model.u.uOpacity.mul(model.s.tex.a))()
   );
   // the classic uniforms-map shape over the graph's own nodes: the game's
   // live per-material writes (m.uniforms.uColor.value.set(...), the debug
@@ -937,6 +979,6 @@ export function psxTslMaterial(
   // replaced NUMBER values (the context's live bridges); object values are
   // live by reference either way.
   return Object.assign(mat, {
-    uniforms: m.u as Record<string, TslNode & IUniform>,
+    uniforms: model.u as Record<string, TslNode & IUniform>,
   });
 }

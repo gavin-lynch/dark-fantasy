@@ -40,8 +40,8 @@ export function createKeep(deps: KeepDeps) {
   scene.add(bell);
   let bellAmp = 0;
   {
-    const B = new Builder();
-    B.box(-0.1, -0.12, -0.1, 0.1, 0.0, 0.1, { tile: "iron" });
+    const builder = new Builder();
+    builder.box(-0.1, -0.12, -0.1, 0.1, 0.0, 0.1, { tile: "iron" });
     for (const [y0, y1, r0, r1] of [
       [-0.32, -0.1, 0.16, 0.14],
       [-0.58, -0.32, 0.36, 0.24],
@@ -49,22 +49,25 @@ export function createKeep(deps: KeepDeps) {
       [-1.6, -1.25, 0.82, 0.5],
       [-1.72, -1.6, 0.88, 0.82],
     ]) {
-      B.prism(0, 0, y0, y1, r0, r1, 12, {
+      builder.prism(0, 0, y0, y1, r0, r1, 12, {
         tile: "bronze",
         top: false,
         uRep: 3,
         vRep: 0.4,
       });
     }
-    B.prism(0, 0, -1.7, -1.69, 0.82, 0.82, 12, {
+    builder.prism(0, 0, -1.7, -1.69, 0.82, 0.82, 12, {
       tile: "iron",
       top: false,
       bottom: true,
     });
-    B.prism(0, 0, -1.65, -1.3, 0.1, 0.07, 6, { tile: "iron", bottom: true });
+    builder.prism(0, 0, -1.65, -1.3, 0.1, 0.07, 6, {
+      tile: "iron",
+      bottom: true,
+    });
     bell.add(
       new THREE.Mesh(
-        B.geometry(),
+        builder.geometry(),
         mat({
           map: level.atlas,
           tiled: true,
@@ -77,30 +80,30 @@ export function createKeep(deps: KeepDeps) {
 
   const leaves: { pivot: THREE.Group; s: number }[] = [];
   {
-    const B = new Builder();
-    B.box(0, 0, -0.12, HALL.door, 6.0, 0.12, {
+    const builder = new Builder();
+    builder.box(0, 0, -0.12, HALL.door, 6.0, 0.12, {
       tiles: { s: "gateLeaf", n: "gateLeaf", side: "wood" },
       uv: "cell",
       cell: 9,
       skip: ["bottom", "top"],
     });
-    const g = B.geometry(),
-      m = mat({
+    const leafGeo = builder.geometry(),
+      leafMat = mat({
         map: level.atlas,
         tiled: true,
         amb: 0.55,
         side: THREE.DoubleSide,
       });
-    for (const s of [-1, 1]) {
+    for (const side of [-1, 1]) {
       const pivot = new THREE.Group();
-      pivot.position.set(s * HALL.door, CY, HALL.z1 - 0.45);
-      const leaf = new THREE.Mesh(g, m);
-      if (s > 0) {
+      pivot.position.set(side * HALL.door, CY, HALL.z1 - 0.45);
+      const leaf = new THREE.Mesh(leafGeo, leafMat);
+      if (side > 0) {
         leaf.scale.x = -1;
       }
       pivot.add(leaf);
       scene.add(pivot);
-      leaves.push({ pivot, s });
+      leaves.push({ pivot, s: side });
     }
   }
 
@@ -113,13 +116,13 @@ export function createKeep(deps: KeepDeps) {
   );
 
   // the great doors swing (the finale drives them); past a point the collider goes too
-  function openDoors(k: number) {
+  function openDoors(progress: number) {
     if (doorCol) {
       phys.world.removeCollider(doorCol, true);
       doorCol = null;
     }
-    for (const l of leaves) {
-      l.pivot.rotation.y = -l.s * 1.75 * k;
+    for (const leaf of leaves) {
+      leaf.pivot.rotation.y = -leaf.s * 1.75 * progress;
     }
   }
 
@@ -141,21 +144,25 @@ export function createKeep(deps: KeepDeps) {
 
   let ghost: GhostNpc;
   {
-    const g = level.npcSpots.ghost;
-    const v = villager("ghost");
-    const p = makePerson(scene, v.seed, {
-      ...v.o,
-      page: v.name,
+    const spot = level.npcSpots.ghost;
+    const spec = villager("ghost");
+    const person = makePerson(scene, spec.seed, {
+      ...spec.o,
+      page: spec.name,
       sunK: { value: 1 },
     });
-    seat(p, { legs: -1.45, knees: 1.45, arms: [-0.5, -0.9] });
-    p.root.position.set(g.pos.x, CY + 1.25 - 0.94 * p.scale, g.pos.z);
-    p.root.rotation.y = g.yaw;
-    p.root.traverse((obj) => {
-      const o = obj as MatMesh;
-      if (o.isMesh) {
-        const map = o.material.uniforms?.map?.value;
-        o.material = mat({
+    seat(person, { legs: -1.45, knees: 1.45, arms: [-0.5, -0.9] });
+    person.root.position.set(
+      spot.pos.x,
+      CY + 1.25 - 0.94 * person.scale,
+      spot.pos.z
+    );
+    person.root.rotation.y = spot.yaw;
+    person.root.traverse((obj) => {
+      const mesh = obj as MatMesh;
+      if (mesh.isMesh) {
+        const map = mesh.material.uniforms?.map?.value;
+        mesh.material = mat({
           map,
           mode: "unlit",
           blend: "add",
@@ -164,14 +171,14 @@ export function createKeep(deps: KeepDeps) {
           side: THREE.DoubleSide,
           depthWrite: false,
         });
-        o.renderOrder = 4;
+        mesh.renderOrder = 4;
       }
     });
-    p.root.visible = false;
+    person.root.visible = false;
     ghost = {
-      p,
+      p: person,
       name: "LORD CORVANE",
-      home: g.yaw,
+      home: spot.yaw,
       face: false,
       hidden: true,
       lines: [

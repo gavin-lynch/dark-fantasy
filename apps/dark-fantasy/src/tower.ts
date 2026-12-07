@@ -13,44 +13,44 @@ import { lerpV } from "@df/engine/motion.ts";
 
 export const TOWER = { x: 31.0, z: 24.0 };
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
-const mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
+const mul = (a, scale) => [a[0] * scale, a[1] * scale, a[2] * scale];
 const norm = (a) => {
-  const l = Math.hypot(...a) || 1;
-  return [a[0] / l, a[1] / l, a[2] / l];
+  const len = Math.hypot(...a) || 1;
+  return [a[0] / len, a[1] / len, a[2] / len];
 };
 
 // B: outside; BI: inside; BD: cut-out cards; BDec: decals. helpers from level.js: rbox, decal, lamp, GLOW
 export function wizardTower({
-  B,
-  BI,
+  B: outside,
+  BI: inside,
   BD: _BD,
   BDec,
-  W,
+  W: world,
   fires,
   rbox,
   decal,
   lamp,
   GLOW,
 }) {
-  const TX = TOWER.x,
-    TZ = TOWER.z,
-    g = W.H(TX, TZ),
-    n = 8,
-    a0 = -Math.PI / 8;
-  const Ro = 4.6,
-    Ri = 3.9,
-    y0 = 3.6,
-    HC = 5.6,
-    Y1 = y0 + HC,
-    YD = y0 + 9.0,
-    YU = y0 + 13.6;
+  const towerX = TOWER.x,
+    towerZ = TOWER.z,
+    ground = world.H(towerX, towerZ),
+    sides = 8,
+    startAngle = -Math.PI / 8;
+  const outerR = 4.6,
+    innerR = 3.9,
+    floorY = 3.6,
+    ceilH = 5.6,
+    ceilY = floorY + ceilH,
+    drumY = floorY + 9.0,
+    deckY = floorY + 13.6;
   const ids = { s: 16, n: 17, e: 18, w: 19, roof: 20 },
     FACE = ["e", "e", "s", "s", "w", "w", "n", "n"];
-  const ang = (k) => a0 + (k * Math.PI) / 4,
-    C = (k, r, y, cx = TX, cz = TZ) => [
-      cx + Math.cos(ang(k)) * r,
+  const ang = (corner) => startAngle + (corner * Math.PI) / 4,
+    cornerAt = (corner, radius, y, centerX = towerX, centerZ = towerZ) => [
+      centerX + Math.cos(ang(corner)) * radius,
       y,
-      cz + Math.sin(ang(k)) * r,
+      centerZ + Math.sin(ang(corner)) * radius,
     ];
   const outN = (i) => [
     Math.cos((i * Math.PI) / 4),
@@ -58,165 +58,215 @@ export function wizardTower({
     Math.sin((i * Math.PI) / 4),
   ];
   const DOOR = 6,
-    dw = 1.3,
-    dh = 2.4,
-    ys = y0 + 1.6; // the door faces north, to the bridge
+    doorW = 1.3,
+    doorH = 2.4,
+    springY = floorY + 1.6; // the door faces north, to the bridge
   // the room: you're inside anywhere within its round wall; each face fades once the camera is past its inner plane; the
   // camera settles on the door's side (north), so walking in it's already behind you, looking across at the crystal ball
   const room = {
     hi: 3,
     name: "THE STARGAZER'S TOWER",
-    x0: TX - 2.6,
-    z0: TZ - 2.6,
-    x1: TX + 2.6,
-    z1: TZ + 2.6,
-    y0,
-    y1: Y1,
+    x0: towerX - 2.6,
+    z0: towerZ - 2.6,
+    x1: towerX + 2.6,
+    z1: towerZ + 2.6,
+    y0: floorY,
+    y1: ceilY,
     yaw: Math.PI,
     ids,
-    round: { x: TX, z: TZ, r: Ri * Math.cos(Math.PI / 8) - 0.05 },
-    planes: FACE.map((f, i) => ({
-      f,
+    round: { x: towerX, z: towerZ, r: innerR * Math.cos(Math.PI / 8) - 0.05 },
+    planes: FACE.map((face, i) => ({
+      f: face,
       n: [Math.cos((i * Math.PI) / 4), Math.sin((i * Math.PI) / 4)],
-      d: Ri * Math.cos(Math.PI / 8) - 0.15,
+      d: innerR * Math.cos(Math.PI / 8) - 0.15,
     })),
     windows: [],
     doors: [],
     lights: [],
     amb: new THREE.Color("#4e3e70"),
-    outer: { x0: TX - Ro, z0: TZ - Ro, x1: TX + Ro, z1: TZ + Ro, top: YU + 9 },
+    outer: {
+      x0: towerX - outerR,
+      z0: towerZ - outerR,
+      x1: towerX + outerR,
+      z1: towerZ + outerR,
+      top: deckY + 9,
+    },
     w: 0,
   };
-  const wallUV = (t) => ({ uv: "world", uDir: t, vDir: [0, 1, 0], scale: 2 });
+  const wallUV = (along) => ({
+    uv: "world",
+    uDir: along,
+    vDir: [0, 1, 0],
+    scale: 2,
+  });
 
   // a piece of a face: between s0..s1 along it (0..1), heights yLo..yHi, at radius r, facing out (or in)
-  const piece = (Bx, i, r, s0, s1, yLo, yHi, tile, inward = false) => {
-    const A = lerpV(C(i, r, yLo), C(i + 1, r, yLo), s0),
-      Bq = lerpV(C(i, r, yLo), C(i + 1, r, yLo), s1),
-      t = norm([Bq[0] - A[0], 0, Bq[2] - A[2]]);
-    const D = [A[0], yHi, A[2]],
-      Cc = [Bq[0], yHi, Bq[2]],
-      o = outN(i);
+  const piece = (
+    builder,
+    face,
+    radius,
+    spanFrom,
+    spanTo,
+    yLo,
+    yHi,
+    tile,
+    inward = false
+  ) => {
+    const bottomA = lerpV(
+        cornerAt(face, radius, yLo),
+        cornerAt(face + 1, radius, yLo),
+        spanFrom
+      ),
+      bottomB = lerpV(
+        cornerAt(face, radius, yLo),
+        cornerAt(face + 1, radius, yLo),
+        spanTo
+      ),
+      tangent = norm([bottomB[0] - bottomA[0], 0, bottomB[2] - bottomA[2]]);
+    const topA = [bottomA[0], yHi, bottomA[2]],
+      topB = [bottomB[0], yHi, bottomB[2]],
+      outward = outN(face);
     if (inward) {
-      Bx.patch(Bq, A, D, Cc, {
+      builder.patch(bottomB, bottomA, topA, topB, {
         tile,
-        ...wallUV(mul(t, -1)),
+        ...wallUV(mul(tangent, -1)),
         nu: 1,
         nv: Math.max(1, Math.ceil((yHi - yLo) / 1.6)),
-        want: mul(o, -1),
+        want: mul(outward, -1),
       });
     } else {
-      Bx.patch(A, Bq, Cc, D, {
+      builder.patch(bottomA, bottomB, topB, topA, {
         tile,
-        ...wallUV(t),
+        ...wallUV(tangent),
         nu: 1,
         nv: Math.max(1, Math.ceil((yHi - yLo) / 1.6)),
-        want: o,
+        want: outward,
       });
     }
   };
   // the door's span along its face, at a radius
   const doorS = (r) => {
-    const L = 2 * r * Math.sin(Math.PI / 8);
-    return [0.5 - dw / 2 / L, 0.5 + dw / 2 / L];
+    const faceLen = 2 * r * Math.sin(Math.PI / 8);
+    return [0.5 - doorW / 2 / faceLen, 0.5 + doorW / 2 / faceLen];
   };
 
-  const RL = Ro + 1.0,
-    RC = RL + 0.08,
-    SN = Math.sin(Math.PI / 8),
-    CS = Math.cos(Math.PI / 8); // RC: the coping's rim
+  const ledgeR = outerR + 1.0,
+    copingR = ledgeR + 0.08,
+    sinEighth = Math.sin(Math.PI / 8),
+    cosEighth = Math.cos(Math.PI / 8); // RC: the coping's rim
   const BZ0 = 1.2,
-    hw = 1.5,
+    halfW = 1.5,
     PIERS = [5.5, 9.2, 12.9],
     LZ0 = 14.4,
-    bot = y0 - 0.55;
+    bot = floorY - 0.55;
   const stone2 = { tiles: { side: "castle", top: "castleTop" }, scale: 2 };
   const spans = [
     [PIERS[0] + 0.75, PIERS[1] - 0.75],
     [PIERS[1] + 0.75, PIERS[2] - 0.75],
     [PIERS[2] + 0.75, LZ0],
   ];
-  const LX = 3.4,
-    NZc = TZ - RC * CS,
-    yb = W.H(TX, LZ0 + 2) - 0.8,
-    wedge = LX - SN * RC; // wedge: how far the slant runs back
-  const wall = (sd, u0, u1, z0, z1, ca0, ca1, cz0, cz1) => {
-    const X = (a) => TX + sd * a,
-      x0 = Math.min(X(u0), X(u1)),
-      x1 = Math.max(X(u0), X(u1)),
-      cx0 = Math.min(X(ca0), X(ca1)),
-      cx1 = Math.max(X(ca0), X(ca1));
-    B.box(x0, y0, z0, x1, y0 + 0.62, z1, {
+  const landingHalfW = 3.4,
+    NZc = towerZ - copingR * cosEighth,
+    landingBaseY = world.H(towerX, LZ0 + 2) - 0.8,
+    wedge = landingHalfW - sinEighth * copingR; // wedge: how far the slant runs back
+  const wall = (side, uFrom, uTo, z0, z1, ca0, ca1, cz0, cz1) => {
+    const toX = (a) => towerX + side * a,
+      x0 = Math.min(toX(uFrom), toX(uTo)),
+      x1 = Math.max(toX(uFrom), toX(uTo)),
+      cx0 = Math.min(toX(ca0), toX(ca1)),
+      cx1 = Math.max(toX(ca0), toX(ca1));
+    outside.box(x0, floorY, z0, x1, floorY + 0.62, z1, {
       tiles: { side: "castle", top: "castleTop" },
       scale: 2,
       skip: ["top"],
     });
-    B.box(cx0, y0 + 0.62, cz0, cx1, y0 + 0.72, cz1, {
+    outside.box(cx0, floorY + 0.62, cz0, cx1, floorY + 0.72, cz1, {
       tile: "stone",
       scale: 2,
     });
-    W.box(x0, y0, z0, x1, y0 + 0.72, z1);
+    world.box(x0, floorY, z0, x1, floorY + 0.72, z1);
   };
-  const osric = new THREE.Vector3(TX - 1.9, y0, LZ0 + 2.0);
-  const ox = 0.38,
-    oz = 0.16,
-    R2 = 3.95,
-    R3 = 3.72,
-    ucx = TX + ox,
-    ucz = TZ + oz;
-  const RY0 = YU + 0.1,
-    RY1 = YU + 5.7,
-    RY2 = YU + 7.7;
-  const r1 = 1.6,
-    r2 = 0.86,
-    c2 = [ucx + 0.4, ucz + 0.13],
+  const osric = new THREE.Vector3(towerX - 1.9, floorY, LZ0 + 2.0);
+  const leanX = 0.38,
+    leanZ = 0.16,
+    upperBaseR = 3.95,
+    upperTopR = 3.72,
+    ucx = towerX + leanX,
+    ucz = towerZ + leanZ;
+  const RY0 = deckY + 0.1,
+    RY1 = deckY + 5.7,
+    RY2 = deckY + 7.7;
+  const neckR = 1.6,
+    tipR = 0.86,
+    tipCenter = [ucx + 0.4, ucz + 0.13],
     apex = [ucx + 1.15, RY2 + 2.1, ucz + 0.38];
   const crystals: [number, number, number, number][] = [];
   // furniture against the walls: face i's inward-facing spot at depth d from the wall
-  const at = (i, d, s = 0.5) => {
-    const c = lerpV(C(i, Ri - d, 0), C(i + 1, Ri - d, 0), s);
-    return [c[0], c[2]];
+  const wallSpot = (face, depth, along = 0.5) => {
+    const spot = lerpV(
+      cornerAt(face, innerR - depth, 0),
+      cornerAt(face + 1, innerR - depth, 0),
+      along
+    );
+    return [spot[0], spot[2]];
   };
   const facing = (i) =>
     Math.atan2(-Math.cos((i * Math.PI) / 4), -Math.sin((i * Math.PI) / 4)); // local +z points into the room
-  const shelf = at(7, 0.18),
+  const shelf = wallSpot(7, 0.18),
     syaw = facing(7),
     bottles: [number, number, number][] = [];
-  const dk = at(0, 0.62),
+  const deskAt = wallSpot(0, 0.62),
     dyaw = facing(0),
-    df = [Math.sin(dyaw), 0, Math.cos(dyaw)],
-    ds = [Math.cos(dyaw), 0, -Math.sin(dyaw)];
-  const cn = at(4, 1.3),
-    cy = y0 + 0.35;
-  const cb = at(2, 1.1, 0.25);
-  const slab = (i, s0, s1, yLo, yHi) => {
-    const rm = (Ro + Ri) / 2,
-      A = lerpV(C(i, rm, 0), C(i + 1, rm, 0), s0),
-      Bq = lerpV(C(i, rm, 0), C(i + 1, rm, 0), s1),
-      L = Math.hypot(Bq[0] - A[0], Bq[2] - A[2]);
-    W.orientedBoxes.push({
-      c: [(A[0] + Bq[0]) / 2, (yLo + yHi) / 2, (A[2] + Bq[2]) / 2],
-      h: [L / 2 + 0.12, (yHi - yLo) / 2, (Ro - Ri) / 2],
-      yaw: -((i * Math.PI) / 4) + Math.PI / 2,
+    deskFwd = [Math.sin(dyaw), 0, Math.cos(dyaw)],
+    deskSide = [Math.cos(dyaw), 0, -Math.sin(dyaw)];
+  const cauldronAt = wallSpot(4, 1.3),
+    cauldronY = floorY + 0.35;
+  const ballAt = wallSpot(2, 1.1, 0.25);
+  const slab = (face, spanFrom, spanTo, yLo, yHi) => {
+    const midR = (outerR + innerR) / 2,
+      endA = lerpV(
+        cornerAt(face, midR, 0),
+        cornerAt(face + 1, midR, 0),
+        spanFrom
+      ),
+      endB = lerpV(
+        cornerAt(face, midR, 0),
+        cornerAt(face + 1, midR, 0),
+        spanTo
+      ),
+      len = Math.hypot(endB[0] - endA[0], endB[2] - endA[2]);
+    world.orientedBoxes.push({
+      c: [(endA[0] + endB[0]) / 2, (yLo + yHi) / 2, (endA[2] + endB[2]) / 2],
+      h: [len / 2 + 0.12, (yHi - yLo) / 2, (outerR - innerR) / 2],
+      yaw: -((face * Math.PI) / 4) + Math.PI / 2,
     });
   };
   const foundation = () => {
     // ---- the foundation rising out of the water, a ledge round the tower on it, rocks at the waterline, buttresses ----
-    B.fadeId = 0;
-    B.prism(TX, TZ, g - 0.6, y0, RL + 0.35, RL, n, {
-      tile: "castle",
-      a0,
-      top: false,
-      uRep: 10,
-      vRep: 2.2,
-      nv: 3,
-    });
-    for (let i = 0; i < n; i += 1) {
-      const a = C(i, RC, y0),
-        b = C(i + 1, RC, y0),
-        c = C(i + 1, Ro - 0.05, y0),
-        d = C(i, Ro - 0.05, y0);
-      B.patch(a, b, c, d, {
+    outside.fadeId = 0;
+    outside.prism(
+      towerX,
+      towerZ,
+      ground - 0.6,
+      floorY,
+      ledgeR + 0.35,
+      ledgeR,
+      sides,
+      {
+        tile: "castle",
+        a0: startAngle,
+        top: false,
+        uRep: 10,
+        vRep: 2.2,
+        nv: 3,
+      }
+    );
+    for (let i = 0; i < sides; i += 1) {
+      const a = cornerAt(i, copingR, floorY),
+        b = cornerAt(i + 1, copingR, floorY),
+        c = cornerAt(i + 1, outerR - 0.05, floorY),
+        d = cornerAt(i, outerR - 0.05, floorY);
+      outside.patch(a, b, c, d, {
         tile: "castleTop",
         nu: 1,
         nv: 1,
@@ -225,67 +275,121 @@ export function wizardTower({
         want: [0, 1, 0],
       });
     }
-    B.prism(TX, TZ, y0 - 0.25, y0, RL + 0.08, RL + 0.08, n, {
-      tile: "stone",
-      a0,
-      top: false,
-      uRep: 10,
-      vRep: 0.15,
-    }); // a coping round its rim
-    W.cyl(TX, TZ, RL, g - 0.6, y0);
+    outside.prism(
+      towerX,
+      towerZ,
+      floorY - 0.25,
+      floorY,
+      ledgeR + 0.08,
+      ledgeR + 0.08,
+      sides,
+      {
+        tile: "stone",
+        a0: startAngle,
+        top: false,
+        uRep: 10,
+        vRep: 0.15,
+      }
+    ); // a coping round its rim
+    world.cyl(towerX, towerZ, ledgeR, ground - 0.6, floorY);
     for (let k = 0; k < 9; k += 1) {
-      const m = (k / 9) * Math.PI * 2 + 0.4,
-        x = TX + Math.cos(m) * (RL + 0.6),
-        z = TZ + Math.sin(m) * (RL + 0.6);
-      if (Math.sin(m) < -0.6) {
+      const theta = (k / 9) * Math.PI * 2 + 0.4,
+        x = towerX + Math.cos(theta) * (ledgeR + 0.6),
+        z = towerZ + Math.sin(theta) * (ledgeR + 0.6);
+      if (Math.sin(theta) < -0.6) {
         continue;
       }
-      B.prism(x, z, W.H(x, z) - 0.3, 0.35 + (k % 3) * 0.2, 0.9, 0.45, 6, {
-        tile: "seaRock",
-        a0: m,
-      });
+      outside.prism(
+        x,
+        z,
+        world.H(x, z) - 0.3,
+        0.35 + (k % 3) * 0.2,
+        0.9,
+        0.45,
+        6,
+        {
+          tile: "seaRock",
+          a0: theta,
+        }
+      );
     }
     for (const i of [1, 3, 5, 7]) {
-      const m = (i * Math.PI) / 4,
-        c = [
-          TX + Math.cos(m) * (Ro + 0.25),
-          y0 + 2.4,
-          TZ + Math.sin(m) * (Ro + 0.25),
+      const theta = (i * Math.PI) / 4,
+        base = [
+          towerX + Math.cos(theta) * (outerR + 0.25),
+          floorY + 2.4,
+          towerZ + Math.sin(theta) * (outerR + 0.25),
         ];
-      B.fadeId = ids[FACE[i]]; // fades with its face, so it never blocks the view in
-      rbox(B, c, [0.48, 2.4, 0.58], [0, -m, 0], { tile: "stone" });
+      outside.fadeId = ids[FACE[i]]; // fades with its face, so it never blocks the view in
+      rbox(outside, base, [0.48, 2.4, 0.58], [0, -theta, 0], { tile: "stone" });
       rbox(
-        B,
-        [c[0] + Math.cos(m) * 0.1, y0 + 5.0, c[2] + Math.sin(m) * 0.1],
+        outside,
+        [
+          base[0] + Math.cos(theta) * 0.1,
+          floorY + 5.0,
+          base[2] + Math.sin(theta) * 0.1,
+        ],
         [0.45, 0.48, 0.52],
-        [0, -m, -0.5],
+        [0, -theta, -0.5],
         { tile: "castleTop" }
       );
     }
-    B.fadeId = 0;
+    outside.fadeId = 0;
   };
   const bridge = () => {
     // ---- the bridge: from the terrace's edge, over the beach and the shallows, on arches, to a landing at the door ----
-    B.box(TX - hw, bot, BZ0, TX + hw, y0, LZ0, { ...stone2 });
-    W.box(TX - hw, bot, BZ0, TX + hw, y0, LZ0); // the deck
-    B.box(TX - hw, W.H(TX, 3) - 1.2, BZ0, TX + hw, bot, PIERS[0] - 0.75, {
+    outside.box(towerX - halfW, bot, BZ0, towerX + halfW, floorY, LZ0, {
       ...stone2,
-      skip: ["top"],
     });
-    W.box(TX - hw, W.H(TX, 3) - 1.2, BZ0, TX + hw, bot, PIERS[0] - 0.75); // the abutment in the terrace
-    for (const pz of PIERS) {
-      const gg = W.H(TX, pz) - 0.6;
-      B.box(TX - hw - 0.18, gg, pz - 0.75, TX + hw + 0.18, bot, pz + 0.75, {
+    world.box(towerX - halfW, bot, BZ0, towerX + halfW, floorY, LZ0); // the deck
+    outside.box(
+      towerX - halfW,
+      world.H(towerX, 3) - 1.2,
+      BZ0,
+      towerX + halfW,
+      bot,
+      PIERS[0] - 0.75,
+      {
         ...stone2,
         skip: ["top"],
-      });
-      W.box(TX - hw - 0.18, gg, pz - 0.75, TX + hw + 0.18, bot, pz + 0.75);
-      for (const sd of [-1, 1]) {
-        B.prism(
-          TX + sd * (hw + 0.18),
-          pz,
-          gg,
-          Math.max(gg + 0.5, 1.2),
+      }
+    );
+    world.box(
+      towerX - halfW,
+      world.H(towerX, 3) - 1.2,
+      BZ0,
+      towerX + halfW,
+      bot,
+      PIERS[0] - 0.75
+    ); // the abutment in the terrace
+    for (const pierZ of PIERS) {
+      const pierBase = world.H(towerX, pierZ) - 0.6;
+      outside.box(
+        towerX - halfW - 0.18,
+        pierBase,
+        pierZ - 0.75,
+        towerX + halfW + 0.18,
+        bot,
+        pierZ + 0.75,
+        {
+          ...stone2,
+          skip: ["top"],
+        }
+      );
+      world.box(
+        towerX - halfW - 0.18,
+        pierBase,
+        pierZ - 0.75,
+        towerX + halfW + 0.18,
+        bot,
+        pierZ + 0.75
+      );
+      for (const side of [-1, 1]) {
+        outside.prism(
+          towerX + side * (halfW + 0.18),
+          pierZ,
+          pierBase,
+          Math.max(pierBase + 0.5, 1.2),
           0.75,
           0.75,
           4,
@@ -296,39 +400,52 @@ export function wizardTower({
   };
   const arches = () => {
     // the arches between the piers: the spandrels filled in on both sides, a soffit under each
-    for (const [za, zb] of spans) {
-      const R = (zb - za) / 2,
-        yS = bot - R,
-        arc = (x, th) => [x, yS + R * Math.sin(th), za + R - R * Math.cos(th)];
-      for (const [x, nx] of [
-        [TX - hw, -1],
-        [TX + hw, 1],
+    for (const [zFrom, zTo] of spans) {
+      const radius = (zTo - zFrom) / 2,
+        centerY = bot - radius,
+        arc = (x, th) => [
+          x,
+          centerY + radius * Math.sin(th),
+          zFrom + radius - radius * Math.cos(th),
+        ];
+      for (const [x, normalX] of [
+        [towerX - halfW, -1],
+        [towerX + halfW, 1],
       ]) {
-        const TL = [x, bot, za],
-          TR = [x, bot, zb],
+        const topL = [x, bot, zFrom],
+          topR = [x, bot, zTo],
           uvq = (q) => [q[2] / 2, q[1] / 2];
         for (let k = 0; k < 8; k += 1) {
-          const qa = arc(x, (k / 8) * Math.PI),
-            qb = arc(x, ((k + 1) / 8) * Math.PI),
-            corner = k < 4 ? TL : TR;
-          B.tri(corner, qa, qb, uvq(corner), uvq(qa), uvq(qb), "castle", {
-            want: [nx, 0, 0],
-          });
+          const arcA = arc(x, (k / 8) * Math.PI),
+            arcB = arc(x, ((k + 1) / 8) * Math.PI),
+            corner = k < 4 ? topL : topR;
+          outside.tri(
+            corner,
+            arcA,
+            arcB,
+            uvq(corner),
+            uvq(arcA),
+            uvq(arcB),
+            "castle",
+            {
+              want: [normalX, 0, 0],
+            }
+          );
         }
       }
       for (let k = 0; k < 8; k += 1) {
-        const a = arc(TX - hw, (k / 8) * Math.PI),
-          b = arc(TX - hw, ((k + 1) / 8) * Math.PI),
-          c = arc(TX + hw, ((k + 1) / 8) * Math.PI),
-          d = arc(TX + hw, (k / 8) * Math.PI),
-          mid = [TX, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
-        B.patch(a, b, c, d, {
+        const a = arc(towerX - halfW, (k / 8) * Math.PI),
+          b = arc(towerX - halfW, ((k + 1) / 8) * Math.PI),
+          c = arc(towerX + halfW, ((k + 1) / 8) * Math.PI),
+          d = arc(towerX + halfW, (k / 8) * Math.PI),
+          mid = [towerX, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
+        outside.patch(a, b, c, d, {
           tile: "stone",
           nu: 1,
           nv: 1,
           uRep: 1.5,
           vRep: 0.3,
-          want: norm([0, yS - mid[1], za + R - mid[2]]),
+          want: norm([0, centerY - mid[1], zFrom + radius - mid[2]]),
         });
       }
     }
@@ -336,156 +453,241 @@ export function wizardTower({
   const landing = () => {
     // the landing at the door, its foundation down into the water. It stops at the rim of the tower's foundation; the
     // foundation's north face is narrower than the landing, so its back corners are filled in to the slanting faces
-    B.box(TX - LX, yb, LZ0, TX + LX, y0, NZc, { ...stone2 });
-    W.box(TX - LX, yb, LZ0, TX + LX, y0, NZc);
-    for (const sd of [-1, 1]) {
-      const xi = TX + sd * SN * RC,
-        xo = TX + sd * LX,
-        a = [xi, y0, NZc],
-        b = [xo, y0, NZc],
-        c = [xo, y0, NZc + wedge],
+    outside.box(
+      towerX - landingHalfW,
+      landingBaseY,
+      LZ0,
+      towerX + landingHalfW,
+      floorY,
+      NZc,
+      { ...stone2 }
+    );
+    world.box(
+      towerX - landingHalfW,
+      landingBaseY,
+      LZ0,
+      towerX + landingHalfW,
+      floorY,
+      NZc
+    );
+    for (const side of [-1, 1]) {
+      const xInner = towerX + side * sinEighth * copingR,
+        xOuter = towerX + side * landingHalfW,
+        a = [xInner, floorY, NZc],
+        b = [xOuter, floorY, NZc],
+        c = [xOuter, floorY, NZc + wedge],
         uv = (q) => [q[0] / 2, -q[2] / 2];
-      B.tri(a, b, c, uv(a), uv(b), uv(c), "castleTop", { want: [0, 1, 0] });
-      B.patch(
-        [xo, yb, NZc],
-        [xo, yb, NZc + wedge],
-        [xo, y0, NZc + wedge],
-        [xo, y0, NZc],
+      outside.tri(a, b, c, uv(a), uv(b), uv(c), "castleTop", {
+        want: [0, 1, 0],
+      });
+      outside.patch(
+        [xOuter, landingBaseY, NZc],
+        [xOuter, landingBaseY, NZc + wedge],
+        [xOuter, floorY, NZc + wedge],
+        [xOuter, floorY, NZc],
         {
           tile: "castle",
-          ...{ uv: "world", uDir: [0, 0, sd], vDir: [0, 1, 0], scale: 2 },
+          ...{ uv: "world", uDir: [0, 0, side], vDir: [0, 1, 0], scale: 2 },
           nu: 1,
           nv: 2,
-          want: [sd, 0, 0],
+          want: [side, 0, 0],
         }
       );
-      W.box(Math.min(xi, xo), yb, NZc, Math.max(xi, xo), y0, NZc + wedge);
+      world.box(
+        Math.min(xInner, xOuter),
+        landingBaseY,
+        NZc,
+        Math.max(xInner, xOuter),
+        floorY,
+        NZc + wedge
+      );
     }
   };
   const parapets = () => {
     // parapets with copings: along the bridge, across the landing's front, down its sides to the tower. The pieces butt
     // against each other and so do their copings, so nothing overlaps (no flicker) and no corner is left open
-    for (const sd of [-1, 1]) {
+    for (const side of [-1, 1]) {
       wall(
-        sd,
-        hw - 0.32,
-        hw,
+        side,
+        halfW - 0.32,
+        halfW,
         BZ0 + 0.6,
         LZ0 + 0.32,
-        hw - 0.37,
-        hw + 0.05,
+        halfW - 0.37,
+        halfW + 0.05,
         BZ0 + 0.55,
         LZ0 + 0.37
       ); // along the bridge
       wall(
-        sd,
-        hw,
-        LX,
+        side,
+        halfW,
+        landingHalfW,
         LZ0,
         LZ0 + 0.32,
-        hw + 0.05,
-        LX + 0.05,
+        halfW + 0.05,
+        landingHalfW + 0.05,
         LZ0 - 0.05,
         LZ0 + 0.37
       ); // the landing's front
       wall(
-        sd,
-        LX - 0.32,
-        LX,
+        side,
+        landingHalfW - 0.32,
+        landingHalfW,
         LZ0 + 0.32,
         NZc + wedge,
-        LX - 0.37,
-        LX + 0.05,
+        landingHalfW - 0.37,
+        landingHalfW + 0.05,
         LZ0 + 0.37,
         NZc + wedge
       ); // its side, to the tower
     }
     // lanterns: at the bridge's head on the terrace, and on the landing's front corners
-    for (const sd of [-1, 1]) {
+    for (const side of [-1, 1]) {
       lamp(
-        B,
-        W,
-        TX + sd * (hw + 0.45),
+        outside,
+        world,
+        towerX + side * (halfW + 0.45),
         BZ0 + 0.3,
-        W.H(TX + sd * (hw + 0.45), BZ0 + 0.3)
+        world.H(towerX + side * (halfW + 0.45), BZ0 + 0.3)
       );
-      lamp(B, W, TX + sd * (LX - 0.16), LZ0 + 0.16, y0 + 0.72);
+      lamp(
+        outside,
+        world,
+        towerX + side * (landingHalfW - 0.16),
+        LZ0 + 0.16,
+        floorY + 0.72
+      );
     }
   };
   const lowerDrum = () => {
     // ---- the lower drum: outside faces (the door's face holds an arched opening), split at the ceiling for fading ----
-    for (let i = 0; i < n; i += 1) {
-      B.fadeId = ids[FACE[i]];
+    for (let i = 0; i < sides; i += 1) {
+      outside.fadeId = ids[FACE[i]];
       if (i === DOOR) {
-        const [d0, d1] = doorS(Ro);
-        piece(B, i, Ro, 0, d0, y0 - 0.02, Y1 + 0.2, "castle");
-        piece(B, i, Ro, d1, 1, y0 - 0.02, Y1 + 0.2, "castle");
-        piece(B, i, Ro, d0, d1, y0 + dh, Y1 + 0.2, "castle");
+        const [doorFrom, doorTo] = doorS(outerR);
+        piece(
+          outside,
+          i,
+          outerR,
+          0,
+          doorFrom,
+          floorY - 0.02,
+          ceilY + 0.2,
+          "castle"
+        );
+        piece(
+          outside,
+          i,
+          outerR,
+          doorTo,
+          1,
+          floorY - 0.02,
+          ceilY + 0.2,
+          "castle"
+        );
+        piece(
+          outside,
+          i,
+          outerR,
+          doorFrom,
+          doorTo,
+          floorY + doorH,
+          ceilY + 0.2,
+          "castle"
+        );
       } else {
-        piece(B, i, Ro, 0, 1, y0 - 0.02, Y1 + 0.2, "castle");
+        piece(outside, i, outerR, 0, 1, floorY - 0.02, ceilY + 0.2, "castle");
       }
-      B.fadeId = ids.roof;
-      piece(B, i, Ro, 0, 1, Y1 + 0.2, YD, "castle");
+      outside.fadeId = ids.roof;
+      piece(outside, i, outerR, 0, 1, ceilY + 0.2, drumY, "castle");
     }
   };
   const door = () => {
     // the door: jambs, an arch filled in at its corners, a soffit (the leaf itself is a physics door: main.js)
     {
-      const [o0, o1] = doorS(Ro),
-        [i0, i1] = doorS(Ri),
-        P0 = lerpV(C(DOOR, Ro, y0), C(DOOR + 1, Ro, y0), o0),
-        P1 = lerpV(C(DOOR, Ro, y0), C(DOOR + 1, Ro, y0), o1);
-      const I0 = lerpV(C(DOOR, Ri, y0), C(DOOR + 1, Ri, y0), i0),
-        I1 = lerpV(C(DOOR, Ri, y0), C(DOOR + 1, Ri, y0), i1),
-        up = (q, h) => [q[0], q[1] + h, q[2]];
-      const uu = norm([P1[0] - P0[0], 0, P1[2] - P0[2]]);
-      B.fadeId = ids[FACE[DOOR]];
-      B.patch(P0, I0, up(I0, dh), up(P0, dh), {
+      const [outFrom, outTo] = doorS(outerR),
+        [inFrom, inTo] = doorS(innerR),
+        outL = lerpV(
+          cornerAt(DOOR, outerR, floorY),
+          cornerAt(DOOR + 1, outerR, floorY),
+          outFrom
+        ),
+        outR = lerpV(
+          cornerAt(DOOR, outerR, floorY),
+          cornerAt(DOOR + 1, outerR, floorY),
+          outTo
+        );
+      const inL = lerpV(
+          cornerAt(DOOR, innerR, floorY),
+          cornerAt(DOOR + 1, innerR, floorY),
+          inFrom
+        ),
+        inR = lerpV(
+          cornerAt(DOOR, innerR, floorY),
+          cornerAt(DOOR + 1, innerR, floorY),
+          inTo
+        ),
+        raise = (q, h) => [q[0], q[1] + h, q[2]];
+      const doorDir = norm([outR[0] - outL[0], 0, outR[2] - outL[2]]);
+      outside.fadeId = ids[FACE[DOOR]];
+      outside.patch(outL, inL, raise(inL, doorH), raise(outL, doorH), {
         tile: "stone",
-        want: uu,
+        want: doorDir,
         nu: 1,
         nv: 2,
         uRep: 0.3,
         vRep: 1.2,
       });
-      B.patch(P1, I1, up(I1, dh), up(P1, dh), {
+      outside.patch(outR, inR, raise(inR, doorH), raise(outR, doorH), {
         tile: "stone",
-        want: mul(uu, -1),
+        want: mul(doorDir, -1),
         nu: 1,
         nv: 2,
         uRep: 0.3,
         vRep: 1.2,
       });
-      const arc = (Pa, th) => {
-        const q = add(Pa, mul(uu, dw / 2 - (dw / 2) * Math.cos(th)));
-        q[1] = ys + (y0 + dh - ys) * Math.sin(th);
-        return q;
+      const arc = (base, th) => {
+        const pt = add(
+          base,
+          mul(doorDir, doorW / 2 - (doorW / 2) * Math.cos(th))
+        );
+        pt[1] = springY + (floorY + doorH - springY) * Math.sin(th);
+        return pt;
       };
-      for (const [Pa, nrm, Bx] of [
-        [P0, outN(DOOR), B],
-        [I0, mul(outN(DOOR), -1), BI],
+      for (const [base, nrm, builder] of [
+        [outL, outN(DOOR), outside],
+        [inL, mul(outN(DOOR), -1), inside],
       ]) {
-        Bx.fadeId = ids[FACE[DOOR]];
-        const TL = up(Pa, dh),
-          TR = up(add(Pa, mul(uu, dw)), dh),
-          uvq = (q) => [(q[0] * uu[0] + q[2] * uu[2]) / 2, q[1] / 2];
+        builder.fadeId = ids[FACE[DOOR]];
+        const topL = raise(base, doorH),
+          topR = raise(add(base, mul(doorDir, doorW)), doorH),
+          uvq = (q) => [(q[0] * doorDir[0] + q[2] * doorDir[2]) / 2, q[1] / 2];
         for (let k = 0; k < 8; k += 1) {
-          const qa = arc(Pa, (k / 8) * Math.PI),
-            qb = arc(Pa, ((k + 1) / 8) * Math.PI),
-            corner = k < 4 ? TL : TR;
-          Bx.tri(corner, qa, qb, uvq(corner), uvq(qa), uvq(qb), "castle", {
-            want: nrm,
-          });
+          const arcA = arc(base, (k / 8) * Math.PI),
+            arcB = arc(base, ((k + 1) / 8) * Math.PI),
+            corner = k < 4 ? topL : topR;
+          builder.tri(
+            corner,
+            arcA,
+            arcB,
+            uvq(corner),
+            uvq(arcA),
+            uvq(arcB),
+            "castle",
+            {
+              want: nrm,
+            }
+          );
         }
       }
       for (let k = 0; k < 8; k += 1) {
-        const qa = arc(P0, (k / 8) * Math.PI),
-          qb = arc(P0, ((k + 1) / 8) * Math.PI),
-          ia = arc(I0, (k / 8) * Math.PI),
-          ib = arc(I0, ((k + 1) / 8) * Math.PI),
-          cen = [(P0[0] + P1[0]) / 2, ys, (P0[2] + P1[2]) / 2],
-          mid = lerpV(qa, qb, 0.5);
-        B.patch(qa, qb, ib, ia, {
+        const arcA = arc(outL, (k / 8) * Math.PI),
+          arcB = arc(outL, ((k + 1) / 8) * Math.PI),
+          innerA = arc(inL, (k / 8) * Math.PI),
+          innerB = arc(inL, ((k + 1) / 8) * Math.PI),
+          cen = [(outL[0] + outR[0]) / 2, springY, (outL[2] + outR[2]) / 2],
+          mid = lerpV(arcA, arcB, 0.5);
+        outside.patch(arcA, arcB, innerB, innerA, {
           tile: "stone",
           nu: 1,
           nv: 1,
@@ -494,23 +696,29 @@ export function wizardTower({
           want: norm([cen[0] - mid[0], cen[1] - mid[1], cen[2] - mid[2]]),
         });
       }
-      const ts = 0.05 / (Ro - Ri);
-      B.fadeId = 0; // the sill: from the ledge's edge to the floor inside
-      B.patch(lerpV(P0, I0, ts), lerpV(P1, I1, ts), I1, I0, {
-        tile: "castleTop",
-        nu: 1,
-        nv: 1,
-        uRep: 0.65,
-        vRep: 0.3,
-        want: [0, 1, 0],
-      });
+      const sillT = 0.05 / (outerR - innerR);
+      outside.fadeId = 0; // the sill: from the ledge's edge to the floor inside
+      outside.patch(
+        lerpV(outL, inL, sillT),
+        lerpV(outR, inR, sillT),
+        inR,
+        inL,
+        {
+          tile: "castleTop",
+          nu: 1,
+          nv: 1,
+          uRep: 0.65,
+          vRep: 0.3,
+          want: [0, 1, 0],
+        }
+      );
       room.doors.push({
-        center: lerpV(lerpV(P0, P1, 0.5), lerpV(I0, I1, 0.5), 0.5),
-        w: dw,
-        h: dh,
-        u: uu,
+        center: lerpV(lerpV(outL, outR, 0.5), lerpV(inL, inR, 0.5), 0.5),
+        w: doorW,
+        h: doorH,
+        u: doorDir,
         out: outN(DOOR),
-        y0,
+        y0: floorY,
         fade: ids[FACE[DOOR]],
       });
     }
@@ -518,30 +726,66 @@ export function wizardTower({
   const lancets = () => {
     // tall lancets, lit, on the east, south and north faces
     for (const i of [0, 2, 4]) {
-      const c = lerpV(C(i, Ro, 0), C(i + 1, Ro, 0), 0.5);
+      const outMid = lerpV(
+        cornerAt(i, outerR, 0),
+        cornerAt(i + 1, outerR, 0),
+        0.5
+      );
       BDec.fadeId = ids[FACE[i]];
-      decal(BDec, [c[0], y0 + 2.6, c[2]], outN(i), 0.9, 2.2, "castleWin", GLOW);
-      decal(BDec, [c[0], y0 + 6.6, c[2]], outN(i), 0.7, 1.4, "castleWin", GLOW);
-      const ci = lerpV(C(i, Ri, 0), C(i + 1, Ri, 0), 0.5);
-      room.windows.push({ p: [ci[0], y0 + 2.6, ci[2]], n: mul(outN(i), -1) });
+      decal(
+        BDec,
+        [outMid[0], floorY + 2.6, outMid[2]],
+        outN(i),
+        0.9,
+        2.2,
+        "castleWin",
+        GLOW
+      );
+      decal(
+        BDec,
+        [outMid[0], floorY + 6.6, outMid[2]],
+        outN(i),
+        0.7,
+        1.4,
+        "castleWin",
+        GLOW
+      );
+      const inMid = lerpV(
+        cornerAt(i, innerR, 0),
+        cornerAt(i + 1, innerR, 0),
+        0.5
+      );
+      room.windows.push({
+        p: [inMid[0], floorY + 2.6, inMid[2]],
+        n: mul(outN(i), -1),
+      });
     }
   };
   const stringCourse = () => {
     // a string course where the upper drum begins, its top ring
-    B.fadeId = ids.roof;
-    B.prism(TX, TZ, YD - 0.45, YD, Ro + 0.22, Ro + 0.3, n, {
-      tile: "stone",
-      a0,
-      top: false,
-      uRep: 8,
-      vRep: 0.3,
-    });
-    for (let i = 0; i < n; i += 1) {
-      B.patch(
-        C(i, Ro + 0.3, YD),
-        C(i + 1, Ro + 0.3, YD),
-        C(i + 1, R2 * 0.95, YD, ucx, ucz),
-        C(i, R2 * 0.95, YD, ucx, ucz),
+    outside.fadeId = ids.roof;
+    outside.prism(
+      towerX,
+      towerZ,
+      drumY - 0.45,
+      drumY,
+      outerR + 0.22,
+      outerR + 0.3,
+      sides,
+      {
+        tile: "stone",
+        a0: startAngle,
+        top: false,
+        uRep: 8,
+        vRep: 0.3,
+      }
+    );
+    for (let i = 0; i < sides; i += 1) {
+      outside.patch(
+        cornerAt(i, outerR + 0.3, drumY),
+        cornerAt(i + 1, outerR + 0.3, drumY),
+        cornerAt(i + 1, upperBaseR * 0.95, drumY, ucx, ucz),
+        cornerAt(i, upperBaseR * 0.95, drumY, ucx, ucz),
         {
           tile: "castleTop",
           nu: 1,
@@ -555,9 +799,9 @@ export function wizardTower({
   };
   const upperDrum = () => {
     // ---- the upper drum, leaning a little; round windows (their glow is main.js's) ----
-    B.prism(ucx, ucz, YD - 0.2, YU, R2, R3, n, {
+    outside.prism(ucx, ucz, drumY - 0.2, deckY, upperBaseR, upperTopR, sides, {
       tile: "castle",
-      a0,
+      a0: startAngle,
       top: false,
       nv: 3,
       uRep: 8,
@@ -565,79 +809,118 @@ export function wizardTower({
     });
     BDec.fadeId = ids.roof;
     {
-      const c = [ucx - R3 * 0.98, YU - 2.2, ucz];
-      decal(BDec, c, [-1, 0, 0], 0.9, 1.8, "doorArch");
+      const spot = [ucx - upperTopR * 0.98, deckY - 2.2, ucz];
+      decal(BDec, spot, [-1, 0, 0], 0.9, 1.8, "doorArch");
     }
   };
   const balcony = () => {
     // the balcony: a plank deck on brackets, posts and a rail; a brass telescope on a tripod
-    B.prism(ucx, ucz, YU - 0.28, YU, R3 + 1.2, R3 + 1.2, 12, {
-      tile: "planks",
-      capTile: "planks",
-      bottom: true,
-      uRep: 8,
-      vRep: 0.2,
-    });
+    outside.prism(
+      ucx,
+      ucz,
+      deckY - 0.28,
+      deckY,
+      upperTopR + 1.2,
+      upperTopR + 1.2,
+      12,
+      {
+        tile: "planks",
+        capTile: "planks",
+        bottom: true,
+        uRep: 8,
+        vRep: 0.2,
+      }
+    );
     for (let k = 0; k < 8; k += 1) {
-      const m = (k * Math.PI) / 4;
+      const theta = (k * Math.PI) / 4;
       rbox(
-        B,
+        outside,
         [
-          ucx + Math.cos(m) * (R3 + 0.5),
-          YU - 0.75,
-          ucz + Math.sin(m) * (R3 + 0.5),
+          ucx + Math.cos(theta) * (upperTopR + 0.5),
+          deckY - 0.75,
+          ucz + Math.sin(theta) * (upperTopR + 0.5),
         ],
         [0.08, 0.55, 0.08],
-        [0, -m, 0.75],
+        [0, -theta, 0.75],
         { tile: "wood" }
       );
     }
     for (let k = 0; k < 16; k += 1) {
-      const m = (k * Math.PI) / 8,
-        px = ucx + Math.cos(m) * (R3 + 1.1),
-        pz = ucz + Math.sin(m) * (R3 + 1.1);
-      B.box(px - 0.05, YU, pz - 0.05, px + 0.05, YU + 0.9, pz + 0.05, {
-        tile: "wood",
-      });
+      const theta = (k * Math.PI) / 8,
+        px = ucx + Math.cos(theta) * (upperTopR + 1.1),
+        pz = ucz + Math.sin(theta) * (upperTopR + 1.1);
+      outside.box(
+        px - 0.05,
+        deckY,
+        pz - 0.05,
+        px + 0.05,
+        deckY + 0.9,
+        pz + 0.05,
+        {
+          tile: "wood",
+        }
+      );
     }
-    B.prism(ucx, ucz, YU + 0.86, YU + 0.96, R3 + 1.15, R3 + 1.15, 16, {
-      tile: "wood",
-      capTile: "wood",
-      bottom: true,
-      uRep: 10,
-      vRep: 0.1,
-    });
-    B.prism(ucx, ucz, YU + 0.86, YU + 0.96, R3 + 1.05, R3 + 1.05, 16, {
-      tile: "wood",
-      top: false,
-      uRep: 10,
-      vRep: 0.1,
-    });
+    outside.prism(
+      ucx,
+      ucz,
+      deckY + 0.86,
+      deckY + 0.96,
+      upperTopR + 1.15,
+      upperTopR + 1.15,
+      16,
+      {
+        tile: "wood",
+        capTile: "wood",
+        bottom: true,
+        uRep: 10,
+        vRep: 0.1,
+      }
+    );
+    outside.prism(
+      ucx,
+      ucz,
+      deckY + 0.86,
+      deckY + 0.96,
+      upperTopR + 1.05,
+      upperTopR + 1.05,
+      16,
+      {
+        tile: "wood",
+        top: false,
+        uRep: 10,
+        vRep: 0.1,
+      }
+    );
   };
   const telescope = () => {
     {
-      const tx = ucx + 3.9,
-        tz = ucz - 1.2;
+      const footX = ucx + 3.9,
+        footZ = ucz - 1.2;
       for (let k = 0; k < 3; k += 1) {
-        const m = k * 2.094;
+        const theta = k * 2.094;
         rbox(
-          B,
-          [tx + Math.cos(m) * 0.22, YU + 0.55, tz + Math.sin(m) * 0.22],
+          outside,
+          [
+            footX + Math.cos(theta) * 0.22,
+            deckY + 0.55,
+            footZ + Math.sin(theta) * 0.22,
+          ],
           [0.03, 0.6, 0.03],
-          [0.32 * Math.sin(m), 0, -0.32 * Math.cos(m)],
+          [0.32 * Math.sin(theta), 0, -0.32 * Math.cos(theta)],
           { tile: "wood" }
         );
       }
       rbox(
-        B,
-        [tx + 0.1, YU + 1.6, tz - 0.25],
+        outside,
+        [footX + 0.1, deckY + 1.6, footZ - 0.25],
         [0.1, 0.75, 0.1],
         [-0.75, 0.6, 0],
         { tile: "bronze" }
       );
       rbox(
-        B,
-        [tx + 0.02, YU + 1.05, tz + 0.12],
+        outside,
+        [footX + 0.02, deckY + 1.05, footZ + 0.12],
         [0.06, 0.12, 0.06],
         [-0.75, 0.6, 0],
         { tile: "iron" }
@@ -646,27 +929,35 @@ export function wizardTower({
   };
   const roof = () => {
     // ---- the roof: tall, plum, its tip bent over; a vane with a crescent moon ----
-    B.prism(ucx, ucz, RY0, RY1, R3 + 0.8, 1.6, n, {
+    outside.prism(ucx, ucz, RY0, RY1, upperTopR + 0.8, 1.6, sides, {
       tile: "roofPlum",
-      a0,
+      a0: startAngle,
       top: false,
       uRep: 4,
       vRep: 2.8,
     });
-    for (let i = 0; i < n; i += 1) {
-      const a = [ucx + Math.cos(ang(i)) * r1, RY1, ucz + Math.sin(ang(i)) * r1],
-        b = [
-          ucx + Math.cos(ang(i + 1)) * r1,
+    for (let i = 0; i < sides; i += 1) {
+      const a = [
+          ucx + Math.cos(ang(i)) * neckR,
           RY1,
-          ucz + Math.sin(ang(i + 1)) * r1,
+          ucz + Math.sin(ang(i)) * neckR,
+        ],
+        b = [
+          ucx + Math.cos(ang(i + 1)) * neckR,
+          RY1,
+          ucz + Math.sin(ang(i + 1)) * neckR,
         ];
       const c = [
-          c2[0] + Math.cos(ang(i + 1)) * r2,
+          tipCenter[0] + Math.cos(ang(i + 1)) * tipR,
           RY2,
-          c2[1] + Math.sin(ang(i + 1)) * r2,
+          tipCenter[1] + Math.sin(ang(i + 1)) * tipR,
         ],
-        d = [c2[0] + Math.cos(ang(i)) * r2, RY2, c2[1] + Math.sin(ang(i)) * r2];
-      B.patch(a, b, c, d, {
+        d = [
+          tipCenter[0] + Math.cos(ang(i)) * tipR,
+          RY2,
+          tipCenter[1] + Math.sin(ang(i)) * tipR,
+        ];
+      outside.patch(a, b, c, d, {
         tile: "roofPlum",
         nu: 1,
         nv: 1,
@@ -674,11 +965,11 @@ export function wizardTower({
         vRep: 0.8,
         want: outN(i),
       });
-      B.tri(d, c, apex, [0, 0], [0.6, 0], [0.3, 0.9], "roofPlum", {
+      outside.tri(d, c, apex, [0, 0], [0.6, 0], [0.3, 0.9], "roofPlum", {
         want: norm([outN(i)[0], 0.6, outN(i)[2]]),
       });
     }
-    B.box(
+    outside.box(
       apex[0] - 0.03,
       apex[1] - 0.1,
       apex[2] - 0.03,
@@ -690,15 +981,18 @@ export function wizardTower({
   };
   const crystalsOnLedge = () => {
     // ---- crystals growing on the ledge round the tower (their glow: main.js) ----
-    B.fadeId = 0;
-    for (const m of [0.15, 0.85, 1.6, 2.35, 3.05, 3.75]) {
-      const x = TX + Math.cos(m) * (Ro + 0.55),
-        z = TZ + Math.sin(m) * (Ro + 0.55);
-      B.prism(x, z, y0, y0 + 0.22, 0.42, 0.25, 6, { tile: "seaRock", a0: m });
-      crystals.push([x, y0 + 0.15, z, m]);
+    outside.fadeId = 0;
+    for (const theta of [0.15, 0.85, 1.6, 2.35, 3.05, 3.75]) {
+      const x = towerX + Math.cos(theta) * (outerR + 0.55),
+        z = towerZ + Math.sin(theta) * (outerR + 0.55);
+      outside.prism(x, z, floorY, floorY + 0.22, 0.42, 0.25, 6, {
+        tile: "seaRock",
+        a0: theta,
+      });
+      crystals.push([x, floorY + 0.15, z, theta]);
     }
-    W.lights.push({
-      p: [TX, y0 + 0.8, TZ - RL],
+    world.lights.push({
+      p: [towerX, floorY + 0.8, towerZ - ledgeR],
       col: new THREE.Color("#9a6aff"),
       k: 1.2,
       r: 9,
@@ -706,39 +1000,49 @@ export function wizardTower({
   };
   const floorAndWalls = () => {
     // ---- inside ----
-    BI.fadeId = 0;
-    for (let i = 0; i < n; i += 1) {
-      BI.tri(
-        [TX, y0, TZ],
-        C(i + 1, Ri, y0),
-        C(i, Ri, y0),
-        [TX / 2, -TZ / 2],
-        [C(i + 1, Ri, 0)[0] / 2, -C(i + 1, Ri, 0)[2] / 2],
-        [C(i, Ri, 0)[0] / 2, -C(i, Ri, 0)[2] / 2],
+    inside.fadeId = 0;
+    for (let i = 0; i < sides; i += 1) {
+      inside.tri(
+        [towerX, floorY, towerZ],
+        cornerAt(i + 1, innerR, floorY),
+        cornerAt(i, innerR, floorY),
+        [towerX / 2, -towerZ / 2],
+        [cornerAt(i + 1, innerR, 0)[0] / 2, -cornerAt(i + 1, innerR, 0)[2] / 2],
+        [cornerAt(i, innerR, 0)[0] / 2, -cornerAt(i, innerR, 0)[2] / 2],
         "stone",
         { want: [0, 1, 0] }
       );
     }
-    for (let i = 0; i < n; i += 1) {
-      BI.fadeId = ids[FACE[i]];
+    for (let i = 0; i < sides; i += 1) {
+      inside.fadeId = ids[FACE[i]];
       if (i === DOOR) {
-        const [d0, d1] = doorS(Ri);
-        piece(BI, i, Ri, 0, d0, y0, Y1, "castle", true);
-        piece(BI, i, Ri, d1, 1, y0, Y1, "castle", true);
-        piece(BI, i, Ri, d0, d1, y0 + dh, Y1, "castle", true);
+        const [doorFrom, doorTo] = doorS(innerR);
+        piece(inside, i, innerR, 0, doorFrom, floorY, ceilY, "castle", true);
+        piece(inside, i, innerR, doorTo, 1, floorY, ceilY, "castle", true);
+        piece(
+          inside,
+          i,
+          innerR,
+          doorFrom,
+          doorTo,
+          floorY + doorH,
+          ceilY,
+          "castle",
+          true
+        );
       } else {
-        piece(BI, i, Ri, 0, 1, y0, Y1, "castle", true);
+        piece(inside, i, innerR, 0, 1, floorY, ceilY, "castle", true);
       }
     }
   };
   const ceiling = () => {
     // the ceiling, beams radiating from a boss
-    BI.fadeId = ids.roof;
-    for (let i = 0; i < n; i += 1) {
-      BI.tri(
-        [TX, Y1, TZ],
-        C(i, Ri, Y1),
-        C(i + 1, Ri, Y1),
+    inside.fadeId = ids.roof;
+    for (let i = 0; i < sides; i += 1) {
+      inside.tri(
+        [towerX, ceilY, towerZ],
+        cornerAt(i, innerR, ceilY),
+        cornerAt(i + 1, innerR, ceilY),
         [0.5, 0.5],
         [0, 1],
         [1, 1],
@@ -747,130 +1051,176 @@ export function wizardTower({
       );
     }
     for (let k = 0; k < 8; k += 1) {
-      const m = ang(k);
+      const theta = ang(k);
       rbox(
-        BI,
-        [TX + Math.cos(m) * Ri * 0.5, Y1 - 0.12, TZ + Math.sin(m) * Ri * 0.5],
-        [0.09, 0.11, Ri * 0.5],
-        [0, Math.PI / 2 - m, 0],
+        inside,
+        [
+          towerX + Math.cos(theta) * innerR * 0.5,
+          ceilY - 0.12,
+          towerZ + Math.sin(theta) * innerR * 0.5,
+        ],
+        [0.09, 0.11, innerR * 0.5],
+        [0, Math.PI / 2 - theta, 0],
         { tile: "wood" }
       );
     }
-    BI.prism(TX, TZ, Y1 - 0.4, Y1, 0.35, 0.3, 8, {
+    inside.prism(towerX, towerZ, ceilY - 0.4, ceilY, 0.35, 0.3, 8, {
       tile: "wood",
       bottom: true,
     });
-    BI.fadeId = 0;
+    inside.fadeId = 0;
   };
   const bookcases = () => {
     // bookcases on two faces, candles on them
     for (const i of [1, 5]) {
-      const [x, z] = at(i, 0.28),
+      const [x, z] = wallSpot(i, 0.28),
         yaw = facing(i);
-      BI.fadeId = ids[FACE[i]];
-      rbox(BI, [x, y0 + 1.3, z], [1.05, 1.3, 0.25], [0, yaw, 0], {
+      inside.fadeId = ids[FACE[i]];
+      rbox(inside, [x, floorY + 1.3, z], [1.05, 1.3, 0.25], [0, yaw, 0], {
         tile: "wood",
         front: "books",
       });
-      rbox(BI, [x, y0 + 2.65, z], [1.12, 0.06, 0.3], [0, yaw, 0], {
+      rbox(inside, [x, floorY + 2.65, z], [1.12, 0.06, 0.3], [0, yaw, 0], {
         tile: "wood",
       });
       const fwd = [Math.sin(yaw), 0, Math.cos(yaw)];
       fires.push({
-        p: [x + fwd[0] * 0.05, y0 + 2.72, z + fwd[2] * 0.05],
+        p: [x + fwd[0] * 0.05, floorY + 2.72, z + fwd[2] * 0.05],
         w: 0.12,
         h: 0.2,
         dir: fwd,
       });
-      BI.prism(
+      inside.prism(
         x + fwd[0] * 0.05,
         z + fwd[2] * 0.05,
-        y0 + 2.71,
-        y0 + 2.86,
+        floorY + 2.71,
+        floorY + 2.86,
         0.03,
         0.03,
         5,
         { tile: "sail", top: false, hint: { k: 1.3 } }
       );
-      W.orientedBoxes.push({ c: [x, y0 + 1.3, z], h: [1.05, 1.3, 0.25], yaw });
+      world.orientedBoxes.push({
+        c: [x, floorY + 1.3, z],
+        h: [1.05, 1.3, 0.25],
+        yaw,
+      });
     }
-    BI.fadeId = 0;
+    inside.fadeId = 0;
   };
   const potions = () => {
     // the potion shelf (the bottles themselves glow: main.js)
-    BI.fadeId = ids[FACE[7]];
-    for (const h of [1.1, 1.75]) {
-      rbox(BI, [shelf[0], y0 + h, shelf[1]], [1.0, 0.04, 0.17], [0, syaw, 0], {
-        tile: "wood",
-      });
+    inside.fadeId = ids[FACE[7]];
+    for (const shelfH of [1.1, 1.75]) {
+      rbox(
+        inside,
+        [shelf[0], floorY + shelfH, shelf[1]],
+        [1.0, 0.04, 0.17],
+        [0, syaw, 0],
+        {
+          tile: "wood",
+        }
+      );
     }
-    BI.fadeId = 0;
-    for (const h of [1.1, 1.75]) {
+    inside.fadeId = 0;
+    for (const shelfH of [1.1, 1.75]) {
       for (let k = 0; k < 5; k += 1) {
-        const s = (k - 2) * 0.36,
+        const offset = (k - 2) * 0.36,
           side = [Math.cos(syaw), 0, -Math.sin(syaw)];
         bottles.push([
-          shelf[0] + side[0] * s,
-          y0 + h + 0.04,
-          shelf[1] + side[2] * s,
+          shelf[0] + side[0] * offset,
+          floorY + shelfH + 0.04,
+          shelf[1] + side[2] * offset,
         ]);
       }
     }
   };
   const desk = () => {
     // the desk under the east lancet: an open book, candles, a skull, a quill pot
-    rbox(BI, [dk[0], y0 + 0.83, dk[1]], [0.95, 0.04, 0.45], [0, dyaw, 0], {
-      tile: "planks",
-    });
+    rbox(
+      inside,
+      [deskAt[0], floorY + 0.83, deskAt[1]],
+      [0.95, 0.04, 0.45],
+      [0, dyaw, 0],
+      {
+        tile: "planks",
+      }
+    );
     for (const [u, v] of [
       [-0.85, -0.38],
       [0.85, -0.38],
       [-0.85, 0.38],
       [0.85, 0.38],
     ]) {
-      BI.box(
-        dk[0] + ds[0] * u + df[0] * v - 0.04,
-        y0,
-        dk[1] + ds[2] * u + df[2] * v - 0.04,
-        dk[0] + ds[0] * u + df[0] * v + 0.04,
-        y0 + 0.8,
-        dk[1] + ds[2] * u + df[2] * v + 0.04,
+      inside.box(
+        deskAt[0] + deskSide[0] * u + deskFwd[0] * v - 0.04,
+        floorY,
+        deskAt[1] + deskSide[2] * u + deskFwd[2] * v - 0.04,
+        deskAt[0] + deskSide[0] * u + deskFwd[0] * v + 0.04,
+        floorY + 0.8,
+        deskAt[1] + deskSide[2] * u + deskFwd[2] * v + 0.04,
         { tile: "wood" }
       );
     }
-    W.orientedBoxes.push({
-      c: [dk[0], y0 + 0.43, dk[1]],
+    world.orientedBoxes.push({
+      c: [deskAt[0], floorY + 0.43, deskAt[1]],
       h: [0.95, 0.43, 0.45],
       yaw: dyaw,
     });
     for (const sgn of [-1, 1]) {
       rbox(
-        BI,
-        [dk[0] + ds[0] * 0.17 * sgn, y0 + 0.9, dk[1] + ds[2] * 0.17 * sgn],
+        inside,
+        [
+          deskAt[0] + deskSide[0] * 0.17 * sgn,
+          floorY + 0.9,
+          deskAt[1] + deskSide[2] * 0.17 * sgn,
+        ],
         [0.16, 0.012, 0.22],
         [0, dyaw, 0.12 * sgn],
         { tile: "sail" }
       );
     }
     rbox(
-      BI,
-      [dk[0] - ds[0] * 0.65, y0 + 0.95, dk[1] - ds[2] * 0.65],
+      inside,
+      [
+        deskAt[0] - deskSide[0] * 0.65,
+        floorY + 0.95,
+        deskAt[1] - deskSide[2] * 0.65,
+      ],
       [0.09, 0.08, 0.1],
       [0, dyaw, 0],
       { tile: "skulls" }
     );
     for (const u of [0.55, 0.75]) {
-      const x = dk[0] + ds[0] * u + df[0] * 0.15,
-        z = dk[1] + ds[2] * u + df[2] * 0.15;
-      BI.prism(x, z, y0 + 0.87, y0 + 1.05 + u * 0.1, 0.03, 0.03, 5, {
-        tile: "sail",
-        top: false,
-        hint: { k: 1.3 },
+      const x = deskAt[0] + deskSide[0] * u + deskFwd[0] * 0.15,
+        z = deskAt[1] + deskSide[2] * u + deskFwd[2] * 0.15;
+      inside.prism(
+        x,
+        z,
+        floorY + 0.87,
+        floorY + 1.05 + u * 0.1,
+        0.03,
+        0.03,
+        5,
+        {
+          tile: "sail",
+          top: false,
+          hint: { k: 1.3 },
+        }
+      );
+      fires.push({
+        p: [x, floorY + 1.06 + u * 0.1, z],
+        w: 0.1,
+        h: 0.18,
+        dir: deskFwd,
       });
-      fires.push({ p: [x, y0 + 1.06 + u * 0.1, z], w: 0.1, h: 0.18, dir: df });
     }
     room.lights.push({
-      p: [dk[0] + df[0] * 0.3, y0 + 1.4, dk[1] + df[2] * 0.3],
+      p: [
+        deskAt[0] + deskFwd[0] * 0.3,
+        floorY + 1.4,
+        deskAt[1] + deskFwd[2] * 0.3,
+      ],
       col: new THREE.Color("#ffc070"),
       k: 1.0,
       r: 5,
@@ -878,39 +1228,69 @@ export function wizardTower({
   };
   const cauldron = () => {
     // the cauldron by the north wall, on three legs over a little fire (its green glow: main.js)
-    BI.prism(cn[0], cn[1], cy, cy + 0.32, 0.42, 0.55, 10, {
-      tile: "iron",
-      top: false,
-    });
-    BI.prism(cn[0], cn[1], cy + 0.32, cy + 0.62, 0.55, 0.48, 10, {
-      tile: "iron",
-      top: false,
-    });
-    BI.prism(cn[0], cn[1], cy - 0.02, cy + 0.02, 0.43, 0.43, 10, {
-      tile: "iron",
-      bottom: true,
-    });
+    inside.prism(
+      cauldronAt[0],
+      cauldronAt[1],
+      cauldronY,
+      cauldronY + 0.32,
+      0.42,
+      0.55,
+      10,
+      {
+        tile: "iron",
+        top: false,
+      }
+    );
+    inside.prism(
+      cauldronAt[0],
+      cauldronAt[1],
+      cauldronY + 0.32,
+      cauldronY + 0.62,
+      0.55,
+      0.48,
+      10,
+      {
+        tile: "iron",
+        top: false,
+      }
+    );
+    inside.prism(
+      cauldronAt[0],
+      cauldronAt[1],
+      cauldronY - 0.02,
+      cauldronY + 0.02,
+      0.43,
+      0.43,
+      10,
+      {
+        tile: "iron",
+        bottom: true,
+      }
+    );
     for (let k = 0; k < 3; k += 1) {
-      const m = k * 2.094 + 0.3;
-      BI.box(
-        cn[0] + Math.cos(m) * 0.42 - 0.03,
-        y0,
-        cn[1] + Math.sin(m) * 0.42 - 0.03,
-        cn[0] + Math.cos(m) * 0.42 + 0.03,
-        cy + 0.1,
-        cn[1] + Math.sin(m) * 0.42 + 0.03,
+      const theta = k * 2.094 + 0.3;
+      inside.box(
+        cauldronAt[0] + Math.cos(theta) * 0.42 - 0.03,
+        floorY,
+        cauldronAt[1] + Math.sin(theta) * 0.42 - 0.03,
+        cauldronAt[0] + Math.cos(theta) * 0.42 + 0.03,
+        cauldronY + 0.1,
+        cauldronAt[1] + Math.sin(theta) * 0.42 + 0.03,
         { tile: "iron" }
       );
     }
     fires.push({
-      p: [cn[0], y0 + 0.05, cn[1]],
+      p: [cauldronAt[0], floorY + 0.05, cauldronAt[1]],
       w: 0.55,
       h: 0.4,
       dir: [0, 0, 1],
     });
-    W.cyl(cn[0], cn[1], 0.58, y0, cy + 0.62, { cast: false, house: 3 });
+    world.cyl(cauldronAt[0], cauldronAt[1], 0.58, floorY, cauldronY + 0.62, {
+      cast: false,
+      house: 3,
+    });
     room.lights.push({
-      p: [cn[0], cy + 1.2, cn[1]],
+      p: [cauldronAt[0], cauldronY + 1.2, cauldronAt[1]],
       col: new THREE.Color("#70ff90"),
       k: 1.1,
       r: 4.5,
@@ -918,13 +1298,27 @@ export function wizardTower({
   };
   const ball = () => {
     // the crystal ball on its pedestal
-    BI.prism(cb[0], cb[1], y0, y0 + 0.9, 0.22, 0.14, 8, { tile: "stone" });
-    BI.prism(cb[0], cb[1], y0 + 0.9, y0 + 1.0, 0.24, 0.24, 8, {
-      tile: "bronze",
+    inside.prism(ballAt[0], ballAt[1], floorY, floorY + 0.9, 0.22, 0.14, 8, {
+      tile: "stone",
     });
-    W.cyl(cb[0], cb[1], 0.26, y0, y0 + 1.0, { cast: false, house: 3 });
+    inside.prism(
+      ballAt[0],
+      ballAt[1],
+      floorY + 0.9,
+      floorY + 1.0,
+      0.24,
+      0.24,
+      8,
+      {
+        tile: "bronze",
+      }
+    );
+    world.cyl(ballAt[0], ballAt[1], 0.26, floorY, floorY + 1.0, {
+      cast: false,
+      house: 3,
+    });
     room.lights.push({
-      p: [cb[0], y0 + 1.6, cb[1]],
+      p: [ballAt[0], floorY + 1.6, ballAt[1]],
       col: new THREE.Color("#7ab0ff"),
       k: 0.9,
       r: 3.5,
@@ -933,35 +1327,49 @@ export function wizardTower({
   const ladder = () => {
     // a ladder up to a hatch in the ceiling
     {
-      const [lx, lz] = at(3, 0.2, 0.5),
+      const [ladderX, ladderZ] = wallSpot(3, 0.2, 0.5),
         yaw = facing(3),
         side = [Math.cos(yaw), 0, -Math.sin(yaw)];
-      BI.fadeId = ids[FACE[3]];
+      inside.fadeId = ids[FACE[3]];
       for (const sgn of [-1, 1]) {
         rbox(
-          BI,
-          [lx + side[0] * 0.26 * sgn, y0 + HC / 2, lz + side[2] * 0.26 * sgn],
-          [0.04, HC / 2, 0.04],
+          inside,
+          [
+            ladderX + side[0] * 0.26 * sgn,
+            floorY + ceilH / 2,
+            ladderZ + side[2] * 0.26 * sgn,
+          ],
+          [0.04, ceilH / 2, 0.04],
           [0, yaw, 0],
           { tile: "wood" }
         );
       }
       for (let k = 1; k < 12; k += 1) {
-        rbox(BI, [lx, y0 + k * 0.42, lz], [0.26, 0.025, 0.025], [0, yaw, 0], {
-          tile: "wood",
-        });
+        rbox(
+          inside,
+          [ladderX, floorY + k * 0.42, ladderZ],
+          [0.26, 0.025, 0.025],
+          [0, yaw, 0],
+          {
+            tile: "wood",
+          }
+        );
       }
-      BI.fadeId = ids.roof;
+      inside.fadeId = ids.roof;
       rbox(
-        BI,
-        [lx + Math.sin(yaw) * 0.1, Y1 - 0.03, lz + Math.cos(yaw) * 0.1],
+        inside,
+        [
+          ladderX + Math.sin(yaw) * 0.1,
+          ceilY - 0.03,
+          ladderZ + Math.cos(yaw) * 0.1,
+        ],
         [0.45, 0.03, 0.45],
         [0, yaw, 0],
         { tile: "planks" }
       );
-      BI.fadeId = 0;
-      W.orientedBoxes.push({
-        c: [lx, y0 + 1.3, lz],
+      inside.fadeId = 0;
+      world.orientedBoxes.push({
+        c: [ladderX, floorY + 1.3, ladderZ],
         h: [0.32, 1.3, 0.08],
         yaw,
       });
@@ -970,36 +1378,40 @@ export function wizardTower({
   const rug = () => {
     // a rug by the desk; a stool
     rbox(
-      BI,
-      [dk[0] + df[0] * 1.3, y0 + 0.012, dk[1] + df[2] * 1.3],
+      inside,
+      [
+        deskAt[0] + deskFwd[0] * 1.3,
+        floorY + 0.012,
+        deskAt[1] + deskFwd[2] * 1.3,
+      ],
       [1.0, 0.012, 0.7],
       [0, dyaw, 0],
       { tile: "rug" }
     );
     {
       const [x, z] = [
-        dk[0] + df[0] * 0.85 + ds[0] * 0.3,
-        dk[1] + df[2] * 0.85 + ds[2] * 0.3,
+        deskAt[0] + deskFwd[0] * 0.85 + deskSide[0] * 0.3,
+        deskAt[1] + deskFwd[2] * 0.85 + deskSide[2] * 0.3,
       ];
-      BI.prism(x, z, y0 + 0.45, y0 + 0.5, 0.22, 0.22, 8, {
+      inside.prism(x, z, floorY + 0.45, floorY + 0.5, 0.22, 0.22, 8, {
         tile: "wood",
         bottom: true,
       });
       for (let k = 0; k < 3; k += 1) {
-        const m = k * 2.094;
-        BI.box(
-          x + Math.cos(m) * 0.15 - 0.025,
-          y0,
-          z + Math.sin(m) * 0.15 - 0.025,
-          x + Math.cos(m) * 0.15 + 0.025,
-          y0 + 0.45,
-          z + Math.sin(m) * 0.15 + 0.025,
+        const theta = k * 2.094;
+        inside.box(
+          x + Math.cos(theta) * 0.15 - 0.025,
+          floorY,
+          z + Math.sin(theta) * 0.15 - 0.025,
+          x + Math.cos(theta) * 0.15 + 0.025,
+          floorY + 0.45,
+          z + Math.sin(theta) * 0.15 + 0.025,
           { tile: "wood" }
         );
       }
     }
     room.lights.push({
-      p: [TX + 0.4, y0 + 1.0, TZ],
+      p: [towerX + 0.4, floorY + 1.0, towerZ],
       col: new THREE.Color("#b080ff"),
       k: 0.9,
       r: 5,
@@ -1007,18 +1419,20 @@ export function wizardTower({
   };
   const colliders = () => {
     // the walls' colliders: turned slabs for each face (two beside the door, one over it)
-    for (let i = 0; i < n; i += 1) {
+    for (let i = 0; i < sides; i += 1) {
       if (i === DOOR) {
-        const [d0, d1] = doorS((Ro + Ri) / 2);
-        slab(i, 0, d0, y0 - 0.5, YD);
-        slab(i, d1, 1, y0 - 0.5, YD);
-        slab(i, d0, d1, y0 + dh, YD);
+        const [doorFrom, doorTo] = doorS((outerR + innerR) / 2);
+        slab(i, 0, doorFrom, floorY - 0.5, drumY);
+        slab(i, doorTo, 1, floorY - 0.5, drumY);
+        slab(i, doorFrom, doorTo, floorY + doorH, drumY);
       } else {
-        slab(i, 0, 1, y0 - 0.5, YD);
+        slab(i, 0, 1, floorY - 0.5, drumY);
       }
     }
-    for (const [x0, z0, x1, z1] of [[TX - 2.9, TZ - 2.9, TX + 2.9, TZ + 2.9]]) {
-      W.box(x0, y0, z0, x1, YD, z1, { solid: false }); // its shadow on the bake
+    for (const [x0, z0, x1, z1] of [
+      [towerX - 2.9, towerZ - 2.9, towerX + 2.9, towerZ + 2.9],
+    ]) {
+      world.box(x0, floorY, z0, x1, drumY, z1, { solid: false }); // its shadow on the bake
     }
   };
   foundation();
@@ -1045,34 +1459,42 @@ export function wizardTower({
   ladder();
   rug();
   colliders();
-  W.rooms.push(room);
+  world.rooms.push(room);
   return {
     room,
-    y0,
-    Y1,
+    y0: floorY,
+    Y1: ceilY,
     osric,
     doorStar: (() => {
-      const c = lerpV(C(DOOR, Ro, y0), C(DOOR + 1, Ro, y0), 0.5);
-      return new THREE.Vector3(c[0] - 0.05, y0 + dh + 0.6, c[2]);
+      const doorMid = lerpV(
+        cornerAt(DOOR, outerR, floorY),
+        cornerAt(DOOR + 1, outerR, floorY),
+        0.5
+      );
+      return new THREE.Vector3(
+        doorMid[0] - 0.05,
+        floorY + doorH + 0.6,
+        doorMid[2]
+      );
     })(),
-    centre: new THREE.Vector3(TX + 0.3, y0, TZ),
-    cauldron: new THREE.Vector3(cn[0], cy + 0.6, cn[1]),
-    ball: new THREE.Vector3(cb[0], y0 + 1.22, cb[1]),
+    centre: new THREE.Vector3(towerX + 0.3, floorY, towerZ),
+    cauldron: new THREE.Vector3(cauldronAt[0], cauldronY + 0.6, cauldronAt[1]),
+    ball: new THREE.Vector3(ballAt[0], floorY + 1.22, ballAt[1]),
     bottles,
     crystals,
-    orrery: new THREE.Vector3(TX + 1.1, Y1 - 0.8, TZ + 0.9),
+    orrery: new THREE.Vector3(towerX + 1.1, ceilY - 0.8, towerZ + 0.9),
     windows: [0, 2, 4, 6].map((k) => {
-      const m = (k * Math.PI) / 4 + Math.PI / 8;
+      const theta = (k * Math.PI) / 4 + Math.PI / 8;
       return {
         p: new THREE.Vector3(
-          ucx + Math.cos(m) * (R3 + 0.09),
-          YU - 1.9,
-          ucz + Math.sin(m) * (R3 + 0.09)
+          ucx + Math.cos(theta) * (upperTopR + 0.09),
+          deckY - 1.9,
+          ucz + Math.sin(theta) * (upperTopR + 0.09)
         ),
-        n: new THREE.Vector3(Math.cos(m), 0, Math.sin(m)),
+        n: new THREE.Vector3(Math.cos(theta), 0, Math.sin(theta)),
       };
     }),
     vane: new THREE.Vector3(apex[0], apex[1] + 1.4, apex[2]),
-    bridge: new THREE.Vector3(TX, y0, (PIERS[0] + PIERS[1]) / 2 + 0.6), // the deck over the middle arch (a skull waits there)
+    bridge: new THREE.Vector3(towerX, floorY, (PIERS[0] + PIERS[1]) / 2 + 0.6), // the deck over the middle arch (a skull waits there)
   };
 }

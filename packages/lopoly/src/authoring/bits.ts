@@ -4,55 +4,55 @@
 // match the game's stream texel-for-texel, so the generator is ported verbatim
 // rather than replaced. (Same arithmetic as src/engine/bits.ts, ported per the
 // lopoly isolation rule — a package imports nothing from the game.)
-const U = new Uint32Array(1);
+const scratch = new Uint32Array(1);
 
 /** Coerce to uint32. */
-export function u32(n: number): number {
-  U[0] = n;
-  return U[0];
+export function u32(value: number): number {
+  scratch[0] = value;
+  return scratch[0];
 }
 
 export function or32(a: number, b: number): number {
-  let aa = u32(a),
-    bb = u32(b),
-    r = 0,
+  let restA = u32(a),
+    restB = u32(b),
+    result = 0,
     place = 1;
   for (let i = 0; i < 32; i += 1) {
-    const bitA = aa % 2,
-      bitB = bb % 2;
+    const bitA = restA % 2,
+      bitB = restB % 2;
     if (bitA === 1 || bitB === 1) {
-      r += place;
+      result += place;
     }
-    aa = (aa - bitA) / 2;
-    bb = (bb - bitB) / 2;
+    restA = (restA - bitA) / 2;
+    restB = (restB - bitB) / 2;
     place *= 2;
   }
-  return r;
+  return result;
 }
 
 export function xor32(a: number, b: number): number {
-  let aa = u32(a),
-    bb = u32(b),
-    r = 0,
+  let restA = u32(a),
+    restB = u32(b),
+    result = 0,
     place = 1;
   for (let i = 0; i < 32; i += 1) {
-    const bitA = aa % 2,
-      bitB = bb % 2;
+    const bitA = restA % 2,
+      bitB = restB % 2;
     if (bitA !== bitB) {
-      r += place;
+      result += place;
     }
-    aa = (aa - bitA) / 2;
-    bb = (bb - bitB) / 2;
+    restA = (restA - bitA) / 2;
+    restB = (restB - bitB) / 2;
     place *= 2;
   }
-  return r;
+  return result;
 }
 
-export function shr32(a: number, n: number): number {
-  let v = u32(a);
-  const steps = ((n % 32) + 32) % 32;
+export function shr32(a: number, shift: number): number {
+  let value = u32(a);
+  const steps = ((shift % 32) + 32) % 32;
   for (let i = 0; i < steps; i += 1) {
-    v = Math.floor(v / 2);
+    value = Math.floor(value / 2);
   }
-  return v;
+  return value;
 }

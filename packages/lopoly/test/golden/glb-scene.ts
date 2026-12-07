@@ -22,38 +22,38 @@ export interface Authored {
 // so the file's map (which applyToGLTF lets win) must recover it pixel for
 // pixel — the round trip covers base-colour textures, not just attributes.
 export function pageTex(): THREE.CanvasTexture {
-  const c = document.createElement("canvas");
-  c.width = 64;
-  c.height = 64;
-  const g = c.getContext("2d");
-  if (g === null) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 64;
+  canvas.height = 64;
+  const ctx = canvas.getContext("2d");
+  if (ctx === null) {
     throw new Error("pageTex: no 2d context");
   }
   for (let y = 0; y < 8; y += 1) {
     for (let x = 0; x < 8; x += 1) {
-      g.fillStyle = (x * 3 + y * 5) % 7 < 3 ? "#8a6f4a" : "#5c7a4a";
-      g.fillRect(x * 8, y * 8, 8, 8);
+      ctx.fillStyle = (x * 3 + y * 5) % 7 < 3 ? "#8a6f4a" : "#5c7a4a";
+      ctx.fillRect(x * 8, y * 8, 8, 8);
     }
   }
-  const t = new THREE.CanvasTexture(c);
-  t.magFilter = THREE.NearestFilter;
-  t.minFilter = THREE.NearestFilter;
-  t.generateMipmaps = false;
-  t.colorSpace = THREE.NoColorSpace;
-  return t;
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.magFilter = THREE.NearestFilter;
+  tex.minFilter = THREE.NearestFilter;
+  tex.generateMipmaps = false;
+  tex.colorSpace = THREE.NoColorSpace;
+  return tex;
 }
 
 // a deterministic light bake: colours as a smooth function of position,
 // the way a DCC-tool vertex paint would land
 function bakeColors(g: THREE.BufferGeometry): THREE.BufferGeometry {
-  const p = g.attributes.position;
-  const c = new Float32Array(p.count * 3);
-  for (let i = 0; i < p.count; i += 1) {
-    c[i * 3] = 0.75 + 0.2 * Math.sin(p.getX(i) * 0.7);
-    c[i * 3 + 1] = 0.7 + 0.15 * Math.cos(p.getY(i) * 0.9);
-    c[i * 3 + 2] = 0.55;
+  const positions = g.attributes.position;
+  const colors = new Float32Array(positions.count * 3);
+  for (let i = 0; i < positions.count; i += 1) {
+    colors[i * 3] = 0.75 + 0.2 * Math.sin(positions.getX(i) * 0.7);
+    colors[i * 3 + 1] = 0.7 + 0.15 * Math.cos(positions.getY(i) * 0.9);
+    colors[i * 3 + 2] = 0.55;
   }
-  g.setAttribute("color", new THREE.BufferAttribute(c, 3));
+  g.setAttribute("color", new THREE.BufferAttribute(colors, 3));
   return g;
 }
 
@@ -61,14 +61,14 @@ function bakeColors(g: THREE.BufferGeometry): THREE.BufferGeometry {
 // windows are what the attribute is for; one rect proves the channel)
 function tileRect(g: THREE.BufferGeometry): THREE.BufferGeometry {
   const n = g.attributes.position.count;
-  const t = new Float32Array(n * 4);
+  const tiles = new Float32Array(n * 4);
   for (let i = 0; i < n; i += 1) {
-    t[i * 4] = 0.25;
-    t[i * 4 + 1] = 0.25;
-    t[i * 4 + 2] = 0.5;
-    t[i * 4 + 3] = 0.5;
+    tiles[i * 4] = 0.25;
+    tiles[i * 4 + 1] = 0.25;
+    tiles[i * 4 + 2] = 0.5;
+    tiles[i * 4 + 3] = 0.5;
   }
-  g.setAttribute("tile", new THREE.BufferAttribute(t, 4));
+  g.setAttribute("tile", new THREE.BufferAttribute(tiles, 4));
   return g;
 }
 

@@ -44,114 +44,114 @@ export interface CylOpts {
 }
 
 // push a standing cylinder out of one box it can't step onto; true if it was touching
-function pushOutOfBox(b, pos, r, feet, ht, lim) {
-  if (b.y1 <= lim || b.y0 >= feet + ht) {
+function pushOutOfBox(box, pos, radius, feet, height, lim) {
+  if (box.y1 <= lim || box.y0 >= feet + height) {
     return false;
   }
-  const cx = clamp(pos.x, b.x0, b.x1),
-    cz = clamp(pos.z, b.z0, b.z1);
-  const dx = pos.x - cx,
-    dz = pos.z - cz,
-    d = Math.hypot(dx, dz);
-  if (d >= r) {
+  const nearX = clamp(pos.x, box.x0, box.x1),
+    nearZ = clamp(pos.z, box.z0, box.z1);
+  const dx = pos.x - nearX,
+    dz = pos.z - nearZ,
+    dist = Math.hypot(dx, dz);
+  if (dist >= radius) {
     return false;
   }
-  if (d > 1e-5) {
-    pos.x = cx + (dx / d) * r;
-    pos.z = cz + (dz / d) * r;
+  if (dist > 1e-5) {
+    pos.x = nearX + (dx / dist) * radius;
+    pos.z = nearZ + (dz / dist) * radius;
     return true;
   }
-  const ex = [
-      pos.x - b.x0 + r,
-      b.x1 - pos.x + r,
-      pos.z - b.z0 + r,
-      b.z1 - pos.z + r,
+  const depths = [
+      pos.x - box.x0 + radius,
+      box.x1 - pos.x + radius,
+      pos.z - box.z0 + radius,
+      box.z1 - pos.z + radius,
     ],
-    m = Math.min(...ex);
-  if (m === ex[0]) {
-    pos.x = b.x0 - r;
-  } else if (m === ex[1]) {
-    pos.x = b.x1 + r;
-  } else if (m === ex[2]) {
-    pos.z = b.z0 - r;
+    minDepth = Math.min(...depths);
+  if (minDepth === depths[0]) {
+    pos.x = box.x0 - radius;
+  } else if (minDepth === depths[1]) {
+    pos.x = box.x1 + radius;
+  } else if (minDepth === depths[2]) {
+    pos.z = box.z0 - radius;
   } else {
-    pos.z = b.z1 + r;
+    pos.z = box.z1 + radius;
   }
   return true;
 }
 // the same for a round pillar, or the inside of a ring
-function pushOutOfCyl(c, pos, r, feet, ht, lim) {
-  if (c.y0 >= feet + ht) {
+function pushOutOfCyl(cyl, pos, radius, feet, height, lim) {
+  if (cyl.y0 >= feet + height) {
     return false;
   }
-  const dx = pos.x - c.x,
-    dz = pos.z - c.z,
-    d = Math.hypot(dx, dz) || 1e-5;
-  if (c.ri > 0 && d < c.ri) {
+  const dx = pos.x - cyl.x,
+    dz = pos.z - cyl.z,
+    dist = Math.hypot(dx, dz) || 1e-5;
+  if (cyl.ri > 0 && dist < cyl.ri) {
     // inside a ring (the fountain basin): its inner wall
-    if (c.y1 > lim && d > c.ri - r) {
-      pos.x = c.x + (dx / d) * (c.ri - r);
-      pos.z = c.z + (dz / d) * (c.ri - r);
+    if (cyl.y1 > lim && dist > cyl.ri - radius) {
+      pos.x = cyl.x + (dx / dist) * (cyl.ri - radius);
+      pos.z = cyl.z + (dz / dist) * (cyl.ri - radius);
       return true;
     }
     return false;
   }
-  if (c.y1 <= lim) {
+  if (cyl.y1 <= lim) {
     return false;
   }
-  if (d < c.r + r) {
-    pos.x = c.x + (dx / d) * (c.r + r);
-    pos.z = c.z + (dz / d) * (c.r + r);
+  if (dist < cyl.r + radius) {
+    pos.x = cyl.x + (dx / dist) * (cyl.r + radius);
+    pos.z = cyl.z + (dz / dist) * (cyl.r + radius);
     return true;
   }
   return false;
 }
 // does the ray from (px, py, pz) along (dx, dy, dz) pass through this box? (not if it starts inside: its own roof, say)
-function rayHitsBox(b, px, py, pz, dx, dy, dz) {
+function rayHitsBox(box, px, py, pz, dx, dy, dz) {
   if (
-    px > b.x0 - 0.01 &&
-    px < b.x1 + 0.01 &&
-    py > b.y0 - 0.01 &&
-    py < b.y1 + 0.01 &&
-    pz > b.z0 - 0.01 &&
-    pz < b.z1 + 0.01
+    px > box.x0 - 0.01 &&
+    px < box.x1 + 0.01 &&
+    py > box.y0 - 0.01 &&
+    py < box.y1 + 0.01 &&
+    pz > box.z0 - 0.01 &&
+    pz < box.z1 + 0.01
   ) {
     return false; // starts inside (its own roof, say)
   }
-  let t0 = 0.02,
-    t1 = 80;
-  for (const [o, d, lo, hi] of [
-    [px, dx, b.x0, b.x1],
-    [py, dy, b.y0, b.y1],
-    [pz, dz, b.z0, b.z1],
+  let tNear = 0.02,
+    tFar = 80;
+  for (const [from, dir, lo, hi] of [
+    [px, dx, box.x0, box.x1],
+    [py, dy, box.y0, box.y1],
+    [pz, dz, box.z0, box.z1],
   ]) {
-    if (Math.abs(d) < 1e-6) {
-      if (o < lo || o > hi) {
+    if (Math.abs(dir) < 1e-6) {
+      if (from < lo || from > hi) {
         return false;
       }
       continue;
     }
-    let ta = (lo - o) / d,
-      tb = (hi - o) / d;
-    if (ta > tb) {
-      [ta, tb] = [tb, ta];
+    let tLo = (lo - from) / dir,
+      tHi = (hi - from) / dir;
+    if (tLo > tHi) {
+      [tLo, tHi] = [tHi, tLo];
     }
-    t0 = Math.max(t0, ta);
-    t1 = Math.min(t1, tb);
-    if (t0 > t1) {
+    tNear = Math.max(tNear, tLo);
+    tFar = Math.min(tFar, tHi);
+    if (tNear > tFar) {
       break;
     }
   }
-  return t0 <= t1;
+  return tNear <= tFar;
 }
-function rayHitsSphere(s, px, py, pz, dx, dy, dz) {
-  const ox = px - s.x,
-    oy = py - s.y,
-    oz = pz - s.z,
-    bq = ox * dx + oy * dy + oz * dz,
-    cq = ox * ox + oy * oy + oz * oz - s.r * s.r;
-  const disc = bq * bq - cq;
-  return disc > 0 && -bq + Math.sqrt(disc) > 0.05 && cq > 0;
+function rayHitsSphere(sphere, px, py, pz, dx, dy, dz) {
+  const ox = px - sphere.x,
+    oy = py - sphere.y,
+    oz = pz - sphere.z,
+    halfB = ox * dx + oy * dy + oz * dz,
+    cTerm = ox * ox + oy * oy + oz * oz - sphere.r * sphere.r;
+  const disc = halfB * halfB - cTerm;
+  return disc > 0 && -halfB + Math.sqrt(disc) > 0.05 && cTerm > 0;
 }
 
 export class World {
@@ -228,38 +228,38 @@ export class World {
     z1,
     { solid = true, cast = true, house: houseId = null }: WorldBoxOpts = {}
   ) {
-    const b = { x0, y0, z0, x1, y1, z1, house: houseId };
+    const collBox = { x0, y0, z0, x1, y1, z1, house: houseId };
     if (solid) {
-      this.boxes.push(b);
+      this.boxes.push(collBox);
     }
     if (cast) {
-      this.casters.push(b);
+      this.casters.push(collBox);
     }
-    return b;
+    return collBox;
   }
-  cyl(x, z, r, y0, y1, o: CylOpts = {}) {
-    const c = {
+  cyl(x, z, radius, y0, y1, opts: CylOpts = {}) {
+    const cyl = {
       x,
       z,
-      r,
+      r: radius,
       y0,
       y1,
-      ri: o.ri ?? 0,
-      innerTop: o.innerTop ?? y0,
-      house: o.house ?? null,
+      ri: opts.ri ?? 0,
+      innerTop: opts.innerTop ?? y0,
+      house: opts.house ?? null,
     };
-    this.cylinders.push(c);
-    if (o.cast !== false) {
+    this.cylinders.push(cyl);
+    if (opts.cast !== false) {
       this.casters.push({
-        x0: x - r * 0.85,
+        x0: x - radius * 0.85,
         y0,
-        z0: z - r * 0.85,
-        x1: x + r * 0.85,
+        z0: z - radius * 0.85,
+        x1: x + radius * 0.85,
         y1,
-        z1: z + r * 0.85,
+        z1: z + radius * 0.85,
       });
     }
-    return c;
+    return cyl;
   }
   sphere(x, y, z, r) {
     this.spheres.push({ x, y, z, r });
@@ -267,17 +267,17 @@ export class World {
 
   // the height field (triangulated the same way the mesh is)
   hAt(i, j) {
-    const ii = clamp(i, 0, this.n);
-    const jj = clamp(j, 0, this.n);
-    return this.heights[jj * (this.n + 1) + ii];
+    const col = clamp(i, 0, this.n);
+    const row = clamp(j, 0, this.n);
+    return this.heights[row * (this.n + 1) + col];
   }
   H(x, z) {
-    const fx = (x - this.originX) / this.cell,
-      fz = (z - this.originZ) / this.cell;
-    const i = clamp(Math.floor(fx), 0, this.n - 1),
-      j = clamp(Math.floor(fz), 0, this.n - 1);
-    const u = clamp(fx - i, 0, 1),
-      v = clamp(fz - j, 0, 1);
+    const gridX = (x - this.originX) / this.cell,
+      gridZ = (z - this.originZ) / this.cell;
+    const i = clamp(Math.floor(gridX), 0, this.n - 1),
+      j = clamp(Math.floor(gridZ), 0, this.n - 1);
+    const u = clamp(gridX - i, 0, 1),
+      v = clamp(gridZ - j, 0, 1);
     const h00 = this.hAt(i, j),
       h10 = this.hAt(i + 1, j),
       h01 = this.hAt(i, j + 1),
@@ -288,99 +288,104 @@ export class World {
   }
   // uphill gradient of the height field
   grad(x, z) {
-    const e = 0.2;
+    const eps = 0.2;
     return [
-      (this.H(x + e, z) - this.H(x - e, z)) / (2 * e),
-      (this.H(x, z + e) - this.H(x, z - e)) / (2 * e),
+      (this.H(x + eps, z) - this.H(x - eps, z)) / (2 * eps),
+      (this.H(x, z + eps) - this.H(x, z - eps)) / (2 * eps),
     ];
   }
   // the highest surface under a circle that the feet can stand on (no higher than feet + STEP)
-  ground(x, z, feet, r = 0.3) {
-    let g = this.H(x, z),
+  ground(x, z, feet, radius = 0.3) {
+    let groundY = this.H(x, z),
       what: string | CollBox | CollCyl = "terrain";
     const lim = feet + STEP,
-      rr = r * 0.7;
+      inset = radius * 0.7;
     for (const b of this.boxes) {
-      if (b.y1 > lim || b.y1 <= g) {
+      if (b.y1 > lim || b.y1 <= groundY) {
         continue;
       }
-      if (x + rr > b.x0 && x - rr < b.x1 && z + rr > b.z0 && z - rr < b.z1) {
-        g = b.y1;
+      if (
+        x + inset > b.x0 &&
+        x - inset < b.x1 &&
+        z + inset > b.z0 &&
+        z - inset < b.z1
+      ) {
+        groundY = b.y1;
         what = b;
       }
     }
-    for (const c of this.cylinders) {
-      const d = Math.hypot(x - c.x, z - c.z);
-      if (d > c.r + rr) {
+    for (const cyl of this.cylinders) {
+      const dist = Math.hypot(x - cyl.x, z - cyl.z);
+      if (dist > cyl.r + inset) {
         continue;
       }
-      if (c.ri > 0 && d < c.ri - rr) {
-        if (c.innerTop <= lim && c.innerTop > g) {
-          g = c.innerTop;
-          what = c;
+      if (cyl.ri > 0 && dist < cyl.ri - inset) {
+        if (cyl.innerTop <= lim && cyl.innerTop > groundY) {
+          groundY = cyl.innerTop;
+          what = cyl;
         }
         continue;
       }
-      if (c.y1 <= lim && c.y1 > g) {
-        g = c.y1;
-        what = c;
+      if (cyl.y1 <= lim && cyl.y1 > groundY) {
+        groundY = cyl.y1;
+        what = cyl;
       }
     }
-    return { y: g, what };
+    return { y: groundY, what };
   }
   // push a standing cylinder (feet .. feet + ht, radius r) out of everything it can't step onto
-  push(pos, r, feet, ht) {
+  push(pos, radius, feet, height) {
     const lim = feet + STEP;
     let hit = false;
     for (const b of this.boxes) {
-      if (pushOutOfBox(b, pos, r, feet, ht, lim)) {
+      if (pushOutOfBox(b, pos, radius, feet, height, lim)) {
         hit = true;
       }
     }
-    for (const c of this.cylinders) {
-      if (pushOutOfCyl(c, pos, r, feet, ht, lim)) {
+    for (const cyl of this.cylinders) {
+      if (pushOutOfCyl(cyl, pos, radius, feet, height, lim)) {
         hit = true;
       }
     }
     return hit;
   }
   // the lowest thing overhead (for bumping your head)
-  ceiling(x, z, r, feet, _ht) {
-    let c = Number.POSITIVE_INFINITY;
+  ceiling(x, z, radius, feet, _ht) {
+    let lowest = Number.POSITIVE_INFINITY;
     for (const b of this.boxes) {
       if (
         b.y0 > feet + 0.2 &&
-        b.y0 < c &&
-        x + r > b.x0 &&
-        x - r < b.x1 &&
-        z + r > b.z0 &&
-        z - r < b.z1
+        b.y0 < lowest &&
+        x + radius > b.x0 &&
+        x - radius < b.x1 &&
+        z + radius > b.z0 &&
+        z - radius < b.z1
       ) {
-        c = b.y0;
+        lowest = b.y0;
       }
     }
-    for (const q of this.cylinders) {
+    for (const cyl of this.cylinders) {
       if (
-        q.y0 > feet + 0.2 &&
-        q.y0 < c &&
-        Math.hypot(x - q.x, z - q.z) < q.r + r * 0.5
+        cyl.y0 > feet + 0.2 &&
+        cyl.y0 < lowest &&
+        Math.hypot(x - cyl.x, z - cyl.z) < cyl.r + radius * 0.5
       ) {
-        c = q.y0;
+        lowest = cyl.y0;
       }
     }
-    return c;
+    return lowest;
   }
   // is the sun visible from p? (boxes, tree crowns, and the height field)
-  sunlit(p, dir = this.sunDir) {
-    const [px, py, pz] = p,
+  sunlit(point, dir = this.sunDir) {
+    const [px, py, pz] = point,
       [dx, dy, dz] = [dir.x, dir.y, dir.z];
     for (const b of this.casters) {
       if (rayHitsBox(b, px, py, pz, dx, dy, dz)) {
         return false;
       }
     }
-    for (const s of this.spheres) {
-      if (rayHitsSphere(s, px, py, pz, dx, dy, dz)) {
+    for (const sphere of this.spheres) {
+      if (rayHitsSphere(sphere, px, py, pz, dx, dy, dz)) {
         return false;
       }
     }
@@ -396,41 +401,41 @@ export class World {
     return true;
   }
   // how far along a -> b before something solid (for the camera)
-  clearance(a, b, pad = 0.25, ignore = null) {
-    const d = b.clone().sub(a),
-      L = d.length();
-    d.normalize();
-    const p = new THREE.Vector3();
-    for (let t = 0.3; t <= L; t += 0.15) {
-      p.copy(a).addScaledVector(d, t);
-      if (p.y < this.H(p.x, p.z) + pad) {
+  clearance(from, to, pad = 0.25, ignore = null) {
+    const dir = to.clone().sub(from),
+      dist = dir.length();
+    dir.normalize();
+    const probe = new THREE.Vector3();
+    for (let t = 0.3; t <= dist; t += 0.15) {
+      probe.copy(from).addScaledVector(dir, t);
+      if (probe.y < this.H(probe.x, probe.z) + pad) {
         return t - 0.15;
       }
-      for (const q of this.boxes) {
+      for (const box of this.boxes) {
         if (
-          (ignore === null || q.house !== ignore) &&
-          p.x > q.x0 - pad &&
-          p.x < q.x1 + pad &&
-          p.y > q.y0 - pad &&
-          p.y < q.y1 + pad &&
-          p.z > q.z0 - pad &&
-          p.z < q.z1 + pad
+          (ignore === null || box.house !== ignore) &&
+          probe.x > box.x0 - pad &&
+          probe.x < box.x1 + pad &&
+          probe.y > box.y0 - pad &&
+          probe.y < box.y1 + pad &&
+          probe.z > box.z0 - pad &&
+          probe.z < box.z1 + pad
         ) {
           return t - 0.15;
         }
       }
-      for (const q of this.cylinders) {
+      for (const cyl of this.cylinders) {
         if (
-          q.ri === 0 &&
-          (ignore === null || q.house !== ignore) &&
-          p.y > q.y0 &&
-          p.y < q.y1 + pad &&
-          Math.hypot(p.x - q.x, p.z - q.z) < q.r + pad
+          cyl.ri === 0 &&
+          (ignore === null || cyl.house !== ignore) &&
+          probe.y > cyl.y0 &&
+          probe.y < cyl.y1 + pad &&
+          Math.hypot(probe.x - cyl.x, probe.z - cyl.z) < cyl.r + pad
         ) {
           return t - 0.15;
         }
       }
     }
-    return L;
+    return dist;
   }
 }

@@ -4,12 +4,12 @@ import { wrap } from "@df/kit/hud.ts";
 
 /** Split long NPC lines into HUD pages (four rows of 34). */
 export function pages(lines: string[]): string[] {
-  return lines.flatMap((ln) => {
-    const r = wrap(ln, 34),
-      per = Math.ceil(r.length / Math.ceil(r.length / 4)),
+  return lines.flatMap((line) => {
+    const rows = wrap(line, 34),
+      per = Math.ceil(rows.length / Math.ceil(rows.length / 4)),
       out: string[] = [];
-    for (let i = 0; i < r.length; i += per) {
-      out.push(r.slice(i, i + per).join(" "));
+    for (let i = 0; i < rows.length; i += per) {
+      out.push(rows.slice(i, i + per).join(" "));
     }
     return out;
   });
@@ -82,34 +82,34 @@ export function advanceDialog(
   deps: DialogDeps
 ): void {
   const { state, sfx } = deps;
-  const d = state.dialog;
-  if (!d) {
+  const { dialog } = state;
+  if (!dialog) {
     return;
   }
-  const line = d.lines[d.i];
-  if (!d.done) {
-    const before = Math.floor(d.chars);
-    d.chars += dt * 42;
-    const now = Math.floor(d.chars);
+  const line = dialog.lines[dialog.i];
+  if (!dialog.done) {
+    const before = Math.floor(dialog.chars);
+    dialog.chars += dt * 42;
+    const now = Math.floor(dialog.chars);
     if (now !== before && now % 2 === 0) {
       sfx.blip();
     }
-    d.shown = line.slice(0, now);
+    dialog.shown = line.slice(0, now);
     if (now >= line.length) {
-      d.done = true;
-      d.shown = line;
+      dialog.done = true;
+      dialog.shown = line;
     }
   }
   if (inp.use || inp.jump || inp.attack) {
-    if (!d.done) {
-      d.done = true;
-      d.shown = line;
-      d.chars = line.length;
-    } else if (d.i + 1 < d.lines.length) {
-      d.i += 1;
-      d.chars = 0;
-      d.done = false;
-      d.shown = "";
+    if (!dialog.done) {
+      dialog.done = true;
+      dialog.shown = line;
+      dialog.chars = line.length;
+    } else if (dialog.i + 1 < dialog.lines.length) {
+      dialog.i += 1;
+      dialog.chars = 0;
+      dialog.done = false;
+      dialog.shown = "";
       sfx.blip();
     } else {
       state.dialog = null;

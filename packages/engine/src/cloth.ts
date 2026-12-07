@@ -9,35 +9,35 @@ import * as THREE from "three";
 import { mat } from "./ps1.ts";
 import { RAPIER } from "./physics.ts";
 
-const NX = 11,
-  NY = 18,
+const COLS = 11,
+  ROWS = 18,
   SUB = 2,
   ITER = 6;
 const _v3 = () => new THREE.Vector3();
 
-const clothId = (i: number, j: number) => j * NX + i;
+const clothId = (i: number, j: number) => j * COLS + i;
 
 // the stretch, shear and bend links that start at point (i, j)
 function addLinksAt(
-  add: (a: number, b: number, k: number) => void,
+  add: (a: number, b: number, stiffness: number) => void,
   i: number,
   j: number
 ) {
   const id = clothId;
-  if (i < NX - 1) {
+  if (i < COLS - 1) {
     add(id(i, j), id(i + 1, j), 1);
   }
-  if (j < NY - 1) {
+  if (j < ROWS - 1) {
     add(id(i, j), id(i, j + 1), 1);
   }
-  if (i < NX - 1 && j < NY - 1) {
+  if (i < COLS - 1 && j < ROWS - 1) {
     add(id(i, j), id(i + 1, j + 1), 0.7);
     add(id(i + 1, j), id(i, j + 1), 0.7);
   }
-  if (i < NX - 2) {
+  if (i < COLS - 2) {
     add(id(i, j), id(i + 2, j), 0.28);
   }
-  if (j < NY - 2) {
+  if (j < ROWS - 2) {
     add(id(i, j), id(i, j + 2), 0.28);
   }
 }
@@ -60,7 +60,7 @@ export class Banner {
   points: Float32Array;
   pin: Uint8Array;
   pos: THREE.Vector3;
-  sfx: { cloth?: (k: number) => void } | null;
+  sfx: { cloth?: (volume: number) => void } | null;
   tex: THREE.Texture;
   swungAt: number;
   top: number;
@@ -71,41 +71,49 @@ export class Banner {
   constructor(
     scene,
     phys,
-    { pos, yaw = 0, w = 1.7, h = 3.05, top = 3.85, sfx = null, texture }
+    {
+      pos,
+      yaw = 0,
+      w: width = 1.7,
+      h: height = 3.05,
+      top = 3.85,
+      sfx = null,
+      texture,
+    }
   ) {
     this.sfx = sfx;
     this.tex = texture; // the banner's picture, painted by the game
     this.pos = pos.clone();
     this.top = top;
-    this.w = w;
-    this.h = h;
-    const ax = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw)); // along the crossbar
+    this.w = width;
+    this.h = height;
+    const along = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw)); // along the crossbar
     this.normal = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)); // the way the cloth faces
-    const N = NX * NY;
-    this.x = new Float32Array(N * 3);
-    this.points = new Float32Array(N * 3);
-    this.pin = new Uint8Array(N);
-    this.initPoints(ax);
+    const count = COLS * ROWS;
+    this.x = new Float32Array(count * 3);
+    this.points = new Float32Array(count * 3);
+    this.pin = new Uint8Array(count);
+    this.initPoints(along);
     this.restLengths = new Float32Array(this.buildLinks());
     this.buildMesh(scene);
-    this.buildFrame(scene, phys, ax, yaw);
+    this.buildFrame(scene, phys, along, yaw);
     this.blade = null;
     this.swungAt = -9;
     this.brushT = 0;
   }
 
-  initPoints(ax: THREE.Vector3) {
-    const { pos, top, w, h } = this;
-    for (let j = 0; j < NY; j += 1) {
-      for (let i = 0; i < NX; i += 1) {
-        const k = clothId(i, j) * 3,
-          s = i / (NX - 1) - 0.5,
-          d = j / (NY - 1);
-        const X = pos.x + ax.x * s * w,
-          Y = pos.y + top - d * h,
-          Z = pos.z + ax.z * s * w;
-        this.x.set([X, Y, Z], k);
-        this.points.set([X, Y, Z], k);
+  initPoints(along: THREE.Vector3) {
+    const { pos, top, w: width, h: height } = this;
+    for (let j = 0; j < ROWS; j += 1) {
+      for (let i = 0; i < COLS; i += 1) {
+        const offset = clothId(i, j) * 3,
+          across = i / (COLS - 1) - 0.5,
+          down = j / (ROWS - 1);
+        const X = pos.x + along.x * across * width,
+          Y = pos.y + top - down * height,
+          Z = pos.z + along.z * across * width;
+        this.x.set([X, Y, Z], offset);
+        this.points.set([X, Y, Z], offset);
         if (j === 0) {
           this.pin[clothId(i, j)] = 1;
         }
@@ -115,43 +123,43 @@ export class Banner {
 
   // links: [a, b, rest, stiffness]
   buildLinks() {
-    const L: number[] = [];
-    const add = (a, b, k) => {
-      const A = a * 3,
-        B = b * 3;
-      L.push(
+    const links: number[] = [];
+    const add = (a, b, stiffness) => {
+      const offA = a * 3,
+        offB = b * 3;
+      links.push(
         a,
         b,
         Math.hypot(
-          this.x[A] - this.x[B],
-          this.x[A + 1] - this.x[B + 1],
-          this.x[A + 2] - this.x[B + 2]
+          this.x[offA] - this.x[offB],
+          this.x[offA + 1] - this.x[offB + 1],
+          this.x[offA + 2] - this.x[offB + 2]
         ),
-        k
+        stiffness
       );
     };
-    for (let j = 0; j < NY; j += 1) {
-      for (let i = 0; i < NX; i += 1) {
+    for (let j = 0; j < ROWS; j += 1) {
+      for (let i = 0; i < COLS; i += 1) {
         addLinksAt(add, i, j);
       }
     }
-    return L;
+    return links;
   }
 
   // the mesh: front and back share the points; the back's triangles turn the other way with flipped normals
   buildMesh(scene) {
-    const N = NX * NY;
+    const count = COLS * ROWS;
     const pos3 = new THREE.BufferAttribute(this.x, 3),
       uv: number[] = [],
       front: number[] = [],
       back: number[] = [];
-    for (let j = 0; j < NY; j += 1) {
-      for (let i = 0; i < NX; i += 1) {
-        uv.push(i / (NX - 1), 1 - j / (NY - 1));
+    for (let j = 0; j < ROWS; j += 1) {
+      for (let i = 0; i < COLS; i += 1) {
+        uv.push(i / (COLS - 1), 1 - j / (ROWS - 1));
       }
     }
-    for (let j = 0; j < NY - 1; j += 1) {
-      for (let i = 0; i < NX - 1; i += 1) {
+    for (let j = 0; j < ROWS - 1; j += 1) {
+      for (let i = 0; i < COLS - 1; i += 1) {
         const a = clothId(i, j),
           b = clothId(i + 1, j),
           c = clothId(i + 1, j + 1),
@@ -160,36 +168,41 @@ export class Banner {
         back.push(a, b, c, a, c, d);
       }
     }
-    const mk = (idx) => {
-      const g = new THREE.BufferGeometry();
-      g.setAttribute("position", pos3);
-      g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
-      g.setAttribute(
+    const makeGeo = (idx) => {
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", pos3);
+      geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+      geo.setAttribute(
         "normal",
-        new THREE.Float32BufferAttribute(new Float32Array(N * 3), 3)
+        new THREE.Float32BufferAttribute(new Float32Array(count * 3), 3)
       );
-      g.setIndex(idx);
-      return g;
+      geo.setIndex(idx);
+      return geo;
     };
-    this.frontGeo = mk(front);
-    this.backGeo = mk(back);
-    const M = mat({ map: this.tex, mode: "lit", amb: 0.5, alphaTest: 0.5 });
+    this.frontGeo = makeGeo(front);
+    this.backGeo = makeGeo(back);
+    const material = mat({
+      map: this.tex,
+      mode: "lit",
+      amb: 0.5,
+      alphaTest: 0.5,
+    });
     for (const g of [this.frontGeo, this.backGeo]) {
-      const m = new THREE.Mesh(g, M);
-      m.frustumCulled = false;
-      scene.add(m);
+      const mesh = new THREE.Mesh(g, material);
+      mesh.frustumCulled = false;
+      scene.add(mesh);
     }
   }
 
   // the frame: two dark posts, a crossbar with gold finials, little gold caps
-  buildFrame(scene, phys, ax: THREE.Vector3, yaw: number) {
-    const { pos, top, w } = this;
+  buildFrame(scene, phys, along: THREE.Vector3, yaw: number) {
+    const { pos, top, w: width } = this;
     const wood = mat({ color: "#4a3424", amb: 0.45 }),
       gold = mat({ color: "#e0b040", amb: 0.6 });
-    const half = w / 2 + 0.28;
-    for (const s of [-1, 1]) {
-      const px = pos.x + ax.x * s * half,
-        pz = pos.z + ax.z * s * half;
+    const half = width / 2 + 0.28;
+    for (const side of [-1, 1]) {
+      const px = pos.x + along.x * side * half,
+        pz = pos.z + along.z * side * half;
       const post = new THREE.Mesh(
         new THREE.CylinderGeometry(0.07, 0.09, top + 0.25, 6),
         wood
@@ -217,12 +230,12 @@ export class Banner {
   }
 
   // body: { pos (feet), vel, r, h }; blade: [base, tip] this frame while the sword is swinging, or null
-  update(dt, t, body, blade, wind) {
+  update(dt, time, body, blade, wind) {
     const far = Math.hypot(body.pos.x - this.pos.x, body.pos.z - this.pos.z);
     if (far > 70) {
       return;
     }
-    const h = dt / SUB;
+    const step = dt / SUB;
     // the blade's sweep since last frame, as a velocity at its base and its tip
     let sweep: BladeSweep | null = null;
     if (blade && this.blade) {
@@ -238,17 +251,17 @@ export class Banner {
     let struck = 0,
       brushed = 0;
     for (let s = 0; s < SUB; s += 1) {
-      this.moveFree(h, t, nrm, wind);
+      this.moveFree(step, time, nrm, wind);
       this.solveLinks();
       if (far < 3) {
-        brushed += this.collideBody(body, h);
+        brushed += this.collideBody(body, step);
       }
       if (sweep) {
-        struck += this.collideBlade(sweep, h);
+        struck += this.collideBlade(sweep, step);
       }
     }
-    if (struck > 6 && t - this.swungAt > 0.3) {
-      this.swungAt = t;
+    if (struck > 6 && time - this.swungAt > 0.3) {
+      this.swungAt = time;
       this.sfx?.cloth(1);
     }
     this.brushT -= dt;
@@ -261,112 +274,112 @@ export class Banner {
   }
 
   // gravity, the wind's push on the cloth (by how squarely it meets it), damping
-  moveFree(h: number, t: number, nrm: ArrayLike<number>, wind) {
-    const X = this.x,
-      Pv = this.points;
-    for (let n = 0; n < NX * NY; n += 1) {
+  moveFree(step: number, time: number, nrm: ArrayLike<number>, wind) {
+    const cur = this.x,
+      prev = this.points;
+    for (let n = 0; n < COLS * ROWS; n += 1) {
       if (this.pin[n]) {
         continue;
       }
-      const k = n * 3,
-        vx = (X[k] - Pv[k]) * 0.988,
-        vy = (X[k + 1] - Pv[k + 1]) * 0.988,
-        vz = (X[k + 2] - Pv[k + 2]) * 0.988;
-      const rx = wind.x - vx / h,
-        ry = -vy / h,
-        rz = wind.z - vz / h,
-        nx = nrm[k],
-        ny = nrm[k + 1],
-        nz = nrm[k + 2];
+      const offset = n * 3,
+        vx = (cur[offset] - prev[offset]) * 0.988,
+        vy = (cur[offset + 1] - prev[offset + 1]) * 0.988,
+        vz = (cur[offset + 2] - prev[offset + 2]) * 0.988;
+      const relX = wind.x - vx / step,
+        relY = -vy / step,
+        relZ = wind.z - vz / step,
+        nx = nrm[offset],
+        ny = nrm[offset + 1],
+        nz = nrm[offset + 2];
       // the wind's push, plus a ripple that travels down the cloth (the eddies off its own edges)
-      const col = n % NX,
-        row = Math.trunc(n / NX),
+      const col = n % COLS,
+        row = Math.trunc(n / COLS),
         rip =
-          Math.sin(t * 5.3 - row * 0.55 + col * 0.35) * 0.9 +
-          Math.sin(t * 8.7 - row * 0.9 - col * 0.6) * 0.45;
+          Math.sin(time * 5.3 - row * 0.55 + col * 0.35) * 0.9 +
+          Math.sin(time * 8.7 - row * 0.9 - col * 0.6) * 0.45;
       const press =
-        (nx * rx + ny * ry + nz * rz) * 1.05 +
-        rip * (0.4 + 0.12 * Math.hypot(wind.x, wind.z)) * (row / NY);
-      const ax = nx * press + rx * 0.05,
+        (nx * relX + ny * relY + nz * relZ) * 1.05 +
+        rip * (0.4 + 0.12 * Math.hypot(wind.x, wind.z)) * (row / ROWS);
+      const ax = nx * press + relX * 0.05,
         ay = -9.8 + ny * press,
-        az = nz * press + rz * 0.05;
-      Pv[k] = X[k];
-      Pv[k + 1] = X[k + 1];
-      Pv[k + 2] = X[k + 2];
-      X[k] += vx + ax * h * h;
-      X[k + 1] += vy + ay * h * h;
-      X[k + 2] += vz + az * h * h;
+        az = nz * press + relZ * 0.05;
+      prev[offset] = cur[offset];
+      prev[offset + 1] = cur[offset + 1];
+      prev[offset + 2] = cur[offset + 2];
+      cur[offset] += vx + ax * step * step;
+      cur[offset + 1] += vy + ay * step * step;
+      cur[offset + 2] += vz + az * step * step;
     }
   }
 
   // the links
   solveLinks() {
-    const { restLengths: L } = this;
-    for (let it = 0; it < ITER; it += 1) {
-      for (let c = 0; c < L.length; c += 4) {
-        this.solveLink(L[c], L[c + 1], L[c + 2], L[c + 3]);
+    const { restLengths: links } = this;
+    for (let pass = 0; pass < ITER; pass += 1) {
+      for (let at = 0; at < links.length; at += 4) {
+        this.solveLink(links[at], links[at + 1], links[at + 2], links[at + 3]);
       }
     }
   }
 
-  solveLink(ia: number, ib: number, rest: number, kk: number) {
-    const X = this.x;
-    const a = ia * 3,
-      b = ib * 3;
-    const dx = X[b] - X[a],
-      dy = X[b + 1] - X[a + 1],
-      dz = X[b + 2] - X[a + 2],
-      d = Math.hypot(dx, dy, dz) || 1e-6;
-    const f = ((d - rest) / d) * kk,
-      pa = this.pin[ia],
-      pb = this.pin[ib];
-    if (pa && pb) {
+  solveLink(ia: number, ib: number, rest: number, stiffness: number) {
+    const cur = this.x;
+    const offA = ia * 3,
+      offB = ib * 3;
+    const dx = cur[offB] - cur[offA],
+      dy = cur[offB + 1] - cur[offA + 1],
+      dz = cur[offB + 2] - cur[offA + 2],
+      dist = Math.hypot(dx, dy, dz) || 1e-6;
+    const pull = ((dist - rest) / dist) * stiffness,
+      pinA = this.pin[ia],
+      pinB = this.pin[ib];
+    if (pinA && pinB) {
       return;
     }
-    let wa = 0.5,
-      wb = 0.5;
-    if (pa) {
-      wa = 0;
-      wb = 1;
-    } else if (pb) {
-      wa = 1;
-      wb = 0;
+    let weightA = 0.5,
+      weightB = 0.5;
+    if (pinA) {
+      weightA = 0;
+      weightB = 1;
+    } else if (pinB) {
+      weightA = 1;
+      weightB = 0;
     }
-    X[a] += dx * f * wa;
-    X[a + 1] += dy * f * wa;
-    X[a + 2] += dz * f * wa;
-    X[b] -= dx * f * wb;
-    X[b + 1] -= dy * f * wb;
-    X[b + 2] -= dz * f * wb;
+    cur[offA] += dx * pull * weightA;
+    cur[offA + 1] += dy * pull * weightA;
+    cur[offA + 2] += dz * pull * weightA;
+    cur[offB] -= dx * pull * weightB;
+    cur[offB + 1] -= dy * pull * weightB;
+    cur[offB + 2] -= dz * pull * weightB;
   }
 
   // the knight's body: a capsule the cloth slides round, dragged along a little by his speed
-  collideBody(body, h: number) {
-    const X = this.x,
-      Pv = this.points;
+  collideBody(body, step: number) {
+    const cur = this.x,
+      prev = this.points;
     const cx = body.pos.x,
       cz = body.pos.z,
-      y0 = body.pos.y + 0.25,
-      y1 = body.pos.y + body.h,
-      R = body.r;
+      yLow = body.pos.y + 0.25,
+      yHigh = body.pos.y + body.h,
+      radius = body.r;
     let brushed = 0;
-    for (let n = 0; n < NX * NY; n += 1) {
+    for (let n = 0; n < COLS * ROWS; n += 1) {
       if (this.pin[n]) {
         continue;
       }
-      const k = n * 3,
-        py = Math.max(y0, Math.min(y1, X[k + 1])),
-        dx = X[k] - cx,
-        dy = X[k + 1] - py,
-        dz = X[k + 2] - cz,
-        d = Math.hypot(dx, dy, dz);
-      if (d < R && d > 1e-5) {
-        const push = (R - d) / d;
-        X[k] += dx * push;
-        X[k + 1] += dy * push * 0.3;
-        X[k + 2] += dz * push;
-        Pv[k] -= body.vel.x * h * 0.35;
-        Pv[k + 2] -= body.vel.z * h * 0.35;
+      const offset = n * 3,
+        axisY = Math.max(yLow, Math.min(yHigh, cur[offset + 1])),
+        dx = cur[offset] - cx,
+        dy = cur[offset + 1] - axisY,
+        dz = cur[offset + 2] - cz,
+        dist = Math.hypot(dx, dy, dz);
+      if (dist < radius && dist > 1e-5) {
+        const push = (radius - dist) / dist;
+        cur[offset] += dx * push;
+        cur[offset + 1] += dy * push * 0.3;
+        cur[offset + 2] += dz * push;
+        prev[offset] -= body.vel.x * step * 0.35;
+        prev[offset + 2] -= body.vel.z * step * 0.35;
         brushed += 1;
       }
     }
@@ -374,81 +387,88 @@ export class Banner {
   }
 
   // the blade: points near it are swept along at its speed
-  collideBlade({ B0, B1, V0, V1 }: BladeSweep, h: number) {
-    const X = this.x,
-      Pv = this.points;
+  collideBlade(
+    { B0: base, B1: tip, V0: baseVel, V1: tipVel }: BladeSweep,
+    step: number
+  ) {
+    const cur = this.x,
+      prev = this.points;
     let struck = 0;
-    for (let n = 0; n < NX * NY; n += 1) {
+    for (let n = 0; n < COLS * ROWS; n += 1) {
       if (this.pin[n]) {
         continue;
       }
-      const k = n * 3,
-        ex = B1.x - B0.x,
-        ey = B1.y - B0.y,
-        ez = B1.z - B0.z,
-        L2 = ex * ex + ey * ey + ez * ez;
-      const u = Math.max(
+      const offset = n * 3,
+        ex = tip.x - base.x,
+        ey = tip.y - base.y,
+        ez = tip.z - base.z,
+        lenSq = ex * ex + ey * ey + ez * ez;
+      const along = Math.max(
         0,
         Math.min(
           1,
-          ((X[k] - B0.x) * ex +
-            (X[k + 1] - B0.y) * ey +
-            (X[k + 2] - B0.z) * ez) /
-            L2
+          ((cur[offset] - base.x) * ex +
+            (cur[offset + 1] - base.y) * ey +
+            (cur[offset + 2] - base.z) * ez) /
+            lenSq
         )
       );
-      const qx = B0.x + ex * u,
-        qy = B0.y + ey * u,
-        qz = B0.z + ez * u,
-        d = Math.hypot(X[k] - qx, X[k + 1] - qy, X[k + 2] - qz);
-      if (d < 0.26) {
-        const vx = V0.x + (V1.x - V0.x) * u,
-          vy = V0.y + (V1.y - V0.y) * u,
-          vz = V0.z + (V1.z - V0.z) * u,
-          sp = Math.min(1, 9 / (Math.hypot(vx, vy, vz) || 1));
-        Pv[k] = X[k] - vx * sp * h * 0.75;
-        Pv[k + 1] = X[k + 1] - vy * sp * h * 0.75;
-        Pv[k + 2] = X[k + 2] - vz * sp * h * 0.75;
+      const qx = base.x + ex * along,
+        qy = base.y + ey * along,
+        qz = base.z + ez * along,
+        dist = Math.hypot(
+          cur[offset] - qx,
+          cur[offset + 1] - qy,
+          cur[offset + 2] - qz
+        );
+      if (dist < 0.26) {
+        const vx = baseVel.x + (tipVel.x - baseVel.x) * along,
+          vy = baseVel.y + (tipVel.y - baseVel.y) * along,
+          vz = baseVel.z + (tipVel.z - baseVel.z) * along,
+          speedScale = Math.min(1, 9 / (Math.hypot(vx, vy, vz) || 1));
+        prev[offset] = cur[offset] - vx * speedScale * step * 0.75;
+        prev[offset + 1] = cur[offset + 1] - vy * speedScale * step * 0.75;
+        prev[offset + 2] = cur[offset + 2] - vz * speedScale * step * 0.75;
         struck += 1;
       }
     }
     return struck;
   }
   normals() {
-    const X = this.x,
-      nF = this.frontGeo.attributes.normal.array,
-      nB = this.backGeo.attributes.normal.array,
-      id = (i, j) => j * NX + i;
-    for (let j = 0; j < NY; j += 1) {
-      for (let i = 0; i < NX; i += 1) {
-        const a = id(Math.max(0, i - 1), j) * 3,
-          b = id(Math.min(NX - 1, i + 1), j) * 3,
-          c = id(i, Math.max(0, j - 1)) * 3,
-          d = id(i, Math.min(NY - 1, j + 1)) * 3;
-        const ux = X[b] - X[a],
-          uy = X[b + 1] - X[a + 1],
-          uz = X[b + 2] - X[a + 2],
-          vx = X[d] - X[c],
-          vy = X[d + 1] - X[c + 1],
-          vz = X[d + 2] - X[c + 2];
+    const cur = this.x,
+      frontNormals = this.frontGeo.attributes.normal.array,
+      backNormals = this.backGeo.attributes.normal.array,
+      id = (i, j) => j * COLS + i;
+    for (let j = 0; j < ROWS; j += 1) {
+      for (let i = 0; i < COLS; i += 1) {
+        const left = id(Math.max(0, i - 1), j) * 3,
+          right = id(Math.min(COLS - 1, i + 1), j) * 3,
+          above = id(i, Math.max(0, j - 1)) * 3,
+          below = id(i, Math.min(ROWS - 1, j + 1)) * 3;
+        const ux = cur[right] - cur[left],
+          uy = cur[right + 1] - cur[left + 1],
+          uz = cur[right + 2] - cur[left + 2],
+          vx = cur[below] - cur[above],
+          vy = cur[below + 1] - cur[above + 1],
+          vz = cur[below + 2] - cur[above + 2];
         let nx = uy * vz - uz * vy,
           ny = uz * vx - ux * vz,
           nz = ux * vy - uy * vx;
-        const l = Math.hypot(nx, ny, nz) || 1;
-        nx /= l;
-        ny /= l;
-        nz /= l;
-        const k = id(i, j) * 3;
-        nF[k] = -nx;
-        nF[k + 1] = -ny;
-        nF[k + 2] = -nz;
-        nB[k] = nx;
-        nB[k + 1] = ny;
-        nB[k + 2] = nz;
+        const len = Math.hypot(nx, ny, nz) || 1;
+        nx /= len;
+        ny /= len;
+        nz /= len;
+        const offset = id(i, j) * 3;
+        frontNormals[offset] = -nx;
+        frontNormals[offset + 1] = -ny;
+        frontNormals[offset + 2] = -nz;
+        backNormals[offset] = nx;
+        backNormals[offset + 1] = ny;
+        backNormals[offset + 2] = nz;
       }
     }
     this.frontGeo.attributes.normal.needsUpdate = true;
     this.backGeo.attributes.normal.needsUpdate = true;
-    return nF;
+    return frontNormals;
   }
 }

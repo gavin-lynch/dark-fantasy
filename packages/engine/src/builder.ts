@@ -80,14 +80,14 @@ const lerp3 = (a, b, t) => [
 ];
 
 // ---------- geometry builder ----------
-const TU: Record<string, TileUV> = {};
+const TILE_CACHE: Record<string, TileUV> = {};
 const tileOf = (name: string): TileUV => {
-  const cached = TU[name];
+  const cached = TILE_CACHE[name];
   if (cached) {
     return cached;
   }
   const uv = tileUV(name);
-  TU[name] = uv;
+  TILE_CACHE[name] = uv;
   return uv;
 };
 
@@ -119,66 +119,91 @@ export class Builder {
   get count() {
     return this.positions.length / 3;
   }
-  vert(p, n, uv, tile, hint) {
+  vert(pos, normal, uv, tile, hint) {
     if (this.idle) {
       return;
     }
-    this.positions.push(p[0], p[1], p[2]);
-    this.normals.push(n[0], n[1], n[2]);
+    this.positions.push(pos[0], pos[1], pos[2]);
+    this.normals.push(normal[0], normal[1], normal[2]);
     this.uv.push(uv[0], uv[1]);
     this.tiles.push(tile[0], tile[1], tile[2], tile[3]);
     this.hints.push(hint.mode ?? 0, hint.k ?? 1);
     this.fades.push(this.fadeId);
   }
   // a triangle facing `want` (swapped if it doesn't), flat normal unless normals are given
-  tri(a, b, c, ua, ub, uc, tileName, { want, hint = {}, ns }: TriOpts = {}) {
+  tri(
+    a,
+    b,
+    c,
+    uvA,
+    uvB,
+    uvC,
+    tileName,
+    { want, hint = {}, ns: vertexNormals }: TriOpts = {}
+  ) {
     let b2 = b,
       c2 = c,
-      ub2 = ub,
-      uc2 = uc,
-      ns2 = ns;
-    let n = norm(cross(sub(b2, a), sub(c2, a)));
-    if (want && dot(n, want) < 0) {
+      uvB2 = uvB,
+      uvC2 = uvC,
+      vertexNormals2 = vertexNormals;
+    let normal = norm(cross(sub(b2, a), sub(c2, a)));
+    if (want && dot(normal, want) < 0) {
       b2 = c;
       c2 = b;
-      ub2 = uc;
-      uc2 = ub;
-      if (ns2) {
-        ns2 = [ns2[0], ns2[2], ns2[1]];
+      uvB2 = uvC;
+      uvC2 = uvB;
+      if (vertexNormals2) {
+        vertexNormals2 = [
+          vertexNormals2[0],
+          vertexNormals2[2],
+          vertexNormals2[1],
+        ];
       }
-      n = mul(n, -1);
+      normal = mul(normal, -1);
     }
     const tile = tileOf(tileName);
-    this.vert(a, ns2 ? ns2[0] : n, ua, tile, hint);
-    this.vert(b2, ns2 ? ns2[1] : n, ub2, tile, hint);
-    this.vert(c2, ns2 ? ns2[2] : n, uc2, tile, hint);
+    this.vert(a, vertexNormals2 ? vertexNormals2[0] : normal, uvA, tile, hint);
+    this.vert(
+      b2,
+      vertexNormals2 ? vertexNormals2[1] : normal,
+      uvB2,
+      tile,
+      hint
+    );
+    this.vert(
+      c2,
+      vertexNormals2 ? vertexNormals2[2] : normal,
+      uvC2,
+      tile,
+      hint
+    );
   }
   // A quad A B C D (going round), cut into nu x nv cells.
   //  uv: 'param' (s * uRep, t * vRep), 'world' (dot with uDir / vDir over scale), 'cell' (0..1 in every cell)
-  patch(A, B, C, D, o: PatchOpts = {}) {
-    const ab = len(sub(B, A)),
-      ad = len(sub(D, A)),
-      cell = o.cell ?? 1.6,
-      scale = o.scale ?? 2;
-    const nu = o.nu ?? Math.max(1, Math.ceil(ab / cell - 0.01)),
-      nv = o.nv ?? Math.max(1, Math.ceil(ad / cell - 0.01));
-    const want = o.want ?? norm(cross(sub(B, A), sub(D, A)));
-    const uDir = o.uDir ?? norm(sub(B, A)),
-      vDir = o.vDir ?? norm(sub(D, A));
-    const uRep = o.uRep ?? ab / scale,
-      vRep = o.vRep ?? ad / scale;
-    const P = (s, t) => lerp3(lerp3(A, B, s), lerp3(D, C, s), t);
-    const UV = (q, s, t, cs, ct) => {
-      if (o.uv === "world") {
+  patch(A, B, C, D, opts: PatchOpts = {}) {
+    const uLen = len(sub(B, A)),
+      vLen = len(sub(D, A)),
+      cell = opts.cell ?? 1.6,
+      scale = opts.scale ?? 2;
+    const nu = opts.nu ?? Math.max(1, Math.ceil(uLen / cell - 0.01)),
+      nv = opts.nv ?? Math.max(1, Math.ceil(vLen / cell - 0.01));
+    const want = opts.want ?? norm(cross(sub(B, A), sub(D, A)));
+    const uDir = opts.uDir ?? norm(sub(B, A)),
+      vDir = opts.vDir ?? norm(sub(D, A));
+    const uRep = opts.uRep ?? uLen / scale,
+      vRep = opts.vRep ?? vLen / scale;
+    const pointAt = (s, t) => lerp3(lerp3(A, B, s), lerp3(D, C, s), t);
+    const uvAt = (point, s, t, cellU, cellV) => {
+      if (opts.uv === "world") {
         return [
-          dot(q, uDir) / scale + (o.uOff ?? 0),
-          dot(q, vDir) / scale + (o.vOff ?? 0),
+          dot(point, uDir) / scale + (opts.uOff ?? 0),
+          dot(point, vDir) / scale + (opts.vOff ?? 0),
         ];
       }
-      if (o.uv === "cell") {
-        return [cs, ct];
+      if (opts.uv === "cell") {
+        return [cellU, cellV];
       }
-      return [s * uRep + (o.uOff ?? 0), t * vRep + (o.vOff ?? 0)];
+      return [s * uRep + (opts.uOff ?? 0), t * vRep + (opts.vOff ?? 0)];
     };
     for (let j = 0; j < nv; j += 1) {
       for (let i = 0; i < nu; i += 1) {
@@ -186,27 +211,28 @@ export class Builder {
           s1 = (i + 1) / nu,
           t0 = j / nv,
           t1 = (j + 1) / nv;
-        const name = typeof o.tile === "function" ? o.tile(i, j) : o.tile;
+        const name =
+          typeof opts.tile === "function" ? opts.tile(i, j) : opts.tile;
         if (!name) {
           continue;
         }
-        const p00 = P(s0, t0),
-          p10 = P(s1, t0),
-          p11 = P(s1, t1),
-          p01 = P(s0, t1);
-        const u00 = UV(p00, s0, t0, 0, 0),
-          u10 = UV(p10, s1, t0, 1, 0),
-          u11 = UV(p11, s1, t1, 1, 1),
-          u01 = UV(p01, s0, t1, 0, 1);
-        const hint = o.hint ?? {};
+        const p00 = pointAt(s0, t0),
+          p10 = pointAt(s1, t0),
+          p11 = pointAt(s1, t1),
+          p01 = pointAt(s0, t1);
+        const u00 = uvAt(p00, s0, t0, 0, 0),
+          u10 = uvAt(p10, s1, t0, 1, 0),
+          u11 = uvAt(p11, s1, t1, 1, 1),
+          u01 = uvAt(p01, s0, t1, 0, 1);
+        const hint = opts.hint ?? {};
         this.tri(p00, p10, p11, u00, u10, u11, name, { want, hint });
         this.tri(p00, p11, p01, u00, u11, u01, name, { want, hint });
       }
     }
   }
   // axis-aligned box; o.tile or o.tiles {top, bottom, side, n, s, e, w}; o.skip: faces to leave out
-  box(x0, y0, z0, x1, y1, z1, o: BoxOpts = {}) {
-    const F = {
+  box(x0, y0, z0, x1, y1, z1, opts: BoxOpts = {}) {
+    const faces = {
       top: [[x0, y1, z1], [1, 0, 0], [0, 0, -1], x1 - x0, z1 - z0],
       bottom: [[x0, y0, z0], [1, 0, 0], [0, 0, 1], x1 - x0, z1 - z0],
       s: [[x0, y0, z1], [1, 0, 0], [0, 1, 0], x1 - x0, y1 - y0],
@@ -214,124 +240,166 @@ export class Builder {
       e: [[x1, y0, z1], [0, 0, -1], [0, 1, 0], z1 - z0, y1 - y0],
       w: [[x0, y0, z0], [0, 0, 1], [0, 1, 0], z1 - z0, y1 - y0],
     };
-    for (const [f, [org, u, v, w, h]] of Object.entries(F)) {
-      if (o.skip?.includes(f)) {
+    for (const [face, [org, uDir, vDir, width, height]] of Object.entries(
+      faces
+    )) {
+      if (opts.skip?.includes(face)) {
         continue;
       }
-      const tile = o.tiles
-        ? (o.tiles[f] ??
-          (f === "top" || f === "bottom" ? o.tiles.top : o.tiles.side) ??
-          o.tile)
-        : o.tile;
+      const tile = opts.tiles
+        ? (opts.tiles[face] ??
+          (face === "top" || face === "bottom"
+            ? opts.tiles.top
+            : opts.tiles.side) ??
+          opts.tile)
+        : opts.tile;
       if (!tile) {
         continue;
       }
       const A = org as Vec3,
-        B = add(org as Vec3, mul(u as Vec3, w as number)),
-        C = add(B, mul(v as Vec3, h as number)),
-        D = add(org as Vec3, mul(v as Vec3, h as number));
+        B = add(org as Vec3, mul(uDir as Vec3, width as number)),
+        C = add(B, mul(vDir as Vec3, height as number)),
+        D = add(org as Vec3, mul(vDir as Vec3, height as number));
       this.patch(A, B, C, D, {
         tile,
-        uv: o.uv ?? "world",
-        uDir: u as Vec3,
-        vDir: v as Vec3,
-        scale: o.scale ?? 2,
-        cell: o.cell ?? 1.6,
-        hint: o.hint,
-        want: cross(u, v),
+        uv: opts.uv ?? "world",
+        uDir: uDir as Vec3,
+        vDir: vDir as Vec3,
+        scale: opts.scale ?? 2,
+        cell: opts.cell ?? 1.6,
+        hint: opts.hint,
+        want: cross(uDir, vDir),
       });
     }
   }
   // n-sided prism or frustum around a vertical axis
-  prism(cx, cz, y0, y1, r0, r1, n, o: PrismOpts = {}) {
-    const a0 = o.a0 ?? 0,
-      scale = o.scale ?? 2,
-      per = (2 * Math.PI * Math.max(r0, r1)) / scale;
-    const uRep = o.uRep ?? Math.max(1, Math.round(per));
-    const vRep = o.vRep ?? (y1 - y0) / scale;
-    for (let k = 0; k < n; k += 1) {
-      const a = a0 + (k / n) * Math.PI * 2,
-        b = a0 + ((k + 1) / n) * Math.PI * 2;
-      const B0 = [cx + Math.cos(a) * r0, y0, cz + Math.sin(a) * r0],
-        A0 = [cx + Math.cos(b) * r0, y0, cz + Math.sin(b) * r0];
-      const B1 = [cx + Math.cos(a) * r1, y1, cz + Math.sin(a) * r1],
-        A1 = [cx + Math.cos(b) * r1, y1, cz + Math.sin(b) * r1];
-      const mid = (a + b) / 2,
+  prism(
+    centerX,
+    centerZ,
+    y0,
+    y1,
+    radius0,
+    radius1,
+    sides,
+    opts: PrismOpts = {}
+  ) {
+    const startAngle = opts.a0 ?? 0,
+      scale = opts.scale ?? 2,
+      per = (2 * Math.PI * Math.max(radius0, radius1)) / scale;
+    const uRep = opts.uRep ?? Math.max(1, Math.round(per));
+    const vRep = opts.vRep ?? (y1 - y0) / scale;
+    for (let k = 0; k < sides; k += 1) {
+      const angle0 = startAngle + (k / sides) * Math.PI * 2,
+        angle1 = startAngle + ((k + 1) / sides) * Math.PI * 2;
+      const B0 = [
+          centerX + Math.cos(angle0) * radius0,
+          y0,
+          centerZ + Math.sin(angle0) * radius0,
+        ],
+        A0 = [
+          centerX + Math.cos(angle1) * radius0,
+          y0,
+          centerZ + Math.sin(angle1) * radius0,
+        ];
+      const B1 = [
+          centerX + Math.cos(angle0) * radius1,
+          y1,
+          centerZ + Math.sin(angle0) * radius1,
+        ],
+        A1 = [
+          centerX + Math.cos(angle1) * radius1,
+          y1,
+          centerZ + Math.sin(angle1) * radius1,
+        ];
+      const mid = (angle0 + angle1) / 2,
         out = [
           Math.cos(mid),
-          ((r0 - r1) / Math.max(0.01, y1 - y0)) * 0.5,
+          ((radius0 - radius1) / Math.max(0.01, y1 - y0)) * 0.5,
           Math.sin(mid),
         ];
-      const side = typeof o.tile === "function" ? o.tile(k) : o.tile;
+      const side = typeof opts.tile === "function" ? opts.tile(k) : opts.tile;
       if (!side) {
         continue;
       }
-      if (r1 <= 0.001) {
+      if (radius1 <= 0.001) {
         this.tri(
           A0,
           B0,
           B1,
-          [(1 - (k + 1) / n) * uRep, 0],
-          [(1 - k / n) * uRep, 0],
-          [(1 - (k + 0.5) / n) * uRep, vRep],
+          [(1 - (k + 1) / sides) * uRep, 0],
+          [(1 - k / sides) * uRep, 0],
+          [(1 - (k + 0.5) / sides) * uRep, vRep],
           side,
-          { want: out, hint: o.hint }
+          { want: out, hint: opts.hint }
         );
         continue;
       }
       this.patch(A0, B0, B1, A1, {
         tile: side,
         nu: 1,
-        nv: o.nv ?? 1,
-        uRep: uRep / n,
+        nv: opts.nv ?? 1,
+        uRep: uRep / sides,
         vRep,
-        uOff: (1 - (k + 1) / n) * uRep,
+        uOff: (1 - (k + 1) / sides) * uRep,
         want: out,
-        hint: o.hint,
+        hint: opts.hint,
       });
     }
-    const cap = (y, r, up) => {
-      if (r <= 0.001) {
+    const cap = (y, radius, facingUp) => {
+      if (radius <= 0.001) {
         return;
       }
-      for (let k = 0; k < n; k += 1) {
-        const a = a0 + (k / n) * Math.PI * 2,
-          b = a0 + ((k + 1) / n) * Math.PI * 2;
-        const P = (t) => [cx + Math.cos(t) * r, y, cz + Math.sin(t) * r],
-          uvf = (p) => [p[0] / scale, -p[2] / scale];
-        const c = [cx, y, cz],
-          pa = P(a),
-          pb = P(b);
-        this.tri(c, pa, pb, uvf(c), uvf(pa), uvf(pb), o.capTile ?? o.tile, {
-          want: [0, up ? 1 : -1, 0],
-          hint: o.hint,
-        });
+      for (let k = 0; k < sides; k += 1) {
+        const angle0 = startAngle + (k / sides) * Math.PI * 2,
+          angle1 = startAngle + ((k + 1) / sides) * Math.PI * 2;
+        const rimPoint = (t) => [
+            centerX + Math.cos(t) * radius,
+            y,
+            centerZ + Math.sin(t) * radius,
+          ],
+          capUV = (point) => [point[0] / scale, -point[2] / scale];
+        const center = [centerX, y, centerZ],
+          rimA = rimPoint(angle0),
+          rimB = rimPoint(angle1);
+        this.tri(
+          center,
+          rimA,
+          rimB,
+          capUV(center),
+          capUV(rimA),
+          capUV(rimB),
+          opts.capTile ?? opts.tile,
+          {
+            want: [0, facingUp ? 1 : -1, 0],
+            hint: opts.hint,
+          }
+        );
       }
     };
-    if (o.top !== false) {
-      cap(y1, r1, true);
+    if (opts.top !== false) {
+      cap(y1, radius1, true);
     }
-    if (o.bottom) {
-      cap(y0, r0, false);
+    if (opts.bottom) {
+      cap(y0, radius0, false);
     }
   }
   // crossed cut-out cards (trees, bushes): n vertical quads through one axis
   cards(
-    cx,
+    centerX,
     y0,
-    cz,
-    w,
-    h,
+    centerZ,
+    width,
+    height,
     tile,
-    { n = 3, a0 = 0, hint = { mode: 1 } }: CardsOpts = {}
+    { n = 3, a0: startAngle = 0, hint = { mode: 1 } }: CardsOpts = {}
   ) {
     for (let k = 0; k < n; k += 1) {
-      const a = a0 + (k / n) * Math.PI,
-        dx = (Math.cos(a) * w) / 2,
-        dz = (Math.sin(a) * w) / 2;
-      const A = [cx - dx, y0, cz - dz],
-        B = [cx + dx, y0, cz + dz];
-      this.patch(A, B, add(B, [0, h, 0]), add(A, [0, h, 0]), {
+      const angle = startAngle + (k / n) * Math.PI,
+        dx = (Math.cos(angle) * width) / 2,
+        dz = (Math.sin(angle) * width) / 2;
+      const A = [centerX - dx, y0, centerZ - dz],
+        B = [centerX + dx, y0, centerZ + dz];
+      this.patch(A, B, add(B, [0, height, 0]), add(A, [0, height, 0]), {
         tile,
         nu: 1,
         nv: 1,
@@ -342,19 +410,31 @@ export class Builder {
     }
   }
   geometry({ colors }: { colors?: ArrayLike<number> } = {}) {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute(
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute(
       "position",
       new THREE.Float32BufferAttribute(this.positions, 3)
     );
-    g.setAttribute("normal", new THREE.Float32BufferAttribute(this.normals, 3));
-    g.setAttribute("uv", new THREE.Float32BufferAttribute(this.uv, 2));
-    g.setAttribute("tile", new THREE.Float32BufferAttribute(this.tiles, 4));
-    g.setAttribute("fade", new THREE.Float32BufferAttribute(this.fades, 1));
+    geometry.setAttribute(
+      "normal",
+      new THREE.Float32BufferAttribute(this.normals, 3)
+    );
+    geometry.setAttribute("uv", new THREE.Float32BufferAttribute(this.uv, 2));
+    geometry.setAttribute(
+      "tile",
+      new THREE.Float32BufferAttribute(this.tiles, 4)
+    );
+    geometry.setAttribute(
+      "fade",
+      new THREE.Float32BufferAttribute(this.fades, 1)
+    );
     if (colors) {
-      g.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+      geometry.setAttribute(
+        "color",
+        new THREE.Float32BufferAttribute(colors, 3)
+      );
     }
-    g.computeBoundingSphere();
-    return g;
+    geometry.computeBoundingSphere();
+    return geometry;
   }
 }

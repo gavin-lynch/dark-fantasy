@@ -102,11 +102,18 @@ const clouds = new THREE.Group();
       noFog: true,
       doubleSide: true,
     });
-    const w = 70 + rand() * 80;
-    const cloud = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 2), mat);
+    const width = 70 + rand() * 80;
+    const cloud = new THREE.Mesh(
+      new THREE.PlaneGeometry(width, width / 2),
+      mat
+    );
     const ang = rand() * Math.PI * 2;
-    const r = 250 + rand() * 90;
-    cloud.position.set(Math.cos(ang) * r, 55 + rand() * 90, Math.sin(ang) * r);
+    const dist = 250 + rand() * 90;
+    cloud.position.set(
+      Math.cos(ang) * dist,
+      55 + rand() * 90,
+      Math.sin(ang) * dist
+    );
     cloud.lookAt(0, cloud.position.y * 0.6, 0); // face inward, slight tilt
     clouds.add(cloud);
   }
@@ -121,15 +128,15 @@ const clock = new THREE.Clock();
 
 function loop() {
   requestAnimationFrame(loop);
-  const t = clock.getElapsedTime();
+  const elapsed = clock.getElapsedTime();
 
   controls.update();
-  clouds.rotation.y = t * 0.0035; // slow drift
+  clouds.rotation.y = elapsed * 0.0035; // slow drift
 
   if (camera.aspect !== psx.viewAspect) {
     camera.aspect = psx.viewAspect;
     camera.updateProjectionMatrix();
   }
-  psx.render(scene, camera, t);
+  psx.render(scene, camera, elapsed);
 }
 loop();

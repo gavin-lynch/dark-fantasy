@@ -234,13 +234,13 @@ const { got, tail } = await runPage({
 serve.kill("SIGKILL");
 if (!got) {
   console.log("bake-level: the export page produced no artefacts");
-  for (const e of pageErrs) {
-    console.log("   page:", e.slice(0, 300));
+  for (const err of pageErrs) {
+    console.log("   page:", err.slice(0, 300));
   }
   const noise = tail
     .join("")
     .split(/\r?\n/)
-    .filter((l) => l.includes("CONSOLE") || l.includes("ERROR"))
+    .filter((line) => line.includes("CONSOLE") || line.includes("ERROR"))
     .slice(-8)
     .join("\n");
   if (noise) {

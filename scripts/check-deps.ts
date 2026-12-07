@@ -18,16 +18,16 @@ import { dirname, join, relative, resolve } from "node:path";
 const HERE = resolve(import.meta.dir, "..");
 const walk = (dir: string): string[] => {
   const out: string[] = [];
-  for (const e of readdirSync(dir, { withFileTypes: true })) {
-    if (e.isDirectory()) {
-      out.push(...walk(join(dir, e.name)));
-    } else if (e.name.endsWith(".ts")) {
-      out.push(join(dir, e.name));
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (entry.isDirectory()) {
+      out.push(...walk(join(dir, entry.name)));
+    } else if (entry.name.endsWith(".ts")) {
+      out.push(join(dir, entry.name));
     }
   }
   return out;
 };
-const IN = (path: string, ...roots: string[]) =>
+const isUnder = (path: string, ...roots: string[]) =>
   roots.some((root) => path === root || path.startsWith(`${root}/`));
 const LOPOLY = resolve(HERE, "packages", "lopoly");
 const ENGINE = resolve(HERE, "packages", "engine");
@@ -41,10 +41,14 @@ const violation = (file: string, why: string, spec: string) => {
   bad += 1;
 };
 const statics = (text: string) => [
-  ...[...text.matchAll(/from (?<spec>"[^"]+")/g)].map((m) => m[1].slice(1, -1)),
+  ...[...text.matchAll(/from (?<spec>"[^"]+")/g)].map((match) =>
+    match[1].slice(1, -1)
+  ),
 ];
-const resolved = (file: string, s: string) =>
-  s.startsWith("./") || s.startsWith("../") ? resolve(dirname(file), s) : null;
+const resolved = (file: string, spec: string) =>
+  spec.startsWith("./") || spec.startsWith("../")
+    ? resolve(dirname(file), spec)
+    : null;
 
 // every package may import itself and any bare external (three, rapier)
 // the matrix says which OTHER resolved roots it may reach
@@ -65,57 +69,72 @@ for (const [name, rule] of Object.entries(MATRIX)) {
     harness: HARNESS,
   }[name];
   const files = rule.dir.flatMap(walk);
-  for (const f of files) {
-    for (const s of statics(readFileSync(f, "utf8"))) {
-      const t0 = resolved(f, s);
-      if (t0 && IN(t0, SELF)) {
+  for (const file of files) {
+    for (const spec of statics(readFileSync(file, "utf8"))) {
+      const selfTarget = resolved(file, spec);
+      if (selfTarget && isUnder(selfTarget, SELF)) {
         continue; // internal imports are the package's own business
       }
       // the engine door: lopoly is importable ONLY through engine/ps1.ts
-      if (name === "engine" && s.startsWith("lopoly")) {
-        if (!f.endsWith("ps1.ts")) {
-          violation(f, "only the adapter (engine/ps1.ts) imports lopoly", s);
+      if (name === "engine" && spec.startsWith("lopoly")) {
+        if (!file.endsWith("ps1.ts")) {
+          violation(
+            file,
+            "only the adapter (engine/ps1.ts) imports lopoly",
+            spec
+          );
         }
         continue;
       }
-      if (s.startsWith("@df/harness")) {
-        violation(f, "harness is tooling — no package or app imports it", s);
+      if (spec.startsWith("@df/harness")) {
+        violation(
+          file,
+          "harness is tooling — no package or app imports it",
+          spec
+        );
         continue;
       }
-      if (s.startsWith("@df/kit")) {
+      if (spec.startsWith("@df/kit")) {
         if (name === "engine" || name === "lopoly") {
-          violation(f, `${name} may not import the kit`, s);
+          violation(file, `${name} may not import the kit`, spec);
         }
         continue;
       }
-      if (s.startsWith("@df/engine")) {
+      if (spec.startsWith("@df/engine")) {
         if (name === "lopoly") {
-          violation(f, "lopoly may not import the engine", s);
+          violation(file, "lopoly may not import the engine", spec);
         }
         continue;
       }
-      if (s === "lopoly" || s.startsWith("lopoly/")) {
+      if (spec === "lopoly" || spec.startsWith("lopoly/")) {
         if (name !== "engine") {
-          violation(f, `${name} may not import lopoly (engine/ps1.ts only)`, s);
+          violation(
+            file,
+            `${name} may not import lopoly (engine/ps1.ts only)`,
+            spec
+          );
         }
         continue;
       }
-      const t = resolved(f, s);
-      if (t === null) {
+      const target = resolved(file, spec);
+      if (target === null) {
         continue; // bare external
       }
-      if (IN(t, LOPOLY, ENGINE, KIT, GAME)) {
-        if (IN(t, LOPOLY) && name !== "engine") {
-          violation(f, "only engine/ps1.ts may reach lopoly", s);
-        } else if (IN(t, ENGINE) && name === "lopoly") {
-          violation(f, "lopoly may not import the engine", s);
-        } else if (IN(t, KIT) && (name === "lopoly" || name === "engine")) {
-          violation(f, `${name} may not import the kit`, s);
-        } else if (IN(t, GAME) && name !== "game") {
-          violation(f, `${name} may not import the game`, s);
+      if (isUnder(target, LOPOLY, ENGINE, KIT, GAME)) {
+        if (isUnder(target, LOPOLY) && name !== "engine") {
+          violation(file, "only engine/ps1.ts may reach lopoly", spec);
+        } else if (isUnder(target, ENGINE) && name === "lopoly") {
+          violation(file, "lopoly may not import the engine", spec);
+        } else if (
+          isUnder(target, KIT) &&
+          (name === "lopoly" || name === "engine")
+        ) {
+          violation(file, `${name} may not import the kit`, spec);
+        } else if (isUnder(target, GAME) && name !== "game") {
+          violation(file, `${name} may not import the game`, spec);
         }
       } else if (name === "lopoly") {
-        violation(f, "lopoly may not leave the package", s);
+        violation(file, "lopoly may not leave the package", spec);
       }
     }
   }
@@ -141,15 +160,15 @@ const CONTRACTS = new Set(
     "timeline",
     "v3",
     "volumes",
-  ].map((n) => join(ENGINE, "src", `${n}.ts`))
+  ].map((contract) => join(ENGINE, "src", `${contract}.ts`))
 );
-for (const f of CONTRACTS) {
-  for (const s of statics(readFileSync(f, "utf8"))) {
-    const t = resolved(f, s);
-    if (t === null) {
-      violation(f, "a contract imports no package", s);
-    } else if (!CONTRACTS.has(t)) {
-      violation(f, "a contract imports only other contracts", s);
+for (const file of CONTRACTS) {
+  for (const spec of statics(readFileSync(file, "utf8"))) {
+    const target = resolved(file, spec);
+    if (target === null) {
+      violation(file, "a contract imports no package", spec);
+    } else if (!CONTRACTS.has(target)) {
+      violation(file, "a contract imports only other contracts", spec);
     }
   }
 }

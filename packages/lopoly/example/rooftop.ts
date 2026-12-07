@@ -88,10 +88,10 @@ function rainLayer(
   opacity: number,
   repeat: number
 ) {
-  const t = textureLoader.load("./public/rooftop/rain.png");
-  t.repeat.set(repeat, 1.5);
+  const rainTex = textureLoader.load("./public/rooftop/rain.png");
+  rainTex.repeat.set(repeat, 1.5);
   const mat = psx.material({
-    map: t,
+    map: rainTex,
     unlit: true,
     noFog: true,
     opacity,
@@ -130,7 +130,7 @@ const clock = new THREE.Clock();
 
 function loop() {
   requestAnimationFrame(loop);
-  const t = clock.getElapsedTime();
+  const elapsed = clock.getElapsedTime();
 
   controls.update();
   rainNear.position.copy(camera.position);
@@ -138,18 +138,19 @@ function loop() {
 
   // sign buzz: mostly on, dropping out in irregular bursts
   const buzz =
-    Math.sin(t * 31) * Math.sin(t * 7.3) > -0.35 || Math.sin(t * 0.9) > 0.8;
-  for (const m of flickerMats) {
-    m.uniforms.uOpacity.value = buzz ? 1.0 : 0.25;
+    Math.sin(elapsed * 31) * Math.sin(elapsed * 7.3) > -0.35 ||
+    Math.sin(elapsed * 0.9) > 0.8;
+  for (const flickerMat of flickerMats) {
+    flickerMat.uniforms.uOpacity.value = buzz ? 1.0 : 0.25;
   }
 
   // beacon: slow blink
-  beacon.material.uniforms.uOpacity.value = t % 2.2 < 1.4 ? 1.0 : 0.0;
+  beacon.material.uniforms.uOpacity.value = elapsed % 2.2 < 1.4 ? 1.0 : 0.0;
 
   if (camera.aspect !== psx.viewAspect) {
     camera.aspect = psx.viewAspect;
     camera.updateProjectionMatrix();
   }
-  psx.render(scene, camera, t);
+  psx.render(scene, camera, elapsed);
 }
 loop();

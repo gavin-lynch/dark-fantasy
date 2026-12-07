@@ -83,38 +83,38 @@ export class Sfx extends Audio {
     const src = this.ctx.createBufferSource();
     src.buffer = this.noiseBuf;
     src.loop = true;
-    const lp = this.ctx.createBiquadFilter();
-    lp.type = "lowpass";
-    lp.frequency.value = 420;
-    const lp2 = this.ctx.createBiquadFilter();
-    lp2.type = "lowpass";
-    lp2.frequency.value = 420;
+    const lowpass = this.ctx.createBiquadFilter();
+    lowpass.type = "lowpass";
+    lowpass.frequency.value = 420;
+    const lowpass2 = this.ctx.createBiquadFilter();
+    lowpass2.type = "lowpass";
+    lowpass2.frequency.value = 420;
     this.seaGain = this.ctx.createGain();
     this.seaGain.gain.value = 0;
-    src.connect(lp);
-    lp.connect(lp2);
-    lp2.connect(this.seaGain);
+    src.connect(lowpass);
+    lowpass.connect(lowpass2);
+    lowpass2.connect(this.seaGain);
     this.seaGain.connect(this.masterGain);
     src.start();
     // wind: noise through a moving band-pass, swelling and dying
-    const ws = this.ctx.createBufferSource();
-    ws.buffer = this.noiseBuf;
-    ws.loop = true;
-    ws.playbackRate.value = 0.7;
+    const windSrc = this.ctx.createBufferSource();
+    windSrc.buffer = this.noiseBuf;
+    windSrc.loop = true;
+    windSrc.playbackRate.value = 0.7;
     this.windFilter = this.ctx.createBiquadFilter();
     this.windFilter.type = "bandpass";
     this.windFilter.Q.value = 1.4;
     this.windFilter.frequency.value = 420;
     this.windGain = this.ctx.createGain();
     this.windGain.gain.value = 0;
-    ws.connect(this.windFilter);
+    windSrc.connect(this.windFilter);
     this.windFilter.connect(this.windGain);
     this.windGain.connect(this.masterGain);
-    ws.start();
+    windSrc.start();
     // the score's drone: D and A, detuned, through a dark low-pass
-    const d = startDrone(this, DRONE, 260);
-    this.droneFilter = d.filter;
-    this.droneGain = d.gain;
+    const drone = startDrone(this, DRONE, 260);
+    this.droneFilter = drone.filter;
+    this.droneGain = drone.gain;
     this.songPlayer = new SongPlayer(this, DUSK_SONG);
   }
 
@@ -123,24 +123,25 @@ export class Sfx extends Audio {
     strikeBell(this, 98, KEEP_BELL, BELL_VOICE, vol);
   }
   // called every step: the score plays itself, the beds breathe, the odd crow
-  tick(dt, t, keepDist = 99) {
+  tick(dt, time, keepDist = 99) {
     if (!this.ctx) {
       return;
     }
     if (this.droneGain) {
-      this.droneGain.gain.value = 0.022 + 0.01 * Math.sin(t * 0.21);
+      this.droneGain.gain.value = 0.022 + 0.01 * Math.sin(time * 0.21);
     }
     if (this.droneFilter) {
       this.droneFilter.frequency.value =
-        220 + 90 * (0.5 + 0.5 * Math.sin(t * 0.13));
+        220 + 90 * (0.5 + 0.5 * Math.sin(time * 0.13));
     }
     if (this.windGain) {
       this.windGain.gain.value =
         this.ambientGain *
         (0.024 +
-          0.022 * Math.max(0, Math.sin(t * 0.31) * Math.sin(t * 0.11 + 2)));
+          0.022 *
+            Math.max(0, Math.sin(time * 0.31) * Math.sin(time * 0.11 + 2)));
       this.windFilter.frequency.value =
-        300 + 220 * (0.5 + 0.5 * Math.sin(t * 0.23));
+        300 + 220 * (0.5 + 0.5 * Math.sin(time * 0.23));
     }
     this.songPlayer.song = this.dawn ? DAWN_SONG : DUSK_SONG;
     this.songPlayer.tick(dt);
@@ -158,21 +159,21 @@ export class Sfx extends Audio {
     }
   }
   // called every step: schedule the score, move the wind, the odd crow near the keep
-  sea(near, t) {
+  sea(near, time) {
     if (this.seaGain) {
       this.seaGain.gain.value =
         this.ambientGain *
         (0.008 + 0.036 * near) *
-        (0.65 + 0.35 * Math.sin(t * 0.7) * Math.sin(t * 0.23 + 1));
+        (0.65 + 0.35 * Math.sin(time * 0.7) * Math.sin(time * 0.23 + 1));
     }
   }
   jump() {
     this.tone(300, 620, 0.13, "square", 0.06);
     this.tone(150, 310, 0.1, "triangle", 0.08);
   }
-  land(k = 0.5) {
-    this.noise(0.09, 0.22 * k, 900, 220);
-    this.tone(110, 60, 0.08, "sine", 0.18 * k);
+  land(intensity = 0.5) {
+    this.noise(0.09, 0.22 * intensity, 900, 220);
+    this.tone(110, 60, 0.08, "sine", 0.18 * intensity);
   }
   step(kind) {
     if (kind === "water") {
@@ -186,22 +187,22 @@ export class Sfx extends Audio {
       this.noise(0.05, 0.06, 700, 300);
     }
   }
-  gem(n = 0) {
+  gem(count = 0) {
     // a soul shard: a falling minor arpeggio of glassy bells
-    const base = [587.3, 523.3, 698.5, 659.3][n % 4];
-    for (const [m, i] of [
+    const base = [587.3, 523.3, 698.5, 659.3][count % 4];
+    for (const [mult, i] of [
       [2, 0],
       [1.5, 1],
       [1.2, 2],
       [1, 3],
     ]) {
-      this.bell(base * m, 0.05, 1.4, 3.01, 1.2, i * 0.07, this.masterGain);
+      this.bell(base * mult, 0.05, 1.4, 3.01, 1.2, i * 0.07, this.masterGain);
     }
     this.tone(base * 4, base * 4, 0.2, "triangle", 0.02, 0.02);
   }
-  splash(k = 1) {
-    this.noise(0.6, 0.32 * k, 3000, 300, "bandpass", 0, 0.8);
-    this.noise(0.25, 0.25 * k, 900, 120);
+  splash(intensity = 1) {
+    this.noise(0.6, 0.32 * intensity, 3000, 300, "bandpass", 0, 0.8);
+    this.noise(0.25, 0.25 * intensity, 900, 120);
   }
   climb() {
     this.noise(0.14, 0.09, 900, 400);
@@ -213,15 +214,15 @@ export class Sfx extends Audio {
   stroke() {
     this.noise(0.28, 0.07, 1500, 450, "bandpass", 0, 1);
   }
-  thud(k = 0.5, kind = "crate") {
-    let f = 110;
+  thud(intensity = 0.5, kind = "crate") {
+    let freq = 110;
     if (kind === "barrel") {
-      f = 140;
+      freq = 140;
     } else if (kind === "hit") {
-      f = 200;
+      freq = 200;
     }
-    this.tone(f, f * 0.5, 0.12, "sine", 0.22 * k);
-    this.noise(0.08, 0.16 * k, kind === "barrel" ? 600 : 1200, 200);
+    this.tone(freq, freq * 0.5, 0.12, "sine", 0.22 * intensity);
+    this.noise(0.08, 0.16 * intensity, kind === "barrel" ? 600 : 1200, 200);
   }
   crash() {
     this.noise(0.35, 0.3, 4000, 900, "bandpass", 0, 0.7);
@@ -237,9 +238,9 @@ export class Sfx extends Audio {
     }
     this.tone(220, 90, 0.12, "sine", 0.18);
   }
-  plop(k = 0.5) {
-    this.noise(0.25, 0.18 * k, 1800, 300, "bandpass", 0, 1.2);
-    this.tone(500, 180, 0.12, "sine", 0.1 * k);
+  plop(intensity = 0.5) {
+    this.noise(0.25, 0.18 * intensity, 1800, 300, "bandpass", 0, 1.2);
+    this.tone(500, 180, 0.12, "sine", 0.1 * intensity);
   }
   dash() {
     this.noise(0.18, 0.14, 600, 2400, "bandpass", 0, 0.8);
@@ -288,12 +289,18 @@ export class Sfx extends Audio {
     }
   }
   clang() {
-    for (const [f, i] of [
+    for (const [freq, i] of [
       [1720, 0],
       [2580, 1],
       [3460, 2],
     ]) {
-      this.tone(f, f * 0.98, 0.35 - i * 0.08, "triangle", 0.045 - i * 0.01);
+      this.tone(
+        freq,
+        freq * 0.98,
+        0.35 - i * 0.08,
+        "triangle",
+        0.045 - i * 0.01
+      );
     }
     this.noise(0.06, 0.12, 5000, 2000, "bandpass", 0, 2);
   }
@@ -316,11 +323,11 @@ export class Sfx extends Audio {
   // scrape of one clawing up out of a grave, bones clattering down, the knight hurt, a life ember taken
   // the dead: a bone rattle, a hiss as one spots you, a brute's growl, a bat's screech, their swings, the
   // scrape of one clawing up out of a grave, bones clattering down, the knight hurt, a life ember taken
-  rattle(k = 1) {
+  rattle(intensity = 1) {
     for (let i = 0; i < 6; i += 1) {
       this.noise(
         0.025,
-        0.09 * k,
+        0.09 * intensity,
         3200 - i * 150,
         1800,
         "bandpass",
@@ -328,21 +335,21 @@ export class Sfx extends Audio {
         7
       );
     }
-    this.tone(420, 300, 0.05, "square", 0.02 * k, 0.05);
+    this.tone(420, 300, 0.05, "square", 0.02 * intensity, 0.05);
   }
   hiss() {
     this.noise(0.45, 0.11, 5200, 2600, "highpass", 0, 0.7);
     this.rattle(0.6);
   }
-  growl(k = 1) {
-    this.tone(72, 48, 0.75 * k, "sawtooth", 0.11);
-    this.tone(108, 70, 0.6 * k, "square", 0.04);
-    this.noise(0.6 * k, 0.12, 380, 120, "lowpass", 0, 2);
+  growl(intensity = 1) {
+    this.tone(72, 48, 0.75 * intensity, "sawtooth", 0.11);
+    this.tone(108, 70, 0.6 * intensity, "square", 0.04);
+    this.noise(0.6 * intensity, 0.12, 380, 120, "lowpass", 0, 2);
   }
-  screech(k = 1) {
+  screech(intensity = 1) {
     for (let i = 0; i < 2; i += 1) {
-      this.tone(2600, 1500, 0.16, "sawtooth", 0.035 * k, i * 0.13);
-      this.noise(0.12, 0.05 * k, 4200, 2400, "bandpass", i * 0.13, 4);
+      this.tone(2600, 1500, 0.16, "sawtooth", 0.035 * intensity, i * 0.13);
+      this.noise(0.12, 0.05 * intensity, 4200, 2400, "bandpass", i * 0.13, 4);
     }
   }
   foeSwing(heavy) {
@@ -394,11 +401,11 @@ export class Sfx extends Audio {
   }
   hurt(heavy) {
     this.tone(heavy ? 160 : 230, heavy ? 80 : 120, 0.2, "sawtooth", 0.09);
-    for (const [f, i] of [
+    for (const [freq, i] of [
       [1300, 0],
       [1900, 1],
     ]) {
-      this.tone(f, f * 0.97, 0.22, "triangle", 0.03, i * 0.02);
+      this.tone(freq, freq * 0.97, 0.22, "triangle", 0.03, i * 0.02);
     }
     this.noise(0.14, 0.2, 1600, 300, "bandpass", 0, 1);
   }
@@ -407,14 +414,14 @@ export class Sfx extends Audio {
     this.tone(180, 60, 1.4, "triangle", 0.06);
   }
   spell() {
-    for (const [f, i] of [
+    for (const [freq, i] of [
       [880, 0],
       [1174.7, 1],
       [1568, 2],
       [2093, 3],
       [2637, 4],
     ]) {
-      this.bell(f, 0.03, 1.6, 2.4, 1.4, i * 0.05, this.masterGain);
+      this.bell(freq, 0.03, 1.6, 2.4, 1.4, i * 0.05, this.masterGain);
     }
     this.noise(0.6, 0.06, 800, 6000, "bandpass", 0, 1.2);
   }
@@ -438,28 +445,36 @@ export class Sfx extends Audio {
     this.tone(105, 60, 0.7, "sawtooth", 0.03, 0.15);
     this.noise(1.0, 0.07, 500, 2200, "bandpass", 0.2, 1.5);
   }
-  cloth(k = 1) {
-    this.noise(0.22 * (0.6 + k * 0.4), 0.16 * k, 700, 160, "lowpass", 0, 1.2);
-    this.noise(0.12, 0.06 * k, 1800, 600, "bandpass", 0.04, 1);
+  cloth(intensity = 1) {
+    this.noise(
+      0.22 * (0.6 + intensity * 0.4),
+      0.16 * intensity,
+      700,
+      160,
+      "lowpass",
+      0,
+      1.2
+    );
+    this.noise(0.12, 0.06 * intensity, 1800, 600, "bandpass", 0.04, 1);
   }
   emberPull() {
     this.tone(520, 1560, 0.35, "triangle", 0.035);
     this.noise(0.3, 0.05, 1200, 4800, "bandpass", 0, 2);
   }
   heal() {
-    for (const [f, i] of [
+    for (const [freq, i] of [
       [523.3, 0],
       [659.3, 1],
       [784, 2],
       [1046.5, 3],
     ]) {
-      this.bell(f, 0.04, 1.2, 2.01, 0.8, i * 0.06, this.masterGain);
+      this.bell(freq, 0.04, 1.2, 2.01, 0.8, i * 0.06, this.masterGain);
     }
   }
   fanfare() {
     // every shard found: the bells ring again, in D major for once
-    for (const [f, i] of FANFARE) {
-      this.bell(f, 0.06, 3, 3.5, 2, i * 0.18, this.masterGain);
+    for (const [freq, i] of FANFARE) {
+      this.bell(freq, 0.06, 3, 3.5, 2, i * 0.18, this.masterGain);
     }
     for (let i = 0; i < 4; i += 1) {
       setTimeout(() => this.toll(0.09), 1200 + i * 1400);

@@ -6,9 +6,9 @@ import { tileUV } from "@df/engine/textures.ts";
 
 // a flat quad on the ground with the blob-shadow tile, drawn as B - F (the PS1's subtractive mode)
 export function blobShadow(atlas) {
-  const t = tileUV("shadow");
-  const g = new THREE.BufferGeometry();
-  g.setAttribute(
+  const tile = tileUV("shadow");
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute(
     "position",
     new THREE.Float32BufferAttribute(
       [
@@ -18,23 +18,23 @@ export function blobShadow(atlas) {
       3
     )
   );
-  g.setAttribute(
+  geometry.setAttribute(
     "uv",
     new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1], 2)
   );
-  g.setAttribute(
+  geometry.setAttribute(
     "normal",
     new THREE.Float32BufferAttribute(
       new Array(18).fill(0).map((_, i) => (i % 3 === 1 ? 1 : 0)),
       3
     )
   );
-  g.setAttribute(
+  geometry.setAttribute(
     "tile",
-    new THREE.Float32BufferAttribute(new Array(6).fill(t).flat(), 4)
+    new THREE.Float32BufferAttribute(new Array(6).fill(tile).flat(), 4)
   );
-  const m = new THREE.Mesh(
-    g,
+  const mesh = new THREE.Mesh(
+    geometry,
     mat({
       map: atlas,
       tiled: true,
@@ -44,6 +44,6 @@ export function blobShadow(atlas) {
       decal: 2,
     })
   );
-  m.renderOrder = 1;
-  return m;
+  mesh.renderOrder = 1;
+  return mesh;
 }

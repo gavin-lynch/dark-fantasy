@@ -28,7 +28,7 @@ export function createFx(deps: FxDeps) {
   function fx(
     pos: THREE.Vector3,
     color: THREE.ColorRepresentation,
-    n: number,
+    count: number,
     {
       speed = 3,
       up = 3,
@@ -39,41 +39,41 @@ export function createFx(deps: FxDeps) {
       grow,
     }: Spray = {}
   ) {
-    const m = mat({
+    const material = mat({
       color,
       blend: add ? "add" : null,
       mode: "unlit",
       side: THREE.DoubleSide,
       intensity: add ? 1.2 : 1,
     });
-    for (let k = 0; k < n; k += 1) {
-      const b = new THREE.Mesh(geo, m) as BitMesh;
-      b.position.copy(pos);
-      b.scale.setScalar(size);
-      const v = ringVelocity(k, n, speed, up);
-      b.userData = {
-        v: new THREE.Vector3(v.x, v.y, v.z),
+    for (let k = 0; k < count; k += 1) {
+      const bit = new THREE.Mesh(geo, material) as BitMesh;
+      bit.position.copy(pos);
+      bit.scale.setScalar(size);
+      const vel = ringVelocity(k, count, speed, up);
+      bit.userData = {
+        v: new THREE.Vector3(vel.x, vel.y, vel.z),
         life,
         life0: life,
         size,
         grav,
       };
       if (grow !== undefined) {
-        b.userData.grow = grow;
+        bit.userData.grow = grow;
       }
-      scene.add(b);
-      bits.push(b);
+      scene.add(bit);
+      bits.push(bit);
     }
   }
 
   function updateBits(dt: number) {
     for (let i = bits.length - 1; i >= 0; i -= 1) {
-      const b = bits[i];
-      const alive = stepParticle(b.userData, b.position, dt);
-      b.rotation.y += dt * 9;
-      b.scale.setScalar(particleScale(b.userData));
+      const bit = bits[i];
+      const alive = stepParticle(bit.userData, bit.position, dt);
+      bit.rotation.y += dt * 9;
+      bit.scale.setScalar(particleScale(bit.userData));
       if (!alive) {
-        scene.remove(b);
+        scene.remove(bit);
         bits.splice(i, 1);
       }
     }

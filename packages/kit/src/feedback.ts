@@ -43,8 +43,8 @@ export class Feedback {
     this.shake = kick(this.shake, amt);
   }
 
-  flash(kind: "pickup" | "hurt" | "heal", k = 1) {
-    this[kind] = k;
+  flash(kind: "pickup" | "hurt" | "heal", amount = 1) {
+    this[kind] = amount;
   }
 
   /** the pickup meter's decay, every frame */

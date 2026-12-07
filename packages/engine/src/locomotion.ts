@@ -53,13 +53,13 @@ export interface MoveFrame<B = unknown> {
  * run in solve order: each contact, after the move, on standing, then last.
  */
 export interface LocomotionPolicy<S extends MoverState, I, B = unknown> {
-  before: (s: S, input: I, camYaw: number, dt: number) => boolean;
-  contact?: (s: S, c: Contact<B>, f: MoveFrame<B>) => void;
-  moved?: (s: S, f: MoveFrame<B>) => void;
+  before: (state: S, input: I, camYaw: number, dt: number) => boolean;
+  contact?: (state: S, contact: Contact<B>, frame: MoveFrame<B>) => void;
+  moved?: (state: S, frame: MoveFrame<B>) => void;
   /** each frame stood on the ground; `fall` is the drop on the landing frame,
    * otherwise null */
-  stand?: (s: S, fall: number | null, f: MoveFrame<B>) => void;
-  after?: (s: S, f: MoveFrame<B>) => void;
+  stand?: (state: S, fall: number | null, frame: MoveFrame<B>) => void;
+  after?: (state: S, frame: MoveFrame<B>) => void;
 }
 
 export interface Wish {
@@ -72,35 +72,35 @@ export interface Wish {
 /** a stick (x right, y forward) turned to a world direction for a camera at
  * `camYaw`: unit (x, z) plus the deflection */
 export function stickWish(x: number, y: number, camYaw: number): Wish {
-  const fx = -Math.sin(camYaw),
-    fz = -Math.cos(camYaw);
-  let wx = fx * y - fz * x,
-    wz = fz * y + fx * x;
-  const mag = Math.min(1, Math.hypot(wx, wz));
+  const fwdX = -Math.sin(camYaw),
+    fwdZ = -Math.cos(camYaw);
+  let wishX = fwdX * y - fwdZ * x,
+    wishZ = fwdZ * y + fwdX * x;
+  const mag = Math.min(1, Math.hypot(wishX, wishZ));
   if (mag > 1e-3) {
-    const l = Math.hypot(wx, wz);
-    wx /= l;
-    wz /= l;
+    const wishLen = Math.hypot(wishX, wishZ);
+    wishX /= wishLen;
+    wishZ /= wishLen;
   }
-  return { x: wx, z: wz, mag };
+  return { x: wishX, z: wishZ, mag };
 }
 
 /** move horizontal velocity toward (tx, tz) by at most rate * dt */
 export function accelToward(
   vel: Vec3,
-  tx: number,
-  tz: number,
+  targetX: number,
+  targetZ: number,
   rate: number,
   dt: number
 ): void {
   const acc = rate * dt;
-  const dvx = tx - vel.x,
-    dvz = tz - vel.z,
-    dl = Math.hypot(dvx, dvz);
-  if (dl > 0) {
-    const k = Math.min(1, acc / dl);
-    vel.x += dvx * k;
-    vel.z += dvz * k;
+  const dvx = targetX - vel.x,
+    dvz = targetZ - vel.z,
+    deltaLen = Math.hypot(dvx, dvz);
+  if (deltaLen > 0) {
+    const frac = Math.min(1, acc / deltaLen);
+    vel.x += dvx * frac;
+    vel.z += dvz * frac;
   }
 }
 
@@ -109,16 +109,16 @@ export const turnToward = (
   facing: number,
   x: number,
   z: number,
-  k: number,
+  rate: number,
   dt: number
-) => facing + wrapA(Math.atan2(x, z) - facing) * damp(k, dt);
+) => facing + wrapA(Math.atan2(x, z) - facing) * damp(rate, dt);
 
 /** a contact's band from its height above the feet on a body `height` tall */
-export function contactBand(up: number, height: number): Band {
-  if (up < 0.18) {
+export function contactBand(heightAbove: number, height: number): Band {
+  if (heightAbove < 0.18) {
     return "feet";
   }
-  return up > height - 0.2 ? "head" : "side";
+  return heightAbove > height - 0.2 ? "head" : "side";
 }
 
 export interface JumpGate {
@@ -130,18 +130,18 @@ export interface JumpGate {
  * ground is remembered `coyote` seconds after leaving it. True on the frame
  * the jump goes. */
 export function jumpGate(
-  g: JumpGate,
+  gate: JumpGate,
   pressed: boolean,
   grounded: boolean,
   dt: number,
   buffer = 0.14,
   coyote = 0.1
 ): boolean {
-  g.buf = pressed ? buffer : Math.max(0, g.buf - dt);
-  g.coyote = grounded ? coyote : Math.max(0, g.coyote - dt);
-  if (g.buf > 0 && (grounded || g.coyote > 0)) {
-    g.coyote = 0;
-    g.buf = 0;
+  gate.buf = pressed ? buffer : Math.max(0, gate.buf - dt);
+  gate.coyote = grounded ? coyote : Math.max(0, gate.coyote - dt);
+  if (gate.buf > 0 && (grounded || gate.coyote > 0)) {
+    gate.coyote = 0;
+    gate.buf = 0;
     return true;
   }
   return false;

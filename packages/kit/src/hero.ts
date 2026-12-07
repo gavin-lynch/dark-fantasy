@@ -16,7 +16,7 @@ import { clamp } from "@df/engine/v3.ts";
 import { damp } from "@df/engine/motion.ts";
 
 /** the biped rig's joint channels: every pose this rig mixes names these */
-export const CH = [
+export const CHANNELS = [
   "hips.x",
   "hips.y",
   "hips.z",
@@ -210,102 +210,105 @@ export const EXPR = {
 };
 
 /** the blend-rate switch by state (swim/dash/run/walk) — pure rig law */
-const animFast = (st, sp) => {
-  if (st.swim) {
+const animFast = (state, speed) => {
+  if (state.swim) {
     return 10;
   }
-  if (st.dash >= 0) {
+  if (state.dash >= 0) {
     return 40;
   }
-  if (st.grounded && sp > 0.5) {
+  if (state.grounded && speed > 0.5) {
     return 26;
   }
   return 14;
 };
 
 // ---------- CPU skinning (each vertex follows its one bone), with smoothing groups ----------
-function makeSkinned(M, bones, material): Skinned {
-  const n = M.p.length / 3;
-  const local = new Float32Array(M.p.length);
-  const bi = new Uint8Array(M.b);
+function makeSkinned(model, bones, material): Skinned {
+  const vertCount = model.p.length / 3;
+  const local = new Float32Array(model.p.length);
+  const boneIndex = new Uint8Array(model.b);
   const inv = bones.map((b) => b.matrixWorld.clone().invert()),
-    v = new THREE.Vector3();
-  for (let i = 0; i < n; i += 1) {
-    v.fromArray(M.p, i * 3).applyMatrix4(inv[M.b[i]]);
-    v.toArray(local, i * 3);
+    vert = new THREE.Vector3();
+  for (let i = 0; i < vertCount; i += 1) {
+    vert.fromArray(model.p, i * 3).applyMatrix4(inv[model.b[i]]);
+    vert.toArray(local, i * 3);
   }
   const groupMap = new Map<string, number[]>();
-  for (let i = 0; i < n; i += 1) {
-    if (!M.s[i]) {
+  for (let i = 0; i < vertCount; i += 1) {
+    if (!model.s[i]) {
       continue;
     }
     const key =
-      M.s[i] +
+      model.s[i] +
       ":" +
-      Math.round(M.p[i * 3] * 2000) +
+      Math.round(model.p[i * 3] * 2000) +
       "," +
-      Math.round(M.p[i * 3 + 1] * 2000) +
+      Math.round(model.p[i * 3 + 1] * 2000) +
       "," +
-      Math.round(M.p[i * 3 + 2] * 2000);
+      Math.round(model.p[i * 3 + 2] * 2000);
     (groupMap.get(key) || groupMap.set(key, []).get(key)).push(i);
   }
-  const groups = [...groupMap.values()].filter((gr) => gr.length > 1);
-  const g = new THREE.BufferGeometry();
-  g.setAttribute(
+  const groups = [...groupMap.values()].filter((members) => members.length > 1);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute(
     "position",
-    new THREE.Float32BufferAttribute(new Float32Array(M.p), 3)
+    new THREE.Float32BufferAttribute(new Float32Array(model.p), 3)
   );
-  g.setAttribute(
+  geo.setAttribute(
     "normal",
-    new THREE.Float32BufferAttribute(new Float32Array(M.p.length), 3)
+    new THREE.Float32BufferAttribute(new Float32Array(model.p.length), 3)
   );
-  g.setAttribute("uv", new THREE.Float32BufferAttribute(M.uv, 2));
-  const mesh = new THREE.Mesh(g, material);
+  geo.setAttribute("uv", new THREE.Float32BufferAttribute(model.uv, 2));
+  const mesh = new THREE.Mesh(geo, material);
   mesh.frustumCulled = false;
   const mats = bones.map(() => new THREE.Matrix4());
   return {
-    bi,
+    bi: boneIndex,
     bones,
     groups,
     local,
     mats,
     mesh,
-    n,
+    n: vertCount,
     update(rootInv) {
       for (let i = 0; i < this.bones.length; i += 1) {
         this.mats[i].multiplyMatrices(rootInv, this.bones[i].matrixWorld);
       }
-      const P = this.mesh.geometry.attributes.position.array,
-        L = this.local;
+      const positions = this.mesh.geometry.attributes.position.array,
+        restPos = this.local;
       for (let i = 0; i < this.n; i += 1) {
-        const e = this.mats[this.bi[i]].elements,
-          x = L[i * 3],
-          y = L[i * 3 + 1],
-          z = L[i * 3 + 2];
-        P[i * 3] = e[0] * x + e[4] * y + e[8] * z + e[12];
-        P[i * 3 + 1] = e[1] * x + e[5] * y + e[9] * z + e[13];
-        P[i * 3 + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
+        const elems = this.mats[this.bi[i]].elements,
+          x = restPos[i * 3],
+          y = restPos[i * 3 + 1],
+          z = restPos[i * 3 + 2];
+        positions[i * 3] =
+          elems[0] * x + elems[4] * y + elems[8] * z + elems[12];
+        positions[i * 3 + 1] =
+          elems[1] * x + elems[5] * y + elems[9] * z + elems[13];
+        positions[i * 3 + 2] =
+          elems[2] * x + elems[6] * y + elems[10] * z + elems[14];
       }
       this.mesh.geometry.attributes.position.needsUpdate = true;
       this.mesh.geometry.computeVertexNormals();
-      const N = this.mesh.geometry.attributes.normal.array;
-      for (const gr of this.groups) {
+      const normals = this.mesh.geometry.attributes.normal.array;
+      for (const group of this.groups) {
         let x = 0,
           y = 0,
           z = 0;
-        for (const i of gr) {
-          x += N[i * 3];
-          y += N[i * 3 + 1];
-          z += N[i * 3 + 2];
+        for (const i of group) {
+          x += normals[i * 3];
+          y += normals[i * 3 + 1];
+          z += normals[i * 3 + 2];
         }
-        const l = Math.hypot(x, y, z) || 1;
-        x /= l;
-        y /= l;
-        z /= l;
-        for (const i of gr) {
-          N[i * 3] = x;
-          N[i * 3 + 1] = y;
-          N[i * 3 + 2] = z;
+        const len = Math.hypot(x, y, z) || 1;
+        x /= len;
+        y /= len;
+        z /= len;
+        for (const i of group) {
+          normals[i * 3] = x;
+          normals[i * 3 + 1] = y;
+          normals[i * 3 + 2] = z;
         }
       }
     },
@@ -319,32 +322,32 @@ function makeRibbon(
   {
     bone,
     anchor,
-    n,
+    n: count,
     seg,
-    w,
+    w: width,
     reg,
-    ts,
+    ts: texSize,
     grav = 1,
     wind = 0.5,
     dir = null,
     stiff = 0,
   }
 ) {
-  const pts = Array.from({ length: n }, () => new THREE.Vector3()),
+  const pts = Array.from({ length: count }, () => new THREE.Vector3()),
     prev = pts.map((p) => p.clone());
   const geo = new THREE.BufferGeometry();
-  const P = new Float32Array((n - 1) * 6 * 3),
-    N = new Float32Array(P.length),
-    UVs = new Float32Array((n - 1) * 6 * 2);
-  for (let i = 0; i < n - 1; i += 1) {
-    const v0 = 1 - (reg[1] + (i / (n - 1)) * reg[3]) / ts,
-      v1 = 1 - (reg[1] + ((i + 1) / (n - 1)) * reg[3] - 0.5) / ts,
-      u0 = (reg[0] + 2) / ts,
-      u1 = (reg[0] + reg[2] - 2) / ts;
+  const positions = new Float32Array((count - 1) * 6 * 3),
+    normals = new Float32Array(positions.length),
+    UVs = new Float32Array((count - 1) * 6 * 2);
+  for (let i = 0; i < count - 1; i += 1) {
+    const v0 = 1 - (reg[1] + (i / (count - 1)) * reg[3]) / texSize,
+      v1 = 1 - (reg[1] + ((i + 1) / (count - 1)) * reg[3] - 0.5) / texSize,
+      u0 = (reg[0] + 2) / texSize,
+      u1 = (reg[0] + reg[2] - 2) / texSize;
     UVs.set([u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1], i * 12);
   }
-  geo.setAttribute("position", new THREE.BufferAttribute(P, 3));
-  geo.setAttribute("normal", new THREE.BufferAttribute(N, 3));
+  geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+  geo.setAttribute("normal", new THREE.BufferAttribute(normals, 3));
   geo.setAttribute("uv", new THREE.BufferAttribute(UVs, 2));
   const mesh = new THREE.Mesh(geo, material);
   mesh.frustumCulled = false;
@@ -355,7 +358,7 @@ function makeRibbon(
     pts,
     prev,
     seg,
-    w,
+    w: width,
     geo,
     mesh,
     init: false,
@@ -365,38 +368,42 @@ function makeRibbon(
     stiff,
   };
 }
-function makeCloth(scene, material, { cols, rows, width, seg, reg, ts }) {
-  const n = cols * rows,
-    pts = Array.from({ length: n }, () => new THREE.Vector3()),
+function makeCloth(
+  scene,
+  material,
+  { cols, rows, width, seg, reg, ts: texSize }
+) {
+  const count = cols * rows,
+    pts = Array.from({ length: count }, () => new THREE.Vector3()),
     prev = pts.map((p) => p.clone());
   const quads = (cols - 1) * (rows - 1),
-    P = new Float32Array(quads * 6 * 3),
-    N = new Float32Array(P.length),
+    positions = new Float32Array(quads * 6 * 3),
+    normals = new Float32Array(positions.length),
     UVs = new Float32Array(quads * 6 * 2);
-  let q = 0;
-  for (let r = 0; r < rows - 1; r += 1) {
-    for (let c = 0; c < cols - 1; c += 1) {
-      const uv = (cc, rr) => [
-        (reg[0] + (cc / (cols - 1)) * reg[2]) / ts,
-        1 - (reg[1] + (rr / (rows - 1)) * reg[3]) / ts,
+  let quad = 0;
+  for (let row = 0; row < rows - 1; row += 1) {
+    for (let col = 0; col < cols - 1; col += 1) {
+      const uvAt = (gridCol, gridRow) => [
+        (reg[0] + (gridCol / (cols - 1)) * reg[2]) / texSize,
+        1 - (reg[1] + (gridRow / (rows - 1)) * reg[3]) / texSize,
       ];
       UVs.set(
         [
-          ...uv(c, r),
-          ...uv(c + 1, r),
-          ...uv(c + 1, r + 1),
-          ...uv(c, r),
-          ...uv(c + 1, r + 1),
-          ...uv(c, r + 1),
+          ...uvAt(col, row),
+          ...uvAt(col + 1, row),
+          ...uvAt(col + 1, row + 1),
+          ...uvAt(col, row),
+          ...uvAt(col + 1, row + 1),
+          ...uvAt(col, row + 1),
         ],
-        q * 12
+        quad * 12
       );
-      q += 1;
+      quad += 1;
     }
   }
   const geo = new THREE.BufferGeometry();
-  geo.setAttribute("position", new THREE.BufferAttribute(P, 3));
-  geo.setAttribute("normal", new THREE.BufferAttribute(N, 3));
+  geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+  geo.setAttribute("normal", new THREE.BufferAttribute(normals, 3));
   geo.setAttribute("uv", new THREE.BufferAttribute(UVs, 2));
   const mesh = new THREE.Mesh(geo, material);
   mesh.frustumCulled = false;
@@ -447,9 +454,9 @@ export function makeHero(
     };
     SHARED_BY.set(shape, SHARED);
   }
-  const M = mat({ map: SHARED.body, amb, sunK }),
-    HM = mat({ map: SHARED.headTex, amb, sunK });
-  const GM = mat({
+  const bodyMat = mat({ map: SHARED.body, amb, sunK }),
+    headMat = mat({ map: SHARED.headTex, amb, sunK });
+  const glowMat = mat({
     map: SHARED.headTex,
     mode: "unlit",
     decal: true,
@@ -463,29 +470,29 @@ export function makeHero(
   spin.position.y = 0.94;
   body.add(spin); // rolls and the swimming pitch turn round the hips
   const bones: THREE.Group[] = [];
-  for (const [name, parent, p] of shape.bones) {
-    const o = new THREE.Group();
-    o.name = name;
+  for (const [name, parent, offset] of shape.bones) {
+    const bone = new THREE.Group();
+    bone.name = name;
     if (parent < 0) {
-      o.position.set(p[0], 0, p[2]);
-      spin.add(o);
+      bone.position.set(offset[0], 0, offset[2]);
+      spin.add(bone);
     } else {
-      o.position.set(...p);
-      bones[parent].add(o);
+      bone.position.set(...offset);
+      bones[parent].add(bone);
     }
-    bones.push(o);
+    bones.push(bone);
   }
   root.updateMatrixWorld(true);
   const parts = [
-    makeSkinned(SHARED.model.body, bones, M),
-    makeSkinned(SHARED.model.head, bones, HM),
-    makeSkinned(SHARED.model.glow, bones, GM),
-    makeSkinned(SHARED.model.hilt, bones, M),
+    makeSkinned(SHARED.model.body, bones, bodyMat),
+    makeSkinned(SHARED.model.head, bones, headMat),
+    makeSkinned(SHARED.model.glow, bones, glowMat),
+    makeSkinned(SHARED.model.hilt, bones, bodyMat),
   ];
-  for (const p of parts) {
-    root.add(p.mesh);
+  for (const part of parts) {
+    root.add(part.mesh);
   }
-  const B = Object.fromEntries(
+  const boneByName = Object.fromEntries(
     shape.bones.map((b, i) => [b[0], bones[i]])
   ) as HeroBones;
   const scarfMat = mat({ map: SHARED.body, amb, sunK, side: THREE.DoubleSide }),
@@ -516,14 +523,14 @@ export function makeHero(
       ts: shape.ts,
     }),
     // the plume: three hanks of horsehair off the back of the crest
-    ...[-1, 0, 1].map((x, i) =>
+    ...[-1, 0, 1].map((side, i) =>
       makeRibbon(scene, plumeMat, {
         bone: "hair",
-        anchor: [x * 0.008, 0, 0],
-        dir: [x * 0.35, 0.3, -1],
+        anchor: [side * 0.008, 0, 0],
+        dir: [side * 0.35, 0.3, -1],
         stiff: 0.14,
         n: 7,
-        seg: 0.068 - Math.abs(x) * 0.008,
+        seg: 0.068 - Math.abs(side) * 0.008,
         w: 0.075,
         reg: [
           shape.rb.plume[0] + i * 40,
@@ -555,93 +562,107 @@ export function makeHero(
   if (!SHARED.sword) {
     SHARED.sword = shape.swordGeometry();
   }
-  const sword = new THREE.Mesh(SHARED.sword, M);
+  const sword = new THREE.Mesh(SHARED.sword, bodyMat);
   sword.visible = false;
-  B.wrR.add(sword);
-  const h = {
+  boneByName.wrR.add(sword);
+  const hero = {
     shape,
     root,
     body,
     spin,
-    ...B,
+    ...boneByName,
     parts,
     tails,
     cloak,
     sword,
     hilt: parts[3],
-    headMat: GM,
-    mats: [M, HM, cloakMat, scarfMat, plumeMat],
+    headMat: glowMat,
+    mats: [bodyMat, headMat, cloakMat, scarfMat, plumeMat],
     rootInv: new THREE.Matrix4(),
   } as Hero;
-  h.anim = new HeroAnim(h);
-  tintHero(h, 1.03, 1.0, 0.97);
-  return h;
+  hero.anim = new HeroAnim(hero);
+  tintHero(hero, 1.03, 1.0, 0.97);
+  return hero;
 }
 // after posing: skin the meshes
-export function skinHero(h) {
-  h.root.updateMatrixWorld(true);
-  h.rootInv.copy(h.root.matrixWorld).invert();
-  for (const p of h.parts) {
-    p.update(h.rootInv);
+export function skinHero(hero) {
+  hero.root.updateMatrixWorld(true);
+  hero.rootInv.copy(hero.root.matrixWorld).invert();
+  for (const part of hero.parts) {
+    part.update(hero.rootInv);
   }
 }
 // tint (warmer and dimmer indoors); the glowing eyes are left alone
-export function tintHero(h, r, g, b) {
-  for (const m of h.mats) {
-    m.uniforms.uColor.value.set(r, g, b);
+export function tintHero(hero, r, g, b) {
+  for (const material of hero.mats) {
+    material.uniforms.uColor.value.set(r, g, b);
   }
 }
 
 // ---------- animation ----------
-const zero = () => Object.fromEntries(CH.map((k) => [k, k === "sq" ? 1 : 0]));
-const mix = (a: PoseMap, b: PoseMap, w: number) => mixPose(a, b, w, CH);
+const zero = () =>
+  Object.fromEntries(
+    CHANNELS.map((channel) => [channel, channel === "sq" ? 1 : 0])
+  );
+const mix = (a: PoseMap, b: PoseMap, w: number) => mixPose(a, b, w, CHANNELS);
 
 // the walk/run cycle blended by speed
 function locoPose(
   { walk: WALK, run: RUN }: HeroClips,
-  ph: number,
+  phase: number,
   runW: number,
   move: number,
   accel: number
 ) {
-  const L = (s, tbl, key) => cycle(tbl[key], ph + (s > 0 ? 0 : 0.5));
+  const limbCycle = (side, tbl, key) =>
+    cycle(tbl[key], phase + (side > 0 ? 0 : 0.5));
   const loco = zero();
-  for (const [s, Lr] of SIDES) {
-    loco[`th${Lr}.x`] =
-      (L(s, WALK, "hip") * (1 - runW) + L(s, RUN, "hip") * runW) * move;
-    loco[`kn${Lr}.x`] =
-      (L(s, WALK, "knee") * (1 - runW) + L(s, RUN, "knee") * runW) * move +
+  for (const [side, sideKey] of SIDES) {
+    loco[`th${sideKey}.x`] =
+      (limbCycle(side, WALK, "hip") * (1 - runW) +
+        limbCycle(side, RUN, "hip") * runW) *
+      move;
+    loco[`kn${sideKey}.x`] =
+      (limbCycle(side, WALK, "knee") * (1 - runW) +
+        limbCycle(side, RUN, "knee") * runW) *
+        move +
       0.04;
-    loco[`ank${Lr}.x`] =
-      (L(s, WALK, "ank") * (1 - runW) + L(s, RUN, "ank") * runW) * move;
-    const wSh = 0.34 * Math.cos(6.283 * (ph + (s > 0 ? 0 : 0.5)));
-    loco[`sh${Lr}.x`] = (wSh * (1 - runW) + L(s, RUN, "sh") * runW) * move;
-    loco[`el${Lr}.x`] =
-      (-0.25 - 0.12 * Math.max(0, -wSh)) * (1 - runW) + L(s, RUN, "el") * runW;
-    loco[`sh${Lr}.z`] = 0.1 + 0.04 * runW;
-    loco[`th${Lr}.z`] = 0.02;
+    loco[`ank${sideKey}.x`] =
+      (limbCycle(side, WALK, "ank") * (1 - runW) +
+        limbCycle(side, RUN, "ank") * runW) *
+      move;
+    const wSh = 0.34 * Math.cos(6.283 * (phase + (side > 0 ? 0 : 0.5)));
+    loco[`sh${sideKey}.x`] =
+      (wSh * (1 - runW) + limbCycle(side, RUN, "sh") * runW) * move;
+    loco[`el${sideKey}.x`] =
+      (-0.25 - 0.12 * Math.max(0, -wSh)) * (1 - runW) +
+      limbCycle(side, RUN, "el") * runW;
+    loco[`sh${sideKey}.z`] = 0.1 + 0.04 * runW;
+    loco[`th${sideKey}.z`] = 0.02;
   }
-  const c1 = Math.cos(6.283 * ph);
+  const sway = Math.cos(6.283 * phase);
   loco["body.y"] =
-    (cycle(WALK.bob, ph * 2) * (1 - runW) + cycle(RUN.bob, ph * 2) * runW) *
+    (cycle(WALK.bob, phase * 2) * (1 - runW) +
+      cycle(RUN.bob, phase * 2) * runW) *
     move;
-  loco["hips.y"] = -(0.1 + 0.08 * runW) * c1 * move;
-  loco["torso.y"] = (0.12 + 0.12 * runW) * c1 * move;
-  loco["hips.z"] = 0.05 * Math.sin(6.283 * ph) * move;
+  loco["hips.y"] = -(0.1 + 0.08 * runW) * sway * move;
+  loco["torso.y"] = (0.12 + 0.12 * runW) * sway * move;
+  loco["hips.z"] = 0.05 * Math.sin(6.283 * phase) * move;
   loco["torso.x"] =
-    (0.05 + 0.17 * runW + 0.04 * runW * Math.cos(12.566 * ph)) * move + accel;
+    (0.05 + 0.17 * runW + 0.04 * runW * Math.cos(12.566 * phase)) * move +
+    accel;
   loco["head.x"] = -0.1 * runW * move - accel * 0.6;
   loco["head.y"] = -loco["torso.y"] * 0.7;
   return loco;
 }
 // standing: breathing, weight shifts, the left hand on the hilt
-function idlePose(t: number) {
+function idlePose(time: number) {
   const idle = zero(),
-    br = Math.sin(t * 1.9),
-    shift = Math.sin(t * 0.5);
-  idle["torso.x"] = -0.02 * br;
-  idle["shL.z"] = 0.12 + 0.02 * br;
-  idle["shR.z"] = 0.12 + 0.02 * br;
+    breath = Math.sin(time * 1.9),
+    shift = Math.sin(time * 0.5);
+  idle["torso.x"] = -0.02 * breath;
+  idle["shL.z"] = 0.12 + 0.02 * breath;
+  idle["shR.z"] = 0.12 + 0.02 * breath;
   idle["elL.x"] = -0.22;
   idle["elR.x"] = -0.22;
   idle["hips.z"] = 0.045 * shift;
@@ -661,150 +682,150 @@ function idlePose(t: number) {
 }
 // the idle actions, each laid over the idle pose
 function actionPose(action: string, idle: PoseMap, actT: number): PoseMap {
-  const a = { ...idle };
+  const pose = { ...idle };
   switch (action) {
     case "stretch": {
-      a["shL.x"] = -2.9;
-      a["shR.x"] = -2.9;
-      a["shL.z"] = 0.35;
-      a["shR.z"] = 0.35;
-      a["elL.x"] = -0.4;
-      a["elR.x"] = -0.4;
-      a["torso.x"] = -0.2;
-      a["head.x"] = -0.3;
-      a["ankL.x"] = 0.2;
-      a["ankR.x"] = 0.2;
-      return a;
+      pose["shL.x"] = -2.9;
+      pose["shR.x"] = -2.9;
+      pose["shL.z"] = 0.35;
+      pose["shR.z"] = 0.35;
+      pose["elL.x"] = -0.4;
+      pose["elR.x"] = -0.4;
+      pose["torso.x"] = -0.2;
+      pose["head.x"] = -0.3;
+      pose["ankL.x"] = 0.2;
+      pose["ankR.x"] = 0.2;
+      return pose;
     }
     case "shade": {
-      a["shR.x"] = -2.3;
-      a["shR.z"] = 0.5;
-      a["elR.x"] = -1.9;
-      a["head.y"] = Math.sin(actT * 1.6) * 0.6;
-      a["head.x"] = -0.1;
-      a["torso.y"] = a["head.y"] * 0.3;
-      return a;
+      pose["shR.x"] = -2.3;
+      pose["shR.z"] = 0.5;
+      pose["elR.x"] = -1.9;
+      pose["head.y"] = Math.sin(actT * 1.6) * 0.6;
+      pose["head.x"] = -0.1;
+      pose["torso.y"] = pose["head.y"] * 0.3;
+      return pose;
     }
     case "tap": {
-      a["shR.z"] = 0.7;
-      a["elR.x"] = -1.7;
-      a["shR.x"] = 0.2;
-      a["ankR.x"] = Math.max(0, Math.sin(actT * 12)) * 0.4;
-      a["knR.x"] = 0.22;
-      a["thR.x"] = -0.14;
-      return a;
+      pose["shR.z"] = 0.7;
+      pose["elR.x"] = -1.7;
+      pose["shR.x"] = 0.2;
+      pose["ankR.x"] = Math.max(0, Math.sin(actT * 12)) * 0.4;
+      pose["knR.x"] = 0.22;
+      pose["thR.x"] = -0.14;
+      return pose;
     }
     case "gauntlet": {
-      const k = Math.sin(actT * 7) * 0.15;
-      a["shR.x"] = -1.0;
-      a["shR.z"] = -0.15;
-      a["elR.x"] = -1.75 + k;
-      a["shL.x"] = -0.95;
-      a["shL.z"] = 0.1;
-      a["elL.x"] = -1.3;
-      a["head.x"] = 0.35;
-      a["head.y"] = 0.15;
-      return a;
+      const fidget = Math.sin(actT * 7) * 0.15;
+      pose["shR.x"] = -1.0;
+      pose["shR.z"] = -0.15;
+      pose["elR.x"] = -1.75 + fidget;
+      pose["shL.x"] = -0.95;
+      pose["shL.z"] = 0.1;
+      pose["elL.x"] = -1.3;
+      pose["head.x"] = 0.35;
+      pose["head.y"] = 0.15;
+      return pose;
     }
     case "shrug": {
-      const k = Math.sin(Math.min(1, actT / 0.9) * Math.PI);
-      a["shL.z"] = 0.45 * k + 0.12;
-      a["shR.z"] = 0.45 * k + 0.12;
-      a["elL.x"] = -1.2 * k - 0.2;
-      a["elR.x"] = -1.2 * k - 0.2;
-      a["shL.x"] = -0.4 * k;
-      a["shR.x"] = -0.4 * k;
-      a["head.z"] = 0.18 * k;
-      a["body.y"] = 0.015 * k;
-      return a;
+      const lift = Math.sin(Math.min(1, actT / 0.9) * Math.PI);
+      pose["shL.z"] = 0.45 * lift + 0.12;
+      pose["shR.z"] = 0.45 * lift + 0.12;
+      pose["elL.x"] = -1.2 * lift - 0.2;
+      pose["elR.x"] = -1.2 * lift - 0.2;
+      pose["shL.x"] = -0.4 * lift;
+      pose["shR.x"] = -0.4 * lift;
+      pose["head.z"] = 0.18 * lift;
+      pose["body.y"] = 0.015 * lift;
+      return pose;
     }
     default:
-      return a;
+      return pose;
   }
 }
-function dashPose(st: AnimState): PoseMap {
+function dashPose(state: AnimState): PoseMap {
   const base = zero();
-  const k = Math.sin(Math.min(1, st.dash) * Math.PI);
-  for (const s of ["L", "R"]) {
-    base[`th${s}.x`] = -2.0 * k;
-    base[`kn${s}.x`] = 2.4 * k;
-    base[`sh${s}.x`] = -1.3 * k;
-    base[`el${s}.x`] = -1.6 * k;
-    base[`sh${s}.z`] = 0.3;
+  const tuck = Math.sin(Math.min(1, state.dash) * Math.PI);
+  for (const side of ["L", "R"]) {
+    base[`th${side}.x`] = -2.0 * tuck;
+    base[`kn${side}.x`] = 2.4 * tuck;
+    base[`sh${side}.x`] = -1.3 * tuck;
+    base[`el${side}.x`] = -1.6 * tuck;
+    base[`sh${side}.z`] = 0.3;
   }
-  base["torso.x"] = 0.7 * k;
-  base["head.x"] = 0.5 * k;
-  base["spin.x"] = st.dash * Math.PI * 2;
-  base["body.y"] = 0.2 * k;
+  base["torso.x"] = 0.7 * tuck;
+  base["head.x"] = 0.5 * tuck;
+  base["spin.x"] = state.dash * Math.PI * 2;
+  base["body.y"] = 0.2 * tuck;
   return base;
 }
-function pushOverlay(base: PoseMap, t: number) {
-  const pp = zero(),
-    c2 = Math.sin(t * 7);
-  for (const [s, Lr] of SIDES) {
-    pp[`sh${Lr}.x`] = -1.45;
-    pp[`sh${Lr}.z`] = 0.18;
-    pp[`el${Lr}.x`] = -0.55;
-    pp[`th${Lr}.x`] = (s * c2 > 0 ? -0.55 : 0.45) * 0.7;
-    pp[`kn${Lr}.x`] = s * c2 > 0 ? 0.9 : 0.25;
-    pp[`ank${Lr}.x`] = s * c2 > 0 ? 0 : 0.5;
+function pushOverlay(base: PoseMap, time: number) {
+  const push = zero(),
+    stride = Math.sin(time * 7);
+  for (const [side, sideKey] of SIDES) {
+    push[`sh${sideKey}.x`] = -1.45;
+    push[`sh${sideKey}.z`] = 0.18;
+    push[`el${sideKey}.x`] = -0.55;
+    push[`th${sideKey}.x`] = (side * stride > 0 ? -0.55 : 0.45) * 0.7;
+    push[`kn${sideKey}.x`] = side * stride > 0 ? 0.9 : 0.25;
+    push[`ank${sideKey}.x`] = side * stride > 0 ? 0 : 0.5;
   }
-  pp["torso.x"] = 0.5;
-  pp["hips.x"] = 0.15;
-  pp["head.x"] = -0.35;
-  pp["body.y"] = -0.06;
-  mix(base, pp, 0.9);
+  push["torso.x"] = 0.5;
+  push["hips.x"] = 0.15;
+  push["head.x"] = -0.35;
+  push["body.y"] = -0.06;
+  mix(base, push, 0.9);
 }
-function skidOverlay(base: PoseMap, st: AnimState) {
-  const sk = zero();
-  sk["torso.x"] = -0.35;
-  sk["thL.x"] = -0.9;
-  sk["knL.x"] = 0.3;
-  sk["ankL.x"] = -0.4;
-  sk["thR.x"] = 0.25;
-  sk["knR.x"] = 1.2;
-  sk["shL.x"] = 0.9;
-  sk["shR.x"] = 0.7;
-  sk["shL.z"] = 0.9;
-  sk["shR.z"] = 0.9;
-  sk["elL.x"] = -0.5;
-  sk["elR.x"] = -0.5;
-  sk["body.y"] = -0.15;
-  sk["head.x"] = 0.2;
-  mix(base, sk, Math.min(1, st.skid * 4));
+function skidOverlay(base: PoseMap, state: AnimState) {
+  const skid = zero();
+  skid["torso.x"] = -0.35;
+  skid["thL.x"] = -0.9;
+  skid["knL.x"] = 0.3;
+  skid["ankL.x"] = -0.4;
+  skid["thR.x"] = 0.25;
+  skid["knR.x"] = 1.2;
+  skid["shL.x"] = 0.9;
+  skid["shR.x"] = 0.7;
+  skid["shL.z"] = 0.9;
+  skid["shR.z"] = 0.9;
+  skid["elL.x"] = -0.5;
+  skid["elR.x"] = -0.5;
+  skid["body.y"] = -0.15;
+  skid["head.x"] = 0.2;
+  mix(base, skid, Math.min(1, state.skid * 4));
 }
-function landPose(base: PoseMap, st: AnimState): PoseMap {
-  const k = st.land,
-    ld = { ...base };
-  ld["body.y"] -= 0.2 * k;
-  ld["torso.x"] += 0.35 * k;
-  ld.sq = 1 - 0.1 * k;
-  ld["head.x"] += 0.15 * k;
-  for (const s of ["L", "R"]) {
-    ld[`th${s}.x`] -= 0.8 * k;
-    ld[`kn${s}.x`] += 1.5 * k;
-    ld[`ank${s}.x`] -= 0.6 * k;
-    ld[`sh${s}.z`] += 0.7 * k;
-    ld[`sh${s}.x`] -= 0.4 * k;
+function landPose(base: PoseMap, state: AnimState): PoseMap {
+  const impact = state.land,
+    pose = { ...base };
+  pose["body.y"] -= 0.2 * impact;
+  pose["torso.x"] += 0.35 * impact;
+  pose.sq = 1 - 0.1 * impact;
+  pose["head.x"] += 0.15 * impact;
+  for (const side of ["L", "R"]) {
+    pose[`th${side}.x`] -= 0.8 * impact;
+    pose[`kn${side}.x`] += 1.5 * impact;
+    pose[`ank${side}.x`] -= 0.6 * impact;
+    pose[`sh${side}.z`] += 0.7 * impact;
+    pose[`sh${side}.x`] -= 0.4 * impact;
   }
-  return ld;
+  return pose;
 }
 function groundPose(
-  st: AnimState,
-  t: number,
-  sp: number,
+  state: AnimState,
+  time: number,
+  speed: number,
   idle: PoseMap,
   loco: PoseMap
 ): PoseMap {
-  const base = mix(idle, loco, Math.min(1, sp / 0.6));
-  if (st.push) {
-    pushOverlay(base, t);
+  const base = mix(idle, loco, Math.min(1, speed / 0.6));
+  if (state.push) {
+    pushOverlay(base, time);
   }
-  if (st.skid > 0) {
-    skidOverlay(base, st);
+  if (state.skid > 0) {
+    skidOverlay(base, state);
   }
-  if (st.land > 0) {
-    return landPose(base, st);
+  if (state.land > 0) {
+    return landPose(base, state);
   }
   return base;
 }
@@ -835,8 +856,8 @@ export class HeroAnim {
   trail: boolean;
   wasGrounded: boolean;
 
-  constructor(h: Hero) {
-    this.h = h;
+  constructor(hero: Hero) {
+    this.h = hero;
     this.phase = 0;
     this.current = zero();
     this.t = 0;
@@ -864,41 +885,53 @@ export class HeroAnim {
   cheer() {
     this.celebrate = 1.1;
   }
-  update(dt: number, st: AnimState) {
-    const { t, speed: sp } = st;
+  update(dt: number, state: AnimState) {
+    const { t: time, speed } = state;
     // ----- walk and run cycles, matched to speed so the feet don't slide -----
-    const runW = Math.min(1, Math.max(0, (sp - 2.4) / 2.2)),
-      move = Math.min(1, sp / 1.2);
+    const runW = Math.min(1, Math.max(0, (speed - 2.4) / 2.2)),
+      move = Math.min(1, speed / 1.2);
     const stride = 2.35 * runW + 1.2 * (1 - runW);
-    if (!st.swim) {
-      this.phase += dt * (sp / stride);
+    if (!state.swim) {
+      this.phase += dt * (speed / stride);
     }
-    const ph = this.phase;
-    const loco = locoPose(this.h.shape.clips, ph, runW, move, st.accel || 0);
+    const { phase } = this;
+    const loco = locoPose(
+      this.h.shape.clips,
+      phase,
+      runW,
+      move,
+      state.accel || 0
+    );
     // ----- idle: breathing, weight shifts, glances, and now and then a little action -----
-    const idle = idlePose(t);
-    this.idleTick(dt, st, sp, idle);
+    const idle = idlePose(time);
+    this.idleTick(dt, state, speed, idle);
     this.idleActions(dt, idle);
     // ----- ground, air, roll, swim, climb -----
-    this.airState(dt, st, ph);
-    const base = this.basePose(st, t, sp, idle, loco);
+    this.airState(dt, state, phase);
+    const base = this.basePose(state, time, speed, idle, loco);
     // ----- overlays: a celebration, banking into turns, looking at things -----
-    this.overlays(base, st, dt);
-    this.easeJoints(base, st, sp, dt);
-    this.layerAttack(st);
+    this.overlays(base, state, dt);
+    this.easeJoints(base, state, speed, dt);
+    this.layerAttack(state);
     const { attacks } = this.h.shape.clips;
     this.trail =
-      !!st.attack &&
-      st.attack.f > attacks[st.attack.step].win[0] - 0.12 &&
-      st.attack.f < attacks[st.attack.step].win[1] + 0.1;
-    this.h.sword.visible = !!st.drawn;
-    this.h.hilt.mesh.visible = !st.drawn;
+      !!state.attack &&
+      state.attack.f > attacks[state.attack.step].win[0] - 0.12 &&
+      state.attack.f < attacks[state.attack.step].win[1] + 0.1;
+    this.h.sword.visible = !!state.drawn;
+    this.h.hilt.mesh.visible = !state.drawn;
     this.apply(dt);
-    this.face(dt, st);
+    this.face(dt, state);
   }
   // when you stand still: the idle clock, where the head looks
-  idleTick(dt: number, st: AnimState, sp: number, idle: PoseMap) {
-    if (sp < 0.2 && st.grounded && !st.swim && !st.talking && !st.push) {
+  idleTick(dt: number, state: AnimState, speed: number, idle: PoseMap) {
+    if (
+      speed < 0.2 &&
+      state.grounded &&
+      !state.swim &&
+      !state.talking &&
+      !state.push
+    ) {
       this.idleT += dt;
     } else {
       this.idleT = 0;
@@ -938,20 +971,20 @@ export class HeroAnim {
         shrug: 1.6,
       }[this.action];
       this.actionT += dt;
-      const w = ease(
+      const weight = ease(
         Math.max(
           0,
           Math.min(1, this.actionT / 0.35, (dur - this.actionT) / 0.35)
         )
       );
-      const a = actionPose(this.action, idle, this.actionT);
+      const pose = actionPose(this.action, idle, this.actionT);
       if (this.action === "stretch") {
         this.forceExpr = EXPR.blink;
       }
       if (this.action === "tap") {
         this.forceExpr = EXPR.determined;
       }
-      mix(idle, a, w);
+      mix(idle, pose, weight);
       if (this.actionT >= dur) {
         this.action = null;
         this.idleT = 0;
@@ -961,320 +994,338 @@ export class HeroAnim {
     }
   }
   // leaving the ground, and how long we have been in the air
-  airState(dt: number, st: AnimState, ph: number) {
-    if (!st.grounded && this.wasGrounded && st.vy > 1) {
+  airState(dt: number, state: AnimState, phase: number) {
+    if (!state.grounded && this.wasGrounded && state.vy > 1) {
       this.takeoff = 1;
-      this.leadLeg = Math.cos(6.283 * ph) > 0 ? 1 : -1;
+      this.leadLeg = Math.cos(6.283 * phase) > 0 ? 1 : -1;
     }
-    if (st.grounded) {
+    if (state.grounded) {
       this.airTime = 0;
     } else {
       this.airTime += dt;
     }
-    this.wasGrounded = st.grounded;
+    this.wasGrounded = state.grounded;
     this.takeoff = Math.max(0, this.takeoff - dt * 5);
   }
   basePose(
-    st: AnimState,
-    t: number,
-    sp: number,
+    state: AnimState,
+    time: number,
+    speed: number,
     idle: PoseMap,
     loco: PoseMap
   ): PoseMap {
-    if (st.swim) {
-      return this.swimPose(st, t);
+    if (state.swim) {
+      return this.swimPose(state, time);
     }
-    if (st.mantle !== null && st.mantle >= 0) {
-      return this.mantlePose(st.mantle);
+    if (state.mantle !== null && state.mantle >= 0) {
+      return this.mantlePose(state.mantle);
     }
-    if (st.dash >= 0) {
-      return dashPose(st);
+    if (state.dash >= 0) {
+      return dashPose(state);
     }
-    if (st.grounded) {
-      return groundPose(st, t, sp, idle, loco);
+    if (state.grounded) {
+      return groundPose(state, time, speed, idle, loco);
     }
-    return this.airPose(st, t);
+    return this.airPose(state, time);
   }
-  overlays(base: PoseMap, st: AnimState, dt: number) {
+  overlays(base: PoseMap, state: AnimState, dt: number) {
     if (this.celebrate > 0) {
       this.celebrate -= dt;
-      const c = { ...base },
+      const cheer = { ...base },
         pump = Math.abs(Math.sin(this.celebrate * 9));
-      c["shR.x"] = -2.7 - 0.25 * pump;
-      c["shR.z"] = 0.25;
-      c["elR.x"] = -0.6 - 0.6 * pump;
-      c["shL.x"] = 0.3;
-      c["shL.z"] = 0.35;
-      c["elL.x"] = -1.6;
-      c["torso.x"] -= 0.12;
-      c["head.x"] = -0.25;
-      c["torso.y"] = 0.2;
-      mix(base, c, Math.min(1, this.celebrate * 4));
+      cheer["shR.x"] = -2.7 - 0.25 * pump;
+      cheer["shR.z"] = 0.25;
+      cheer["elR.x"] = -0.6 - 0.6 * pump;
+      cheer["shL.x"] = 0.3;
+      cheer["shL.z"] = 0.35;
+      cheer["elL.x"] = -1.6;
+      cheer["torso.x"] -= 0.12;
+      cheer["head.x"] = -0.25;
+      cheer["torso.y"] = 0.2;
+      mix(base, cheer, Math.min(1, this.celebrate * 4));
     }
     const { hurt, down } = this.h.shape.clips;
-    if (st.hurt > 0) {
-      mix(base, { ...base, ...hurt }, Math.min(1, st.hurt / 0.16));
+    if (state.hurt > 0) {
+      mix(base, { ...base, ...hurt }, Math.min(1, state.hurt / 0.16));
     }
-    if (st.down > 0) {
-      mix(base, { ...base, ...down }, Math.min(1, (2.8 - st.down) / 0.3));
+    if (state.down > 0) {
+      mix(base, { ...base, ...down }, Math.min(1, (2.8 - state.down) / 0.3));
     }
-    base["body.rz"] = st.bank || 0;
-    if (st.lookYaw !== null && !st.swim) {
+    base["body.rz"] = state.bank || 0;
+    if (state.lookYaw !== null && !state.swim) {
       base["head.y"] =
-        base["head.y"] * 0.3 + clamp(st.lookYaw, -1.1, 1.1) * 0.7;
-      base["head.x"] += st.lookPitch || 0;
+        base["head.y"] * 0.3 + clamp(state.lookYaw, -1.1, 1.1) * 0.7;
+      base["head.x"] += state.lookPitch || 0;
     }
   }
   // ----- ease every joint toward the target (rolls go straight through) -----
-  easeJoints(base: PoseMap, st: AnimState, sp: number, dt: number) {
+  easeJoints(base: PoseMap, state: AnimState, speed: number, dt: number) {
     // the drawn sword held ready
-    if (st.drawn && !st.swim) {
-      for (const [c, v] of Object.entries(this.h.shape.clips.guard)) {
-        base[c] += (v - base[c]) * 0.85;
+    if (state.drawn && !state.swim) {
+      for (const [chan, v] of Object.entries(this.h.shape.clips.guard)) {
+        base[chan] += (v - base[chan]) * 0.85;
       }
     }
-    const fast = animFast(st, sp),
-      k = damp(fast, dt);
-    for (const c of CH) {
-      if (c === "spin.x" && (st.dash >= 0 || this.current["spin.x"] > 3)) {
-        this.current[c] = base[c];
+    const fast = animFast(state, speed),
+      blend = damp(fast, dt);
+    for (const chan of CHANNELS) {
+      if (
+        chan === "spin.x" &&
+        (state.dash >= 0 || this.current["spin.x"] > 3)
+      ) {
+        this.current[chan] = base[chan];
         continue;
       }
-      this.current[c] += (base[c] - this.current[c]) * k;
+      this.current[chan] += (base[chan] - this.current[chan]) * blend;
     }
-    if (st.dash < 0 && this.current["spin.x"] > 3) {
+    if (state.dash < 0 && this.current["spin.x"] > 3) {
       this.current["spin.x"] = 0;
     }
   }
-  layerAttack(st: AnimState) {
+  layerAttack(state: AnimState) {
     // an attack, laid straight over the joints (its keys are already smooth); after a spin, face front again
-    if (st.attack) {
-      const A = this.h.shape.clips.attacks[st.attack.step],
-        pose = sampleClip(A, st.attack.f);
-      for (const c of A.chans) {
-        this.current[c] += (pose[c] - this.current[c]) * st.attack.w;
+    if (state.attack) {
+      const clip = this.h.shape.clips.attacks[state.attack.step],
+        pose = sampleClip(clip, state.attack.f);
+      for (const chan of clip.chans) {
+        this.current[chan] +=
+          (pose[chan] - this.current[chan]) * state.attack.w;
       }
     } else if (Math.abs(this.current["body.ry"]) > 3) {
       this.current["body.ry"] = 0;
     }
   }
-  airPose(st: AnimState, t: number) {
-    const a = zero(),
+  airPose(state: AnimState, time: number) {
+    const pose = zero(),
       lead = this.leadLeg > 0 ? "L" : "R",
       trail = this.leadLeg > 0 ? "R" : "L";
-    const rise = clamp(st.vy / 6, 0, 1),
-      fall = clamp(-st.vy / 8, 0, 1);
-    a[`th${lead}.x`] = -1.3 * rise - 0.45 * fall;
-    a[`kn${lead}.x`] = 1.8 * rise + 0.7 * fall;
-    a[`th${trail}.x`] = 0.4 * rise - 0.15 * fall;
-    a[`kn${trail}.x`] = 0.9 * rise + 0.4 * fall;
-    a[`ank${trail}.x`] = 0.4 * rise;
-    a[`sh${trail}.x`] = -2.3 * rise - 0.3;
-    a[`sh${lead}.x`] = 0.6 * rise - 0.3;
-    a["shL.z"] = 0.3 + 1.0 * (1 - rise);
-    a["shR.z"] = 0.3 + 1.0 * (1 - rise);
-    a["elL.x"] = -0.5 - 0.4 * rise;
-    a["elR.x"] = -0.5 - 0.4 * rise;
-    a["torso.x"] = -0.1 * rise + 0.08 * fall;
-    a["head.x"] = -0.18 * rise + 0.12 * fall;
-    a.sq = 1 + 0.05 * this.takeoff;
-    if (this.airTime > 0.9 && st.vy < -4) {
-      const w = t * 12;
-      a["shL.x"] = -1.6 + Math.sin(w) * 1.3;
-      a["shR.x"] = -1.6 + Math.sin(w + Math.PI) * 1.3;
-      a["shL.z"] = 1.0;
-      a["shR.z"] = 1.0;
-      a["thL.x"] = -0.6 + Math.sin(w * 0.8) * 0.4;
-      a["thR.x"] = -0.6 - Math.sin(w * 0.8) * 0.4;
-      a["knL.x"] = 0.9;
-      a["knR.x"] = 0.9;
+    const rise = clamp(state.vy / 6, 0, 1),
+      fall = clamp(-state.vy / 8, 0, 1);
+    pose[`th${lead}.x`] = -1.3 * rise - 0.45 * fall;
+    pose[`kn${lead}.x`] = 1.8 * rise + 0.7 * fall;
+    pose[`th${trail}.x`] = 0.4 * rise - 0.15 * fall;
+    pose[`kn${trail}.x`] = 0.9 * rise + 0.4 * fall;
+    pose[`ank${trail}.x`] = 0.4 * rise;
+    pose[`sh${trail}.x`] = -2.3 * rise - 0.3;
+    pose[`sh${lead}.x`] = 0.6 * rise - 0.3;
+    pose["shL.z"] = 0.3 + 1.0 * (1 - rise);
+    pose["shR.z"] = 0.3 + 1.0 * (1 - rise);
+    pose["elL.x"] = -0.5 - 0.4 * rise;
+    pose["elR.x"] = -0.5 - 0.4 * rise;
+    pose["torso.x"] = -0.1 * rise + 0.08 * fall;
+    pose["head.x"] = -0.18 * rise + 0.12 * fall;
+    pose.sq = 1 + 0.05 * this.takeoff;
+    if (this.airTime > 0.9 && state.vy < -4) {
+      const flail = time * 12;
+      pose["shL.x"] = -1.6 + Math.sin(flail) * 1.3;
+      pose["shR.x"] = -1.6 + Math.sin(flail + Math.PI) * 1.3;
+      pose["shL.z"] = 1.0;
+      pose["shR.z"] = 1.0;
+      pose["thL.x"] = -0.6 + Math.sin(flail * 0.8) * 0.4;
+      pose["thR.x"] = -0.6 - Math.sin(flail * 0.8) * 0.4;
+      pose["knL.x"] = 0.9;
+      pose["knR.x"] = 0.9;
     }
-    return a;
+    return pose;
   }
-  swimPose(st: AnimState, t: number) {
+  swimPose(state: AnimState, time: number) {
     void this.h;
-    const a = zero(),
-      moving = Math.min(1, st.speed / 1.2),
-      w = st.strokePhase ?? t * 6;
-    if (st.dive) {
-      const s = (Math.sin(w) + 1) / 2;
-      a["spin.x"] = 1.35 + (st.divePitch || 0);
-      a["head.x"] = -0.9;
-      a["shL.x"] = -2.8 + s * 1.9;
-      a["shR.x"] = -2.8 + s * 1.9;
-      a["shL.z"] = 0.2 + s * 1.2;
-      a["shR.z"] = 0.2 + s * 1.2;
-      a["elL.x"] = -0.3 - s * 0.9;
-      a["elR.x"] = -0.3 - s * 0.9;
-      a["thL.x"] = -0.2 - (1 - s) * 0.9;
-      a["thR.x"] = -0.2 - (1 - s) * 0.9;
-      a["knL.x"] = 0.3 + (1 - s) * 1.6;
-      a["knR.x"] = 0.3 + (1 - s) * 1.6;
-      a["thL.z"] = 0.35 * (1 - s);
-      a["thR.z"] = 0.35 * (1 - s);
-      return a;
+    const pose = zero(),
+      moving = Math.min(1, state.speed / 1.2),
+      stroke = state.strokePhase ?? time * 6;
+    if (state.dive) {
+      const pull = (Math.sin(stroke) + 1) / 2;
+      pose["spin.x"] = 1.35 + (state.divePitch || 0);
+      pose["head.x"] = -0.9;
+      pose["shL.x"] = -2.8 + pull * 1.9;
+      pose["shR.x"] = -2.8 + pull * 1.9;
+      pose["shL.z"] = 0.2 + pull * 1.2;
+      pose["shR.z"] = 0.2 + pull * 1.2;
+      pose["elL.x"] = -0.3 - pull * 0.9;
+      pose["elR.x"] = -0.3 - pull * 0.9;
+      pose["thL.x"] = -0.2 - (1 - pull) * 0.9;
+      pose["thR.x"] = -0.2 - (1 - pull) * 0.9;
+      pose["knL.x"] = 0.3 + (1 - pull) * 1.6;
+      pose["knR.x"] = 0.3 + (1 - pull) * 1.6;
+      pose["thL.z"] = 0.35 * (1 - pull);
+      pose["thR.z"] = 0.35 * (1 - pull);
+      return pose;
     }
     const tread = zero(),
       paddle = zero();
     tread["spin.x"] = 0.12;
     tread["head.x"] = -0.15;
-    tread["shL.z"] = 0.95 + 0.25 * Math.sin(w);
-    tread["shR.z"] = 0.95 + 0.25 * Math.sin(w);
-    tread["shL.x"] = -0.4 + 0.2 * Math.cos(w);
-    tread["shR.x"] = -0.4 + 0.2 * Math.cos(w);
+    tread["shL.z"] = 0.95 + 0.25 * Math.sin(stroke);
+    tread["shR.z"] = 0.95 + 0.25 * Math.sin(stroke);
+    tread["shL.x"] = -0.4 + 0.2 * Math.cos(stroke);
+    tread["shR.x"] = -0.4 + 0.2 * Math.cos(stroke);
     tread["elL.x"] = -0.6;
     tread["elR.x"] = -0.6;
-    tread["thL.x"] = -0.6 + 0.45 * Math.sin(w);
-    tread["thR.x"] = -0.6 - 0.45 * Math.sin(w);
-    tread["knL.x"] = 1.0 + 0.5 * Math.cos(w);
-    tread["knR.x"] = 1.0 - 0.5 * Math.cos(w);
+    tread["thL.x"] = -0.6 + 0.45 * Math.sin(stroke);
+    tread["thR.x"] = -0.6 - 0.45 * Math.sin(stroke);
+    tread["knL.x"] = 1.0 + 0.5 * Math.cos(stroke);
+    tread["knR.x"] = 1.0 - 0.5 * Math.cos(stroke);
     paddle["spin.x"] = 1.05;
     paddle["head.x"] = -0.95;
-    paddle["torso.y"] = 0.15 * Math.sin(w * 0.5);
-    for (const [Lr, o] of [
+    paddle["torso.y"] = 0.15 * Math.sin(stroke * 0.5);
+    for (const [sideKey, offset] of [
       ["L", 0],
       ["R", Math.PI],
     ] as [SideLR, number][]) {
-      paddle[`sh${Lr}.x`] = -2.0 + 0.8 * Math.sin(w + o);
-      paddle[`el${Lr}.x`] = -1.0 + 0.6 * Math.cos(w + o);
-      paddle[`sh${Lr}.z`] = 0.25;
-      paddle[`th${Lr}.x`] = 0.15 + 0.35 * Math.sin(w * 1.6 + o);
-      paddle[`kn${Lr}.x`] = 0.35 + 0.3 * Math.cos(w * 1.6 + o);
+      paddle[`sh${sideKey}.x`] = -2.0 + 0.8 * Math.sin(stroke + offset);
+      paddle[`el${sideKey}.x`] = -1.0 + 0.6 * Math.cos(stroke + offset);
+      paddle[`sh${sideKey}.z`] = 0.25;
+      paddle[`th${sideKey}.x`] = 0.15 + 0.35 * Math.sin(stroke * 1.6 + offset);
+      paddle[`kn${sideKey}.x`] = 0.35 + 0.3 * Math.cos(stroke * 1.6 + offset);
     }
     return mix(tread, paddle, moving);
   }
-  mantlePose(k) {
+  mantlePose(progress) {
     void this.h;
-    const a = zero(),
-      up = Math.min(1, k * 1.6),
-      over = Math.max(0, (k - 0.5) * 2);
-    a["shL.x"] = -2.7 + 2.2 * up;
-    a["shR.x"] = -2.7 + 2.2 * up;
-    a["shL.z"] = 0.35;
-    a["shR.z"] = 0.35;
-    a["elL.x"] = -1.2 * up;
-    a["elR.x"] = -1.2 * up;
-    a["thL.x"] = -1.6 * over - 0.4;
-    a["knL.x"] = 1.9 * over + 0.4;
-    a["thR.x"] = 0.3 - 0.8 * over;
-    a["knR.x"] = 0.6 + 0.6 * over;
-    a["torso.x"] = 0.45 * up;
-    a["head.x"] = -0.3 + 0.3 * over;
-    return a;
+    const pose = zero(),
+      up = Math.min(1, progress * 1.6),
+      over = Math.max(0, (progress - 0.5) * 2);
+    pose["shL.x"] = -2.7 + 2.2 * up;
+    pose["shR.x"] = -2.7 + 2.2 * up;
+    pose["shL.z"] = 0.35;
+    pose["shR.z"] = 0.35;
+    pose["elL.x"] = -1.2 * up;
+    pose["elR.x"] = -1.2 * up;
+    pose["thL.x"] = -1.6 * over - 0.4;
+    pose["knL.x"] = 1.9 * over + 0.4;
+    pose["thR.x"] = 0.3 - 0.8 * over;
+    pose["knR.x"] = 0.6 + 0.6 * over;
+    pose["torso.x"] = 0.45 * up;
+    pose["head.x"] = -0.3 + 0.3 * over;
+    return pose;
   }
   apply(dt) {
-    const { h, current: c } = this;
-    h.hips.rotation.set(c["hips.x"], c["hips.y"], c["hips.z"]);
-    h.torso.rotation.set(c["torso.x"], c["torso.y"], c["torso.z"]);
-    h.head.rotation.set(c["head.x"], c["head.y"], c["head.z"]);
-    h.body.position.set(c["body.x"], c["body.y"], 0);
-    h.body.rotation.set(0, c["body.ry"], c["body.rz"]);
-    h.body.scale.set(1 + (1 - c.sq) * 0.5, c.sq, 1 + (1 - c.sq) * 0.5);
-    h.spin.rotation.x = c["spin.x"];
-    for (const [s, Lr] of SIDES) {
-      (h[`sh${Lr}`] as THREE.Group).rotation.set(
-        c[`sh${Lr}.x`],
-        s * c[`sh${Lr}.y`],
-        s * c[`sh${Lr}.z`]
+    const { h: hero, current: pose } = this;
+    hero.hips.rotation.set(pose["hips.x"], pose["hips.y"], pose["hips.z"]);
+    hero.torso.rotation.set(pose["torso.x"], pose["torso.y"], pose["torso.z"]);
+    hero.head.rotation.set(pose["head.x"], pose["head.y"], pose["head.z"]);
+    hero.body.position.set(pose["body.x"], pose["body.y"], 0);
+    hero.body.rotation.set(0, pose["body.ry"], pose["body.rz"]);
+    hero.body.scale.set(
+      1 + (1 - pose.sq) * 0.5,
+      pose.sq,
+      1 + (1 - pose.sq) * 0.5
+    );
+    hero.spin.rotation.x = pose["spin.x"];
+    for (const [side, sideKey] of SIDES) {
+      (hero[`sh${sideKey}`] as THREE.Group).rotation.set(
+        pose[`sh${sideKey}.x`],
+        side * pose[`sh${sideKey}.y`],
+        side * pose[`sh${sideKey}.z`]
       );
-      (h[`el${Lr}`] as THREE.Group).rotation.x = c[`el${Lr}.x`];
-      (h[`wr${Lr}`] as THREE.Group).rotation.x = c[`wr${Lr}.x`];
-      (h[`th${Lr}`] as THREE.Group).rotation.set(
-        c[`th${Lr}.x`],
+      (hero[`el${sideKey}`] as THREE.Group).rotation.x = pose[`el${sideKey}.x`];
+      (hero[`wr${sideKey}`] as THREE.Group).rotation.x = pose[`wr${sideKey}.x`];
+      (hero[`th${sideKey}`] as THREE.Group).rotation.set(
+        pose[`th${sideKey}.x`],
         0,
-        s * c[`th${Lr}.z`]
+        side * pose[`th${sideKey}.z`]
       );
-      (h[`kn${Lr}`] as THREE.Group).rotation.x = c[`kn${Lr}.x`];
-      (h[`ank${Lr}`] as THREE.Group).rotation.x = c[`ank${Lr}.x`];
+      (hero[`kn${sideKey}`] as THREE.Group).rotation.x = pose[`kn${sideKey}.x`];
+      (hero[`ank${sideKey}`] as THREE.Group).rotation.x =
+        pose[`ank${sideKey}.x`];
     }
     // the plume's root and the scabbard ride on springs (they lag the body, then settle)
-    h.root.updateMatrixWorld(true);
-    const hp = h.head.getWorldPosition(new THREE.Vector3());
+    hero.root.updateMatrixWorld(true);
+    const headPos = hero.head.getWorldPosition(new THREE.Vector3());
     if (this.first) {
-      this.prevHead.copy(hp);
+      this.prevHead.copy(headPos);
       this.first = false;
     }
-    const v = hp.clone().sub(this.prevHead).divideScalar(Math.max(dt, 1e-3));
-    this.prevHead.copy(hp);
-    const acc = v.clone().sub(this.headVel).divideScalar(Math.max(dt, 1e-3));
-    this.headVel.copy(v);
+    const vel = headPos
+      .clone()
+      .sub(this.prevHead)
+      .divideScalar(Math.max(dt, 1e-3));
+    this.prevHead.copy(headPos);
+    const acc = vel.clone().sub(this.headVel).divideScalar(Math.max(dt, 1e-3));
+    this.headVel.copy(vel);
     acc.applyQuaternion(
-      h.head.getWorldQuaternion(new THREE.Quaternion()).invert()
+      hero.head.getWorldQuaternion(new THREE.Quaternion()).invert()
     );
-    const ax = clamp(acc.x, -40, 40),
-      az = clamp(acc.z, -40, 40);
+    const accX = clamp(acc.x, -40, 40),
+      accZ = clamp(acc.z, -40, 40);
     this.capeVel.x +=
-      (-160 * this.capeAccel.x - 12 * this.capeVel.x - az * 0.8) * dt;
+      (-160 * this.capeAccel.x - 12 * this.capeVel.x - accZ * 0.8) * dt;
     this.capeAccel.x += this.capeVel.x * dt;
     this.capeVel.y +=
-      (-160 * this.capeAccel.y - 12 * this.capeVel.y + ax * 0.8) * dt;
+      (-160 * this.capeAccel.y - 12 * this.capeVel.y + accX * 0.8) * dt;
     this.capeAccel.y += this.capeVel.y * dt;
-    h.hair.rotation.set(
+    hero.hair.rotation.set(
       clamp(this.capeAccel.x, -0.3, 0.3),
       0,
       clamp(this.capeAccel.y, -0.3, 0.3)
     );
     this.scabbardVel.x +=
-      (-70 * this.scabbardAccel.x - 5 * this.scabbardVel.x - az * 0.9) * dt;
+      (-70 * this.scabbardAccel.x - 5 * this.scabbardVel.x - accZ * 0.9) * dt;
     this.scabbardAccel.x += this.scabbardVel.x * dt;
     this.scabbardVel.y +=
-      (-70 * this.scabbardAccel.y - 5 * this.scabbardVel.y + ax * 0.9) * dt;
+      (-70 * this.scabbardAccel.y - 5 * this.scabbardVel.y + accX * 0.9) * dt;
     this.scabbardAccel.y += this.scabbardVel.y * dt;
-    h.pack.rotation.set(
-      clamp(this.scabbardAccel.x, -0.5, 0.5) - c["hips.x"],
+    hero.pack.rotation.set(
+      clamp(this.scabbardAccel.x, -0.5, 0.5) - pose["hips.x"],
       0,
-      clamp(this.scabbardAccel.y, -0.5, 0.5) * 0.6 + Math.abs(c["thL.x"]) * 0.22
+      clamp(this.scabbardAccel.y, -0.5, 0.5) * 0.6 +
+        Math.abs(pose["thL.x"]) * 0.22
     ); // swings out of the leg's way
   }
-  face(dt: number, st: AnimState) {
-    let e = EXPR.neutral;
-    if (st.down > 0) {
-      e = EXPR.blink;
-    } else if (st.hurt > 0) {
-      e = EXPR.surprised;
-    } else if (st.swim && st.dive) {
-      e = EXPR.determined;
+  face(dt: number, state: AnimState) {
+    let expr = EXPR.neutral;
+    if (state.down > 0) {
+      expr = EXPR.blink;
+    } else if (state.hurt > 0) {
+      expr = EXPR.surprised;
+    } else if (state.swim && state.dive) {
+      expr = EXPR.determined;
     } else if (
-      st.push ||
-      st.attack ||
-      st.dash >= 0 ||
-      (st.mantle !== null && st.mantle >= 0)
+      state.push ||
+      state.attack ||
+      state.dash >= 0 ||
+      (state.mantle !== null && state.mantle >= 0)
     ) {
-      e = EXPR.effort;
+      expr = EXPR.effort;
     } else if (
-      (!(st.grounded || st.swim) && this.airTime > 0.9 && st.vy < -4) ||
-      st.surprise > 0
+      (!(state.grounded || state.swim) &&
+        this.airTime > 0.9 &&
+        state.vy < -4) ||
+      state.surprise > 0
     ) {
-      e = EXPR.surprised;
-    } else if (st.speed > 4.5 && st.grounded) {
-      e = EXPR.determined;
+      expr = EXPR.surprised;
+    } else if (state.speed > 4.5 && state.grounded) {
+      expr = EXPR.determined;
     }
     if (this.celebrate > 0) {
-      e = EXPR.joy;
+      expr = EXPR.joy;
     }
     if (this.forceExpr !== null) {
-      e = this.forceExpr;
+      expr = this.forceExpr;
     }
     this.blinkT -= dt;
     if (this.blinkT < 0) {
       this.blinkT = 2.5 + Math.random() * 4;
     }
-    if (this.blinkT < 0.12 && (e === EXPR.neutral || e === EXPR.determined)) {
-      e = EXPR.blink;
+    if (
+      this.blinkT < 0.12 &&
+      (expr === EXPR.neutral || expr === EXPR.determined)
+    ) {
+      expr = EXPR.blink;
     }
     this.h.headMat.uniforms.uUvOff.value.set(
-      ((e % 2) * 64) / this.h.shape.ts,
-      (-Math.floor(e / 2) * 32) / this.h.shape.ts
+      ((expr % 2) * 64) / this.h.shape.ts,
+      (-Math.floor(expr / 2) * 32) / this.h.shape.ts
     );
   }
 }
 
 // ---------- cloth: the scarf tails, the plume and the cloak ----------
-const _a = new THREE.Vector3(),
-  _g = new THREE.Vector3(),
+const _tmpA = new THREE.Vector3(),
+  _tmpB = new THREE.Vector3(),
   _side = new THREE.Vector3(),
-  _d = new THREE.Vector3(),
-  _n = new THREE.Vector3();
+  _delta = new THREE.Vector3(),
+  _normal = new THREE.Vector3();
 type Sphere = [THREE.Vector3, number];
 interface ClothEnv {
   dt: number;
@@ -1282,136 +1333,146 @@ interface ClothEnv {
   keep: number;
   inWater: boolean;
   front: Sphere[];
-  collide: (p: THREE.Vector3, list?: Sphere[]) => void;
+  collide: (point: THREE.Vector3, list?: Sphere[]) => void;
 }
-export function updateScarf(h, dt, t, groundY, inWater = false) {
-  h.root.updateMatrixWorld(true);
+export function updateScarf(hero, dt, time, groundY, inWater = false) {
+  hero.root.updateMatrixWorld(true);
   const bodies: Sphere[] = [
-    [h.torso.localToWorld(new THREE.Vector3(0, 0.2, -0.01)), 0.2],
-    [h.hips.localToWorld(new THREE.Vector3(0, -0.03, 0)), 0.19],
-    [h.head.localToWorld(new THREE.Vector3(0, 0.17, 0)), 0.175],
-    [h.thL.localToWorld(new THREE.Vector3(0, -0.2, 0)), 0.11],
-    [h.thR.localToWorld(new THREE.Vector3(0, -0.2, 0)), 0.11],
-    [h.knL.localToWorld(new THREE.Vector3(0, -0.12, 0)), 0.085],
-    [h.knR.localToWorld(new THREE.Vector3(0, -0.12, 0)), 0.085],
+    [hero.torso.localToWorld(new THREE.Vector3(0, 0.2, -0.01)), 0.2],
+    [hero.hips.localToWorld(new THREE.Vector3(0, -0.03, 0)), 0.19],
+    [hero.head.localToWorld(new THREE.Vector3(0, 0.17, 0)), 0.175],
+    [hero.thL.localToWorld(new THREE.Vector3(0, -0.2, 0)), 0.11],
+    [hero.thR.localToWorld(new THREE.Vector3(0, -0.2, 0)), 0.11],
+    [hero.knL.localToWorld(new THREE.Vector3(0, -0.12, 0)), 0.085],
+    [hero.knR.localToWorld(new THREE.Vector3(0, -0.12, 0)), 0.085],
   ];
   const windV = new THREE.Vector3(
-    Math.sin(t * 1.7) * 0.6 + 0.8,
+    Math.sin(time * 1.7) * 0.6 + 0.8,
     0,
-    Math.cos(t * 1.1) * 0.5 - 0.4
+    Math.cos(time * 1.1) * 0.5 - 0.4
   );
   const keep = inWater ? 0.85 : 0.97;
   // the scarf tails also lie over the breastplate, which sits proud of the torso sphere
   const front: Sphere[] = [
     ...bodies,
-    [h.torso.localToWorld(new THREE.Vector3(0, 0.22, 0.04)), 0.17],
+    [hero.torso.localToWorld(new THREE.Vector3(0, 0.22, 0.04)), 0.17],
   ];
-  const collide = (p: THREE.Vector3, list: Sphere[] = bodies) => {
-    for (const [cc, rr] of list) {
-      _d.subVectors(p, cc);
-      const L = _d.length();
-      if (L < rr) {
-        p.addScaledVector(_d, (rr - L) / (L || 1));
+  const collide = (point: THREE.Vector3, list: Sphere[] = bodies) => {
+    for (const [center, radius] of list) {
+      _delta.subVectors(point, center);
+      const dist = _delta.length();
+      if (dist < radius) {
+        point.addScaledVector(_delta, (radius - dist) / (dist || 1));
       }
     }
-    if (p.y < groundY + 0.02) {
-      p.y = groundY + 0.02;
+    if (point.y < groundY + 0.02) {
+      point.y = groundY + 0.02;
     }
   };
   const env: ClothEnv = { dt, windV, keep, inWater, front, collide };
-  for (const tl of h.tails) {
-    updateTail(h, tl, env);
+  for (const tail of hero.tails) {
+    updateTail(hero, tail, env);
   }
-  updateCloak(h, env);
+  updateCloak(hero, env);
 }
-function updateTail(h, tl, env: ClothEnv) {
-  const bone = h[tl.bone],
-    anchor = bone.localToWorld(_a.copy(tl.anchor));
-  if (!tl.init) {
-    tl.pts.forEach((p, i) => {
-      p.copy(anchor).add(
-        new THREE.Vector3(
-          0,
-          -i * tl.seg,
-          (tl.bone === "hair" ? -0.03 : 0.02) * i
-        )
-      );
-      tl.prev[i].copy(p);
+function updateTail(hero, tail, env: ClothEnv) {
+  const bone = hero[tail.bone],
+    anchor = bone.localToWorld(_tmpA.copy(tail.anchor));
+  if (!tail.init) {
+    tail.pts.forEach((point, i) => {
+      point
+        .copy(anchor)
+        .add(
+          new THREE.Vector3(
+            0,
+            -i * tail.seg,
+            (tail.bone === "hair" ? -0.03 : 0.02) * i
+          )
+        );
+      tail.prev[i].copy(point);
     });
-    tl.init = true;
+    tail.init = true;
   }
-  tailVerlet(tl, env);
-  tl.pts[0].copy(anchor);
-  tl.prev[0].copy(anchor);
-  const dirW = tl.dir && _n.copy(tl.dir).transformDirection(bone.matrixWorld);
-  for (let it = 0; it < 4; it += 1) {
+  tailVerlet(tail, env);
+  tail.pts[0].copy(anchor);
+  tail.prev[0].copy(anchor);
+  const dirW =
+    tail.dir && _normal.copy(tail.dir).transformDirection(bone.matrixWorld);
+  for (let pass = 0; pass < 4; pass += 1) {
     // stiff hanks (the plume) keep their curve: each point is pulled toward where the segment before it points
-    if (tl.stiff) {
-      stiffPull(tl, dirW);
+    if (tail.stiff) {
+      stiffPull(tail, dirW);
     }
-    tailLinks(tl);
-    for (let i = 1; i < tl.pts.length; i += 1) {
-      env.collide(tl.pts[i], env.front);
+    tailLinks(tail);
+    for (let i = 1; i < tail.pts.length; i += 1) {
+      env.collide(tail.pts[i], env.front);
     }
   }
-  tailMesh(h, tl);
+  tailMesh(hero, tail);
 }
-function tailVerlet(tl, env: ClothEnv) {
+function tailVerlet(tail, env: ClothEnv) {
   const { dt, windV, keep, inWater } = env;
-  for (let i = 1; i < tl.pts.length; i += 1) {
-    const p = tl.pts[i],
-      q = tl.prev[i];
-    _d.subVectors(p, q).multiplyScalar(keep);
-    q.copy(p);
-    p.add(_d).addScaledVector(
-      _g
-        .set(0, (inWater ? -1.5 : -9.8) * tl.grav, 0)
-        .addScaledVector(windV, inWater ? 0 : tl.wind),
-      dt * dt
+  for (let i = 1; i < tail.pts.length; i += 1) {
+    const point = tail.pts[i],
+      prev = tail.prev[i];
+    _delta.subVectors(point, prev).multiplyScalar(keep);
+    prev.copy(point);
+    point
+      .add(_delta)
+      .addScaledVector(
+        _tmpB
+          .set(0, (inWater ? -1.5 : -9.8) * tail.grav, 0)
+          .addScaledVector(windV, inWater ? 0 : tail.wind),
+        dt * dt
+      );
+  }
+}
+function stiffPull(tail, dirW) {
+  for (let i = 1; i < tail.pts.length; i += 1) {
+    const a = tail.pts[i - 1],
+      want =
+        i === 1
+          ? _tmpB.copy(dirW)
+          : _tmpB.subVectors(a, tail.pts[i - 2]).normalize();
+    _delta.copy(a).addScaledVector(want, tail.seg).sub(tail.pts[i]);
+    tail.pts[i].addScaledVector(
+      _delta,
+      tail.stiff * (1 - (0.5 * i) / tail.pts.length)
     );
   }
 }
-function stiffPull(tl, dirW) {
-  for (let i = 1; i < tl.pts.length; i += 1) {
-    const a = tl.pts[i - 1],
-      want =
-        i === 1 ? _g.copy(dirW) : _g.subVectors(a, tl.pts[i - 2]).normalize();
-    _d.copy(a).addScaledVector(want, tl.seg).sub(tl.pts[i]);
-    tl.pts[i].addScaledVector(_d, tl.stiff * (1 - (0.5 * i) / tl.pts.length));
-  }
-}
-function tailLinks(tl) {
-  for (let i = 1; i < tl.pts.length; i += 1) {
-    const a = tl.pts[i - 1],
-      b = tl.pts[i];
-    _d.subVectors(b, a);
-    const L = _d.length() || 1e-6,
-      k = (L - tl.seg) / L;
+function tailLinks(tail) {
+  for (let i = 1; i < tail.pts.length; i += 1) {
+    const a = tail.pts[i - 1],
+      b = tail.pts[i];
+    _delta.subVectors(b, a);
+    const len = _delta.length() || 1e-6,
+      stretch = (len - tail.seg) / len;
     if (i === 1) {
-      b.addScaledVector(_d, -k);
+      b.addScaledVector(_delta, -stretch);
     } else {
-      a.addScaledVector(_d, k * 0.5);
-      b.addScaledVector(_d, -k * 0.5);
+      a.addScaledVector(_delta, stretch * 0.5);
+      b.addScaledVector(_delta, -stretch * 0.5);
     }
   }
 }
 // the ribbon's quads, facing the way the knight faces
-function tailMesh(h, tl) {
-  const P = tl.geo.attributes.position.array,
-    N = tl.geo.attributes.normal.array;
-  const fwd = h.torso.getWorldDirection(new THREE.Vector3());
-  for (let i = 0; i < tl.pts.length - 1; i += 1) {
-    const a = tl.pts[i],
-      b = tl.pts[i + 1];
-    _d.subVectors(b, a).normalize();
-    _side.crossVectors(_d, fwd);
+function tailMesh(hero, tail) {
+  const positions = tail.geo.attributes.position.array,
+    normals = tail.geo.attributes.normal.array;
+  const fwd = hero.torso.getWorldDirection(new THREE.Vector3());
+  for (let i = 0; i < tail.pts.length - 1; i += 1) {
+    const a = tail.pts[i],
+      b = tail.pts[i + 1];
+    _delta.subVectors(b, a).normalize();
+    _side.crossVectors(_delta, fwd);
     if (_side.lengthSq() < 1e-6) {
       _side.set(1, 0, 0);
     }
-    _side.normalize().multiplyScalar(tl.w * 0.5 * (1 - i * 0.05));
-    _n.crossVectors(_side, _d).normalize();
-    const w1 = (1 - (i + 1) * 0.05) / (1 - i * 0.05);
-    P.set(
+    _side.normalize().multiplyScalar(tail.w * 0.5 * (1 - i * 0.05));
+    _normal.crossVectors(_side, _delta).normalize();
+    const taper = (1 - (i + 1) * 0.05) / (1 - i * 0.05);
+    positions.set(
       [
         a.x - _side.x,
         a.y - _side.y,
@@ -1419,160 +1480,185 @@ function tailMesh(h, tl) {
         a.x + _side.x,
         a.y + _side.y,
         a.z + _side.z,
-        b.x + _side.x * w1,
-        b.y + _side.y * w1,
-        b.z + _side.z * w1,
+        b.x + _side.x * taper,
+        b.y + _side.y * taper,
+        b.z + _side.z * taper,
         a.x - _side.x,
         a.y - _side.y,
         a.z - _side.z,
-        b.x + _side.x * w1,
-        b.y + _side.y * w1,
-        b.z + _side.z * w1,
-        b.x - _side.x * w1,
-        b.y - _side.y * w1,
-        b.z - _side.z * w1,
+        b.x + _side.x * taper,
+        b.y + _side.y * taper,
+        b.z + _side.z * taper,
+        b.x - _side.x * taper,
+        b.y - _side.y * taper,
+        b.z - _side.z * taper,
       ],
       i * 18
     );
     for (let k = 0; k < 6; k += 1) {
-      N.set([_n.x, _n.y, _n.z], i * 18 + k * 3);
+      normals.set([_normal.x, _normal.y, _normal.z], i * 18 + k * 3);
     }
   }
-  tl.geo.attributes.position.needsUpdate = true;
-  tl.geo.attributes.normal.needsUpdate = true;
+  tail.geo.attributes.position.needsUpdate = true;
+  tail.geo.attributes.normal.needsUpdate = true;
 }
 // the cloak: pinned across the back of the shoulders, under the pauldrons, falling to the backs of the knees
-function cloakPin(h, cl, c) {
-  const u = (2 * c) / (cl.cols - 1) - 1,
-    x = (u * cl.width) / 2,
+function cloakPin(hero, cloak, col) {
+  const u = (2 * col) / (cloak.cols - 1) - 1,
+    x = (u * cloak.width) / 2,
     z = -0.135 - 0.04 * (1 - u * u);
-  return h.torso.localToWorld(_a.set(x, 0.37, z)).clone();
+  return hero.torso.localToWorld(_tmpA.set(x, 0.37, z)).clone();
 }
-function clothLink(a, b, L, wa = 0.5) {
-  _d.subVectors(b, a);
-  const d = _d.length() || 1e-6,
-    k = (d - L) / d;
-  a.addScaledVector(_d, k * wa);
-  b.addScaledVector(_d, -k * (1 - wa));
+function clothLink(a, b, restLen, weightA = 0.5) {
+  _delta.subVectors(b, a);
+  const dist = _delta.length() || 1e-6,
+    stretch = (dist - restLen) / dist;
+  a.addScaledVector(_delta, stretch * weightA);
+  b.addScaledVector(_delta, -stretch * (1 - weightA));
 }
-function updateCloak(h, env: ClothEnv) {
+function updateCloak(hero, env: ClothEnv) {
   const { collide } = env;
-  const cl = h.cloak,
-    { cols, rows } = cl,
-    I = (r, c) => r * cols + c;
-  if (!cl.init) {
-    cloakInit(h, cl);
+  const { cloak } = hero,
+    { cols, rows } = cloak,
+    idx = (row, col) => row * cols + col;
+  if (!cloak.init) {
+    cloakInit(hero, cloak);
   }
-  cloakVerlet(cl, env);
-  for (let it = 0; it < 6; it += 1) {
-    for (let c = 0; c < cols; c += 1) {
-      const p = cloakPin(h, cl, c);
-      cl.pts[I(0, c)].copy(p);
-      cl.prev[I(0, c)].copy(p);
+  cloakVerlet(cloak, env);
+  for (let pass = 0; pass < 6; pass += 1) {
+    for (let col = 0; col < cols; col += 1) {
+      const pin = cloakPin(hero, cloak, col);
+      cloak.pts[idx(0, col)].copy(pin);
+      cloak.prev[idx(0, col)].copy(pin);
     }
-    clothRelax(cl);
-    for (let r = 1; r < rows; r += 1) {
-      for (let c = 0; c < cols; c += 1) {
-        collide(cl.pts[I(r, c)]);
+    clothRelax(cloak);
+    for (let row = 1; row < rows; row += 1) {
+      for (let col = 0; col < cols; col += 1) {
+        collide(cloak.pts[idx(row, col)]);
       }
     }
   }
-  cloakMesh(cl);
+  cloakMesh(cloak);
 }
-function cloakInit(h, cl) {
-  const { cols, rows, seg } = cl;
-  for (let r = 0; r < rows; r += 1) {
-    for (let c = 0; c < cols; c += 1) {
-      const p = cloakPin(h, cl, c).add(
-        new THREE.Vector3(0, -r * seg, -0.015 * r)
+function cloakInit(hero, cloak) {
+  const { cols, rows, seg } = cloak;
+  for (let row = 0; row < rows; row += 1) {
+    for (let col = 0; col < cols; col += 1) {
+      const point = cloakPin(hero, cloak, col).add(
+        new THREE.Vector3(0, -row * seg, -0.015 * row)
       );
-      cl.pts[r * cols + c].copy(p);
-      cl.prev[r * cols + c].copy(p);
+      cloak.pts[row * cols + col].copy(point);
+      cloak.prev[row * cols + col].copy(point);
     }
   }
-  cl.init = true;
+  cloak.init = true;
 }
-function cloakVerlet(cl, env: ClothEnv) {
+function cloakVerlet(cloak, env: ClothEnv) {
   const { dt, windV, keep, inWater } = env;
-  const { cols, rows } = cl;
-  for (let r = 1; r < rows; r += 1) {
-    for (let c = 0; c < cols; c += 1) {
-      const p = cl.pts[r * cols + c],
-        q = cl.prev[r * cols + c];
-      _d.subVectors(p, q).multiplyScalar(keep);
-      q.copy(p);
-      p.add(_d).addScaledVector(
-        _g
-          .set(0, inWater ? -1.5 : -9.8, 0)
-          .addScaledVector(windV, inWater ? 0 : 0.3),
-        dt * dt
-      );
+  const { cols, rows } = cloak;
+  for (let row = 1; row < rows; row += 1) {
+    for (let col = 0; col < cols; col += 1) {
+      const point = cloak.pts[row * cols + col],
+        prev = cloak.prev[row * cols + col];
+      _delta.subVectors(point, prev).multiplyScalar(keep);
+      prev.copy(point);
+      point
+        .add(_delta)
+        .addScaledVector(
+          _tmpB
+            .set(0, inWater ? -1.5 : -9.8, 0)
+            .addScaledVector(windV, inWater ? 0 : 0.3),
+          dt * dt
+        );
     }
   }
 }
 // one pass over every link in the grid: down, across, and the two diagonals
-function clothRelax(cl) {
-  const { cols, rows, seg } = cl;
-  const I = (r, c) => r * cols + c;
-  const hseg = cl.width / (cols - 1),
+function clothRelax(cloak) {
+  const { cols, rows, seg } = cloak;
+  const idx = (row, col) => row * cols + col;
+  const hseg = cloak.width / (cols - 1),
     diag = Math.hypot(hseg, seg);
-  for (let r = 0; r < rows; r += 1) {
-    for (let c = 0; c < cols; c += 1) {
-      const w0 = r === 0 ? 0 : 0.5;
-      if (r + 1 < rows) {
-        clothLink(cl.pts[I(r, c)], cl.pts[I(r + 1, c)], seg, w0);
+  for (let row = 0; row < rows; row += 1) {
+    for (let col = 0; col < cols; col += 1) {
+      const pinW = row === 0 ? 0 : 0.5;
+      if (row + 1 < rows) {
+        clothLink(
+          cloak.pts[idx(row, col)],
+          cloak.pts[idx(row + 1, col)],
+          seg,
+          pinW
+        );
       }
-      if (c + 1 < cols && r > 0) {
-        clothLink(cl.pts[I(r, c)], cl.pts[I(r, c + 1)], hseg, 0.5);
+      if (col + 1 < cols && row > 0) {
+        clothLink(
+          cloak.pts[idx(row, col)],
+          cloak.pts[idx(row, col + 1)],
+          hseg,
+          0.5
+        );
       }
-      if (r + 1 < rows && c + 1 < cols) {
-        clothLink(cl.pts[I(r, c)], cl.pts[I(r + 1, c + 1)], diag, w0);
-        clothLink(cl.pts[I(r, c + 1)], cl.pts[I(r + 1, c)], diag, w0);
+      if (row + 1 < rows && col + 1 < cols) {
+        clothLink(
+          cloak.pts[idx(row, col)],
+          cloak.pts[idx(row + 1, col + 1)],
+          diag,
+          pinW
+        );
+        clothLink(
+          cloak.pts[idx(row, col + 1)],
+          cloak.pts[idx(row + 1, col)],
+          diag,
+          pinW
+        );
       }
     }
   }
 }
-function cloakMesh(cl) {
-  const { cols, rows } = cl;
-  const I = (r, c) => r * cols + c;
-  const P = cl.geo.attributes.position.array,
-    N = cl.geo.attributes.normal.array,
-    vn = cl.pts.map(() => new THREE.Vector3());
-  for (let r = 0; r < rows; r += 1) {
-    for (let c = 0; c < cols; c += 1) {
-      const l = cl.pts[I(r, Math.max(0, c - 1))],
-        rr = cl.pts[I(r, Math.min(cols - 1, c + 1))],
-        u = cl.pts[I(Math.max(0, r - 1), c)],
-        d = cl.pts[I(Math.min(rows - 1, r + 1), c)];
-      vn[I(r, c)]
-        .crossVectors(_a.subVectors(rr, l), _g.subVectors(d, u))
+function cloakMesh(cloak) {
+  const { cols, rows } = cloak;
+  const idx = (row, col) => row * cols + col;
+  const positions = cloak.geo.attributes.position.array,
+    normals = cloak.geo.attributes.normal.array,
+    vertNormals = cloak.pts.map(() => new THREE.Vector3());
+  for (let row = 0; row < rows; row += 1) {
+    for (let col = 0; col < cols; col += 1) {
+      const left = cloak.pts[idx(row, Math.max(0, col - 1))],
+        right = cloak.pts[idx(row, Math.min(cols - 1, col + 1))],
+        above = cloak.pts[idx(Math.max(0, row - 1), col)],
+        below = cloak.pts[idx(Math.min(rows - 1, row + 1), col)];
+      vertNormals[idx(row, col)]
+        .crossVectors(
+          _tmpA.subVectors(right, left),
+          _tmpB.subVectors(below, above)
+        )
         .normalize()
         .negate();
     }
   }
-  let q = 0;
-  for (let r = 0; r < rows - 1; r += 1) {
-    for (let c = 0; c < cols - 1; c += 1) {
-      for (const [rr, cc] of [
-        [r, c],
-        [r, c + 1],
-        [r + 1, c + 1],
-        [r, c],
-        [r + 1, c + 1],
-        [r + 1, c],
+  let vert = 0;
+  for (let row = 0; row < rows - 1; row += 1) {
+    for (let col = 0; col < cols - 1; col += 1) {
+      for (const [cornerRow, cornerCol] of [
+        [row, col],
+        [row, col + 1],
+        [row + 1, col + 1],
+        [row, col],
+        [row + 1, col + 1],
+        [row + 1, col],
       ]) {
-        const p = cl.pts[I(rr, cc)],
-          n = vn[I(rr, cc)];
-        P[q * 3] = p.x;
-        P[q * 3 + 1] = p.y;
-        P[q * 3 + 2] = p.z;
-        N[q * 3] = n.x;
-        N[q * 3 + 1] = n.y;
-        N[q * 3 + 2] = n.z;
-        q += 1;
+        const point = cloak.pts[idx(cornerRow, cornerCol)],
+          normal = vertNormals[idx(cornerRow, cornerCol)];
+        positions[vert * 3] = point.x;
+        positions[vert * 3 + 1] = point.y;
+        positions[vert * 3 + 2] = point.z;
+        normals[vert * 3] = normal.x;
+        normals[vert * 3 + 1] = normal.y;
+        normals[vert * 3 + 2] = normal.z;
+        vert += 1;
       }
     }
   }
-  cl.geo.attributes.position.needsUpdate = true;
-  cl.geo.attributes.normal.needsUpdate = true;
+  cloak.geo.attributes.position.needsUpdate = true;
+  cloak.geo.attributes.normal.needsUpdate = true;
 }

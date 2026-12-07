@@ -32,37 +32,40 @@ export interface Spray {
 }
 
 /** one tick: age the bit, pull it down, carry `p` along; true while it lives */
-export function stepParticle(pt: Particle, p: V3, dt: number) {
-  pt.life -= dt;
-  pt.v.y -= pt.grav * dt;
-  p.x += pt.v.x * dt;
-  p.y += pt.v.y * dt;
-  p.z += pt.v.z * dt;
-  return pt.life > 0;
+export function stepParticle(particle: Particle, pos: V3, dt: number) {
+  particle.life -= dt;
+  particle.v.y -= particle.grav * dt;
+  pos.x += particle.v.x * dt;
+  pos.y += particle.v.y * dt;
+  pos.z += particle.v.z * dt;
+  return particle.life > 0;
 }
 
 /** the bit's scale now: shrinking to nothing, or swelling by `grow` */
-export function particleScale(pt: Particle) {
-  if (pt.grow === undefined) {
-    return pt.size * Math.max(0, pt.life / pt.life0);
+export function particleScale(particle: Particle) {
+  if (particle.grow === undefined) {
+    return particle.size * Math.max(0, particle.life / particle.life0);
   }
-  return Math.max(0.01, pt.size * (1 + pt.grow * (1 - pt.life / pt.life0)));
+  return Math.max(
+    0.01,
+    particle.size * (1 + particle.grow * (1 - particle.life / particle.life0))
+  );
 }
 
 /** bit k of n fanned round a ring (jittered), thrown out at about `speed`
  * and up at about `up` */
 export function ringVelocity(
-  k: number,
-  n: number,
+  index: number,
+  count: number,
   speed: number,
   up: number,
   rnd: () => number = Math.random
 ): V3 {
-  const a = (k / n) * Math.PI * 2 + rnd() * 0.5,
-    sp = speed * (0.6 + rnd() * 0.6);
+  const angle = (index / count) * Math.PI * 2 + rnd() * 0.5,
+    throwSpeed = speed * (0.6 + rnd() * 0.6);
   return {
-    x: Math.cos(a) * sp,
+    x: Math.cos(angle) * throwSpeed,
     y: up * (0.6 + rnd() * 0.8),
-    z: Math.sin(a) * sp,
+    z: Math.sin(angle) * throwSpeed,
   };
 }

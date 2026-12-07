@@ -19,30 +19,30 @@ export function blendFlag(toks: Set<string>): "half" | "add" | "sub" | null {
 // window ships split — offset in TEXCOORD_1, size in TEXCOORD_2 — and is
 // stitched back here; the fade group index rides TEXCOORD_2's successor,
 // padded, because the spec gives texture coordinates no scalar form.
-export function renameAuthoredSlots(g: THREE.BufferGeometry): void {
-  const off = g.getAttribute("uv1");
-  const size = g.getAttribute("uv2");
+export function renameAuthoredSlots(geometry: THREE.BufferGeometry): void {
+  const off = geometry.getAttribute("uv1");
+  const size = geometry.getAttribute("uv2");
   if (off && size && off.itemSize === 2 && size.itemSize === 2) {
-    const n = off.count;
-    const four = new Float32Array(n * 4);
-    for (let i = 0; i < n; i += 1) {
+    const { count } = off;
+    const four = new Float32Array(count * 4);
+    for (let i = 0; i < count; i += 1) {
       four[i * 4] = off.getX(i);
       four[i * 4 + 1] = off.getY(i);
       four[i * 4 + 2] = size.getX(i);
       four[i * 4 + 3] = size.getY(i);
     }
-    g.setAttribute("tile", new THREE.BufferAttribute(four, 4));
-    g.deleteAttribute("uv1");
-    g.deleteAttribute("uv2");
+    geometry.setAttribute("tile", new THREE.BufferAttribute(four, 4));
+    geometry.deleteAttribute("uv1");
+    geometry.deleteAttribute("uv2");
   }
-  const f = g.getAttribute("uv3");
-  if (f && f.itemSize === 2) {
-    const one = new Float32Array(f.count);
-    for (let i = 0; i < f.count; i += 1) {
-      one[i] = f.getX(i);
+  const fadeAttr = geometry.getAttribute("uv3");
+  if (fadeAttr && fadeAttr.itemSize === 2) {
+    const one = new Float32Array(fadeAttr.count);
+    for (let i = 0; i < fadeAttr.count; i += 1) {
+      one[i] = fadeAttr.getX(i);
     }
-    g.setAttribute("fade", new THREE.BufferAttribute(one, 1));
-    g.deleteAttribute("uv3");
+    geometry.setAttribute("fade", new THREE.BufferAttribute(one, 1));
+    geometry.deleteAttribute("uv3");
   }
 }
 
@@ -50,18 +50,18 @@ export function renameAuthoredSlots(g: THREE.BufferGeometry): void {
  * wall it decorates, and the depth test/write opt-outs. Pure GL state —
  * no shader chunk involved, so they compose with any feature set. */
 export function applyDrawFlags(
-  m: THREE.Material,
+  material: THREE.Material,
   { decal, depthTest, depthWrite }: PSXMaterialOptions
 ): void {
   if (decal) {
-    m.polygonOffset = true;
-    m.polygonOffsetFactor = -2;
-    m.polygonOffsetUnits = -8 * (typeof decal === "number" ? decal : 1);
+    material.polygonOffset = true;
+    material.polygonOffsetFactor = -2;
+    material.polygonOffsetUnits = -8 * (typeof decal === "number" ? decal : 1);
   }
   if (depthTest === false) {
-    m.depthTest = false;
+    material.depthTest = false;
   }
   if (depthWrite === false) {
-    m.depthWrite = false;
+    material.depthWrite = false;
   }
 }

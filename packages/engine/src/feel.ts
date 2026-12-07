@@ -12,15 +12,15 @@ export const decay = (v: number, rate: number, dt: number) =>
 
 /** scatter `p` by up to ±amt/2 on each axis; in place */
 export function jolt(
-  p: { x: number; y: number; z: number },
+  point: { x: number; y: number; z: number },
   amt: number,
   rnd: () => number = Math.random
 ) {
   const x = rnd() - 0.5,
     y = rnd() - 0.5,
     z = rnd() - 0.5;
-  p.x += x * amt;
-  p.y += y * amt;
-  p.z += z * amt;
-  return p;
+  point.x += x * amt;
+  point.y += y * amt;
+  point.z += z * amt;
+  return point;
 }

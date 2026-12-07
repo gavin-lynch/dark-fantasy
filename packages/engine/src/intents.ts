@@ -63,9 +63,11 @@ export interface IntentFrame {
   lookY: number;
 }
 
-export const axis = (f: IntentFrame, name: string) => f.axes[name] ?? 0;
-export const held = (f: IntentFrame, name: string) => f.holds[name] ?? false;
-export const hit = (f: IntentFrame, name: string) => f.presses[name] ?? false;
+export const axis = (frame: IntentFrame, name: string) => frame.axes[name] ?? 0;
+export const held = (frame: IntentFrame, name: string) =>
+  frame.holds[name] ?? false;
+export const hit = (frame: IntentFrame, name: string) =>
+  frame.presses[name] ?? false;
 
 /** A gamepad as the merge needs it: axes and which buttons are down. */
 export interface PadState {
@@ -95,100 +97,117 @@ export interface IntentSources {
   wheel?: number;
 }
 
-function applyBind(f: IntentFrame, b: KeyBind, down: boolean, edge: boolean) {
+function applyBind(
+  frame: IntentFrame,
+  bind: KeyBind,
+  down: boolean,
+  edge: boolean
+) {
   if (!down) {
     return;
   }
-  if (b.axis) {
-    f.axes[b.axis[0]] = (f.axes[b.axis[0]] ?? 0) + b.axis[1];
+  if (bind.axis) {
+    frame.axes[bind.axis[0]] = (frame.axes[bind.axis[0]] ?? 0) + bind.axis[1];
   }
-  if (b.hold) {
-    f.holds[b.hold] = true;
+  if (bind.hold) {
+    frame.holds[bind.hold] = true;
   }
-  if (b.press && edge) {
-    f.presses[b.press] = true;
-  }
-}
-
-function addKeys(f: IntentFrame, map: InputMap, keys: KeyActions) {
-  for (const b of Object.values(map.keys)) {
-    if (b.axis) {
-      f.axes[b.axis[0]] ??= keys.axis(b.axis[0]);
-    }
-    if (b.hold) {
-      f.holds[b.hold] ||= keys.held(b.hold);
-    }
-    if (b.press) {
-      f.presses[b.press] ||= keys.hit(b.press);
-    }
+  if (bind.press && edge) {
+    frame.presses[bind.press] = true;
   }
 }
 
-function addPad(f: IntentFrame, pad: PadMap, s: PadState, prev: boolean[]) {
-  const dz = (v: number) => (Math.abs(v) < pad.deadzone ? 0 : v);
-  for (const st of pad.sticks) {
-    f.axes[st.axis] =
-      (f.axes[st.axis] ?? 0) + dz(s.axes[st.index] ?? 0) * st.scale;
-  }
-  for (const [i, b] of Object.entries(pad.buttons)) {
-    const n = Number(i),
-      down = !!s.pressed[n];
-    applyBind(f, b, down, down && !prev[n]);
-  }
-  for (let i = 0; i < s.pressed.length; i += 1) {
-    prev[i] = !!s.pressed[i];
+function addKeys(frame: IntentFrame, map: InputMap, keys: KeyActions) {
+  for (const bind of Object.values(map.keys)) {
+    if (bind.axis) {
+      frame.axes[bind.axis[0]] ??= keys.axis(bind.axis[0]);
+    }
+    if (bind.hold) {
+      frame.holds[bind.hold] ||= keys.held(bind.hold);
+    }
+    if (bind.press) {
+      frame.presses[bind.press] ||= keys.hit(bind.press);
+    }
   }
 }
 
-function addTouch(f: IntentFrame, t: TouchMap, r: TouchRead) {
-  f.axes[t.stick[0]] = (f.axes[t.stick[0]] ?? 0) + r.x;
-  f.axes[t.stick[1]] = (f.axes[t.stick[1]] ?? 0) + r.y;
-  for (const [g, b] of Object.entries(t.buttons) as [TouchButton, KeyBind][]) {
-    if (r.held[g]) {
-      applyBind(f, { axis: b.axis, hold: b.hold }, true, false);
+function addPad(
+  frame: IntentFrame,
+  pad: PadMap,
+  state: PadState,
+  prev: boolean[]
+) {
+  const deadzoned = (v: number) => (Math.abs(v) < pad.deadzone ? 0 : v);
+  for (const stick of pad.sticks) {
+    frame.axes[stick.axis] =
+      (frame.axes[stick.axis] ?? 0) +
+      deadzoned(state.axes[stick.index] ?? 0) * stick.scale;
+  }
+  for (const [key, bind] of Object.entries(pad.buttons)) {
+    const index = Number(key),
+      down = !!state.pressed[index];
+    applyBind(frame, bind, down, down && !prev[index]);
+  }
+  for (let i = 0; i < state.pressed.length; i += 1) {
+    prev[i] = !!state.pressed[i];
+  }
+}
+
+function addTouch(frame: IntentFrame, touchMap: TouchMap, read: TouchRead) {
+  frame.axes[touchMap.stick[0]] = (frame.axes[touchMap.stick[0]] ?? 0) + read.x;
+  frame.axes[touchMap.stick[1]] = (frame.axes[touchMap.stick[1]] ?? 0) + read.y;
+  for (const [button, bind] of Object.entries(touchMap.buttons) as [
+    TouchButton,
+    KeyBind,
+  ][]) {
+    if (read.held[button]) {
+      applyBind(frame, { axis: bind.axis, hold: bind.hold }, true, false);
     }
-    if (b.press && r.press[g]) {
-      f.presses[b.press] = true;
+    if (bind.press && read.press[button]) {
+      frame.presses[bind.press] = true;
     }
   }
 }
 
 /** Fold every device through the map into one frame of intent. Pure but for padPrev. */
 export function composeIntents(map: InputMap, src: IntentSources): IntentFrame {
-  const f: IntentFrame = {
+  const frame: IntentFrame = {
     axes: {},
     holds: {},
     presses: {},
     lookX: 0,
     lookY: 0,
   };
-  addKeys(f, map, src.keys);
+  addKeys(frame, map, src.keys);
   if (src.pad) {
-    addPad(f, map.pad, src.pad, src.padPrev);
+    addPad(frame, map.pad, src.pad, src.padPrev);
   }
-  let lx = src.mouseX,
-    ly = src.mouseY;
+  let lookX = src.mouseX,
+    lookY = src.mouseY;
   if (src.touch) {
-    addTouch(f, map.touch, src.touch);
-    lx += src.touch.lookDX * map.touch.lookScale;
-    ly += src.touch.lookDY * map.touch.lookScale;
+    addTouch(frame, map.touch, src.touch);
+    lookX += src.touch.lookDX * map.touch.lookScale;
+    lookY += src.touch.lookDY * map.touch.lookScale;
   }
   if (map.wheel && src.wheel) {
-    f.axes[map.wheel] = (f.axes[map.wheel] ?? 0) + src.wheel;
+    frame.axes[map.wheel] = (frame.axes[map.wheel] ?? 0) + src.wheel;
   }
-  for (const [a, b] of map.unit ?? []) {
-    const x = f.axes[a] ?? 0,
-      y = f.axes[b] ?? 0,
-      l = Math.hypot(x, y);
-    if (l > 1) {
-      f.axes[a] = x / l;
-      f.axes[b] = y / l;
+  for (const [axisA, axisB] of map.unit ?? []) {
+    const x = frame.axes[axisA] ?? 0,
+      y = frame.axes[axisB] ?? 0,
+      mag = Math.hypot(x, y);
+    if (mag > 1) {
+      frame.axes[axisA] = x / mag;
+      frame.axes[axisB] = y / mag;
     }
   }
-  for (const [a, [lo, hi]] of Object.entries(map.clamp ?? {})) {
-    f.axes[a] = Math.max(lo, Math.min(hi, f.axes[a] ?? 0));
+  for (const [axisName, [lo, hi]] of Object.entries(map.clamp ?? {})) {
+    frame.axes[axisName] = Math.max(
+      lo,
+      Math.min(hi, frame.axes[axisName] ?? 0)
+    );
   }
-  f.lookX = lx;
-  f.lookY = ly;
-  return f;
+  frame.lookX = lookX;
+  frame.lookY = lookY;
+  return frame;
 }

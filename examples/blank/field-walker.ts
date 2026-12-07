@@ -2,7 +2,7 @@
 // manner, not the knight. It walks or jogs at an even pace, turns smoothly
 // toward the stick, hops a little (not while carrying), and slows under a
 // load. No roll, no sword, no water: the same mover, a different policy.
-import { G, GRAVITY, groups } from "@df/engine/physics.ts";
+import { GROUP, GRAVITY, groups } from "@df/engine/physics.ts";
 import type { Vec3 } from "@df/engine/camera.ts";
 import type {
   JumpGate,
@@ -36,14 +36,14 @@ export interface WalkerInput {
   use: boolean;
 }
 
-export function walkerInput(f: IntentFrame): WalkerInput {
+export function walkerInput(frame: IntentFrame): WalkerInput {
   return {
-    x: axis(f, "moveX"),
-    y: axis(f, "moveY"),
-    jog: held(f, "jog"),
-    hop: hit(f, "hop"),
-    carry: hit(f, "carry"),
-    use: hit(f, "use"),
+    x: axis(frame, "moveX"),
+    y: axis(frame, "moveY"),
+    jog: held(frame, "jog"),
+    hop: hit(frame, "hop"),
+    carry: hit(frame, "carry"),
+    use: hit(frame, "use"),
   };
 }
 
@@ -52,15 +52,15 @@ export interface Walker extends MoverState {
   carrying: boolean;
 }
 
-export function makeWalker(at: Vec3, facing = 0): Walker {
+export function makeWalker(spawn: Vec3, facing = 0): Walker {
   return {
-    pos: { ...at },
+    pos: { ...spawn },
     vel: { x: 0, y: 0, z: 0 },
     carry: { x: 0, y: 0, z: 0 },
     facing,
     grounded: true,
     floating: false,
-    fallFrom: at.y,
+    fallFrom: spawn.y,
     groundBody: null,
     gate: { buf: 0, coyote: 0 },
     carrying: false,
@@ -70,8 +70,8 @@ export function makeWalker(at: Vec3, facing = 0): Walker {
 export const WALKER_MOVER: MoverSpec = {
   radius: 0.3,
   half: 0.5,
-  filter: groups(G.CHAR, 0xff_ff),
-  rayFilter: groups(G.CHAR, G.STATIC),
+  filter: groups(GROUP.CHAR, 0xff_ff),
+  rayFilter: groups(GROUP.CHAR, GROUP.STATIC),
   maxClimb: 40,
   minSlide: 46,
   step: { height: 0.35, width: 0.1 },
@@ -82,21 +82,28 @@ export const WALKER_MOVER: MoverSpec = {
 };
 
 export const FIELD_LOCOMOTION: LocomotionPolicy<Walker, WalkerInput> = {
-  before: (s, inp, camYaw, dt) => {
+  before: (state, inp, camYaw, dt) => {
     if (inp.carry) {
-      s.carrying = !s.carrying;
+      state.carrying = !state.carrying;
     }
-    const w = stickWish(inp.x, inp.y, camYaw);
-    const pace = (inp.jog ? JOG : WALK) * (s.carrying ? LOADED : 1) * w.mag;
-    accelToward(s.vel, w.x * pace, w.z * pace, s.grounded ? ACC : AIR, dt);
-    if (w.mag > 0.1) {
-      s.facing = turnToward(s.facing, w.x, w.z, TURN, dt);
+    const wish = stickWish(inp.x, inp.y, camYaw);
+    const pace =
+      (inp.jog ? JOG : WALK) * (state.carrying ? LOADED : 1) * wish.mag;
+    accelToward(
+      state.vel,
+      wish.x * pace,
+      wish.z * pace,
+      state.grounded ? ACC : AIR,
+      dt
+    );
+    if (wish.mag > 0.1) {
+      state.facing = turnToward(state.facing, wish.x, wish.z, TURN, dt);
     }
-    if (jumpGate(s.gate, inp.hop && !s.carrying, s.grounded, dt)) {
-      s.vel.y = HOP_V;
-      s.grounded = false;
+    if (jumpGate(state.gate, inp.hop && !state.carrying, state.grounded, dt)) {
+      state.vel.y = HOP_V;
+      state.grounded = false;
     }
-    s.vel.y = Math.max(-30, s.vel.y - GRAVITY * dt);
+    state.vel.y = Math.max(-30, state.vel.y - GRAVITY * dt);
     return true;
   },
 };

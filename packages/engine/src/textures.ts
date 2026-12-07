@@ -6,18 +6,23 @@
 import * as THREE from "three";
 import { rng, ps1Texture, canvasTex, texFromCanvas } from "./ps1.ts";
 
-const AW = 512,
-  AH = 576;
+const ATLAS_W = 512,
+  ATLAS_H = 576;
 // tile name -> [x, y, w, h] in atlas pixels, filled by makeAtlas()
 export const TILES: Record<string, [number, number, number, number]> = {};
 
 // the rect of a tile in uv space (canvas textures are flipped, so v runs up from the tile's bottom row)
 export function tileUV(name) {
-  const t = TILES[name];
-  if (!t) {
+  const rect = TILES[name];
+  if (!rect) {
     throw new Error(`no tile ${name}`);
   }
-  return [t[0] / AW, 1 - (t[1] + t[3]) / AH, t[2] / AW, t[3] / AH];
+  return [
+    rect[0] / ATLAS_W,
+    1 - (rect[1] + rect[3]) / ATLAS_H,
+    rect[2] / ATLAS_W,
+    rect[3] / ATLAS_H,
+  ];
 }
 
 // what a game's painted tiles look like to the engine: name -> rect; name ->
@@ -27,7 +32,12 @@ export interface AtlasSpec {
   tiles: Record<string, [number, number, number, number] | undefined>;
   paint: Record<
     string,
-    (g: CanvasRenderingContext2D, w: number, h: number, r: () => number) => void
+    (
+      ctx: CanvasRenderingContext2D,
+      w: number,
+      h: number,
+      rand: () => number
+    ) => void
   >;
   cut?: Set<string>;
   noQuant?: Set<string>;
@@ -49,12 +59,12 @@ export function layoutAtlas({ tiles }: AtlasSpec) {
 // painted one: nearest, no mips, display values. The bake's identity check
 // and golden pair four prove these pixels equal the painted ones.
 export async function loadBakedAtlas(file: string): Promise<THREE.Texture> {
-  const t = await new THREE.TextureLoader().loadAsync(file);
-  t.magFilter = THREE.NearestFilter;
-  t.minFilter = THREE.NearestFilter;
-  t.generateMipmaps = false;
-  t.colorSpace = THREE.NoColorSpace;
-  return t;
+  const tex = await new THREE.TextureLoader().loadAsync(file);
+  tex.magFilter = THREE.NearestFilter;
+  tex.minFilter = THREE.NearestFilter;
+  tex.generateMipmaps = false;
+  tex.colorSpace = THREE.NoColorSpace;
+  return tex;
 }
 
 export function makeAtlas({
@@ -64,33 +74,33 @@ export function makeAtlas({
   noQuant = new Set(),
 }: AtlasSpec) {
   layoutAtlas({ tiles, paint, cut, noQuant });
-  const c = document.createElement("canvas");
-  c.width = AW;
-  c.height = AH;
-  const g = c.getContext("2d", { willReadFrequently: true });
+  const canvas = document.createElement("canvas");
+  canvas.width = ATLAS_W;
+  canvas.height = ATLAS_H;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
   let seed = 11;
   for (const [name, rect] of Object.entries(tiles)) {
     if (!rect) {
       continue;
     } // placeholder rects, split further in the spec
     const [x, y, w, h] = rect;
-    const t = document.createElement("canvas");
-    t.width = w;
-    t.height = h;
-    const tg = t.getContext("2d", { willReadFrequently: true });
+    const tileCanvas = document.createElement("canvas");
+    tileCanvas.width = w;
+    tileCanvas.height = h;
+    const tileCtx = tileCanvas.getContext("2d", { willReadFrequently: true });
     seed += 101;
-    paint[name](tg, w, h, rng(seed));
+    paint[name](tileCtx, w, h, rng(seed));
     if (!noQuant.has(name)) {
-      ps1Texture(tg, w, h, {
+      ps1Texture(tileCtx, w, h, {
         colors: 16,
         mottle: cut.has(name) ? 0.03 : 0.07,
         seed,
         dither: 8,
       });
     }
-    g.drawImage(t, x, y);
+    ctx.drawImage(tileCanvas, x, y);
   }
-  return texFromCanvas(c, false);
+  return texFromCanvas(canvas, false);
 }
 
 // ---------- named static sprites ----------
@@ -108,7 +118,7 @@ interface SpriteEntry {
   w: number;
   h: number;
   repeat: boolean;
-  draw: (g: CanvasRenderingContext2D, w: number, h: number) => void;
+  draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void;
 }
 const spriteEntries = new Map<string, SpriteEntry>();
 const bakedSprites = new Map<string, THREE.Texture>();
@@ -137,33 +147,33 @@ export function spriteEntry(name: string): SpriteEntry | undefined {
 
 /** the registered sprite's paint, as a fresh canvas (the bake's input) */
 export function paintSprite(name: string): HTMLCanvasElement {
-  const e = spriteEntries.get(name);
-  if (!e) {
+  const entry = spriteEntries.get(name);
+  if (!entry) {
     throw new Error(`paintSprite: no sprite registered as "${name}"`);
   }
-  const c = document.createElement("canvas");
-  c.width = e.w;
-  c.height = e.h;
-  const g = c.getContext("2d", { willReadFrequently: true });
-  if (g === null) {
+  const canvas = document.createElement("canvas");
+  canvas.width = entry.w;
+  canvas.height = entry.h;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  if (ctx === null) {
     throw new Error(`paintSprite: no 2d context for "${name}"`);
   }
-  e.draw(g, e.w, e.h);
-  return c;
+  entry.draw(ctx, entry.w, entry.h);
+  return canvas;
 }
 
 /** the sprite: baked bytes when the files were served, the paint otherwise.
  * An unregistered name is a typo, and a loud one. */
 export function spriteTex(name: string): THREE.Texture {
-  const e = spriteEntries.get(name);
-  if (!e) {
+  const entry = spriteEntries.get(name);
+  if (!entry) {
     throw new Error(`spriteTex: no sprite registered as "${name}"`);
   }
-  const t = bakedSprites.get(name);
-  if (t) {
-    return t;
+  const baked = bakedSprites.get(name);
+  if (baked) {
+    return baked;
   }
-  return canvasTex(e.w, e.h, e.draw, { repeat: e.repeat });
+  return canvasTex(entry.w, entry.h, entry.draw, { repeat: entry.repeat });
 }
 
 /** whether the named sprite is currently served from a baked file (the
@@ -193,14 +203,14 @@ export async function loadBakedSprites(manifestFile: string): Promise<void> {
   }
   const dir = manifestFile.slice(0, manifestFile.lastIndexOf("/") + 1);
   await Promise.all(
-    Object.entries(manifest.sprites ?? {}).map(async ([name, s]) => {
+    Object.entries(manifest.sprites ?? {}).map(async ([name, entry]) => {
       try {
-        const t = await loadBakedAtlas(dir + s.file);
-        if (s.repeat) {
-          t.wrapS = THREE.RepeatWrapping;
-          t.wrapT = THREE.RepeatWrapping;
+        const tex = await loadBakedAtlas(dir + entry.file);
+        if (entry.repeat) {
+          tex.wrapS = THREE.RepeatWrapping;
+          tex.wrapT = THREE.RepeatWrapping;
         }
-        bakedSprites.set(name, t);
+        bakedSprites.set(name, tex);
       } catch {
         // this one paints
       }

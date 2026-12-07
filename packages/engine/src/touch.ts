@@ -23,57 +23,57 @@ const BONE = "#f0e6d0",
 const COL = { x: "#7ab4ff", o: "#ff6a6a", t: "#6ae09a", s: "#ff8ad8" };
 
 // ---- pixel art: drawn at its own small resolution, shown scaled up without smoothing ----
-function art(w, h, draw) {
-  const c = document.createElement("canvas");
-  c.width = w;
-  c.height = h;
-  const g = c.getContext("2d");
+function art(width, height, draw) {
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
   // px(x, y, colour[, w, h]) for single pixels, or px(x, y, w, h, colour) like the HUD's
-  draw((x, y, a, b, c2) => {
+  draw((x, y, a, b, extra) => {
     if (typeof a === "string") {
-      g.fillStyle = a;
-      g.fillRect(x, y, b ?? 1, c2 ?? 1);
+      ctx.fillStyle = a;
+      ctx.fillRect(x, y, b ?? 1, extra ?? 1);
     } else {
-      g.fillStyle = c2;
-      g.fillRect(x, y, a, b);
+      ctx.fillStyle = extra;
+      ctx.fillRect(x, y, a, b);
     }
-  }, g);
-  return c;
+  }, ctx);
+  return canvas;
 }
 // show art in a visible canvas at `scale` CSS pixels per art pixel, crisp at the device's resolution
-function show(el, a, scale) {
+function show(el, image, scale) {
   const dpr = Math.min(devicePixelRatio || 1, 3),
-    W = Math.max(1, Math.round(a.width * scale * dpr)),
-    H = Math.max(1, Math.round(a.height * scale * dpr));
-  if (el.width !== W || el.height !== H) {
-    el.width = W;
-    el.height = H;
+    pixelW = Math.max(1, Math.round(image.width * scale * dpr)),
+    pixelH = Math.max(1, Math.round(image.height * scale * dpr));
+  if (el.width !== pixelW || el.height !== pixelH) {
+    el.width = pixelW;
+    el.height = pixelH;
   }
-  el.style.width = `${a.width * scale}px`;
-  el.style.height = `${a.height * scale}px`;
-  const g = el.getContext("2d");
-  g.imageSmoothingEnabled = false;
-  g.clearRect(0, 0, W, H);
-  g.drawImage(a, 0, 0, W, H);
+  el.style.width = `${image.width * scale}px`;
+  el.style.height = `${image.height * scale}px`;
+  const ctx = el.getContext("2d");
+  ctx.imageSmoothingEnabled = false;
+  ctx.clearRect(0, 0, pixelW, pixelH);
+  ctx.drawImage(image, 0, 0, pixelW, pixelH);
 }
 // a line of text as a hard-edged bitmap with the HUD's ink shadow
 function textArt(str, col, shadow = INK) {
-  const w = str.length * 8 + 2,
-    h = 10;
-  return art(w, h, (_px, g) => {
-    g.font = `8px ${FONT}`;
-    g.textBaseline = "top";
+  const width = str.length * 8 + 2,
+    height = 10;
+  return art(width, height, (_px, ctx) => {
+    ctx.font = `8px ${FONT}`;
+    ctx.textBaseline = "top";
     if (shadow) {
-      g.fillStyle = shadow;
-      g.fillText(str, 1, 1);
+      ctx.fillStyle = shadow;
+      ctx.fillText(str, 1, 1);
     }
-    g.fillStyle = col;
-    g.fillText(str, 0, 0);
-    const d = g.getImageData(0, 0, w, h);
-    for (let i = 3; i < d.data.length; i += 4) {
-      d.data[i] = d.data[i] > 110 ? 255 : 0;
+    ctx.fillStyle = col;
+    ctx.fillText(str, 0, 0);
+    const pixels = ctx.getImageData(0, 0, width, height);
+    for (let i = 3; i < pixels.data.length; i += 4) {
+      pixels.data[i] = pixels.data[i] > 110 ? 255 : 0;
     }
-    g.putImageData(d, 0, 0);
+    ctx.putImageData(pixels, 0, 0);
   });
 }
 // the face-button glyphs, on a grid centred between pixels (u, v: offsets of a pixel's centre)
@@ -82,16 +82,16 @@ const SHAPE = {
     Math.max(Math.abs(u), Math.abs(v)) <= 3.5 &&
     Math.abs(Math.abs(u) - Math.abs(v)) <= 1,
   o: (u, v) => {
-    const d = Math.hypot(u, v);
-    return d >= 2.3 && d <= 4.2;
+    const dist = Math.hypot(u, v);
+    return dist >= 2.3 && dist <= 4.2;
   },
   t: (u, v) => {
-    const hw = (v + 4.5) * 0.56;
+    const halfWidth = (v + 4.5) * 0.56;
     return (
       v >= -3.5 &&
       v <= 3.5 &&
-      Math.abs(u) <= hw &&
-      !(v >= -1.5 && v <= 1.5 && Math.abs(u) <= hw - 2.2)
+      Math.abs(u) <= halfWidth &&
+      !(v >= -1.5 && v <= 1.5 && Math.abs(u) <= halfWidth - 2.2)
     );
   },
   s: (u, v) =>
@@ -99,50 +99,50 @@ const SHAPE = {
     Math.max(Math.abs(u), Math.abs(v)) > 1.5,
 };
 // one pixel of a face button: the rim ring, bevel and cap
-function buttonPixel(px, i, j, down, lit) {
+function buttonPixel(plot, i, j, down, lit) {
   const u = i + 0.5 - 11,
     v = j + 0.5 - 11,
-    d = Math.hypot(u, v),
-    s = u + v,
+    dist = Math.hypot(u, v),
+    diag = u + v,
     chk = (i + j) % 2;
-  if (d > 10.4) {
+  if (dist > 10.4) {
     return;
   }
-  if (d > 9.4) {
-    px(i, j, lit ? GOLD : "#0c0a10");
+  if (dist > 9.4) {
+    plot(i, j, lit ? GOLD : "#0c0a10");
     return;
   }
-  if (d > 8.2) {
-    px(i, j, buttonRim(s, down, lit));
+  if (dist > 8.2) {
+    plot(i, j, buttonRim(diag, down, lit));
     return;
   }
-  let c = down ? "#1c1a24" : "#2a2733";
-  if (!down && s <= -7 && chk) {
-    c = "#3a3648";
+  let color = down ? "#1c1a24" : "#2a2733";
+  if (!down && diag <= -7 && chk) {
+    color = "#3a3648";
   }
-  if (!down && s >= 8 && chk) {
-    c = "#211e2a";
+  if (!down && diag >= 8 && chk) {
+    color = "#211e2a";
   }
-  px(i, j, c);
+  plot(i, j, color);
 }
 // the bevelled rim colour: lit on one side, shaded on the other (flipped when pressed)
-function buttonRim(s, down, lit) {
+function buttonRim(diag, down, lit) {
   const hiC = lit ? "#fff0b0" : "#c8c4d4",
     loC = lit ? "#b8801e" : "#4a4658",
     midC = lit ? GOLD : "#8a8698";
-  const hi = down ? s > 2 : s < -2,
-    lo = down ? s < -2 : s > 2;
+  const hi = down ? diag > 2 : diag < -2,
+    lo = down ? diag < -2 : diag > 2;
   if (hi) {
     return hiC;
   }
   return lo ? loC : midC;
 }
 // stamp a glyph shape f over the 22 px button, shifted by o pixels, in colour c
-function stampShape(px, f, o, c) {
+function stampShape(plot, shape, offset, color) {
   for (let j = 0; j < 22; j += 1) {
     for (let i = 0; i < 22; i += 1) {
-      if (f(i - o + 0.5 - 11, j - o + 0.5 - 11)) {
-        px(i, j, c);
+      if (shape(i - offset + 0.5 - 11, j - offset + 0.5 - 11)) {
+        plot(i, j, color);
       }
     }
   }
@@ -152,50 +152,50 @@ function stampShape(px, f, o, c) {
 function buttonArt(kind, state) {
   const down = state === "down",
     lit = state === "lit";
-  return art(22, 22, (px) => {
+  return art(22, 22, (plot) => {
     for (let j = 0; j < 22; j += 1) {
       for (let i = 0; i < 22; i += 1) {
-        buttonPixel(px, i, j, down, lit);
+        buttonPixel(plot, i, j, down, lit);
       }
     }
-    const f = SHAPE[kind];
+    const shape = SHAPE[kind];
     if (!down) {
-      stampShape(px, f, 1, "#0c0a10");
+      stampShape(plot, shape, 1, "#0c0a10");
     }
-    stampShape(px, f, down ? 1 : 0, COL[kind]);
+    stampShape(plot, shape, down ? 1 : 0, COL[kind]);
   });
 }
 // one pixel of the analog stick's well
-function basePixel(px, i, j) {
+function basePixel(plot, i, j) {
   const u = i + 0.5 - 21,
     v = j + 0.5 - 21,
-    d = Math.hypot(u, v),
+    dist = Math.hypot(u, v),
     chk = (i + j) % 2;
-  if (d > 20.4) {
+  if (dist > 20.4) {
     return;
   }
-  if (d > 19.4) {
-    px(i, j, "#0c0a10");
-  } else if (d > 18.2) {
+  if (dist > 19.4) {
+    plot(i, j, "#0c0a10");
+  } else if (dist > 18.2) {
     let rim = "#5e5a6c";
     if (u + v < -3) {
       rim = "#8a8698";
     } else if (u + v > 3) {
       rim = "#3a3646";
     }
-    px(i, j, rim);
-  } else if (d > 17.2) {
-    px(i, j, "#1a1622");
+    plot(i, j, rim);
+  } else if (dist > 17.2) {
+    plot(i, j, "#1a1622");
   } else if (chk) {
-    px(i, j, "#140e1c"); // screen-door: half the pixels, half see-through
+    plot(i, j, "#140e1c"); // screen-door: half the pixels, half see-through
   }
 }
 // the analog stick's well: a dithered (see-through) dark disc in a grey rim, with ticks at the four points
 const baseArt = () =>
-  art(42, 42, (px) => {
+  art(42, 42, (plot) => {
     for (let j = 0; j < 42; j += 1) {
       for (let i = 0; i < 42; i += 1) {
-        basePixel(px, i, j);
+        basePixel(plot, i, j);
       }
     }
     for (const [x, y] of [
@@ -204,152 +204,154 @@ const baseArt = () =>
       [5, 20],
       [35, 20],
     ]) {
-      px(x, y, BONE_D, 2, 2);
+      plot(x, y, BONE_D, 2, 2);
     }
   });
 // one pixel of the thumbstick's top
-function knobPixel(px, i, j) {
+function knobPixel(plot, i, j) {
   const u = i + 0.5 - 10,
     v = j + 0.5 - 10,
-    d = Math.hypot(u, v),
-    s = u + v,
+    dist = Math.hypot(u, v),
+    diag = u + v,
     chk = (i + j) % 2;
-  if (d > 9.4) {
+  if (dist > 9.4) {
     return;
   }
-  if (d > 8.4) {
-    px(i, j, "#0c0a10");
-  } else if (d > 7.0) {
+  if (dist > 8.4) {
+    plot(i, j, "#0c0a10");
+  } else if (dist > 7.0) {
     let rim = "#3e3a4c";
-    if (s < -3) {
+    if (diag < -3) {
       rim = "#6a6680";
-    } else if (s > 3) {
+    } else if (diag > 3) {
       rim = "#26232e";
     }
-    px(i, j, rim);
-  } else if (d > 4.4 && d <= 5.4) {
-    px(i, j, "#36323f");
+    plot(i, j, rim);
+  } else if (dist > 4.4 && dist <= 5.4) {
+    plot(i, j, "#36323f");
   } else {
     let fill = "#4e4a5e";
-    if (s <= -5 && chk) {
+    if (diag <= -5 && chk) {
       fill = "#6e6a84";
-    } else if (s >= 5 && chk) {
+    } else if (diag >= 5 && chk) {
       fill = "#3e3a4c";
     }
-    px(i, j, fill);
+    plot(i, j, fill);
   }
 }
 // the thumbstick: a grey rubber top with a groove ring and a little highlight
 const knobArt = () =>
-  art(20, 20, (px) => {
+  art(20, 20, (plot) => {
     for (let j = 0; j < 20; j += 1) {
       for (let i = 0; i < 20; i += 1) {
-        knobPixel(px, i, j);
+        knobPixel(plot, i, j);
       }
     }
   });
 // a grey key cap with a label, the HUD's own (as in "SPACE", "E"), sinking a pixel when pressed
 function keyArt(label, down) {
-  const w = label.length * 8 + 4,
-    t = textArt(label, "#241e2c", null);
-  return art(w + 1, 11, (px, g) => {
-    const o = down ? 1 : 0;
+  const width = label.length * 8 + 4,
+    labelArt = textArt(label, "#241e2c", null);
+  return art(width + 1, 11, (plot, ctx) => {
+    const offset = down ? 1 : 0;
     if (!down) {
-      px(1, 1, w, 10, "#0c0a10");
+      plot(1, 1, width, 10, "#0c0a10");
     }
-    px(o, o, w, 10, down ? "#a8a4b4" : "#c8c4d0");
-    px(o, o, w, 1, down ? "#c8c4d0" : "#f0eef8");
-    px(o, o + 9, w, 1, "#7a7688");
-    g.drawImage(t, o + 2, o + 1);
+    plot(offset, offset, width, 10, down ? "#a8a4b4" : "#c8c4d0");
+    plot(offset, offset, width, 1, down ? "#c8c4d0" : "#f0eef8");
+    plot(offset, offset + 9, width, 1, "#7a7688");
+    ctx.drawImage(labelArt, offset + 2, offset + 1);
   });
 }
 // a HUD panel (cream border, brown inner line, dark plum fill, drop shadow) with lines of text, and glyphs if given
 function panelArt(rows) {
-  const tw = Math.max(...rows.map((r) => r.text.length * 8 + (r.g ? 16 : 0))),
-    w = tw + 16,
-    h = rows.length * 13 + 9;
-  return art(w + 2, h + 2, (px, g) => {
-    px(2, h, w, 2, "rgba(0,0,0,0.55)");
-    px(w, 2, 2, h, "rgba(0,0,0,0.55)");
-    for (let i = 0; i < h; i += 1) {
-      const k = i / h;
-      px(
+  const textWidth = Math.max(
+      ...rows.map((r) => r.text.length * 8 + (r.g ? 16 : 0))
+    ),
+    width = textWidth + 16,
+    height = rows.length * 13 + 9;
+  return art(width + 2, height + 2, (plot, ctx) => {
+    plot(2, height, width, 2, "rgba(0,0,0,0.55)");
+    plot(width, 2, 2, height, "rgba(0,0,0,0.55)");
+    for (let i = 0; i < height; i += 1) {
+      const shade = i / height;
+      plot(
         1,
         i,
-        w - 2,
+        width - 2,
         1,
-        `rgba(${Math.trunc(22 + k * 10)},${Math.trunc(14 + k * 6)},${Math.trunc(
-          26 + k * 14
+        `rgba(${Math.trunc(22 + shade * 10)},${Math.trunc(14 + shade * 6)},${Math.trunc(
+          26 + shade * 14
         )},0.86)`
       );
     }
-    px(1, 0, w - 2, 1, BONE);
-    px(1, h - 1, w - 2, 1, BONE);
-    px(0, 1, 1, h - 2, BONE);
-    px(w - 1, 1, 1, h - 2, BONE);
-    px(2, 2, w - 4, 1, BONE_D);
-    px(2, h - 3, w - 4, 1, BONE_D);
-    px(2, 2, 1, h - 4, BONE_D);
-    px(w - 3, 2, 1, h - 4, BONE_D);
+    plot(1, 0, width - 2, 1, BONE);
+    plot(1, height - 1, width - 2, 1, BONE);
+    plot(0, 1, 1, height - 2, BONE);
+    plot(width - 1, 1, 1, height - 2, BONE);
+    plot(2, 2, width - 4, 1, BONE_D);
+    plot(2, height - 3, width - 4, 1, BONE_D);
+    plot(2, 2, 1, height - 4, BONE_D);
+    plot(width - 3, 2, 1, height - 4, BONE_D);
     rows.forEach((r, k) => {
       const y = 6 + k * 13;
       if (r.g) {
-        hudGlyph(px, r.g, 13, y + 4);
+        hudGlyph(plot, r.g, 13, y + 4);
       }
-      g.drawImage(textArt(r.text, r.col || BONE), r.g ? 24 : 8, y);
+      ctx.drawImage(textArt(r.text, r.col || BONE), r.g ? 24 : 8, y);
     });
   });
 }
 // the HUD's little face-button glyph (11 px), as hud.js draws it
-function hudGlyph(px, kind, x, y) {
+function hudGlyph(plot, kind, x, y) {
   for (let j = -5; j <= 5; j += 1) {
     for (let i = -5; i <= 5; i += 1) {
-      hudGlyphDot(px, x, y, i, j);
+      hudGlyphDot(plot, x, y, i, j);
     }
   }
-  const c = COL[kind];
+  const color = COL[kind];
   if (kind === "x") {
     for (let i = -2; i <= 2; i += 1) {
-      px(x + i, y + i, c);
-      px(x + i, y - i, c);
+      plot(x + i, y + i, color);
+      plot(x + i, y - i, color);
     }
   }
   if (kind === "o") {
     for (let a = 0; a < 16; a += 1) {
-      px(
+      plot(
         Math.round(x + Math.cos((a / 16) * 6.28) * 2.6),
         Math.round(y + Math.sin((a / 16) * 6.28) * 2.6),
-        c
+        color
       );
     }
   }
   if (kind === "t") {
     for (let i = -2; i <= 2; i += 1) {
-      px(x + i, y + 2, c);
+      plot(x + i, y + 2, color);
     }
     for (let k = 0; k < 3; k += 1) {
-      px(x - 2 + k, y + 2 - k * 2, c, 1, 2);
-      px(x + 2 - k, y + 2 - k * 2, c, 1, 2);
+      plot(x - 2 + k, y + 2 - k * 2, color, 1, 2);
+      plot(x + 2 - k, y + 2 - k * 2, color, 1, 2);
     }
   }
   if (kind === "s") {
-    px(x - 2, y - 2, c, 5, 1);
-    px(x - 2, y + 2, c, 5, 1);
-    px(x - 2, y - 2, c, 1, 5);
-    px(x + 2, y - 2, c, 1, 5);
+    plot(x - 2, y - 2, color, 5, 1);
+    plot(x - 2, y + 2, color, 5, 1);
+    plot(x - 2, y - 2, color, 1, 5);
+    plot(x + 2, y - 2, color, 1, 5);
   }
 }
 // one pixel of the glyph button's dark round body and bevel
-function hudGlyphDot(px, x, y, i, j) {
-  const d = Math.hypot(i, j);
-  if (d > 5.4) {
+function hudGlyphDot(plot, x, y, i, j) {
+  const dist = Math.hypot(i, j);
+  if (dist > 5.4) {
     return;
   }
   let fill = "#26242e";
-  if (d > 4.4) {
+  if (dist > 4.4) {
     fill = i + j < 0 ? "#b8b8c8" : "#4a4a58";
   }
-  px(x + i, y + j, fill);
+  plot(x + i, y + j, fill);
 }
 
 // Phones zooming in. iPhone Safari ignores the page's "no zooming" (it has since iOS 10, for accessibility), so a quick
@@ -371,25 +373,28 @@ function noZoom() {
     opts
   );
   document.addEventListener("touchmove", (e) => e.preventDefault(), opts);
-  for (const t of ["gesturestart", "gesturechange", "gestureend"]) {
-    document.addEventListener(t, (e) => e.preventDefault(), opts);
+  for (const gesture of ["gesturestart", "gesturechange", "gestureend"]) {
+    document.addEventListener(gesture, (e) => e.preventDefault(), opts);
   }
   document.addEventListener("dblclick", (e) => e.preventDefault(), opts);
-  const vp = document.querySelector(
+  const viewportMeta = document.querySelector(
       'meta[name="viewport"]'
     ) as HTMLMetaElement | null,
-    vv = window.visualViewport;
-  if (!(vp && vv)) {
+    visualVp = window.visualViewport;
+  if (!(viewportMeta && visualVp)) {
     return;
   }
-  const base = vp.content;
-  vv.addEventListener("resize", () => {
-    if (vv.scale <= 1.01) {
+  const base = viewportMeta.content;
+  visualVp.addEventListener("resize", () => {
+    if (visualVp.scale <= 1.01) {
       return;
     }
-    vp.content = base.replace("initial-scale=1", "initial-scale=1.0001");
+    viewportMeta.content = base.replace(
+      "initial-scale=1",
+      "initial-scale=1.0001"
+    );
     requestAnimationFrame(() => {
-      vp.content = base;
+      viewportMeta.content = base;
     });
   });
 }
@@ -461,8 +466,8 @@ export class Touch {
 
   // h: what the buttons that aren't held do (start, pause, resume, page, tap);
   // map: the title's face-button labels and blink rule
-  constructor(h: TouchHandlers, map: TouchMap) {
-    this.h = h;
+  constructor(handlers: TouchHandlers, map: TouchMap) {
+    this.h = handlers;
     this.map = map;
     this.on = false;
     this.mode = null;
@@ -475,20 +480,20 @@ export class Touch {
     this.ptr = new Map();
     this.look = {};
     noZoom();
-    const st = document.createElement("style");
-    st.textContent = CSS;
-    document.head.appendChild(st);
+    const style = document.createElement("style");
+    style.textContent = CSS;
+    document.head.appendChild(style);
     const root = document.createElement("div");
     this.root = root;
     root.id = "tc";
-    const d = "var(--b) * 1.0";
+    const spread = "var(--b) * 1.0";
     root.innerHTML = `
       <div class="stick"><canvas class="base"></canvas><div class="knob"><canvas></canvas></div></div>
       <div class="pad">
-        <div class="btn" data-b="t" style="left:50%;top:calc(50% - ${d})"><canvas></canvas></div>
-        <div class="btn" data-b="s" style="left:calc(50% - ${d});top:50%"><canvas></canvas></div>
-        <div class="btn" data-b="o" style="left:calc(50% + ${d});top:50%"><canvas></canvas></div>
-        <div class="btn" data-b="x" style="left:50%;top:calc(50% + ${d})"><canvas></canvas></div>
+        <div class="btn" data-b="t" style="left:50%;top:calc(50% - ${spread})"><canvas></canvas></div>
+        <div class="btn" data-b="s" style="left:calc(50% - ${spread});top:50%"><canvas></canvas></div>
+        <div class="btn" data-b="o" style="left:calc(50% + ${spread});top:50%"><canvas></canvas></div>
+        <div class="btn" data-b="x" style="left:50%;top:calc(50% + ${spread})"><canvas></canvas></div>
       </div>
       <div class="keys"><div class="key" data-b="select"><canvas></canvas></div><div class="key" data-b="start"><canvas></canvas></div></div>
       <canvas class="legend"></canvas>
@@ -513,8 +518,8 @@ export class Touch {
     this.probe = probe;
     this.pad = pad;
     this.buttons = Object.fromEntries(
-      [...root.querySelectorAll("[data-b]")].flatMap((e) => {
-        const el = e as HTMLElement;
+      [...root.querySelectorAll("[data-b]")].flatMap((node) => {
+        const el = node as HTMLElement;
         const id = el.dataset.b;
         return id ? [[id, el]] : [];
       })
@@ -563,11 +568,11 @@ export class Touch {
     if (!this.on) {
       return { top: 0, bottom: 0 };
     }
-    const cs = getComputedStyle(this.probe),
-      sa = (k) => Number.parseFloat(cs[k]) || 0;
+    const probeStyle = getComputedStyle(this.probe),
+      safeArea = (prop) => Number.parseFloat(probeStyle[prop]) || 0;
     return {
-      top: sa("paddingTop") + 11 * this.keyPx + 34,
-      bottom: sa("paddingBottom") + this.size * 3 + 16,
+      top: safeArea("paddingTop") + 11 * this.keyPx + 34,
+      bottom: safeArea("paddingBottom") + this.size * 3 + 16,
     };
   }
   get size() {
@@ -588,12 +593,12 @@ export class Touch {
     if (!this.on) {
       return;
     }
-    const p = this.size / 20,
-      k = this.keyPx;
+    const artScale = this.size / 20,
+      keyScale = this.keyPx;
     if (all) {
       this.look = {};
-      show(this.root.querySelector(".base"), baseArt(), p);
-      show(this.knob.firstChild, knobArt(), p);
+      show(this.root.querySelector(".base"), baseArt(), artScale);
+      show(this.knob.firstChild, knobArt(), artScale);
       show(
         this.root.querySelector(".legend"),
         panelArt(
@@ -605,8 +610,8 @@ export class Touch {
         this.hudPx
       );
     }
-    for (const b of ["x", "o", "t", "s", "start", "select"]) {
-      const el = this.buttons[b],
+    for (const btn of ["x", "o", "t", "s", "start", "select"]) {
+      const el = this.buttons[btn],
         down = el.dataset.down === "1";
       let state = "up";
       if (down) {
@@ -614,14 +619,14 @@ export class Touch {
       } else if (el.dataset.lit === "1") {
         state = "lit";
       }
-      if (this.look[b] === state) {
+      if (this.look[btn] === state) {
         continue;
       }
-      this.look[b] = state;
-      if (b.length === 1) {
-        show(el.firstChild, buttonArt(b, state), p);
+      this.look[btn] = state;
+      if (btn.length === 1) {
+        show(el.firstChild, buttonArt(btn, state), artScale);
       } else {
-        show(el.firstChild, keyArt(b.toUpperCase(), down), k);
+        show(el.firstChild, keyArt(btn.toUpperCase(), down), keyScale);
       }
     }
   }
@@ -633,24 +638,24 @@ export class Touch {
     } catch {
       /* already gone */
     }
-    let b = e.target.closest?.("[data-b]")?.dataset.b;
-    if (!b || b in this.held) {
-      b = this.nearest(e.clientX, e.clientY) || b; // anywhere on the diamond: the nearest button
+    let btn = e.target.closest?.("[data-b]")?.dataset.b;
+    if (!btn || btn in this.held) {
+      btn = this.nearest(e.clientX, e.clientY) || btn; // anywhere on the diamond: the nearest button
     }
-    const P: PtrState = {
+    const pointer: PtrState = {
       x0: e.clientX,
       y0: e.clientY,
       x: e.clientX,
       y: e.clientY,
       t0: performance.now(),
     };
-    if (b) {
-      P.kind = "btn";
-      P.b = b;
-      if (b in this.held) {
-        this.hold(b, true);
+    if (btn) {
+      pointer.kind = "btn";
+      pointer.b = btn;
+      if (btn in this.held) {
+        this.hold(btn, true);
       } else {
-        this.buttons[b].dataset.down = "1";
+        this.buttons[btn].dataset.down = "1";
         this.paint();
       }
       this.tick();
@@ -659,36 +664,36 @@ export class Touch {
       this.mode === "play" &&
       ![...this.ptr.values()].some((q) => q.kind === "stick")
     ) {
-      P.kind = "stick";
+      pointer.kind = "stick";
       this.stick.classList.add("live");
-      this.place(P);
+      this.place(pointer);
     } else {
-      P.kind = "cam";
+      pointer.kind = "cam";
     }
-    this.ptr.set(e.pointerId, P);
+    this.ptr.set(e.pointerId, pointer);
   }
   move(e) {
-    const P = this.ptr.get(e.pointerId);
-    if (!P) {
+    const pointer = this.ptr.get(e.pointerId);
+    if (!pointer) {
       return;
     }
-    const dx = e.clientX - P.x,
-      dy = e.clientY - P.y;
-    P.x = e.clientX;
-    P.y = e.clientY;
-    if (P.kind === "stick") {
-      this.place(P);
-    } else if (P.kind === "cam") {
+    const dx = e.clientX - pointer.x,
+      dy = e.clientY - pointer.y;
+    pointer.x = e.clientX;
+    pointer.y = e.clientY;
+    if (pointer.kind === "stick") {
+      this.place(pointer);
+    } else if (pointer.kind === "cam") {
       this.lookDX += dx;
       this.lookDY += dy;
-    } else if (P.kind === "btn" && P.b in this.held) {
+    } else if (pointer.kind === "btn" && pointer.b in this.held) {
       // slid onto another button: let go of this one, press that
-      const nb = this.nearest(P.x, P.y);
-      if (nb && nb !== P.b) {
-        const old = P.b;
-        P.b = nb;
+      const next = this.nearest(pointer.x, pointer.y);
+      if (next && next !== pointer.b) {
+        const old = pointer.b;
+        pointer.b = next;
         this.hold(old, false);
-        this.hold(nb, true);
+        this.hold(next, true);
         this.tick();
       }
     }
@@ -698,37 +703,41 @@ export class Touch {
     if (!this.pad.offsetParent) {
       return null; // hidden (paused, cutscene)
     }
-    const r = this.pad.getBoundingClientRect(),
-      m = this.size * 0.2;
+    const rect = this.pad.getBoundingClientRect(),
+      margin = this.size * 0.2;
     if (
-      x < r.left - m ||
-      x > r.right + m ||
-      y < r.top - m ||
-      y > r.bottom + m
+      x < rect.left - margin ||
+      x > rect.right + margin ||
+      y < rect.top - margin ||
+      y > rect.bottom + margin
     ) {
       return null;
     }
     let best: FaceBtn | null = null,
-      bd = Number.POSITIVE_INFINITY;
+      bestDist = Number.POSITIVE_INFINITY;
     const faces: FaceBtn[] = ["x", "o", "t", "s"];
     for (const b of faces) {
-      const q = this.buttons[b].getBoundingClientRect(),
-        d = Math.hypot(x - q.x - q.width / 2, y - q.y - q.height / 2);
-      if (d < bd) {
-        bd = d;
+      const box = this.buttons[b].getBoundingClientRect(),
+        dist = Math.hypot(
+          x - box.x - box.width / 2,
+          y - box.y - box.height / 2
+        );
+      if (dist < bestDist) {
+        bestDist = dist;
         best = b;
       }
     }
     return best;
   }
   // a face button is down while any finger is on it; pressing it counts once
-  hold(b, on) {
+  hold(btn, pressing) {
     const down =
-      on || [...this.ptr.values()].some((q) => q.kind === "btn" && q.b === b);
-    this.held[b] = down;
-    this.buttons[b].dataset.down = down ? "1" : "0";
-    if (on) {
-      this.press[b] = true;
+      pressing ||
+      [...this.ptr.values()].some((q) => q.kind === "btn" && q.b === btn);
+    this.held[btn] = down;
+    this.buttons[btn].dataset.down = down ? "1" : "0";
+    if (pressing) {
+      this.press[btn] = true;
     }
     this.paint();
   }
@@ -739,15 +748,15 @@ export class Touch {
     }
   } // a tick under the thumb (where phones allow it)
   up(e, cancel) {
-    const P = this.ptr.get(e.pointerId);
-    if (!P) {
+    const pointer = this.ptr.get(e.pointerId);
+    if (!pointer) {
       return;
     }
     this.ptr.delete(e.pointerId);
-    if (P.kind === "btn") {
-      this.upButton(P, cancel);
+    if (pointer.kind === "btn") {
+      this.upButton(pointer, cancel);
     }
-    if (P.kind === "stick") {
+    if (pointer.kind === "stick") {
       this.x = 0;
       this.y = 0;
       this.stick.classList.remove("live");
@@ -764,55 +773,55 @@ export class Touch {
       return;
     }
     if (
-      P.kind === "cam" &&
-      performance.now() - P.t0 < 260 &&
-      Math.hypot(P.x - P.x0, P.y - P.y0) < 12
+      pointer.kind === "cam" &&
+      performance.now() - pointer.t0 < 260 &&
+      Math.hypot(pointer.x - pointer.x0, pointer.y - pointer.y0) < 12
     ) {
       this.h.tap?.();
     }
   }
   // a finger lifted off a button
-  upButton(P, cancel) {
-    if (P.b in this.held) {
-      this.hold(P.b, false); // (up unless another finger is still on it)
+  upButton(pointer, cancel) {
+    if (pointer.b in this.held) {
+      this.hold(pointer.b, false); // (up unless another finger is still on it)
       return;
     }
-    this.buttons[P.b].dataset.down = "0";
+    this.buttons[pointer.b].dataset.down = "0";
     this.paint();
-    if (!cancel && P.b === "start") {
+    if (!cancel && pointer.b === "start") {
       this.h[this.mode === "paused" ? "resume" : "pause"]?.(); // START and SELECT act on release
     }
-    if (!cancel && P.b === "select") {
+    if (!cancel && pointer.b === "select") {
       this.h.page?.();
     }
   }
   // the stick under the thumb: the knob as far as the rim, the base dragged along past it
-  place(P) {
-    const R = this.size * 0.8;
-    let ox = P.x - P.x0,
-      oy = P.y - P.y0,
-      L = Math.hypot(ox, oy);
-    if (L > R) {
-      P.x0 += ox * (1 - R / L);
-      P.y0 += oy * (1 - R / L);
-      ox = P.x - P.x0;
-      oy = P.y - P.y0;
-      L = R;
+  place(pointer) {
+    const radius = this.size * 0.8;
+    let ox = pointer.x - pointer.x0,
+      oy = pointer.y - pointer.y0,
+      len = Math.hypot(ox, oy);
+    if (len > radius) {
+      pointer.x0 += ox * (1 - radius / len);
+      pointer.y0 += oy * (1 - radius / len);
+      ox = pointer.x - pointer.x0;
+      oy = pointer.y - pointer.y0;
+      len = radius;
     }
-    this.stick.style.left = `${P.x0}px`;
-    this.stick.style.top = `${P.y0}px`;
-    const s = this.size / 20,
-      qx = Math.round(ox / s) * s,
-      qy = Math.round(oy / s) * s; // the knob moves in whole art pixels
+    this.stick.style.left = `${pointer.x0}px`;
+    this.stick.style.top = `${pointer.y0}px`;
+    const pixel = this.size / 20,
+      qx = Math.round(ox / pixel) * pixel,
+      qy = Math.round(oy / pixel) * pixel; // the knob moves in whole art pixels
     this.knob.style.transform = `translate(calc(-50% + ${qx}px), calc(-50% + ${qy}px))`;
-    const k = L / R,
-      live = k < 0.14 ? 0 : (k - 0.14) / 0.86;
-    this.x = L ? (ox / L) * live : 0;
-    this.y = L ? (-oy / L) * live : 0;
+    const reach = len / radius,
+      live = reach < 0.14 ? 0 : (reach - 0.14) / 0.86;
+    this.x = len ? (ox / len) * live : 0;
+    this.y = len ? (-oy / len) * live : 0;
   }
   // what the touch controls add to this step's input (the presses count once)
   read(): TouchRead {
-    const r: TouchRead = {
+    const out: TouchRead = {
       x: this.x,
       y: this.y,
       lookDX: this.lookDX,
@@ -825,28 +834,28 @@ export class Touch {
     for (const k of Object.keys(this.press) as FaceBtn[]) {
       this.press[k] = false;
     }
-    return r;
+    return out;
   }
   // follow the game: which controls show, and which blink
-  sync(S) {
+  sync(game) {
     if (!this.on) {
       return;
     }
-    if (S.mode !== this.mode) {
-      this.mode = S.mode;
-      for (const m of ["title", "paused", "finale"]) {
-        this.root.classList.toggle(m, S.mode === m);
+    if (game.mode !== this.mode) {
+      this.mode = game.mode;
+      for (const cls of ["title", "paused", "finale"]) {
+        this.root.classList.toggle(cls, game.mode === cls);
       }
-      if (S.mode !== "play") {
-        for (const [id, P] of this.ptr) {
-          if (P.kind === "stick") {
+      if (game.mode !== "play") {
+        for (const [id, pointer] of this.ptr) {
+          if (pointer.kind === "stick") {
             this.up({ pointerId: id }, true);
           }
         }
       }
     }
-    const blink = Math.floor((S.t || 0) * 3) % 2 === 0;
-    const lit = this.map.lit?.(S) ?? {};
+    const blink = Math.floor((game.t || 0) * 3) % 2 === 0;
+    const lit = this.map.lit?.(game) ?? {};
     for (const b of ["x", "o", "t", "s"] as const) {
       this.buttons[b].dataset.lit = lit[b] && blink ? "1" : "0";
     }

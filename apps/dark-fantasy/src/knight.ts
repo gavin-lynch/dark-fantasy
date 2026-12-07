@@ -25,9 +25,9 @@ import {
 import type { BoneDef, Vec3 } from "@df/kit/hero.ts";
 import { KNIGHT_CLIPS } from "./knight-clips.ts";
 
-const TS = 256;
+const TEX_SIZE = 256;
 // page A (armour and cloth) and page B (helm, crest, plume, glowing eyes) regions [x, y, w, h]
-const RA = {
+const PAGE_A = {
   torso: [0, 0, 128, 96],
   leg: [128, 0, 64, 96],
   arm: [192, 0, 64, 96],
@@ -45,7 +45,7 @@ const RA = {
   gold: [64, 192, 32, 32],
   leather: [96, 192, 32, 32],
 };
-const RB = {
+const PAGE_B = {
   helm: [0, 0, 256, 128],
   plume: [128, 128, 128, 32],
   crest: [0, 160, 128, 32],
@@ -57,13 +57,13 @@ const RB = {
 function ring(
   n,
   y,
-  w,
-  f,
-  b,
+  halfWidth,
+  frontDepth,
+  backDepth,
   {
-    sq = 2.4,
-    cx = 0,
-    cz = 0,
+    sq: squareness = 2.4,
+    cx: centerX = 0,
+    cz: centerZ = 0,
     front = 0,
     yfn = null,
     rfn = null,
@@ -71,18 +71,21 @@ function ring(
   } = {}
 ) {
   const pts: Vec3[] = [],
-    e = 2 / sq;
+    exponent = 2 / squareness;
   for (let k = 0; k < n; k += 1) {
-    const th = Math.PI / 2 + (k / n) * Math.PI * 2,
-      c = Math.cos(th),
-      s = Math.sin(th);
-    let x = Math.sign(c) * Math.abs(c) ** e * w,
-      z = Math.sign(s) * Math.abs(s) ** e * (s > 0 ? f : b);
+    const angle = Math.PI / 2 + (k / n) * Math.PI * 2,
+      cos = Math.cos(angle),
+      sin = Math.sin(angle);
+    let x = Math.sign(cos) * Math.abs(cos) ** exponent * halfWidth,
+      z =
+        Math.sign(sin) *
+        Math.abs(sin) ** exponent *
+        (sin > 0 ? frontDepth : backDepth);
     if (k === 0) {
       z += front;
     }
     if (rfn) {
-      const r = rfn(k, th);
+      const r = rfn(k, angle);
       x *= r;
       z *= r;
     }
@@ -90,34 +93,41 @@ function ring(
       x = -x;
       z = -z;
     }
-    pts.push([x + cx, y + (yfn ? yfn(k, th) : 0), z + cz]);
+    pts.push([x + centerX, y + (yfn ? yfn(k, angle) : 0), z + centerZ]);
   }
   return pts;
 }
 // a ring in the x-y plane at depth z (sabatons), point 0 at the bottom
-function ringXY(n, z, w, top, bot, { sq = 2.6, cx = 0 } = {}) {
+function ringXY(
+  n,
+  z,
+  halfWidth,
+  top,
+  bot,
+  { sq: squareness = 2.6, cx: centerX = 0 } = {}
+) {
   const pts: Vec3[] = [],
-    e = 2 / sq,
-    cy = (top + bot) / 2,
-    h = (top - bot) / 2;
+    exponent = 2 / squareness,
+    centerY = (top + bot) / 2,
+    halfHeight = (top - bot) / 2;
   for (let k = 0; k < n; k += 1) {
-    const th = -Math.PI / 2 + (k / n) * Math.PI * 2,
-      c = Math.cos(th),
-      s = Math.sin(th);
+    const angle = -Math.PI / 2 + (k / n) * Math.PI * 2,
+      cos = Math.cos(angle),
+      sin = Math.sin(angle);
     pts.push([
-      cx + Math.sign(c) * Math.abs(c) ** e * w,
-      cy + Math.sign(s) * Math.abs(s) ** e * h,
+      centerX + Math.sign(cos) * Math.abs(cos) ** exponent * halfWidth,
+      centerY + Math.sign(sin) * Math.abs(sin) ** exponent * halfHeight,
       z,
     ]);
   }
   return pts;
 }
-const cen = (r) =>
-  r.reduce(
+const centroid = (pts) =>
+  pts.reduce(
     (a, p) => [
-      a[0] + p[0] / r.length,
-      a[1] + p[1] / r.length,
-      a[2] + p[2] / r.length,
+      a[0] + p[0] / pts.length,
+      a[1] + p[1] / pts.length,
+      a[2] + p[2] / pts.length,
     ],
     [0, 0, 0]
   );
@@ -139,11 +149,11 @@ const bandK = (y, a, b, ka, kb, mid = 1) => {
   }
   return mid;
 };
-const glowCol = (d) => {
-  if (d < 0.3) {
+const glowCol = (dist) => {
+  if (dist < 0.3) {
     return "#fffaf0";
   }
-  if (d < 0.6) {
+  if (dist < 0.6) {
     return "#ffe0a0";
   }
   return "#ff9a4a";
@@ -157,11 +167,11 @@ const joyMask = (dy, r) => {
   }
   return 2;
 };
-const lameK = (yy) => {
-  if (yy === 0) {
+const lameK = (row) => {
+  if (row === 0) {
     return 1.25;
   }
-  if (yy === 6) {
+  if (row === 6) {
     return 0.55;
   }
   return 1;
@@ -184,81 +194,120 @@ function makeMesh() {
     s: [] as number[],
   };
 }
-function tri(M, A, B, C, ua, ub, uc, ba, bb, bc, inside, sm = 0) {
+function tri(
+  mesh,
+  A,
+  B,
+  C,
+  uvA,
+  uvB,
+  uvC,
+  boneA,
+  boneB,
+  boneC,
+  inside,
+  smoothGroup = 0
+) {
   let B2 = B,
     C2 = C,
-    ub2 = ub,
-    uc2 = uc,
-    bb2 = bb,
-    bc2 = bc;
-  const n = crs(sub(B2, A), sub(C2, A)),
+    ub2 = uvB,
+    uc2 = uvC,
+    bb2 = boneB,
+    bc2 = boneC;
+  const normal = crs(sub(B2, A), sub(C2, A)),
     mid = [
       (A[0] + B2[0] + C2[0]) / 3,
       (A[1] + B2[1] + C2[1]) / 3,
       (A[2] + B2[2] + C2[2]) / 3,
     ];
-  if (inside && dot(n, sub(mid, inside)) < 0) {
+  if (inside && dot(normal, sub(mid, inside)) < 0) {
     B2 = C;
     C2 = B;
-    ub2 = uc;
-    uc2 = ub;
-    bb2 = bc;
-    bc2 = bb;
+    ub2 = uvC;
+    uc2 = uvB;
+    bb2 = boneC;
+    bc2 = boneB;
   }
-  M.p.push(...A, ...B2, ...C2);
-  M.uv.push(...ua, ...ub2, ...uc2);
-  M.b.push(ba, bb2, bc2);
-  M.s.push(sm, sm, sm);
+  mesh.p.push(...A, ...B2, ...C2);
+  mesh.uv.push(...uvA, ...ub2, ...uc2);
+  mesh.b.push(boneA, bb2, bc2);
+  mesh.s.push(smoothGroup, smoothGroup, smoothGroup);
 }
-const UV = (reg, u, v) => [
-  (reg[0] + u * reg[2]) / TS,
-  1 - (reg[1] + v * reg[3]) / TS,
+const regionUV = (reg, u, v) => [
+  (reg[0] + u * reg[2]) / TEX_SIZE,
+  1 - (reg[1] + v * reg[3]) / TEX_SIZE,
 ];
 // Loft through rings ({ pts, bone, v }). The front (ring point 0) lands in the middle of the region (shift 0.5).
 function loft(
-  M,
+  mesh,
   rings,
   reg,
   { capA = false, capB = false, shift = 0.5, smooth = 0, insideAt = null } = {}
 ) {
   const n = rings[0].pts.length,
-    sh = Math.round(shift * n),
-    base = (k) => ((((k + sh) % n) + n) % n) / n;
+    shiftSteps = Math.round(shift * n),
+    base = (k) => ((((k + shiftSteps) % n) + n) % n) / n;
   for (let r = 0; r < rings.length - 1; r += 1) {
-    const R0 = rings[r],
-      R1 = rings[r + 1],
-      inside = insideAt || lerpV(cen(R0.pts), cen(R1.pts), 0.5);
+    const lower = rings[r],
+      upper = rings[r + 1],
+      inside = insideAt || lerpV(centroid(lower.pts), centroid(upper.pts), 0.5);
     for (let k = 0; k < n; k += 1) {
-      const k1 = (k + 1) % n,
-        a = R0.pts[k],
-        b = R0.pts[k1],
-        c = R1.pts[k1],
-        d = R1.pts[k];
+      const kNext = (k + 1) % n,
+        a = lower.pts[k],
+        b = lower.pts[kNext],
+        c = upper.pts[kNext],
+        d = upper.pts[k];
       const u0 = base(k),
         u1 = base(k) + 1 / n;
-      const ua = UV(reg, u0, R0.v),
-        ub = UV(reg, u1, R0.v),
-        uc = UV(reg, u1, R1.v),
-        ud = UV(reg, u0, R1.v);
-      tri(M, a, b, c, ua, ub, uc, R0.bone, R0.bone, R1.bone, inside, smooth);
-      tri(M, a, c, d, ua, uc, ud, R0.bone, R1.bone, R1.bone, inside, smooth);
+      const uvA = regionUV(reg, u0, lower.v),
+        uvB = regionUV(reg, u1, lower.v),
+        uvC = regionUV(reg, u1, upper.v),
+        uvD = regionUV(reg, u0, upper.v);
+      tri(
+        mesh,
+        a,
+        b,
+        c,
+        uvA,
+        uvB,
+        uvC,
+        lower.bone,
+        lower.bone,
+        upper.bone,
+        inside,
+        smooth
+      );
+      tri(
+        mesh,
+        a,
+        c,
+        d,
+        uvA,
+        uvC,
+        uvD,
+        lower.bone,
+        upper.bone,
+        upper.bone,
+        inside,
+        smooth
+      );
     }
   }
-  const cap = (Rg, other) => {
-    const c = cen(Rg.pts),
-      inside = insideAt || sub(c, sub(c, cen(other.pts)));
+  const cap = (capRing, other) => {
+    const center = centroid(capRing.pts),
+      inside = insideAt || sub(center, sub(center, centroid(other.pts)));
     for (let k = 0; k < n; k += 1) {
       tri(
-        M,
-        c,
-        Rg.pts[k],
-        Rg.pts[(k + 1) % n],
-        UV(reg, base(k) + 0.5 / n, Rg.v),
-        UV(reg, base(k), Rg.v),
-        UV(reg, base(k) + 1 / n, Rg.v),
-        Rg.bone,
-        Rg.bone,
-        Rg.bone,
+        mesh,
+        center,
+        capRing.pts[k],
+        capRing.pts[(k + 1) % n],
+        regionUV(reg, base(k) + 0.5 / n, capRing.v),
+        regionUV(reg, base(k), capRing.v),
+        regionUV(reg, base(k) + 1 / n, capRing.v),
+        capRing.bone,
+        capRing.bone,
+        capRing.bone,
         inside,
         smooth
       );
@@ -272,59 +321,59 @@ function loft(
   }
 }
 // a curved three-sided fin (the thumb)
-function fin(M, base, dir, len, w, th, bend, bone, reg) {
-  const d = nrm(dir),
-    up0 = Math.abs(d[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0];
-  const side = nrm(crs(d, up0)),
-    thick = nrm(crs(side, d));
-  const B = [
-    add(base, mul(side, w)),
-    add(base, mul(side, -w)),
-    add(base, mul(thick, th)),
+function fin(mesh, base, dir, len, halfWidth, depth, bend, bone, reg) {
+  const axis = nrm(dir),
+    up0 = Math.abs(axis[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0];
+  const side = nrm(crs(axis, up0)),
+    thick = nrm(crs(side, axis));
+  const basePts = [
+    add(base, mul(side, halfWidth)),
+    add(base, mul(side, -halfWidth)),
+    add(base, mul(thick, depth)),
   ];
-  const mid = B.map((p) =>
-    add(lerpV(p, base, 0.2), add(mul(d, len * 0.5), mul(bend, 0.5)))
+  const mid = basePts.map((p) =>
+    add(lerpV(p, base, 0.2), add(mul(axis, len * 0.5), mul(bend, 0.5)))
   );
-  const tip = add(base, add(mul(d, len), bend)),
+  const tip = add(base, add(mul(axis, len), bend)),
     inside = lerpV(base, tip, 0.3);
   for (let k = 0; k < 3; k += 1) {
-    const k1 = (k + 1) % 3,
+    const kNext = (k + 1) % 3,
       u0 = k / 3,
       u1 = (k + 1) / 3;
     tri(
-      M,
-      B[k],
-      B[k1],
-      mid[k1],
-      UV(reg, u0, 0.98),
-      UV(reg, u1, 0.98),
-      UV(reg, u1, 0.5),
+      mesh,
+      basePts[k],
+      basePts[kNext],
+      mid[kNext],
+      regionUV(reg, u0, 0.98),
+      regionUV(reg, u1, 0.98),
+      regionUV(reg, u1, 0.5),
       bone,
       bone,
       bone,
       inside
     );
     tri(
-      M,
-      B[k],
-      mid[k1],
+      mesh,
+      basePts[k],
+      mid[kNext],
       mid[k],
-      UV(reg, u0, 0.98),
-      UV(reg, u1, 0.5),
-      UV(reg, u0, 0.5),
+      regionUV(reg, u0, 0.98),
+      regionUV(reg, u1, 0.5),
+      regionUV(reg, u0, 0.5),
       bone,
       bone,
       bone,
       inside
     );
     tri(
-      M,
+      mesh,
       mid[k],
-      mid[k1],
+      mid[kNext],
       tip,
-      UV(reg, u0, 0.5),
-      UV(reg, u1, 0.5),
-      UV(reg, (u0 + u1) / 2, 0.03),
+      regionUV(reg, u0, 0.5),
+      regionUV(reg, u1, 0.5),
+      regionUV(reg, (u0 + u1) / 2, 0.03),
       bone,
       bone,
       bone,
@@ -333,14 +382,14 @@ function fin(M, base, dir, len, w, th, bend, bone, reg) {
   }
 }
 // a box turned by a rotation and moved (tassets, the sword and scabbard)
-function box(M, c, h, rot, reg, bone) {
-  const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot)),
-    P = (x, y, z) =>
+function box(mesh, center, halfSize, rot, reg, bone) {
+  const quat = new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot)),
+    place = (x, y, z) =>
       new THREE.Vector3(x, y, z)
-        .applyQuaternion(q)
-        .add(new THREE.Vector3(...c))
+        .applyQuaternion(quat)
+        .add(new THREE.Vector3(...center))
         .toArray();
-  const v = [
+  const corners = [
     [-1, -1, -1],
     [1, -1, -1],
     [1, 1, -1],
@@ -349,8 +398,10 @@ function box(M, c, h, rot, reg, bone) {
     [1, -1, 1],
     [1, 1, 1],
     [-1, 1, 1],
-  ].map(([x, y, z]) => P(x * h[0], y * h[1], z * h[2]));
-  for (const [a, b, cc, d] of [
+  ].map(([x, y, z]) =>
+    place(x * halfSize[0], y * halfSize[1], z * halfSize[2])
+  );
+  for (const [a, b, c, d] of [
     [0, 1, 2, 3],
     [5, 4, 7, 6],
     [4, 0, 3, 7],
@@ -359,34 +410,34 @@ function box(M, c, h, rot, reg, bone) {
     [4, 5, 1, 0],
   ]) {
     tri(
-      M,
-      v[a],
-      v[b],
-      v[cc],
-      UV(reg, 0, 1),
-      UV(reg, 1, 1),
-      UV(reg, 1, 0),
+      mesh,
+      corners[a],
+      corners[b],
+      corners[c],
+      regionUV(reg, 0, 1),
+      regionUV(reg, 1, 1),
+      regionUV(reg, 1, 0),
       bone,
       bone,
       bone,
-      c
+      center
     );
     tri(
-      M,
-      v[a],
-      v[cc],
-      v[d],
-      UV(reg, 0, 1),
-      UV(reg, 1, 0),
-      UV(reg, 0, 0),
+      mesh,
+      corners[a],
+      corners[c],
+      corners[d],
+      regionUV(reg, 0, 1),
+      regionUV(reg, 1, 0),
+      regionUV(reg, 0, 0),
       bone,
       bone,
       bone,
-      c
+      center
     );
   }
 }
-const R = (pts, bone, v) => ({ pts, bone, v });
+const loftRing = (pts, bone, v) => ({ pts, bone, v });
 
 // ---------- the model (rest pose, feet at 0, facing +z; x > 0 is his left). About 1.82 m to the helm top.
 const BONES: BoneDef[] = [
@@ -408,276 +459,387 @@ const BONES: BoneDef[] = [
   ["knR", 14, [0, -0.42, 0]],
   ["ankR", 15, [0, -0.41, 0]],
 ];
-const BI = Object.fromEntries(BONES.map((b, i) => [b[0], i]));
-const HB = 1.5; // the helm sits on the neck here
+const BONE_INDEX = Object.fromEntries(BONES.map((b, i) => [b[0], i]));
+const HELM_Y = 1.5; // the helm sits on the neck here
 
 function buildModel() {
   const body = makeMesh(),
     head = makeMesh(),
     glow = makeMesh(),
     hilt = makeMesh();
-  const T = BI.torso,
-    H = BI.hips;
+  const torsoBone = BONE_INDEX.torso,
+    hipsBone = BONE_INDEX.hips;
   // torso: a breastplate with squared shoulders and a chest that comes to a ridge, a flared fauld, belt, a mail skirt
-  const tv = (y) => (1.53 - y) / 0.71;
+  const torsoV = (y) => (1.53 - y) / 0.71;
   loft(
     body,
     [
-      R(ring(8, 1.53, 0.08, 0.075, 0.075, { sq: 2.4 }), T, tv(1.53)),
-      R(ring(8, 1.48, 0.15, 0.11, 0.105, { sq: 3 }), T, tv(1.48)),
-      R(ring(8, 1.42, 0.21, 0.135, 0.125, { sq: 4.2 }), T, tv(1.42)),
-      R(
+      loftRing(
+        ring(8, 1.53, 0.08, 0.075, 0.075, { sq: 2.4 }),
+        torsoBone,
+        torsoV(1.53)
+      ),
+      loftRing(
+        ring(8, 1.48, 0.15, 0.11, 0.105, { sq: 3 }),
+        torsoBone,
+        torsoV(1.48)
+      ),
+      loftRing(
+        ring(8, 1.42, 0.21, 0.135, 0.125, { sq: 4.2 }),
+        torsoBone,
+        torsoV(1.42)
+      ),
+      loftRing(
         ring(8, 1.32, 0.205, 0.16, 0.13, { sq: 3.6, front: 0.016 }),
-        T,
-        tv(1.32)
+        torsoBone,
+        torsoV(1.32)
       ),
-      R(
+      loftRing(
         ring(8, 1.22, 0.186, 0.156, 0.124, { sq: 3.2, front: 0.012 }),
-        T,
-        tv(1.22)
+        torsoBone,
+        torsoV(1.22)
       ),
-      R(ring(8, 1.12, 0.165, 0.136, 0.114, { sq: 3 }), T, tv(1.12)),
-      R(ring(8, 1.06, 0.152, 0.122, 0.11, { sq: 2.8 }), T, tv(1.06)),
-      R(ring(8, 1.025, 0.185, 0.15, 0.134, { sq: 3.4 }), T, tv(1.025)),
-      R(ring(8, 0.995, 0.165, 0.126, 0.12, { sq: 2.8 }), H, tv(0.995)),
-      R(ring(8, 0.95, 0.172, 0.13, 0.126, { sq: 3 }), H, tv(0.95)),
-      R(ring(8, 0.88, 0.17, 0.125, 0.13, { sq: 2.8 }), H, tv(0.88)),
-      R(ring(8, 0.82, 0.1, 0.08, 0.09, { sq: 2.4 }), H, tv(0.82)),
+      loftRing(
+        ring(8, 1.12, 0.165, 0.136, 0.114, { sq: 3 }),
+        torsoBone,
+        torsoV(1.12)
+      ),
+      loftRing(
+        ring(8, 1.06, 0.152, 0.122, 0.11, { sq: 2.8 }),
+        torsoBone,
+        torsoV(1.06)
+      ),
+      loftRing(
+        ring(8, 1.025, 0.185, 0.15, 0.134, { sq: 3.4 }),
+        torsoBone,
+        torsoV(1.025)
+      ),
+      loftRing(
+        ring(8, 0.995, 0.165, 0.126, 0.12, { sq: 2.8 }),
+        hipsBone,
+        torsoV(0.995)
+      ),
+      loftRing(
+        ring(8, 0.95, 0.172, 0.13, 0.126, { sq: 3 }),
+        hipsBone,
+        torsoV(0.95)
+      ),
+      loftRing(
+        ring(8, 0.88, 0.17, 0.125, 0.13, { sq: 2.8 }),
+        hipsBone,
+        torsoV(0.88)
+      ),
+      loftRing(
+        ring(8, 0.82, 0.1, 0.08, 0.09, { sq: 2.4 }),
+        hipsBone,
+        torsoV(0.82)
+      ),
     ],
-    RA.torso,
+    PAGE_A.torso,
     { capA: true, capB: true }
   );
   // the cream scarf wound round the neck (smooth, soft against the plate)
   loft(
     body,
     [
-      R(ring(10, 1.585, 0.09, 0.094, 0.09), T, 0),
-      R(ring(10, 1.545, 0.118, 0.124, 0.114), T, 0.4),
-      R(ring(10, 1.505, 0.135, 0.142, 0.13), T, 0.75),
-      R(ring(10, 1.48, 0.13, 0.138, 0.126), T, 1),
+      loftRing(ring(10, 1.585, 0.09, 0.094, 0.09), torsoBone, 0),
+      loftRing(ring(10, 1.545, 0.118, 0.124, 0.114), torsoBone, 0.4),
+      loftRing(ring(10, 1.505, 0.135, 0.142, 0.13), torsoBone, 0.75),
+      loftRing(ring(10, 1.48, 0.13, 0.138, 0.126), torsoBone, 1),
     ],
-    RA.scarf,
+    PAGE_A.scarf,
     { smooth: 1 }
   );
   // a pouch at the back of the right hip
   loft(
     body,
     [
-      R(
+      loftRing(
         ring(4, 1.0, 0.04, 0.055, 0.05, {
           sq: 5,
           cx: -0.12,
           cz: -0.12,
           mirror: true,
         }),
-        H,
+        hipsBone,
         0
       ),
-      R(
+      loftRing(
         ring(4, 0.9, 0.044, 0.058, 0.054, {
           sq: 5,
           cx: -0.12,
           cz: -0.12,
           mirror: true,
         }),
-        H,
+        hipsBone,
         1
       ),
     ],
-    RA.pouch,
+    PAGE_A.pouch,
     { capA: true, capB: true }
   );
   // the longsword in its scabbard, hanging from the left hip and swinging (the hanger bone)
   {
-    const pb = BI.pack,
-      o = [0.235, 0.96, 0.03],
+    const hangBone = BONE_INDEX.pack,
+      hip = [0.235, 0.96, 0.03],
       rot = [0.5, 0, 0.05],
-      q = new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot));
-    const at = (d) =>
-      new THREE.Vector3(0, d, 0)
-        .applyQuaternion(q)
-        .add(new THREE.Vector3(...o))
+      quat = new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot));
+    const alongHang = (dist) =>
+      new THREE.Vector3(0, dist, 0)
+        .applyQuaternion(quat)
+        .add(new THREE.Vector3(...hip))
         .toArray();
-    box(body, at(-0.35), [0.026, 0.35, 0.014], rot, RA.scabbard, pb);
-    box(body, at(-0.7), [0.03, 0.03, 0.017], rot, RA.gold, pb);
-    box(body, at(-0.02), [0.03, 0.025, 0.017], rot, RA.gold, pb);
+    box(
+      body,
+      alongHang(-0.35),
+      [0.026, 0.35, 0.014],
+      rot,
+      PAGE_A.scabbard,
+      hangBone
+    );
+    box(body, alongHang(-0.7), [0.03, 0.03, 0.017], rot, PAGE_A.gold, hangBone);
+    box(
+      body,
+      alongHang(-0.02),
+      [0.03, 0.025, 0.017],
+      rot,
+      PAGE_A.gold,
+      hangBone
+    );
     // the hilt is its own mesh: it hides while the sword is drawn (main.js shows the sword in his hand instead)
-    box(hilt, at(0.035), [0.085, 0.013, 0.018], rot, RA.gold, pb);
-    box(hilt, at(0.11), [0.015, 0.065, 0.015], rot, RA.grip, pb);
-    box(hilt, at(0.19), [0.024, 0.022, 0.024], rot, RA.gold, pb);
+    box(
+      hilt,
+      alongHang(0.035),
+      [0.085, 0.013, 0.018],
+      rot,
+      PAGE_A.gold,
+      hangBone
+    );
+    box(
+      hilt,
+      alongHang(0.11),
+      [0.015, 0.065, 0.015],
+      rot,
+      PAGE_A.grip,
+      hangBone
+    );
+    box(
+      hilt,
+      alongHang(0.19),
+      [0.024, 0.022, 0.024],
+      rot,
+      PAGE_A.gold,
+      hangBone
+    );
   }
 
-  for (const s of [1, -1]) {
-    const L = s > 0 ? "L" : "R",
-      th = BI[`th${L}`],
-      kn = BI[`kn${L}`],
-      an = BI[`ank${L}`],
-      sh = BI[`sh${L}`],
-      el = BI[`el${L}`],
-      wr = BI[`wr${L}`];
+  for (const side of [1, -1]) {
+    const sideTag = side > 0 ? "L" : "R",
+      thighBone = BONE_INDEX[`th${sideTag}`],
+      kneeBone = BONE_INDEX[`kn${sideTag}`],
+      ankleBone = BONE_INDEX[`ank${sideTag}`],
+      shoulderBone = BONE_INDEX[`sh${sideTag}`],
+      elbowBone = BONE_INDEX[`el${sideTag}`],
+      wristBone = BONE_INDEX[`wr${sideTag}`];
     // pauldron: an upper shell and a lame below it, squared off
-    const px = s * 0.258,
-      P1 = (y, w, dx, v, bone = sh) =>
-        R(ring(6, y, w, w, w, { cx: px + s * dx, sq: 3.6 }), bone, v);
+    const pauldX = side * 0.258,
+      pauldRing = (y, w, dx, v, bone = shoulderBone) =>
+        loftRing(
+          ring(6, y, w, w, w, { cx: pauldX + side * dx, sq: 3.6 }),
+          bone,
+          v
+        );
     loft(
       body,
       [
-        P1(1.535, 0.06, 0, 0, T),
-        P1(1.495, 0.135, 0.01, 0.22, T),
-        P1(1.435, 0.16, 0.02, 0.45, T),
-        P1(1.405, 0.165, 0.025, 0.54, T),
+        pauldRing(1.535, 0.06, 0, 0, torsoBone),
+        pauldRing(1.495, 0.135, 0.01, 0.22, torsoBone),
+        pauldRing(1.435, 0.16, 0.02, 0.45, torsoBone),
+        pauldRing(1.405, 0.165, 0.025, 0.54, torsoBone),
       ],
-      RA.pauld,
+      PAGE_A.pauld,
       { capA: true }
     );
     loft(
       body,
       [
-        P1(1.415, 0.152, 0.03, 0.56),
-        P1(1.36, 0.16, 0.045, 0.85),
-        P1(1.34, 0.163, 0.05, 1),
+        pauldRing(1.415, 0.152, 0.03, 0.56),
+        pauldRing(1.36, 0.16, 0.045, 0.85),
+        pauldRing(1.34, 0.163, 0.05, 1),
       ],
-      RA.pauld
+      PAGE_A.pauld
     );
     // arm: rerebrace, an elbow cop, the vambrace, a flared cuff
-    const ax = s * 0.235,
-      av = (dy) => (0.04 - dy) / 0.6;
-    const A = (dy, w, f, b, bone, o = {}) =>
-      R(ring(6, 1.42 + dy, w, f, b, { cx: ax, ...o }), bone, av(dy));
+    const armX = side * 0.235,
+      armV = (dy) => (0.04 - dy) / 0.6;
+    const armRing = (dy, w, front, back, bone, opts = {}) =>
+      loftRing(
+        ring(6, 1.42 + dy, w, front, back, { cx: armX, ...opts }),
+        bone,
+        armV(dy)
+      );
     loft(
       body,
       [
-        A(0.04, 0.055, 0.058, 0.058, sh),
-        A(-0.04, 0.068, 0.07, 0.068, sh),
-        A(-0.18, 0.062, 0.064, 0.062, sh),
-        A(-0.27, 0.058, 0.06, 0.058, sh),
-        A(-0.295, 0.064, 0.062, 0.082, sh),
-        A(-0.315, 0.062, 0.06, 0.076, el),
-        A(-0.34, 0.062, 0.064, 0.062, el),
-        A(-0.5, 0.054, 0.056, 0.054, el),
-        A(-0.53, 0.066, 0.068, 0.066, el),
-        A(-0.56, 0.05, 0.052, 0.052, el),
+        armRing(0.04, 0.055, 0.058, 0.058, shoulderBone),
+        armRing(-0.04, 0.068, 0.07, 0.068, shoulderBone),
+        armRing(-0.18, 0.062, 0.064, 0.062, shoulderBone),
+        armRing(-0.27, 0.058, 0.06, 0.058, shoulderBone),
+        armRing(-0.295, 0.064, 0.062, 0.082, shoulderBone),
+        armRing(-0.315, 0.062, 0.06, 0.076, elbowBone),
+        armRing(-0.34, 0.062, 0.064, 0.062, elbowBone),
+        armRing(-0.5, 0.054, 0.056, 0.054, elbowBone),
+        armRing(-0.53, 0.066, 0.068, 0.066, elbowBone),
+        armRing(-0.56, 0.05, 0.052, 0.052, elbowBone),
       ],
-      RA.arm,
+      PAGE_A.arm,
       { capA: true }
     );
     // gauntlet: a plated mitten, thin across the palm, with a thumb
-    const hy = 0.86,
-      hv = (dy) => (0.01 - dy) / 0.16;
-    const Hn = (dy, w, f, b) =>
-      R(ring(6, hy + dy, w, f, b, { cx: ax, sq: 3 }), wr, hv(dy));
+    const handY = 0.86,
+      handV = (dy) => (0.01 - dy) / 0.16;
+    const handRing = (dy, w, front, back) =>
+      loftRing(
+        ring(6, handY + dy, w, front, back, { cx: armX, sq: 3 }),
+        wristBone,
+        handV(dy)
+      );
     loft(
       body,
       [
-        Hn(0.01, 0.045, 0.058, 0.05),
-        Hn(-0.04, 0.044, 0.08, 0.052),
-        Hn(-0.09, 0.04, 0.076, 0.048),
-        Hn(-0.125, 0.033, 0.06, 0.04),
-        Hn(-0.15, 0.022, 0.038, 0.026),
+        handRing(0.01, 0.045, 0.058, 0.05),
+        handRing(-0.04, 0.044, 0.08, 0.052),
+        handRing(-0.09, 0.04, 0.076, 0.048),
+        handRing(-0.125, 0.033, 0.06, 0.04),
+        handRing(-0.15, 0.022, 0.038, 0.026),
       ],
-      RA.gaunt,
+      PAGE_A.gaunt,
       { capA: true, capB: true }
     );
     fin(
       body,
-      [ax - s * 0.015, hy - 0.045, 0.06],
-      [-s * 0.25, -0.5, 1],
+      [armX - side * 0.015, handY - 0.045, 0.06],
+      [-side * 0.25, -0.5, 1],
       0.075,
       0.022,
       0.018,
       [0, -0.01, 0],
-      wr,
-      RA.gaunt
+      wristBone,
+      PAGE_A.gaunt
     );
     // leg: cuisse, a knee cop, greave
-    const lx = s * 0.1,
-      lv = (y) => (0.96 - y) / 0.79;
-    const Lg = (y, w, f, b, bone, o = {}) =>
-      R(ring(6, y, w, f, b, { cx: lx, ...o }), bone, lv(y));
+    const legX = side * 0.1,
+      legV = (y) => (0.96 - y) / 0.79;
+    const legRing = (y, w, front, back, bone, opts = {}) =>
+      loftRing(
+        ring(6, y, w, front, back, { cx: legX, ...opts }),
+        bone,
+        legV(y)
+      );
     loft(
       body,
       [
-        Lg(0.96, 0.095, 0.097, 0.1, th),
-        Lg(0.86, 0.106, 0.11, 0.112, th),
-        Lg(0.7, 0.098, 0.102, 0.1, th),
-        Lg(0.57, 0.084, 0.09, 0.084, th),
-        Lg(0.535, 0.08, 0.086, 0.08, th),
-        Lg(0.505, 0.084, 0.09, 0.08, kn, { front: 0.026 }),
-        Lg(0.47, 0.078, 0.09, 0.078, kn),
-        Lg(0.36, 0.078, 0.08, 0.094, kn),
-        Lg(0.22, 0.066, 0.07, 0.072, kn),
-        Lg(0.17, 0.064, 0.068, 0.068, kn),
+        legRing(0.96, 0.095, 0.097, 0.1, thighBone),
+        legRing(0.86, 0.106, 0.11, 0.112, thighBone),
+        legRing(0.7, 0.098, 0.102, 0.1, thighBone),
+        legRing(0.57, 0.084, 0.09, 0.084, thighBone),
+        legRing(0.535, 0.08, 0.086, 0.08, thighBone),
+        legRing(0.505, 0.084, 0.09, 0.08, kneeBone, { front: 0.026 }),
+        legRing(0.47, 0.078, 0.09, 0.078, kneeBone),
+        legRing(0.36, 0.078, 0.08, 0.094, kneeBone),
+        legRing(0.22, 0.066, 0.07, 0.072, kneeBone),
+        legRing(0.17, 0.064, 0.068, 0.068, kneeBone),
       ],
-      RA.leg,
+      PAGE_A.leg,
       { capA: true }
     );
     // tassets: two plates over the front of the thigh
     box(
       body,
-      [lx + s * 0.012, 0.92, 0.128],
+      [legX + side * 0.012, 0.92, 0.128],
       [0.085, 0.065, 0.011],
-      [-0.14, 0, s * 0.1],
-      RA.tasset,
-      th
+      [-0.14, 0, side * 0.1],
+      PAGE_A.tasset,
+      thighBone
     );
     box(
       body,
-      [lx + s * 0.02, 0.815, 0.135],
+      [legX + side * 0.02, 0.815, 0.135],
       [0.08, 0.06, 0.011],
-      [-0.2, 0, s * 0.13],
-      RA.tasset,
-      th
+      [-0.2, 0, side * 0.13],
+      PAGE_A.tasset,
+      thighBone
     );
     // sabaton: a cuff, then a pointed foot of overlapping lames
-    const sv = (y) => (0.2 - y) / 0.1;
+    const sabatonV = (y) => (0.2 - y) / 0.1;
     loft(
       body,
       [
-        R(ring(8, 0.2, 0.076, 0.084, 0.084, { cx: lx, sq: 3 }), an, sv(0.2)),
-        R(ring(8, 0.17, 0.074, 0.082, 0.08, { cx: lx, sq: 3 }), an, sv(0.17)),
-        R(ring(8, 0.1, 0.076, 0.09, 0.084, { cx: lx, sq: 3 }), an, sv(0.1)),
+        loftRing(
+          ring(8, 0.2, 0.076, 0.084, 0.084, { cx: legX, sq: 3 }),
+          ankleBone,
+          sabatonV(0.2)
+        ),
+        loftRing(
+          ring(8, 0.17, 0.074, 0.082, 0.08, { cx: legX, sq: 3 }),
+          ankleBone,
+          sabatonV(0.17)
+        ),
+        loftRing(
+          ring(8, 0.1, 0.076, 0.09, 0.084, { cx: legX, sq: 3 }),
+          ankleBone,
+          sabatonV(0.1)
+        ),
       ],
-      RA.shaft,
+      PAGE_A.shaft,
       { capA: true }
     );
-    const fv = (z) => (z + 0.09) / 0.33;
+    const footV = (z) => (z + 0.09) / 0.33;
     loft(
       body,
       [
-        R(
-          ringXY(8, -0.09, 0.066, 0.11, 0.0, { cx: lx, sq: 3.6 }),
-          an,
-          fv(-0.09)
+        loftRing(
+          ringXY(8, -0.09, 0.066, 0.11, 0.0, { cx: legX, sq: 3.6 }),
+          ankleBone,
+          footV(-0.09)
         ),
-        R(
-          ringXY(8, -0.045, 0.076, 0.14, -0.004, { cx: lx, sq: 3.6 }),
-          an,
-          fv(-0.045)
+        loftRing(
+          ringXY(8, -0.045, 0.076, 0.14, -0.004, { cx: legX, sq: 3.6 }),
+          ankleBone,
+          footV(-0.045)
         ),
-        R(
-          ringXY(8, 0.04, 0.082, 0.125, -0.005, { cx: lx, sq: 3.6 }),
-          an,
-          fv(0.04)
+        loftRing(
+          ringXY(8, 0.04, 0.082, 0.125, -0.005, { cx: legX, sq: 3.6 }),
+          ankleBone,
+          footV(0.04)
         ),
-        R(
-          ringXY(8, 0.12, 0.08, 0.095, -0.005, { cx: lx, sq: 3.6 }),
-          an,
-          fv(0.12)
+        loftRing(
+          ringXY(8, 0.12, 0.08, 0.095, -0.005, { cx: legX, sq: 3.6 }),
+          ankleBone,
+          footV(0.12)
         ),
-        R(ringXY(8, 0.19, 0.066, 0.07, 0.0, { cx: lx, sq: 3.6 }), an, fv(0.19)),
-        R(ringXY(8, 0.24, 0.036, 0.05, 0.012, { cx: lx }), an, fv(0.24)),
+        loftRing(
+          ringXY(8, 0.19, 0.066, 0.07, 0.0, { cx: legX, sq: 3.6 }),
+          ankleBone,
+          footV(0.19)
+        ),
+        loftRing(
+          ringXY(8, 0.24, 0.036, 0.05, 0.012, { cx: legX }),
+          ankleBone,
+          footV(0.24)
+        ),
       ],
-      RA.foot,
+      PAGE_A.foot,
       { capA: true, capB: true, shift: 0 }
     );
   }
 
   // the helm: a faceted great helm with a proud brow, a pointed visor that comes to a prow down the front, and a
   // rim that flares out at the back over the neck
-  const hd = BI.head,
-    HT = 0.36,
+  const headBone = BONE_INDEX.head,
+    helmTop = 0.36,
     HBOT = 0.015,
-    hv = (rel) => (HT - rel) / (HT - HBOT);
+    helmV = (rel) => (helmTop - rel) / (helmTop - HBOT);
   // [height above HB, half-width, front depth, back depth, extra at the front point]
   const helm = [
     [0.36, 0.035, 0.03, 0.045, 0],
@@ -691,96 +853,113 @@ function buildModel() {
     [0.05, 0.112, 0.124, 0.134, 0.04],
     [0.015, 0.116, 0.122, 0.152, 0.014],
   ];
-  const Hr = (rel) => {
-    const e = helm.find((q) => Math.abs(q[0] - rel) < 1e-6);
-    return ring(12, HB + rel, e[1], e[2], e[3], { sq: 2.5, front: e[4] });
+  const helmRing = (rel) => {
+    const row = helm.find((entry) => Math.abs(entry[0] - rel) < 1e-6);
+    return ring(12, HELM_Y + rel, row[1], row[2], row[3], {
+      sq: 2.5,
+      front: row[4],
+    });
   };
   loft(
     head,
-    helm.map((e) => R(Hr(e[0]), hd, hv(e[0]))),
-    RB.helm,
+    helm.map((row) => loftRing(helmRing(row[0]), headBone, helmV(row[0]))),
+    PAGE_B.helm,
     { capA: true }
   );
   // a point on the helm's surface at height y, a fraction t of the way from the front point to ring point kn
-  const onHelm = (t, y, kn) => {
-    const rows = helm.map((e) => e[0]).sort((a, b) => a - b),
-      rel = y - HB;
+  const onHelm = (t, y, facet) => {
+    const rows = helm.map((row) => row[0]).sort((a, b) => a - b),
+      rel = y - HELM_Y;
     let i = 0;
     while (i < rows.length - 2 && rows[i + 1] < rel) {
       i += 1;
     }
-    const lo = Hr(rows[i]),
-      hi = Hr(rows[i + 1]),
-      f = (rel - rows[i]) / (rows[i + 1] - rows[i]);
-    return lerpV(lerpV(lo[0], lo[kn], t), lerpV(hi[0], hi[kn], t), f);
+    const below = helmRing(rows[i]),
+      above = helmRing(rows[i + 1]),
+      frac = (rel - rows[i]) / (rows[i + 1] - rows[i]);
+    return lerpV(
+      lerpV(below[0], below[facet], t),
+      lerpV(above[0], above[facet], t),
+      frac
+    );
   };
-  const C0 = [0, HB + 0.18, 0];
-  const quad = (M, A, B, C, D, reg, u0, u1, v0, v1, inside = C0) => {
+  const helmCenter = [0, HELM_Y + 0.18, 0];
+  const quad = (mesh, A, B, C, D, reg, u0, u1, v0, v1, inside = helmCenter) => {
     tri(
-      M,
+      mesh,
       A,
       B,
       C,
-      UV(reg, u0, v1),
-      UV(reg, u1, v1),
-      UV(reg, u1, v0),
-      hd,
-      hd,
-      hd,
+      regionUV(reg, u0, v1),
+      regionUV(reg, u1, v1),
+      regionUV(reg, u1, v0),
+      headBone,
+      headBone,
+      headBone,
       inside
     );
     tri(
-      M,
+      mesh,
       A,
       C,
       D,
-      UV(reg, u0, v1),
-      UV(reg, u1, v0),
-      UV(reg, u0, v0),
-      hd,
-      hd,
-      hd,
+      regionUV(reg, u0, v1),
+      regionUV(reg, u1, v0),
+      regionUV(reg, u0, v0),
+      headBone,
+      headBone,
+      headBone,
       inside
     );
   };
   // the crest: a red horsehair brush from the brow over the top, raked back, on a gold base; the plume streams
   // from its back end (cloth, see makeHero)
   {
-    const N = 10,
+    const steps = 10,
       path: Vec3[] = [];
-    for (let i = 0; i <= N; i += 1) {
-      const a = 0.55 + (i / N) * 2.2;
-      path.push([0, C0[1] + Math.sin(a) * 0.185, Math.cos(a) * 0.14]);
+    for (let i = 0; i <= steps; i += 1) {
+      const a = 0.55 + (i / steps) * 2.2;
+      path.push([0, helmCenter[1] + Math.sin(a) * 0.185, Math.cos(a) * 0.14]);
     }
-    const out = (p) => nrm([0, p[1] - C0[1], p[2] - C0[2]]);
-    const at = (p, h, x, back = 0) => {
-      const o = out(p);
-      return [x, p[1] + o[1] * h, p[2] + o[2] * h - back];
+    const out = (point) =>
+      nrm([0, point[1] - helmCenter[1], point[2] - helmCenter[2]]);
+    const lift = (point, height, x, back = 0) => {
+      const normal = out(point);
+      return [
+        x,
+        point[1] + normal[1] * height,
+        point[2] + normal[2] * height - back,
+      ];
     };
     const crestH = [
       0.03, 0.06, 0.088, 0.108, 0.122, 0.13, 0.132, 0.128, 0.115, 0.095, 0.065,
     ];
     const top = (i) =>
-      at(path[i], crestH[i] + (i % 2 ? 0.007 : -0.004), 0, (0.035 * i) / N);
-    const P = RB.plume,
-      G = RB.crest;
-    for (let i = 0; i < N; i += 1) {
-      const u0 = i / N,
-        u1 = (i + 1) / N,
+      lift(
+        path[i],
+        crestH[i] + (i % 2 ? 0.007 : -0.004),
+        0,
+        (0.035 * i) / steps
+      );
+    const plumeReg = PAGE_B.plume,
+      crestReg = PAGE_B.crest;
+    for (let i = 0; i < steps; i += 1) {
+      const u0 = i / steps,
+        u1 = (i + 1) / steps,
         a = path[i],
         b = path[i + 1],
-        ta = top(i),
-        tb = top(i + 1);
+        topA = top(i),
+        topB = top(i + 1);
       for (const x of [-1, 1]) {
-        const w0 = 0.017 * x,
-          w1 = 0.008 * x;
+        const baseW = 0.017 * x,
+          topW = 0.008 * x;
         quad(
           head,
-          at(a, -0.006, w0),
-          at(b, -0.006, w0),
-          [w1, tb[1], tb[2]],
-          [w1, ta[1], ta[2]],
-          P,
+          lift(a, -0.006, baseW),
+          lift(b, -0.006, baseW),
+          [topW, topB[1], topB[2]],
+          [topW, topA[1], topA[2]],
+          plumeReg,
           u0,
           u1,
           0.02,
@@ -788,11 +967,11 @@ function buildModel() {
         );
         quad(
           head,
-          at(a, -0.012, 0.021 * x),
-          at(b, -0.012, 0.021 * x),
-          at(b, 0.014, 0.021 * x),
-          at(a, 0.014, 0.021 * x),
-          G,
+          lift(a, -0.012, 0.021 * x),
+          lift(b, -0.012, 0.021 * x),
+          lift(b, 0.014, 0.021 * x),
+          lift(a, 0.014, 0.021 * x),
+          crestReg,
           u0,
           u1,
           0.1,
@@ -801,11 +980,11 @@ function buildModel() {
       }
       quad(
         head,
-        [-0.008, ta[1], ta[2]],
-        [-0.008, tb[1], tb[2]],
-        [0.008, tb[1], tb[2]],
-        [0.008, ta[1], ta[2]],
-        P,
+        [-0.008, topA[1], topA[2]],
+        [-0.008, topB[1], topB[2]],
+        [0.008, topB[1], topB[2]],
+        [0.008, topA[1], topA[2]],
+        plumeReg,
         u0,
         u1,
         0,
@@ -813,75 +992,75 @@ function buildModel() {
       );
       quad(
         head,
-        at(a, 0.014, -0.021),
-        at(b, 0.014, -0.021),
-        at(b, 0.014, 0.021),
-        at(a, 0.014, 0.021),
-        G,
+        lift(a, 0.014, -0.021),
+        lift(b, 0.014, -0.021),
+        lift(b, 0.014, 0.021),
+        lift(a, 0.014, 0.021),
+        crestReg,
         u0,
         u1,
         0,
         0.1
       );
     }
-    for (const i of [0, N]) {
-      const t0 = top(i);
+    for (const i of [0, steps]) {
+      const endTop = top(i);
       quad(
         head,
-        at(path[i], -0.006, -0.017),
-        at(path[i], -0.006, 0.017),
-        [0.008, t0[1], t0[2]],
-        [-0.008, t0[1], t0[2]],
-        P,
+        lift(path[i], -0.006, -0.017),
+        lift(path[i], -0.006, 0.017),
+        [0.008, endTop[1], endTop[2]],
+        [-0.008, endTop[1], endTop[2]],
+        plumeReg,
         0.4,
         0.6,
         0.02,
         0.8,
-        [0, C0[1], i ? 0.1 : -0.1]
+        [0, helmCenter[1], i ? 0.1 : -0.1]
       );
     }
   }
   // the eyes: two glowing patches on the visor facets either side of the ridge, inside the slit
   {
-    const ya = HB + 0.169,
-      yb = HB + 0.187,
-      E = RB.eyes;
+    const slitLow = HELM_Y + 0.169,
+      slitHigh = HELM_Y + 0.187,
+      eyesReg = PAGE_B.eyes;
     for (const side of [1, -1]) {
-      const kn = side > 0 ? 11 : 1; // the facet from the ridge to the next point round
-      const pt = (t, y) => {
-        const p = onHelm(t, y, kn);
-        return add(p, mul(nrm([p[0], 0, p[2]]), 0.004));
+      const facet = side > 0 ? 11 : 1; // the facet from the ridge to the next point round
+      const visorPt = (t, y) => {
+        const point = onHelm(t, y, facet);
+        return add(point, mul(nrm([point[0], 0, point[2]]), 0.004));
       };
-      const A = pt(0.18, ya),
-        B = pt(0.8, ya),
-        C = pt(0.8, yb),
-        D = pt(0.18, yb),
-        uB = side > 0 ? 1 : 0;
+      const A = visorPt(0.18, slitLow),
+        B = visorPt(0.8, slitLow),
+        C = visorPt(0.8, slitHigh),
+        D = visorPt(0.18, slitHigh),
+        uOuter = side > 0 ? 1 : 0;
       tri(
         glow,
         A,
         B,
         C,
-        UV(E, 0.5, 1),
-        UV(E, uB, 1),
-        UV(E, uB, 0),
-        hd,
-        hd,
-        hd,
-        C0
+        regionUV(eyesReg, 0.5, 1),
+        regionUV(eyesReg, uOuter, 1),
+        regionUV(eyesReg, uOuter, 0),
+        headBone,
+        headBone,
+        headBone,
+        helmCenter
       );
       tri(
         glow,
         A,
         C,
         D,
-        UV(E, 0.5, 1),
-        UV(E, uB, 0),
-        UV(E, 0.5, 0),
-        hd,
-        hd,
-        hd,
-        C0
+        regionUV(eyesReg, 0.5, 1),
+        regionUV(eyesReg, uOuter, 0),
+        regionUV(eyesReg, 0.5, 0),
+        headBone,
+        headBone,
+        headBone,
+        helmCenter
       );
     }
   }
@@ -891,14 +1070,14 @@ function buildModel() {
 // of it (when the wrist turns down, in line with the arm), a gold cross-guard and pommel, a point
 export const SWORD = { base: [0, -0.075, 0.2], tip: [0, -0.075, 1.24] };
 function swordGeometry() {
-  const M = makeMesh(),
+  const mesh = makeMesh(),
     y = -0.075;
-  box(M, [0, y, 0.0], [0.022, 0.022, 0.09], [0, 0, 0], RA.grip, 0);
-  box(M, [0, y, 0.11], [0.15, 0.021, 0.026], [0, 0, 0], RA.gold, 0);
-  box(M, [0, y, -0.12], [0.034, 0.034, 0.034], [0, 0, 0], RA.gold, 0);
-  box(M, [0, y, 0.6], [0.042, 0.009, 0.46], [0, 0, 0], RA.blade, 0);
+  box(mesh, [0, y, 0.0], [0.022, 0.022, 0.09], [0, 0, 0], PAGE_A.grip, 0);
+  box(mesh, [0, y, 0.11], [0.15, 0.021, 0.026], [0, 0, 0], PAGE_A.gold, 0);
+  box(mesh, [0, y, -0.12], [0.034, 0.034, 0.034], [0, 0, 0], PAGE_A.gold, 0);
+  box(mesh, [0, y, 0.6], [0.042, 0.009, 0.46], [0, 0, 0], PAGE_A.blade, 0);
   const tip = [0, y, 1.24],
-    e = [
+    taper = [
       [-0.042, y - 0.009, 1.06],
       [0.042, y - 0.009, 1.06],
       [0.042, y + 0.009, 1.06],
@@ -906,65 +1085,68 @@ function swordGeometry() {
     ];
   for (let i = 0; i < 4; i += 1) {
     tri(
-      M,
-      e[i],
-      e[(i + 1) % 4],
+      mesh,
+      taper[i],
+      taper[(i + 1) % 4],
       tip,
-      UV(RA.blade, 0.1, i % 2),
-      UV(RA.blade, 0.9, (i + 1) % 2),
-      UV(RA.blade, 0.5, 0.5),
+      regionUV(PAGE_A.blade, 0.1, i % 2),
+      regionUV(PAGE_A.blade, 0.9, (i + 1) % 2),
+      regionUV(PAGE_A.blade, 0.5, 0.5),
       0,
       0,
       0,
       [0, y, 1.1]
     );
   }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.Float32BufferAttribute(M.p, 3));
-  g.setAttribute("uv", new THREE.Float32BufferAttribute(M.uv, 2));
-  g.computeVertexNormals();
-  return g;
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute(
+    "position",
+    new THREE.Float32BufferAttribute(mesh.p, 3)
+  );
+  geometry.setAttribute("uv", new THREE.Float32BufferAttribute(mesh.uv, 2));
+  geometry.computeVertexNormals();
+  return geometry;
 }
 
 // ---------- hand-painted textures ----------
-const Ck = (hex, k = 1) => {
-  const c = new THREE.Color(hex).multiplyScalar(k);
-  return `rgb(${Math.trunc(Math.min(255, c.r * 255))},${Math.trunc(Math.min(255, c.g * 255))},${Math.trunc(
-    Math.min(255, c.b * 255)
+const tint = (hex, scale = 1) => {
+  const color = new THREE.Color(hex).multiplyScalar(scale);
+  return `rgb(${Math.trunc(Math.min(255, color.r * 255))},${Math.trunc(Math.min(255, color.g * 255))},${Math.trunc(
+    Math.min(255, color.b * 255)
   )})`;
 };
-const bladeCol = (d, e) => {
-  if (d > 0.82 || e > 0.9) {
+const bladeCol = (fromSpine, fromMid) => {
+  if (fromSpine > 0.82 || fromMid > 0.9) {
     return "#f4f8ff";
   }
-  if (d < 0.14) {
-    return Ck("#7a8498", 1);
+  if (fromSpine < 0.14) {
+    return tint("#7a8498", 1);
   }
-  return Ck("#c4cee0", 1.05 - d * 0.35);
+  return tint("#c4cee0", 1.05 - fromSpine * 0.35);
 };
 const mixc = (a, b, t) =>
   "#" +
   new THREE.Color(a).lerp(new THREE.Color(b), clamp(t, 0, 1)).getHexString();
-function painter(g, seed = 1) {
-  let sd = seed;
+function painter(ctx, seed = 1) {
+  let rngState = seed;
   const rnd = () => {
-    sd = (sd * 16_807) % 2_147_483_647;
-    return (sd - 1) / 2_147_483_646;
+    rngState = (rngState * 16_807) % 2_147_483_647;
+    return (rngState - 1) / 2_147_483_646;
   };
-  const px = (x, y, col, w = 1, h = 1) => {
-    g.fillStyle = col;
-    g.fillRect(Math.round(x), Math.round(y), w, h);
+  const plot = (x, y, col, w = 1, h = 1) => {
+    ctx.fillStyle = col;
+    ctx.fillRect(Math.round(x), Math.round(y), w, h);
   };
   const ell = (cx, cy, rx, ry, col) => {
     for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y += 1) {
       for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x += 1) {
         if (((x + 0.5 - cx) / rx) ** 2 + ((y + 0.5 - cy) / ry) ** 2 <= 1) {
-          px(x, y, col);
+          plot(x, y, col);
         }
       }
     }
   };
-  return { px, ell, rnd };
+  return { px: plot, ell, rnd };
 }
 const lit = (u) => Math.cos((u - 0.58) * 6.283); // u in 0..1 round the part, lit from the front-left
 const PAL = {
@@ -986,55 +1168,57 @@ const PAL = {
 };
 // polished plate: a cool base, a bright streak on the lit side, darker toward the edges and the plate's lower edge
 const steelK = (u, v) => {
-  const l = lit(u);
+  const light = lit(u);
   return (
     0.6 +
-    0.36 * (l * 0.5 + 0.5) +
-    (l > 0.55 && l < 0.86 ? 0.42 * (1 - Math.abs(l - 0.7) / 0.16) : 0) -
+    0.36 * (light * 0.5 + 0.5) +
+    (light > 0.55 && light < 0.86
+      ? 0.42 * (1 - Math.abs(light - 0.7) / 0.16)
+      : 0) -
     0.14 * v
   );
 };
 
 function paintBody() {
-  const c = document.createElement("canvas");
-  c.width = TS;
-  c.height = TS;
-  const g = c.getContext("2d", { willReadFrequently: true });
-  const { px, ell, rnd } = painter(g, 7);
+  const canvas = document.createElement("canvas");
+  canvas.width = TEX_SIZE;
+  canvas.height = TEX_SIZE;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  const { px: plot, ell, rnd } = painter(ctx, 7);
   const plate = (
     reg,
     y0,
     y1,
     { col = PAL.steel, trimTop = false, trimBot = false, u0 = 0, u1 = 1 } = {}
   ) => {
-    const [X, Y, Wd] = reg;
+    const [regX, regY, regW] = reg;
     for (let y = y0; y < y1; y += 1) {
-      for (let x = Math.floor(u0 * Wd); x < Math.ceil(u1 * Wd); x += 1) {
-        const u = (x + 0.5) / Wd,
+      for (let x = Math.floor(u0 * regW); x < Math.ceil(u1 * regW); x += 1) {
+        const u = (x + 0.5) / regW,
           v = (y - y0) / Math.max(1, y1 - y0 - 1);
-        px(
-          X + x,
-          Y + y,
-          Ck(col, steelK(u, v) * edgeK(y, y0, y1 - 1, 1.25, 0.6))
+        plot(
+          regX + x,
+          regY + y,
+          tint(col, steelK(u, v) * edgeK(y, y0, y1 - 1, 1.25, 0.6))
         );
       }
     }
-    for (let x = Math.floor(u0 * Wd); x < Math.ceil(u1 * Wd); x += 1) {
-      const k = 0.75 + 0.4 * (lit((x + 0.5) / Wd) * 0.5 + 0.5);
+    for (let x = Math.floor(u0 * regW); x < Math.ceil(u1 * regW); x += 1) {
+      const shine = 0.75 + 0.4 * (lit((x + 0.5) / regW) * 0.5 + 0.5);
       if (trimTop) {
-        px(X + x, Y + y0, Ck(PAL.gold, k * 1.2));
-        px(X + x, Y + y0 + 1, Ck(PAL.gold, k * 0.85));
+        plot(regX + x, regY + y0, tint(PAL.gold, shine * 1.2));
+        plot(regX + x, regY + y0 + 1, tint(PAL.gold, shine * 0.85));
       }
       if (trimBot) {
-        px(X + x, Y + y1 - 2, Ck(PAL.gold, k * 1.1));
-        px(X + x, Y + y1 - 1, Ck(PAL.goldD, k));
+        plot(regX + x, regY + y1 - 2, tint(PAL.gold, shine * 1.1));
+        plot(regX + x, regY + y1 - 1, tint(PAL.goldD, shine));
       }
     }
   };
   const rivets = (reg, y, step = 8) => {
     for (let x = 3; x < reg[2]; x += step) {
-      px(reg[0] + x, reg[1] + y, PAL.goldD, 2, 2);
-      px(reg[0] + x, reg[1] + y, PAL.goldL);
+      plot(reg[0] + x, reg[1] + y, PAL.goldD, 2, 2);
+      plot(reg[0] + x, reg[1] + y, PAL.goldL);
     }
   };
   const scratches = (reg, y0, y1, n) => {
@@ -1042,68 +1226,68 @@ function paintBody() {
       const x = reg[0] + rnd() * reg[2],
         y = reg[1] + y0 + rnd() * (y1 - y0);
       for (let k = 0; k < 4; k += 1) {
-        px(x + k, y + k * 0.35, Ck(PAL.steelL, 0.95));
+        plot(x + k, y + k * 0.35, tint(PAL.steelL, 0.95));
       }
     }
   };
   const pbTorso = () => {
     // ----- torso: breastplate and backplate, gold-trimmed edges, a sunburst on the chest, fauld lames, belt, mail -----
-    const T = RA.torso,
-      tx = T[0] + 64;
-    plate(T, 0, 7, { trimBot: true });
-    plate(T, 7, 63, { trimTop: false });
+    const { torso } = PAGE_A,
+      ridgeX = torso[0] + 64;
+    plate(torso, 0, 7, { trimBot: true });
+    plate(torso, 7, 63, { trimTop: false });
     for (let y = 7; y < 63; y += 1) {
-      px(tx, T[1] + y, Ck(PAL.steelL, 1.05));
-      px(tx + 1, T[1] + y, Ck(PAL.steel, 0.55));
+      plot(ridgeX, torso[1] + y, tint(PAL.steelL, 1.05));
+      plot(ridgeX + 1, torso[1] + y, tint(PAL.steel, 0.55));
     } // the ridge
     for (let x = 0; x < 128; x += 1) {
       const k = 0.75 + 0.4 * (lit((x + 0.5) / 128) * 0.5 + 0.5);
-      px(T[0] + x, T[1] + 7, Ck(PAL.gold, k * 1.15));
-      px(T[0] + x, T[1] + 8, Ck(PAL.goldD, k));
-      px(T[0] + x, T[1] + 61, Ck(PAL.gold, k));
-      px(T[0] + x, T[1] + 62, Ck(PAL.goldD, k));
+      plot(torso[0] + x, torso[1] + 7, tint(PAL.gold, k * 1.15));
+      plot(torso[0] + x, torso[1] + 8, tint(PAL.goldD, k));
+      plot(torso[0] + x, torso[1] + 61, tint(PAL.gold, k));
+      plot(torso[0] + x, torso[1] + 62, tint(PAL.goldD, k));
     }
-    for (const s of [-1, 1]) {
+    for (const side of [-1, 1]) {
       for (let y = 9; y < 61; y += 1) {
-        px(tx + s * 37, T[1] + y, Ck(PAL.gold, 0.95));
-        px(tx + s * 38, T[1] + y, PAL.goldD);
+        plot(ridgeX + side * 37, torso[1] + y, tint(PAL.gold, 0.95));
+        plot(ridgeX + side * 38, torso[1] + y, PAL.goldD);
       } // side seams
     }
-    return { T, tx };
+    return { T: torso, tx: ridgeX };
   };
-  const { T, tx } = pbTorso();
+  const { T: torso, tx: ridgeX } = pbTorso();
   const pbSunburst = () => {
     for (let a = 0; a < 16; a += 1) {
-      const an = (a / 16) * 6.283,
-        r = a % 2 ? 6 : 10;
-      for (let k = 0; k < r; k += 1) {
-        px(
-          tx + Math.cos(an) * k,
-          T[1] + 30 + Math.sin(an) * k * 0.9,
-          Ck(PAL.gold, 1.1 - k * 0.03)
+      const angle = (a / 16) * 6.283,
+        rayLen = a % 2 ? 6 : 10;
+      for (let k = 0; k < rayLen; k += 1) {
+        plot(
+          ridgeX + Math.cos(angle) * k,
+          torso[1] + 30 + Math.sin(angle) * k * 0.9,
+          tint(PAL.gold, 1.1 - k * 0.03)
         );
       }
     }
-    ell(tx, T[1] + 30, 3, 3, PAL.goldL);
+    ell(ridgeX, torso[1] + 30, 3, 3, PAL.goldL);
     for (let y = 12; y < 60; y += 8) {
-      for (const s of [-1, 1]) {
-        px(tx + s * 33, T[1] + y, PAL.goldD, 2, 2);
-        px(tx + s * 33, T[1] + y, PAL.goldL);
+      for (const side of [-1, 1]) {
+        plot(ridgeX + side * 33, torso[1] + y, PAL.goldD, 2, 2);
+        plot(ridgeX + side * 33, torso[1] + y, PAL.goldL);
       }
     }
-    scratches(T, 10, 58, 18);
+    scratches(torso, 10, 58, 18);
     for (let i = 0; i < 3; i += 1) {
-      plate(T, 63 + i * 3, 66 + i * 3, { trimBot: i === 2 });
+      plate(torso, 63 + i * 3, 66 + i * 3, { trimBot: i === 2 });
     }
   };
   pbSunburst();
   const pbBelt = () => {
     for (let y = 72; y < 80; y += 1) {
       for (let x = 0; x < 128; x += 1) {
-        px(
-          T[0] + x,
-          T[1] + y,
-          Ck(
+        plot(
+          torso[0] + x,
+          torso[1] + y,
+          tint(
             PAL.leather,
             (y === 72 || y === 79 ? 0.6 : 1) *
               (0.8 + 0.3 * (lit((x + 0.5) / 128) * 0.5 + 0.5))
@@ -1112,22 +1296,22 @@ function paintBody() {
       }
     }
     for (let x = 2; x < 128; x += 6) {
-      px(T[0] + x, T[1] + 75, PAL.gold, 2, 2);
+      plot(torso[0] + x, torso[1] + 75, PAL.gold, 2, 2);
     }
-    px(tx - 6, T[1] + 72, PAL.goldD, 13, 8);
-    px(tx - 5, T[1] + 73, PAL.gold, 11, 6);
-    px(tx - 3, T[1] + 75, PAL.goldD, 7, 2);
-    px(tx - 5, T[1] + 73, PAL.goldL, 11, 1);
+    plot(ridgeX - 6, torso[1] + 72, PAL.goldD, 13, 8);
+    plot(ridgeX - 5, torso[1] + 73, PAL.gold, 11, 6);
+    plot(ridgeX - 3, torso[1] + 75, PAL.goldD, 7, 2);
+    plot(ridgeX - 5, torso[1] + 73, PAL.goldL, 11, 1);
   };
   pbBelt();
   const pbMail = () => {
     for (let y = 80; y < 96; y += 1) {
       for (let x = 0; x < 128; x += 1) {
         const ring2 = (x + (y % 2) * 2) % 4 < 2 ? 1.15 : 0.75;
-        px(
-          T[0] + x,
-          T[1] + y,
-          Ck(
+        plot(
+          torso[0] + x,
+          torso[1] + y,
+          tint(
             PAL.mail,
             ring2 * (0.75 + 0.35 * (lit((x + 0.5) / 128) * 0.5 + 0.5))
           )
@@ -1138,118 +1322,124 @@ function paintBody() {
   pbMail();
   const pbLegs = () => {
     // ----- legs: cuisse on the front over dark trousers, a bright knee cop with a gold boss, the greave -----
-    const Lg = RA.leg;
+    const { leg } = PAGE_A;
     for (let y = 0; y < 96; y += 1) {
       for (let x = 0; x < 64; x += 1) {
-        px(
-          Lg[0] + x,
-          Lg[1] + y,
-          Ck(PAL.trousers, 0.75 + 0.3 * (lit((x + 0.5) / 64) * 0.5 + 0.5))
+        plot(
+          leg[0] + x,
+          leg[1] + y,
+          tint(PAL.trousers, 0.75 + 0.3 * (lit((x + 0.5) / 64) * 0.5 + 0.5))
         );
       }
     }
-    plate(Lg, 0, 50, { u0: 0.22, u1: 0.78, trimBot: true });
-    plate(Lg, 50, 60, { trimTop: true });
-    ell(Lg[0] + 32, Lg[1] + 55, 3, 3, PAL.gold);
-    px(Lg[0] + 31, Lg[1] + 53, PAL.goldL, 2, 2);
-    plate(Lg, 60, 96, { trimTop: true, trimBot: true });
+    plate(leg, 0, 50, { u0: 0.22, u1: 0.78, trimBot: true });
+    plate(leg, 50, 60, { trimTop: true });
+    ell(leg[0] + 32, leg[1] + 55, 3, 3, PAL.gold);
+    plot(leg[0] + 31, leg[1] + 53, PAL.goldL, 2, 2);
+    plate(leg, 60, 96, { trimTop: true, trimBot: true });
     for (const y of [70, 82]) {
       for (let x = 0; x < 64; x += 1) {
-        px(Lg[0] + x, Lg[1] + y, Ck(PAL.steel, 0.5));
+        plot(leg[0] + x, leg[1] + y, tint(PAL.steel, 0.5));
       }
     }
-    scratches(Lg, 4, 90, 10);
+    scratches(leg, 4, 90, 10);
   };
   pbLegs();
   const pbArms = () => {
     // ----- arms: rerebrace over a dark gambeson, elbow cop, vambrace with gold bands, the cuff -----
-    const Ar = RA.arm;
+    const { arm } = PAGE_A;
     for (let y = 0; y < 96; y += 1) {
       for (let x = 0; x < 64; x += 1) {
-        px(
-          Ar[0] + x,
-          Ar[1] + y,
-          Ck("#3a3442", 0.75 + 0.3 * (lit((x + 0.5) / 64) * 0.5 + 0.5))
+        plot(
+          arm[0] + x,
+          arm[1] + y,
+          tint("#3a3442", 0.75 + 0.3 * (lit((x + 0.5) / 64) * 0.5 + 0.5))
         );
       }
     }
-    plate(Ar, 0, 50, { u0: 0.15, u1: 0.85, trimBot: true });
-    plate(Ar, 50, 58, {});
-    plate(Ar, 60, 90, { trimTop: true, trimBot: true });
-    plate(Ar, 90, 96, { trimTop: true });
+    plate(arm, 0, 50, { u0: 0.15, u1: 0.85, trimBot: true });
+    plate(arm, 50, 58, {});
+    plate(arm, 60, 90, { trimTop: true, trimBot: true });
+    plate(arm, 90, 96, { trimTop: true });
     for (let i = 0; i < 4; i += 1) {
-      px(Ar[0] + 8 + i * 14, Ar[1] + 54, PAL.goldL, 2, 2);
+      plot(arm[0] + 8 + i * 14, arm[1] + 54, PAL.goldL, 2, 2);
     }
   };
   pbArms();
   const pbGaunt = () => {
     // ----- gauntlets: finger lames -----
-    plate(RA.gaunt, 0, 32, {});
+    plate(PAGE_A.gaunt, 0, 32, {});
     for (let y = 0; y < 6; y += 1) {
-      px(
-        RA.gaunt[0],
-        RA.gaunt[1] + y,
-        Ck(PAL.gold, y < 2 ? 1.15 : 0.85),
+      plot(
+        PAGE_A.gaunt[0],
+        PAGE_A.gaunt[1] + y,
+        tint(PAL.gold, y < 2 ? 1.15 : 0.85),
         64,
         1
       );
     }
     for (let y = 14; y < 32; y += 4) {
       for (let x = 0; x < 64; x += 1) {
-        px(RA.gaunt[0] + x, RA.gaunt[1] + y, Ck(PAL.steel, 0.45));
+        plot(PAGE_A.gaunt[0] + x, PAGE_A.gaunt[1] + y, tint(PAL.steel, 0.45));
       }
     }
   };
   pbGaunt();
   const pbSabaton = () => {
     // ----- sabatons: overlapping lames, a gold tip, dark soles -----
-    plate(RA.shaft, 0, 24, { trimTop: true });
-    const F = RA.foot;
+    plate(PAGE_A.shaft, 0, 24, { trimTop: true });
+    const { foot } = PAGE_A;
     for (let y = 0; y < 40; y += 1) {
       for (let x = 0; x < 64; x += 1) {
         const lame = Math.floor(y / 7),
-          yy = y % 7;
-        px(
-          F[0] + x,
-          F[1] + y,
-          Ck(
+          lameRow = y % 7;
+        plot(
+          foot[0] + x,
+          foot[1] + y,
+          tint(
             PAL.steel,
-            steelK((x + 0.5) / 64, 0) * lameK(yy) * (1 - lame * 0.02)
+            steelK((x + 0.5) / 64, 0) * lameK(lameRow) * (1 - lame * 0.02)
           )
         );
       }
     }
     for (let y = 0; y < 40; y += 1) {
-      px(F[0], F[1] + y, "#1a1a20", 8, 1);
-      px(F[0] + 56, F[1] + y, "#1a1a20", 8, 1);
+      plot(foot[0], foot[1] + y, "#1a1a20", 8, 1);
+      plot(foot[0] + 56, foot[1] + y, "#1a1a20", 8, 1);
     }
     for (let y = 34; y < 40; y += 1) {
-      px(F[0] + 10, F[1] + y, Ck(PAL.gold, y === 34 ? 1.25 : 1), 44, 1);
+      plot(
+        foot[0] + 10,
+        foot[1] + y,
+        tint(PAL.gold, y === 34 ? 1.25 : 1),
+        44,
+        1
+      );
     }
   };
   pbSabaton();
   const pbPauld = () => {
     // ----- pauldrons and tassets: plates with gold edges and rivets -----
-    plate(RA.pauld, 0, 18, { trimBot: true });
-    plate(RA.pauld, 18, 32, { trimTop: true, trimBot: true });
-    rivets(RA.pauld, 12, 10);
-    rivets(RA.pauld, 25, 10);
-    plate(RA.tasset, 0, 32, { trimTop: true, trimBot: true });
+    plate(PAGE_A.pauld, 0, 18, { trimBot: true });
+    plate(PAGE_A.pauld, 18, 32, { trimTop: true, trimBot: true });
+    rivets(PAGE_A.pauld, 12, 10);
+    rivets(PAGE_A.pauld, 25, 10);
+    plate(PAGE_A.tasset, 0, 32, { trimTop: true, trimBot: true });
     for (let y = 0; y < 32; y += 1) {
-      px(RA.tasset[0], RA.tasset[1] + y, PAL.gold, 2, 1);
-      px(RA.tasset[0] + 62, RA.tasset[1] + y, PAL.goldD, 2, 1);
+      plot(PAGE_A.tasset[0], PAGE_A.tasset[1] + y, PAL.gold, 2, 1);
+      plot(PAGE_A.tasset[0] + 62, PAGE_A.tasset[1] + y, PAL.goldD, 2, 1);
     }
-    rivets(RA.tasset, 5, 12);
+    rivets(PAGE_A.tasset, 5, 12);
   };
   pbPauld();
   const pbScarf = () => {
     // ----- scarf, cloak -----
     for (let y = 0; y < 32; y += 1) {
       for (let x = 0; x < 64; x += 1) {
-        px(
-          RA.scarf[0] + x,
-          RA.scarf[1] + y,
-          Ck(
+        plot(
+          PAGE_A.scarf[0] + x,
+          PAGE_A.scarf[1] + y,
+          tint(
             PAL.cream,
             (0.82 + 0.22 * (lit((x + 0.5) / 64) * 0.5 + 0.5)) *
               (x % 4 === 0 ? 0.9 : 1)
@@ -1258,38 +1448,38 @@ function paintBody() {
       }
     }
     for (let x = 0; x < 64; x += 3) {
-      px(RA.scarf[0] + x, RA.scarf[1] + 26, PAL.creamD, 2, 6);
-      px(RA.scarf[0] + x + 2, RA.scarf[1] + 28, PAL.cream, 1, 4);
+      plot(PAGE_A.scarf[0] + x, PAGE_A.scarf[1] + 26, PAL.creamD, 2, 6);
+      plot(PAGE_A.scarf[0] + x + 2, PAGE_A.scarf[1] + 28, PAL.cream, 1, 4);
     }
   };
   pbScarf();
   const pbCloak = () => {
-    const Cl = RA.cloak;
+    const { cloak } = PAGE_A;
     for (let y = 0; y < 64; y += 1) {
       for (let x = 0; x < 64; x += 1) {
         const fold = Math.sin((x / 64) * Math.PI * 6 + y * 0.04);
-        px(
-          Cl[0] + x,
-          Cl[1] + y,
-          Ck(PAL.cloak, 0.78 + 0.22 * fold - 0.12 * (y / 64))
+        plot(
+          cloak[0] + x,
+          cloak[1] + y,
+          tint(PAL.cloak, 0.78 + 0.22 * fold - 0.12 * (y / 64))
         );
       }
     }
     for (let x = 0; x < 64; x += 1) {
       for (let y = 54; y < 60; y += 1) {
-        px(Cl[0] + x, Cl[1] + y, Ck(PAL.gold, chainK(x, y)));
+        plot(cloak[0] + x, cloak[1] + y, tint(PAL.gold, chainK(x, y)));
       }
     }
     for (let y = 0; y < 60; y += 1) {
-      px(Cl[0], Cl[1] + y, PAL.gold, 2, 1);
-      px(Cl[0] + 62, Cl[1] + y, PAL.gold, 2, 1);
+      plot(cloak[0], cloak[1] + y, PAL.gold, 2, 1);
+      plot(cloak[0] + 62, cloak[1] + y, PAL.gold, 2, 1);
     }
     for (let x = 0; x < 64; x += 1) {
-      const d = 61 + Math.round(1.5 * Math.sin(x * 1.7));
-      g.clearRect(Cl[0] + x, Cl[1] + d, 1, 64 - d);
+      const hem = 61 + Math.round(1.5 * Math.sin(x * 1.7));
+      ctx.clearRect(cloak[0] + x, cloak[1] + hem, 1, 64 - hem);
     }
     for (let x = 0; x < 64; x += 1) {
-      px(Cl[0] + x, Cl[1], Ck(PAL.cloakD, 0.9), 1, 3);
+      plot(cloak[0] + x, cloak[1], tint(PAL.cloakD, 0.9), 1, 3);
     }
   };
   pbCloak();
@@ -1297,26 +1487,30 @@ function paintBody() {
     // ----- small things -----
     for (let y = 0; y < 32; y += 1) {
       for (let x = 0; x < 64; x += 1) {
-        px(
-          RA.scabbard[0] + x,
-          RA.scabbard[1] + y,
-          Ck("#2a1c14", 0.8 + 0.35 * (lit((x + 0.5) / 64) * 0.5 + 0.5))
+        plot(
+          PAGE_A.scabbard[0] + x,
+          PAGE_A.scabbard[1] + y,
+          tint("#2a1c14", 0.8 + 0.35 * (lit((x + 0.5) / 64) * 0.5 + 0.5))
         );
       }
     }
     for (let y = 0; y < 32; y += 1) {
       for (let x = 0; x < 64; x += 1) {
-        const d = Math.abs(y - 15.5) / 16,
-          e = Math.abs(x - 31.5) / 32;
-        px(RA.blade[0] + x, RA.blade[1] + y, bladeCol(d, e));
+        const fromSpine = Math.abs(y - 15.5) / 16,
+          fromMid = Math.abs(x - 31.5) / 32;
+        plot(
+          PAGE_A.blade[0] + x,
+          PAGE_A.blade[1] + y,
+          bladeCol(fromSpine, fromMid)
+        );
       }
     }
     for (let y = 0; y < 32; y += 1) {
       for (let x = 0; x < 32; x += 1) {
-        px(
-          RA.gold[0] + x,
-          RA.gold[1] + y,
-          Ck(PAL.gold, 0.75 + 0.45 * (lit((x + 0.5) / 32) * 0.5 + 0.5))
+        plot(
+          PAGE_A.gold[0] + x,
+          PAGE_A.gold[1] + y,
+          tint(PAL.gold, 0.75 + 0.45 * (lit((x + 0.5) / 32) * 0.5 + 0.5))
         );
       }
     }
@@ -1325,70 +1519,87 @@ function paintBody() {
   const pbSmallB = () => {
     for (let y = 0; y < 32; y += 1) {
       for (let x = 0; x < 32; x += 1) {
-        px(
-          RA.grip[0] + x,
-          RA.grip[1] + y,
-          Ck(PAL.leather, (x + y) % 6 < 3 ? 1.2 : 0.7)
+        plot(
+          PAGE_A.grip[0] + x,
+          PAGE_A.grip[1] + y,
+          tint(PAL.leather, (x + y) % 6 < 3 ? 1.2 : 0.7)
         );
       }
     }
     for (let y = 0; y < 32; y += 1) {
       for (let x = 0; x < 32; x += 1) {
-        px(
-          RA.pouch[0] + x,
-          RA.pouch[1] + y,
-          Ck(PAL.leather, 0.8 + 0.3 * (lit((x + 0.5) / 32) * 0.5 + 0.5))
+        plot(
+          PAGE_A.pouch[0] + x,
+          PAGE_A.pouch[1] + y,
+          tint(PAL.leather, 0.8 + 0.3 * (lit((x + 0.5) / 32) * 0.5 + 0.5))
         );
       }
     }
   };
   pbSmallB();
   const pbSmallC = () => {
-    px(RA.pouch[0], RA.pouch[1] + 10, PAL.leatherL, 32, 2);
-    px(RA.pouch[0] + 13, RA.pouch[1] + 12, PAL.gold, 5, 4);
+    plot(PAGE_A.pouch[0], PAGE_A.pouch[1] + 10, PAL.leatherL, 32, 2);
+    plot(PAGE_A.pouch[0] + 13, PAGE_A.pouch[1] + 12, PAL.gold, 5, 4);
     for (let y = 0; y < 32; y += 1) {
       for (let x = 0; x < 32; x += 1) {
-        px(RA.leather[0] + x, RA.leather[1] + y, Ck(PAL.leather, 0.9));
+        plot(
+          PAGE_A.leather[0] + x,
+          PAGE_A.leather[1] + y,
+          tint(PAL.leather, 0.9)
+        );
       }
     }
   };
   pbSmallC();
-  ps1Texture(g, TS, TS, { colors: 128, mottle: 0.015, dither: 3, seed: 3 });
-  return texFromCanvas(c, false);
+  ps1Texture(ctx, TEX_SIZE, TEX_SIZE, {
+    colors: 128,
+    mottle: 0.015,
+    dither: 3,
+    seed: 3,
+  });
+  return texFromCanvas(canvas, false);
 }
 
 // page B: the helm, its crest, the plume, and the glowing eyes in six moods
 function paintHead() {
-  const c = document.createElement("canvas");
-  c.width = TS;
-  c.height = TS;
-  const g = c.getContext("2d", { willReadFrequently: true });
-  const { px, rnd } = painter(g, 23);
-  const Hm = RB.helm;
-  const [, , W, Hh] = Hm;
+  const canvas = document.createElement("canvas");
+  canvas.width = TEX_SIZE;
+  canvas.height = TEX_SIZE;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  const { px: plot, rnd } = painter(ctx, 23);
+  const helmReg = PAGE_B.helm;
+  const [, , helmW, helmH] = helmReg;
   const phDome = () => {
     // rows: the dome (0..36), a gold brow band (37..41), the brow (42..62), the eye slit (63..72), the visor (73..115), a gold rim (115..128)
-    for (let y = 0; y < Hh; y += 1) {
-      for (let x = 0; x < W; x += 1) {
-        const u = (x + 0.5) / W,
-          v = y / Hh;
-        const k = steelK(u, 0) * (0.9 + 0.12 * Math.sin(v * 3.14));
-        px(Hm[0] + x, Hm[1] + y, Ck(mixc(PAL.steel, "#4a5668", 1 - v), k));
+    for (let y = 0; y < helmH; y += 1) {
+      for (let x = 0; x < helmW; x += 1) {
+        const u = (x + 0.5) / helmW,
+          v = y / helmH;
+        const shade = steelK(u, 0) * (0.9 + 0.12 * Math.sin(v * 3.14));
+        plot(
+          helmReg[0] + x,
+          helmReg[1] + y,
+          tint(mixc(PAL.steel, "#4a5668", 1 - v), shade)
+        );
       }
     }
   };
   phDome();
   const phColumns = () => {
     // the gold bands, the eye slit and the visor's vents, a column at a time
-    const bands = (x, k) => {
+    const bands = (x, shade) => {
       for (let y = 37; y < 42; y += 1) {
-        px(Hm[0] + x, Hm[1] + y, Ck(PAL.gold, k * edgeK(y, 37, 41, 1.25, 0.7)));
+        plot(
+          helmReg[0] + x,
+          helmReg[1] + y,
+          tint(PAL.gold, shade * edgeK(y, 37, 41, 1.25, 0.7))
+        );
       }
       for (let y = 115; y < 128; y += 1) {
-        px(
-          Hm[0] + x,
-          Hm[1] + y,
-          Ck(PAL.gold, k * bandK(y, 115, 125, 1.3, 0.65))
+        plot(
+          helmReg[0] + x,
+          helmReg[1] + y,
+          tint(PAL.gold, shade * bandK(y, 115, 125, 1.3, 0.65))
         );
       }
     };
@@ -1396,25 +1607,25 @@ function paintHead() {
       // the eye slit, with a lit bevel above and a shadow below
       const top = 63 + Math.round(front * 6),
         bot = 72 - Math.round(front * 4);
-      px(Hm[0] + x, Hm[1] + top - 1, Ck(PAL.steelL, 1.1));
+      plot(helmReg[0] + x, helmReg[1] + top - 1, tint(PAL.steelL, 1.1));
       for (let y = top; y < bot; y += 1) {
-        px(Hm[0] + x, Hm[1] + y, "#07080c");
+        plot(helmReg[0] + x, helmReg[1] + y, "#07080c");
       }
-      px(Hm[0] + x, Hm[1] + bot, Ck(PAL.steel, 0.4));
+      plot(helmReg[0] + x, helmReg[1] + bot, tint(PAL.steel, 0.4));
     };
     const vents = (x) => {
       for (let y = 84; y < 110; y += 5) {
         if ((x + Math.floor(y / 5)) % 4 === 0) {
-          px(Hm[0] + x, Hm[1] + y, "#0c0e14", 1, 2);
-          px(Hm[0] + x, Hm[1] + y + 2, Ck(PAL.steelL, 0.8));
+          plot(helmReg[0] + x, helmReg[1] + y, "#0c0e14", 1, 2);
+          plot(helmReg[0] + x, helmReg[1] + y + 2, tint(PAL.steelL, 0.8));
         }
       }
     };
-    for (let x = 0; x < W; x += 1) {
-      const u = (x + 0.5) / W,
-        k = 0.75 + 0.42 * (lit(u) * 0.5 + 0.5),
+    for (let x = 0; x < helmW; x += 1) {
+      const u = (x + 0.5) / helmW,
+        shade = 0.75 + 0.42 * (lit(u) * 0.5 + 0.5),
         front = Math.abs(u - 0.5);
-      bands(x, k);
+      bands(x, shade);
       if (front < 0.21) {
         slit(x, front);
       }
@@ -1425,40 +1636,46 @@ function paintHead() {
   };
   phColumns();
   const phProw = () => {
-    for (let y = 42; y < Hh; y += 1) {
+    for (let y = 42; y < helmH; y += 1) {
       if (y < 62 || y > 73) {
-        px(Hm[0] + W / 2 - 1, Hm[1] + y, Ck(PAL.gold, 1.1), 2, 1);
+        plot(
+          helmReg[0] + helmW / 2 - 1,
+          helmReg[1] + y,
+          tint(PAL.gold, 1.1),
+          2,
+          1
+        );
       } // gold down the prow
     }
   };
   phProw();
   const phRivets = () => {
-    for (let x = 6; x < W; x += 12) {
-      px(Hm[0] + x, Hm[1] + 120, PAL.goldD, 2, 2);
-      px(Hm[0] + x, Hm[1] + 120, PAL.goldL);
-      px(Hm[0] + x + 6, Hm[1] + 39, PAL.goldD, 2, 2);
+    for (let x = 6; x < helmW; x += 12) {
+      plot(helmReg[0] + x, helmReg[1] + 120, PAL.goldD, 2, 2);
+      plot(helmReg[0] + x, helmReg[1] + 120, PAL.goldL);
+      plot(helmReg[0] + x + 6, helmReg[1] + 39, PAL.goldD, 2, 2);
     }
   };
   phRivets();
   const phScratch = () => {
     for (let i = 0; i < 24; i += 1) {
-      const x = Hm[0] + rnd() * W,
-        y = Hm[1] + rnd() * 110;
+      const x = helmReg[0] + rnd() * helmW,
+        y = helmReg[1] + rnd() * 110;
       for (let k = 0; k < 4; k += 1) {
-        px(x + k, y + k * 0.4, Ck(PAL.steelL, 0.95));
+        plot(x + k, y + k * 0.4, tint(PAL.steelL, 0.95));
       }
     }
   };
   phScratch();
   const phCrest = () => {
     // crest: gold with a darker edge; plume: red horsehair, deep at the root, brighter streaks, frayed tips
-    const Cr = RB.crest;
-    for (let y = 0; y < Cr[3]; y += 1) {
-      for (let x = 0; x < Cr[2]; x += 1) {
-        px(
-          Cr[0] + x,
-          Cr[1] + y,
-          Ck(
+    const { crest } = PAGE_B;
+    for (let y = 0; y < crest[3]; y += 1) {
+      for (let x = 0; x < crest[2]; x += 1) {
+        plot(
+          crest[0] + x,
+          crest[1] + y,
+          tint(
             PAL.gold,
             (y < 3 ? 1.3 : 0.85 + 0.25 * Math.sin(x * 0.3)) * (y > 28 ? 0.6 : 1)
           )
@@ -1468,32 +1685,32 @@ function paintHead() {
   };
   phCrest();
   const phPlume = () => {
-    const Pl = RB.plume;
-    for (let y = 0; y < Pl[3]; y += 1) {
-      for (let x = 0; x < Pl[2]; x += 1) {
+    const { plume } = PAGE_B;
+    for (let y = 0; y < plume[3]; y += 1) {
+      for (let x = 0; x < plume[2]; x += 1) {
         const strand = Math.sin(x * 1.9) * 0.5 + Math.sin(x * 0.7 + 1) * 0.5,
-          k = 0.7 + 0.35 * strand + 0.15 * (y / Pl[3]);
-        px(Pl[0] + x, Pl[1] + y, Ck(PAL.plume, k));
+          shade = 0.7 + 0.35 * strand + 0.15 * (y / plume[3]);
+        plot(plume[0] + x, plume[1] + y, tint(PAL.plume, shade));
       }
     }
-    for (let x = 0; x < Pl[2]; x += 2) {
-      const d = 26 + Math.round(rnd() * 5);
-      g.clearRect(Pl[0] + x, Pl[1] + d, 2, Pl[3] - d);
+    for (let x = 0; x < plume[2]; x += 2) {
+      const fray = 26 + Math.round(rnd() * 5);
+      ctx.clearRect(plume[0] + x, plume[1] + fray, 2, plume[3] - fray);
     }
   };
   phPlume();
   const phEyes = () => {
     // the eyes: a glow in each half of a cell (left eye, right eye), six moods
-    const E = RB.eyes;
-    g.clearRect(E[0], E[1], 128, 96);
+    const { eyes } = PAGE_B;
+    ctx.clearRect(eyes[0], eyes[1], 128, 96);
     const glow = (cx, cy, shape) => {
       for (let dy = -6; dy <= 6; dy += 1) {
         for (let dx = -12; dx <= 12; dx += 1) {
-          const d = shape(dx, dy);
-          if (d > 1) {
+          const dist = shape(dx, dy);
+          if (dist > 1) {
             continue;
           }
-          px(cx + dx, cy + dy, glowCol(d));
+          plot(cx + dx, cy + dy, glowCol(dist));
         }
       }
     };
@@ -1513,23 +1730,28 @@ function paintHead() {
           : 2,
     };
     ["neutral", "blink", "determined", "surprised", "joy", "effort"].forEach(
-      (m, i) => {
-        const X = E[0] + (i % 2) * 64,
-          Y = E[1] + Math.floor(i / 2) * 32;
-        for (const s of [-1, 1]) {
-          const cx = X + 32 + s * 16,
-            cy = Y + 16,
-            inner = -s; // the inner end points toward the ridge
-          glow(cx, cy, moodShape[m](inner));
+      (mood, i) => {
+        const cellX = eyes[0] + (i % 2) * 64,
+          cellY = eyes[1] + Math.floor(i / 2) * 32;
+        for (const side of [-1, 1]) {
+          const cx = cellX + 32 + side * 16,
+            cy = cellY + 16,
+            inner = -side; // the inner end points toward the ridge
+          glow(cx, cy, moodShape[mood](inner));
         }
       }
     );
-    return { E };
+    return { E: eyes };
   };
-  const { E } = phEyes();
-  const id = g.getImageData(E[0], E[1], 128, 96);
-  ps1Texture(g, TS, 160, { colors: 96, mottle: 0.012, dither: 3, seed: 9 });
-  ps1Texture(g, 128, 32, {
+  const { E: eyes } = phEyes();
+  const eyesImage = ctx.getImageData(eyes[0], eyes[1], 128, 96);
+  ps1Texture(ctx, TEX_SIZE, 160, {
+    colors: 96,
+    mottle: 0.012,
+    dither: 3,
+    seed: 9,
+  });
+  ps1Texture(ctx, 128, 32, {
     colors: 24,
     mottle: 0,
     dither: 3,
@@ -1537,8 +1759,8 @@ function paintHead() {
     x0: 0,
     y0: 160,
   });
-  g.putImageData(id, E[0], E[1]);
-  return texFromCanvas(c, false);
+  ctx.putImageData(eyesImage, eyes[0], eyes[1]);
+  return texFromCanvas(canvas, false);
 }
 
 // ---------- the knight as a HeroShape ----------
@@ -1546,9 +1768,9 @@ function paintHead() {
 // tree, the two paint pages, the mesh, the sword's hit geometry, and its
 // motion clips (knight-clips.ts). The animation's pose keys (thL/knL/shL/helm...) name bones from BONES.
 export const KNIGHT = {
-  ts: TS,
-  ra: RA,
-  rb: RB,
+  ts: TEX_SIZE,
+  ra: PAGE_A,
+  rb: PAGE_B,
   bones: BONES,
   sword: SWORD,
   buildModel,

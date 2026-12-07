@@ -23,12 +23,12 @@ export interface PngResult {
 }
 
 // ---------- big-endian byte packing of a uint32 (fits a double exactly) ----------
-function u32bytes(n: number): number[] {
+function u32bytes(value: number): number[] {
   return [
-    Math.floor(n / 16_777_216) % 256,
-    Math.floor(n / 65_536) % 256,
-    Math.floor(n / 256) % 256,
-    n % 256,
+    Math.floor(value / 16_777_216) % 256,
+    Math.floor(value / 65_536) % 256,
+    Math.floor(value / 256) % 256,
+    value % 256,
   ];
 }
 
@@ -46,10 +46,15 @@ function chunk(type: string, body: Uint8Array | number[]): Uint8Array {
   return out;
 }
 
-function ihdr(w: number, h: number, depth: number, ctype: number): Uint8Array {
+function ihdr(
+  width: number,
+  height: number,
+  depth: number,
+  ctype: number
+): Uint8Array {
   return chunk("IHDR", [
-    ...u32bytes(w),
-    ...u32bytes(h),
+    ...u32bytes(width),
+    ...u32bytes(height),
     depth,
     ctype,
     0, // compression: deflate
@@ -65,9 +70,9 @@ function key4(r: number, g: number, b: number, a: number): number {
   return r * 16_777_216 + g * 65_536 + b * 256 + a;
 }
 
-function unkey4(k: number): [number, number, number, number] {
-  const a = k % 256;
-  const rest = Math.floor(k / 256);
+function unkey4(packed: number): [number, number, number, number] {
+  const a = packed % 256;
+  const rest = Math.floor(packed / 256);
   const b = rest % 256;
   const rest2 = Math.floor(rest / 256);
   const g = rest2 % 256;
@@ -79,12 +84,12 @@ function unkey4(k: number): [number, number, number, number] {
 function paletteOf(rgba: Uint8Array): Map<number, number> | null {
   const pal = new Map<number, number>();
   for (let i = 0; i < rgba.length; i += 4) {
-    const k = key4(rgba[i], rgba[i + 1], rgba[i + 2], rgba[i + 3]);
-    if (!pal.has(k)) {
+    const packed = key4(rgba[i], rgba[i + 1], rgba[i + 2], rgba[i + 3]);
+    if (!pal.has(packed)) {
       if (pal.size >= 256) {
         return null; // more distinct colours than a CLUT can hold
       }
-      pal.set(k, pal.size);
+      pal.set(packed, pal.size);
     }
   }
   return pal;
@@ -106,12 +111,12 @@ function scanlines(
 }
 
 function concat(parts: Uint8Array[]): Uint8Array {
-  const total = parts.reduce((n, p) => n + p.length, 0);
+  const total = parts.reduce((sum, part) => sum + part.length, 0);
   const out = new Uint8Array(total);
   let at = 0;
-  for (const p of parts) {
-    out.set(p, at);
-    at += p.length;
+  for (const part of parts) {
+    out.set(part, at);
+    at += part.length;
   }
   return out;
 }
@@ -122,45 +127,49 @@ const SIGNATURE = Uint8Array.from([
 
 // ---------- the encoders ----------
 function encodeIndexed(
-  w: number,
-  h: number,
+  width: number,
+  height: number,
   rgba: Uint8Array,
   pal: Map<number, number>
 ): Uint8Array {
   const plte: number[] = [];
   const trns: number[] = [];
   let anyTransparency = false;
-  for (const [k] of pal) {
-    const [r, g, b, a] = unkey4(k);
+  for (const [packed] of pal) {
+    const [r, g, b, a] = unkey4(packed);
     plte.push(r, g, b);
     trns.push(a);
     if (a !== 255) {
       anyTransparency = true;
     }
   }
-  const idx = new Uint8Array(w * h);
-  for (let p = 0; p < w * h; p += 1) {
-    const i = p * 4;
-    idx[p] = pal.get(
-      key4(rgba[i], rgba[i + 1], rgba[i + 2], rgba[i + 3])
+  const idx = new Uint8Array(width * height);
+  for (let pixel = 0; pixel < width * height; pixel += 1) {
+    const offset = pixel * 4;
+    idx[pixel] = pal.get(
+      key4(rgba[offset], rgba[offset + 1], rgba[offset + 2], rgba[offset + 3])
     ) as number;
   }
-  const parts = [SIGNATURE, ihdr(w, h, 8, 3), chunk("PLTE", plte)];
+  const parts = [SIGNATURE, ihdr(width, height, 8, 3), chunk("PLTE", plte)];
   if (anyTransparency) {
     parts.push(chunk("tRNS", trns));
   }
   parts.push(
-    chunk("IDAT", deflateSync(scanlines(idx, h, w))),
+    chunk("IDAT", deflateSync(scanlines(idx, height, width))),
     chunk("IEND", [])
   );
   return concat(parts);
 }
 
-function encodeTrue(w: number, h: number, rgba: Uint8Array): Uint8Array {
+function encodeTrue(
+  width: number,
+  height: number,
+  rgba: Uint8Array
+): Uint8Array {
   return concat([
     SIGNATURE,
-    ihdr(w, h, 8, 6), // truecolour + alpha
-    chunk("IDAT", deflateSync(scanlines(rgba, h, w * 4))),
+    ihdr(width, height, 8, 6), // truecolour + alpha
+    chunk("IDAT", deflateSync(scanlines(rgba, height, width * 4))),
     chunk("IEND", []),
   ]);
 }
@@ -168,17 +177,27 @@ function encodeTrue(w: number, h: number, rgba: Uint8Array): Uint8Array {
 /** RGBA bytes (4 per pixel, row-major) -> a PNG file. Indexed when the
  * colours fit a CLUT, truecolour when they do not; pixels are exact both
  * ways. */
-export function encodePng(w: number, h: number, rgba: Uint8Array): PngResult {
-  if (rgba.length !== w * h * 4) {
-    throw new Error(`png: expected ${w * h * 4} bytes, got ${rgba.length}`);
+export function encodePng(
+  width: number,
+  height: number,
+  rgba: Uint8Array
+): PngResult {
+  if (rgba.length !== width * height * 4) {
+    throw new Error(
+      `png: expected ${width * height * 4} bytes, got ${rgba.length}`
+    );
   }
   const pal = paletteOf(rgba);
   if (pal) {
     return {
-      png: encodeIndexed(w, h, rgba, pal),
+      png: encodeIndexed(width, height, rgba, pal),
       mode: "indexed",
       colors: pal.size,
     };
   }
-  return { png: encodeTrue(w, h, rgba), mode: "truecolor", colors: -1 };
+  return {
+    png: encodeTrue(width, height, rgba),
+    mode: "truecolor",
+    colors: -1,
+  };
 }

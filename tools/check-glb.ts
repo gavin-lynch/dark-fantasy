@@ -39,15 +39,15 @@ function gltfJson(path: string): GlbJson {
 
 let bad = 0;
 for (const path of files) {
-  const j = gltfJson(path);
+  const gltf = gltfJson(path);
   const rel = path.slice(repo.length + 1);
-  for (const mesh of j.meshes ?? []) {
+  for (const mesh of gltf.meshes ?? []) {
     for (const prim of mesh.primitives) {
       for (const [sem, accIdx] of Object.entries(prim.attributes)) {
         if (!sem.startsWith("TEXCOORD_")) {
           continue;
         }
-        const type = j.accessors?.[accIdx]?.type;
+        const type = gltf.accessors?.[accIdx]?.type;
         if (type !== "VEC2") {
           // missing counts too: a TEXCOORD we cannot read is not a TEXCOORD
           console.log(
@@ -58,10 +58,10 @@ for (const path of files) {
       }
     }
   }
-  const imgs = (j.images ?? []).length;
-  const mats = j.materials ?? [];
+  const imgs = (gltf.images ?? []).length;
+  const mats = gltf.materials ?? [];
   const tex = mats.filter(
-    (m) => m.pbrMetallicRoughness?.baseColorTexture !== undefined
+    (material) => material.pbrMetallicRoughness?.baseColorTexture !== undefined
   ).length;
   if (imgs === 0) {
     console.log(`${rel}: no embedded image — Blender will open it flat`);

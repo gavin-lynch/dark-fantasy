@@ -19,7 +19,13 @@ import { World } from "@df/engine/world.ts";
 import { makeAtlas } from "@df/engine/textures.ts";
 import type { AtlasSpec } from "@df/engine/textures.ts";
 import { bake } from "@df/engine/bake.ts";
-import { G, GRAVITY, RAPIER, groups, initPhysics } from "@df/engine/physics.ts";
+import {
+  GROUP,
+  GRAVITY,
+  RAPIER,
+  groups,
+  initPhysics,
+} from "@df/engine/physics.ts";
 import { makeHero, skinHero } from "@df/kit/hero.ts";
 import { CameraRunner, worldCameraEnv } from "@df/kit/camera.ts";
 import { KinematicMover } from "@df/kit/mover.ts";
@@ -61,12 +67,14 @@ const LIGHT = {
 const atlasSpec: AtlasSpec = {
   tiles: { grass: [0, 0, 64, 64] },
   paint: {
-    grass(g, w, h, r) {
-      g.fillStyle = "#587a3c";
-      g.fillRect(0, 0, w, h);
+    grass(ctx, w, h, rand) {
+      ctx.fillStyle = "#587a3c";
+      ctx.fillRect(0, 0, w, h);
       for (let i = 0; i < 500; i += 1) {
-        g.fillStyle = ["#4e6e34", "#628244", "#6d8e4c"][Math.trunc(r() * 3)];
-        g.fillRect(Math.trunc(r() * w), Math.trunc(r() * h), 2, 1);
+        ctx.fillStyle = ["#4e6e34", "#628244", "#6d8e4c"][
+          Math.trunc(rand() * 3)
+        ];
+        ctx.fillRect(Math.trunc(rand() * w), Math.trunc(rand() * h), 2, 1);
       }
     },
   },
@@ -103,19 +111,22 @@ function solid(x0, y0, z0, x1, y1, z1) {
   solids.createCollider(
     RAPIER.ColliderDesc.cuboid((x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2)
       .setTranslation((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)
-      .setCollisionGroups(groups(G.STATIC, 0xff_ff))
+      .setCollisionGroups(groups(GROUP.STATIC, 0xff_ff))
   );
 }
 
 // the ground: a flat field, one tile repeated, light baked per vertex, and a
 // low dais the walker steps up onto
-const B = new Builder();
-B.box(-30, -0.5, -30, 30, 0, 30, { tile: "grass" });
-B.box(4, 0, 2, 8, 0.3, 6, { tile: "grass" });
+const ground = new Builder();
+ground.box(-30, -0.5, -30, 30, 0, 30, { tile: "grass" });
+ground.box(4, 0, 2, 8, 0.3, 6, { tile: "grass" });
 solid(-30, -0.5, -30, 30, 0, 30);
 solid(4, 0, 2, 8, 0.3, 6);
 scene.add(
-  new THREE.Mesh(B.geometry({ colors: bake(B, world, LIGHT, SUN) }), fieldMat)
+  new THREE.Mesh(
+    ground.geometry({ colors: bake(ground, world, LIGHT, SUN) }),
+    fieldMat
+  )
 );
 
 // the one structure: a hut, built with the engine's builder like any game's
@@ -191,7 +202,7 @@ addEventListener("wheel", (e) => {
 });
 function readIntents() {
   const pad = [...(navigator.getGamepads?.() ?? [])].find((p) => p);
-  const f = composeIntents(FIELD_INPUT, {
+  const intents = composeIntents(FIELD_INPUT, {
     keys,
     pad: pad
       ? { axes: pad.axes, pressed: pad.buttons.map((b) => b.pressed) }
@@ -204,7 +215,7 @@ function readIntents() {
   });
   keys.clearHits();
   wheel = 0;
-  return f;
+  return intents;
 }
 
 let t = 0;
@@ -219,12 +230,12 @@ function loop(now) {
   setFog(fogHex(env), 30, env.fogFar, null);
   (scene.background as THREE.Color).setRGB(env.fog.r, env.fog.g, env.fog.b);
 
-  const f = readIntents();
-  const wi = walkerInput(f);
-  mover.update(walker, dt, wi, camRunner.state.yaw);
-  for (const p of places.update(dt, walker.pos, wi.use)) {
-    if (p.glance) {
-      glance.start(p.glance, walker.pos);
+  const intents = readIntents();
+  const walkIn = walkerInput(intents);
+  mover.update(walker, dt, walkIn, camRunner.state.yaw);
+  for (const place of places.update(dt, walker.pos, walkIn.use)) {
+    if (place.glance) {
+      glance.start(place.glance, walker.pos);
     }
   }
   if (walker.grounded !== wasGrounded) {
@@ -273,12 +284,12 @@ function loop(now) {
   subject.speed = speed;
   subject.airborne = !walker.grounded;
   if (snapped) {
-    const fi = fieldInput(f);
-    camRunner.update(dt, subject, fi);
+    const camIn = fieldInput(intents);
+    camRunner.update(dt, subject, camIn);
     glance.apply(
       dt,
       camera,
-      fi.rotate !== 0 || fi.dragX !== 0 || fi.dragY !== 0
+      camIn.rotate !== 0 || camIn.dragX !== 0 || camIn.dragY !== 0
     );
   } else {
     camRunner.snap(subject);

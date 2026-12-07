@@ -16,8 +16,8 @@ import {
 const upstream = `${import.meta.dir}/../../../three-psx/src/shaders.ts`;
 const have = existsSync(upstream);
 
-const norm = (s: string) =>
-  s
+const norm = (shader: string) =>
+  shader
     .split("\n")
     .map((line) => line.replace(/\/\/.*$/, "").trim())
     .filter((line) => line !== "")

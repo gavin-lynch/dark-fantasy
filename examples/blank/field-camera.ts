@@ -88,9 +88,9 @@ export class FieldFraming implements FramingPolicy<FieldSubject, FieldInput> {
 
   get zoomName() {
     let best: (typeof ZOOM_PRESETS)[number] = ZOOM_PRESETS[0];
-    for (const p of ZOOM_PRESETS) {
-      if (Math.abs(p.t - this.zoom) < Math.abs(best.t - this.zoom)) {
-        best = p;
+    for (const preset of ZOOM_PRESETS) {
+      if (Math.abs(preset.t - this.zoom) < Math.abs(best.t - this.zoom)) {
+        best = preset;
       }
     }
     return best.name;
@@ -103,16 +103,17 @@ export class FieldFraming implements FramingPolicy<FieldSubject, FieldInput> {
   orbit(
     inp: FieldInput,
     dt: number,
-    s: Readonly<CameraState>,
+    state: Readonly<CameraState>,
     sub: FieldSubject
   ): OrbitInput {
     this.stepRotate(dt, inp.rotate);
     if (inp.recenter) {
-      this.targetYaw = s.yaw + wrapA(sub.facing + Math.PI - s.yaw);
+      this.targetYaw = state.yaw + wrapA(sub.facing + Math.PI - state.yaw);
     }
     if (inp.cycleZoom) {
       this.zoom = (
-        ZOOM_PRESETS.find((p) => p.t > this.zoom + 0.01) ?? ZOOM_PRESETS[0]
+        ZOOM_PRESETS.find((preset) => preset.t > this.zoom + 0.01) ??
+        ZOOM_PRESETS[0]
       ).t;
     }
     if (inp.wheel) {
@@ -129,9 +130,9 @@ export class FieldFraming implements FramingPolicy<FieldSubject, FieldInput> {
     return { yaw: 0, pitch: inp.dragY * 0.004, active: manual };
   }
 
-  framing(s: Readonly<CameraState>): Framing {
+  framing(state: Readonly<CameraState>): Framing {
     return {
-      pitch: clamp(pitchAt(this.zoom) + s.pitchUser, 0.06, 1.5),
+      pitch: clamp(pitchAt(this.zoom) + state.pitchUser, 0.06, 1.5),
       dist: distAt(this.zoom),
       height: 1,
       fov: 50,
@@ -148,8 +149,8 @@ export class FieldFraming implements FramingPolicy<FieldSubject, FieldInput> {
 
   // keep up when the walker runs; rise slowly with jumps so the view doesn't
   // bob, but drop quickly after a fall
-  follow(s: Readonly<CameraState>, sub: FieldSubject): Follow {
-    const falling = sub.pos.y + 1 < s.target.y - 2;
+  follow(state: Readonly<CameraState>, sub: FieldSubject): Follow {
+    const falling = sub.pos.y + 1 < state.target.y - 2;
     let y = 3;
     if (sub.airborne) {
       y = falling ? 4 : 0.8;
@@ -205,33 +206,33 @@ export class FieldFraming implements FramingPolicy<FieldSubject, FieldInput> {
 
   private updateLead(dt: number, sub: FieldSubject) {
     if (dt > 0) {
-      const k = damp(3, dt);
-      this.vel.x += ((sub.pos.x - this.last.x) / dt - this.vel.x) * k;
-      this.vel.z += ((sub.pos.z - this.last.z) / dt - this.vel.z) * k;
+      const velBlend = damp(3, dt);
+      this.vel.x += ((sub.pos.x - this.last.x) / dt - this.vel.x) * velBlend;
+      this.vel.z += ((sub.pos.z - this.last.z) / dt - this.vel.z) * velBlend;
     }
     this.last.x = sub.pos.x;
     this.last.z = sub.pos.z;
     const ahead = lerp(1.25, 0.7, this.zoom);
-    let lx = this.vel.x * 0.55 + Math.sin(sub.facing) * ahead;
-    let lz = this.vel.z * 0.55 + Math.cos(sub.facing) * ahead;
+    let leadX = this.vel.x * 0.55 + Math.sin(sub.facing) * ahead;
+    let leadZ = this.vel.z * 0.55 + Math.cos(sub.facing) * ahead;
     if (sub.cursor) {
-      const ax = sub.cursor.x - sub.pos.x,
-        az = sub.cursor.z - sub.pos.z,
-        ad = Math.hypot(ax, az);
-      if (ad > 0) {
-        const pull = Math.min(ad * 0.1, 1.5) / ad;
-        lx += ax * pull;
-        lz += az * pull;
+      const aimX = sub.cursor.x - sub.pos.x,
+        aimZ = sub.cursor.z - sub.pos.z,
+        aimDist = Math.hypot(aimX, aimZ);
+      if (aimDist > 0) {
+        const pull = Math.min(aimDist * 0.1, 1.5) / aimDist;
+        leadX += aimX * pull;
+        leadZ += aimZ * pull;
       }
     }
     const reach = 4.5 + Math.min(1.5, sub.speed) * 2,
-      ll = Math.hypot(lx, lz);
-    if (ll > reach) {
-      lx *= reach / ll;
-      lz *= reach / ll;
+      leadLen = Math.hypot(leadX, leadZ);
+    if (leadLen > reach) {
+      leadX *= reach / leadLen;
+      leadZ *= reach / leadLen;
     }
-    const lk = damp(1.6, dt);
-    this.lead.x += (lx - this.lead.x) * lk;
-    this.lead.z += (lz - this.lead.z) * lk;
+    const leadBlend = damp(1.6, dt);
+    this.lead.x += (leadX - this.lead.x) * leadBlend;
+    this.lead.z += (leadZ - this.lead.z) * leadBlend;
   }
 }

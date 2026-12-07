@@ -48,10 +48,10 @@ export function createSkulls(deps: SkullDeps) {
 
   const GEM_COLS = ["#8affd8", "#7ae0ff", "#b8ffc8", "#c8f0ff", "#9ab8ff"];
   const SKULL = (() => {
-    const flat = (g) => {
-      const n = g.toNonIndexed();
-      n.computeVertexNormals();
-      return n;
+    const flat = (geo) => {
+      const nonIndexed = geo.toNonIndexed();
+      nonIndexed.computeVertexNormals();
+      return nonIndexed;
     };
     return {
       cranium: flat(
@@ -77,35 +77,38 @@ export function createSkulls(deps: SkullDeps) {
 
   // a soft beam of light standing over each skull, bright at the bottom and fading out 14 m up (added on, B + F)
   const BEAM_GEO = (() => {
-    const g = new THREE.CylinderGeometry(0.14, 0.28, 14, 6, 4, true).translate(
-        0,
-        7,
-        0
-      ),
-      pos = g.attributes.position,
-      c: number[] = [];
+    const geo = new THREE.CylinderGeometry(
+        0.14,
+        0.28,
+        14,
+        6,
+        4,
+        true
+      ).translate(0, 7, 0),
+      pos = geo.attributes.position,
+      colors: number[] = [];
     for (let i = 0; i < pos.count; i += 1) {
-      const k = (1 - pos.getY(i) / 14) ** 1.6;
-      c.push(k, k, k);
+      const fade = (1 - pos.getY(i) / 14) ** 1.6;
+      colors.push(fade, fade, fade);
     }
-    g.setAttribute("color", new THREE.Float32BufferAttribute(c, 3));
-    return g;
+    geo.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+    return geo;
   })();
 
   function makeSkull(col) {
-    const g = new THREE.Group(),
-      at2 = (m, x, y, z) => {
-        m.position.set(x, y, z);
-        g.add(m);
-        return m;
+    const group = new THREE.Group(),
+      at2 = (mesh, x, y, z) => {
+        mesh.position.set(x, y, z);
+        group.add(mesh);
+        return mesh;
       };
     at2(new THREE.Mesh(SKULL.cranium, BONE), 0, 0, 0);
     at2(new THREE.Mesh(SKULL.face, BONE), 0, 0, 0);
     at2(new THREE.Mesh(SKULL.jaw, BONE), 0, 0, 0);
     const glow = mat({ color: col, mode: "unlit", intensity: 1.2 });
-    for (const s of [-1, 1]) {
-      at2(new THREE.Mesh(SKULL.socket, SOCKET), s * 0.085, -0.03, 0.232);
-      at2(new THREE.Mesh(SKULL.eye, glow), s * 0.085, -0.03, 0.245);
+    for (const side of [-1, 1]) {
+      at2(new THREE.Mesh(SKULL.socket, SOCKET), side * 0.085, -0.03, 0.232);
+      at2(new THREE.Mesh(SKULL.eye, glow), side * 0.085, -0.03, 0.245);
     }
     at2(new THREE.Mesh(SKULL.nose, SOCKET), 0, -0.11, 0.235);
     at2(
@@ -131,17 +134,17 @@ export function createSkulls(deps: SkullDeps) {
       0
     );
     halo.renderOrder = 3;
-    g.scale.setScalar(1.6);
-    g.userData = { halo, glow };
-    return g;
+    group.scale.setScalar(1.6);
+    group.userData = { halo, glow };
+    return group;
   }
 
   const gems: Gem[] = level.gemSpots.map((pos, i) => {
     const col = GEM_COLS[i % GEM_COLS.length],
-      m = makeSkull(col);
-    m.position.copy(pos);
-    m.rotation.y = i * 1.3;
-    scene.add(m);
+      skull = makeSkull(col);
+    skull.position.copy(pos);
+    skull.rotation.y = i * 1.3;
+    scene.add(skull);
     const beam = new THREE.Mesh(
       BEAM_GEO,
       mat({
@@ -156,15 +159,15 @@ export function createSkulls(deps: SkullDeps) {
     beam.position.set(pos.x, pos.y - 0.6, pos.z);
     beam.renderOrder = 3;
     scene.add(beam);
-    const sh = blobShadow(level.atlas);
-    sh.scale.setScalar(0.55);
-    scene.add(sh);
-    const g = world.ground(pos.x, pos.z, pos.y - 0.3, 0.05).y;
-    sh.position.set(pos.x, g + 0.03, pos.z);
+    const shadow = blobShadow(level.atlas);
+    shadow.scale.setScalar(0.55);
+    scene.add(shadow);
+    const groundY = world.ground(pos.x, pos.z, pos.y - 0.3, 0.05).y;
+    shadow.position.set(pos.x, groundY + 0.03, pos.z);
     return {
-      mesh: m,
+      mesh: skull,
       beam,
-      shadow: sh,
+      shadow,
       base: pos.clone(),
       got: false as boolean,
       i,
@@ -173,44 +176,46 @@ export function createSkulls(deps: SkullDeps) {
   });
   let gotCount = 0;
 
-  function updateGem(g, dt, playing, state, player: Player) {
-    if (g.got) {
+  function updateGem(gem, dt, playing, state, player: Player) {
+    if (gem.got) {
       return;
     }
-    g.mesh.rotation.y += dt * 1.1;
-    g.mesh.rotation.z = Math.sin(state.t * 1.7 + g.i) * 0.12;
+    gem.mesh.rotation.y += dt * 1.1;
+    gem.mesh.rotation.z = Math.sin(state.t * 1.7 + gem.i) * 0.12;
     {
-      const k = 0.5 + 0.5 * Math.sin(state.t * 3 + g.i);
-      g.mesh.userData.halo.scale.setScalar(1 + 0.25 * k);
-      g.mesh.userData.halo.material.setColor(
-        GEM_COLS[g.i % GEM_COLS.length],
-        0.12 + 0.12 * k
+      const pulse = 0.5 + 0.5 * Math.sin(state.t * 3 + gem.i);
+      gem.mesh.userData.halo.scale.setScalar(1 + 0.25 * pulse);
+      gem.mesh.userData.halo.material.setColor(
+        GEM_COLS[gem.i % GEM_COLS.length],
+        0.12 + 0.12 * pulse
       );
     }
-    if (g.follow) {
-      g.beam.position.set(g.base.x, g.base.y - 0.6, g.base.z);
+    if (gem.follow) {
+      gem.beam.position.set(gem.base.x, gem.base.y - 0.6, gem.base.z);
     }
-    if (g.follow) {
-      const tr = g.follow.body.translation(),
-        q = g.follow.body.rotation();
-      g.base
-        .copy(g.follow.local)
-        .applyQuaternion(new THREE.Quaternion(q.x, q.y, q.z, q.w))
-        .add(new THREE.Vector3(tr.x, tr.y, tr.z));
-      g.mesh.position.x = g.base.x;
-      g.mesh.position.z = g.base.z;
-      g.shadow.visible = false;
+    if (gem.follow) {
+      const bodyPos = gem.follow.body.translation(),
+        bodyRot = gem.follow.body.rotation();
+      gem.base
+        .copy(gem.follow.local)
+        .applyQuaternion(
+          new THREE.Quaternion(bodyRot.x, bodyRot.y, bodyRot.z, bodyRot.w)
+        )
+        .add(new THREE.Vector3(bodyPos.x, bodyPos.y, bodyPos.z));
+      gem.mesh.position.x = gem.base.x;
+      gem.mesh.position.z = gem.base.z;
+      gem.shadow.visible = false;
     }
-    g.mesh.position.y = g.base.y + Math.sin(state.t * 2.2 + g.i) * 0.1;
-    const dx = g.base.x - player.pos.x,
-      dy = g.base.y - (player.pos.y + 0.9),
-      dz = g.base.z - player.pos.z;
+    gem.mesh.position.y = gem.base.y + Math.sin(state.t * 2.2 + gem.i) * 0.1;
+    const dx = gem.base.x - player.pos.x,
+      dy = gem.base.y - (player.pos.y + 0.9),
+      dz = gem.base.z - player.pos.z;
     if (playing && dx * dx + dy * dy + dz * dz < 1.05) {
-      g.got = true;
-      scene.remove(g.mesh);
-      scene.remove(g.shadow);
-      scene.remove(g.beam);
-      deps.burst(g.base, GEM_COLS[g.i % GEM_COLS.length]);
+      gem.got = true;
+      scene.remove(gem.mesh);
+      scene.remove(gem.shadow);
+      scene.remove(gem.beam);
+      deps.burst(gem.base, GEM_COLS[gem.i % GEM_COLS.length]);
       gotCount += 1;
       state.gems = gotCount;
       sfx.gem(gotCount);
@@ -227,26 +232,26 @@ export function createSkulls(deps: SkullDeps) {
   }
 
   function update(dt, playing, state, player: Player) {
-    for (const g of gems) {
-      updateGem(g, dt, playing, state, player);
+    for (const gem of gems) {
+      updateGem(gem, dt, playing, state, player);
     }
   }
 
   // the freed skulls return to their resting places (the knight fell)
   function returnSkulls(state) {
-    let n = 0;
-    for (const g of gems) {
-      if (g.got) {
-        g.got = false;
-        scene.add(g.mesh);
-        scene.add(g.beam);
-        scene.add(g.shadow);
-        n += 1;
+    let returned = 0;
+    for (const gem of gems) {
+      if (gem.got) {
+        gem.got = false;
+        scene.add(gem.mesh);
+        scene.add(gem.beam);
+        scene.add(gem.shadow);
+        returned += 1;
       }
     }
     gotCount = 0;
     state.gems = 0;
-    return n;
+    return returned;
   }
 
   return { gems, GEM_COLS, update, returnSkulls };

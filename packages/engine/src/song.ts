@@ -19,42 +19,48 @@ export interface BellVoice {
 
 // strike a bell of `partials` at frequency f
 export function strikeBell(
-  a: Audio,
-  f: number,
+  audio: Audio,
+  freq: number,
   partials: BellPartial[],
   voice: BellVoice,
   vol = 0.06
 ) {
-  for (const p of partials) {
-    a.bell(f * p.ratio, vol * p.gain, voice.dur, voice.ratio, voice.index);
+  for (const partial of partials) {
+    audio.bell(
+      freq * partial.ratio,
+      vol * partial.gain,
+      voice.dur,
+      voice.ratio,
+      voice.index
+    );
   }
 }
 
 // a sustained drone: detuned sawtooths through one dark low-pass; the game
 // owns the returned nodes and moves them as its weather asks
 export function startDrone(
-  a: Audio,
+  audio: Audio,
   freqs: [number, number][],
   cutoff: number
 ) {
-  if (!(a.ctx && a.music)) {
+  if (!(audio.ctx && audio.music)) {
     return { filter: null, gain: null };
   }
-  const filter = a.ctx.createBiquadFilter(),
-    gain = a.ctx.createGain();
+  const filter = audio.ctx.createBiquadFilter(),
+    gain = audio.ctx.createGain();
   filter.type = "lowpass";
   filter.frequency.value = cutoff;
   filter.Q.value = 2;
   gain.gain.value = 0;
   filter.connect(gain);
-  gain.connect(a.music);
-  for (const [f, det] of freqs) {
-    const o = a.ctx.createOscillator();
-    o.type = "sawtooth";
-    o.frequency.value = f;
-    o.detune.value = det;
-    o.connect(filter);
-    o.start();
+  gain.connect(audio.music);
+  for (const [freq, det] of freqs) {
+    const osc = audio.ctx.createOscillator();
+    osc.type = "sawtooth";
+    osc.frequency.value = freq;
+    osc.detune.value = det;
+    osc.connect(filter);
+    osc.start();
   }
   return { filter, gain };
 }
@@ -89,20 +95,26 @@ export class SongPlayer {
     if (this.timer > 0) {
       return;
     }
-    const s = this.song,
-      f = s.notes[s.melody[this.phase % s.melody.length]];
-    this.audio.bell(f, s.voice.vol, s.voice.dur, s.voice.ratio, s.voice.index);
-    if (s.echo && this.phase % s.echo.every === 0) {
+    const { song } = this,
+      freq = song.notes[song.melody[this.phase % song.melody.length]];
+    this.audio.bell(
+      freq,
+      song.voice.vol,
+      song.voice.dur,
+      song.voice.ratio,
+      song.voice.index
+    );
+    if (song.echo && this.phase % song.echo.every === 0) {
       this.audio.bell(
-        f / s.echo.div,
-        s.echo.vol,
-        s.voice.dur,
-        s.voice.ratio,
-        s.voice.index,
+        freq / song.echo.div,
+        song.echo.vol,
+        song.voice.dur,
+        song.voice.ratio,
+        song.voice.index,
         0.02
       );
     }
     this.phase += 1;
-    this.timer = s.rhythm[this.phase % s.rhythm.length];
+    this.timer = song.rhythm[this.phase % song.rhythm.length];
   }
 }

@@ -78,7 +78,7 @@ export interface PageOutcome {
 /** spawn → drain → wait → SIGKILL → reap. Returns whether the artefact
  *  landed and the stderr tail; printing the post-mortem is the caller's
  *  (each tool reports its own verdicts). */
-export async function runPage(o: PageRun): Promise<PageOutcome> {
+export async function runPage(run: PageRun): Promise<PageOutcome> {
   const chrome = Bun.spawn(
     [
       CHROME,
@@ -86,13 +86,13 @@ export async function runPage(o: PageRun): Promise<PageOutcome> {
       "--mute-audio",
       "--autoplay-policy=user-gesture-required",
       "--disable-gpu-sandbox",
-      ...(o.webgpu ? ["--enable-unsafe-webgpu"] : []),
+      ...(run.webgpu ? ["--enable-unsafe-webgpu"] : []),
       ...RUNNER_FLAGS,
-      ...(o.consoleLog ? ["--enable-logging=stderr", "--v=0"] : []),
-      `--user-data-dir=${o.profile}`,
-      `--window-size=${o.window ?? "640,480"}`,
-      ...(o.budget ? [`--virtual-time-budget=${o.budget}`] : []),
-      o.url,
+      ...(run.consoleLog ? ["--enable-logging=stderr", "--v=0"] : []),
+      `--user-data-dir=${run.profile}`,
+      `--window-size=${run.window ?? "640,480"}`,
+      ...(run.budget ? [`--virtual-time-budget=${run.budget}`] : []),
+      run.url,
     ],
     { stdio: ["ignore", "ignore", "pipe"] }
   );
@@ -109,7 +109,7 @@ export async function runPage(o: PageRun): Promise<PageOutcome> {
       })
     )
     .catch(() => undefined); // the stream ends when Chrome dies
-  const got = await waitUntil(o.done, o.tries);
+  const got = await waitUntil(run.done, run.tries);
   chrome.kill("SIGKILL");
   await chrome.exited; // reaped before the next page's launch
   return { got, tail };
@@ -122,20 +122,20 @@ export function chromeNoise(tail: string[]): string {
   return tail
     .join("")
     .split(/\r?\n/)
-    .filter((l) => l.includes("CONSOLE") || l.includes("ERROR"))
+    .filter((line) => line.includes("CONSOLE") || line.includes("ERROR"))
     .slice(-6)
     .join("\n");
 }
 
 /** the raw last words: what a dead browser actually said */
-export function chromeTail(tail: string[], n = 20): string {
+export function chromeTail(tail: string[], lineCount = 20): string {
   return (
     "   stderr tail:\n  " +
     tail
       .join("")
       .split(/\r?\n/)
-      .filter((l) => l.trim() !== "")
-      .slice(-n)
+      .filter((line) => line.trim() !== "")
+      .slice(-lineCount)
       .join("\n  ")
   );
 }
@@ -147,9 +147,9 @@ export function sweepShm(): void {
   if (!existsSync("/dev/shm")) {
     return;
   }
-  for (const f of readdirSync("/dev/shm")) {
-    if (f.startsWith("com.google.")) {
-      rmSync(`/dev/shm/${f}`, { force: true });
+  for (const file of readdirSync("/dev/shm")) {
+    if (file.startsWith("com.google.")) {
+      rmSync(`/dev/shm/${file}`, { force: true });
     }
   }
 }

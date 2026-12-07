@@ -59,7 +59,7 @@ const LAMP = new THREE.Vector3(0, 2.18, -0.62);
 const moths: THREE.Mesh[] = [];
 const mothGeo = new THREE.PlaneGeometry(0.055, 0.045);
 for (let i = 0; i < 6; i += 1) {
-  const m = new THREE.Mesh(
+  const moth = new THREE.Mesh(
     mothGeo,
     psx.material({
       color: 0xff_ec_cc,
@@ -68,15 +68,15 @@ for (let i = 0; i < 6; i += 1) {
       opacity: 0.95,
     })
   );
-  m.userData = {
+  moth.userData = {
     speed: 1.6 + i * 0.37,
     phase: i * 2.1,
     rx: 0.25 + (i % 3) * 0.16,
     rz: 0.2 + ((i + 1) % 3) * 0.14,
     wob: 2.6 + (i % 4),
   };
-  moths.push(m);
-  scene.add(m);
+  moths.push(moth);
+  scene.add(moth);
 }
 
 window.addEventListener("resize", () => {
@@ -88,28 +88,29 @@ const baseRange = psx.shared.pointRange.value;
 
 function loop() {
   requestAnimationFrame(loop);
-  const t = clock.getElapsedTime();
+  const elapsed = clock.getElapsedTime();
   controls.update();
 
   // fluorescent breathing
   psx.shared.pointRange.value =
-    baseRange * (1 + 0.02 * Math.sin(t * 43) * Math.sin(t * 3.7));
+    baseRange * (1 + 0.02 * Math.sin(elapsed * 43) * Math.sin(elapsed * 3.7));
 
-  for (const m of moths) {
-    const u = m.userData;
-    const a = t * u.speed + u.phase;
-    m.position.set(
-      LAMP.x + u.rx * Math.sin(a * 1.7 + 0.8 * Math.sin(a * u.wob)),
+  for (const moth of moths) {
+    const motion = moth.userData;
+    const a = elapsed * motion.speed + motion.phase;
+    moth.position.set(
+      LAMP.x + motion.rx * Math.sin(a * 1.7 + 0.8 * Math.sin(a * motion.wob)),
       LAMP.y + 0.13 * Math.sin(a * 3.9) - 0.06,
-      LAMP.z + u.rz * Math.cos(a * 1.3 + 0.6 * Math.sin(a * (u.wob + 1.3)))
+      LAMP.z +
+        motion.rz * Math.cos(a * 1.3 + 0.6 * Math.sin(a * (motion.wob + 1.3)))
     );
-    m.rotation.set(0, a * 2, Math.sin(a * 9) * 0.6);
+    moth.rotation.set(0, a * 2, Math.sin(a * 9) * 0.6);
   }
 
   if (camera.aspect !== psx.viewAspect) {
     camera.aspect = psx.viewAspect;
     camera.updateProjectionMatrix();
   }
-  psx.render(scene, camera, t);
+  psx.render(scene, camera, elapsed);
 }
 loop();

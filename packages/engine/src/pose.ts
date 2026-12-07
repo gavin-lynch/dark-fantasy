@@ -15,8 +15,8 @@ export const ease = (x: number) => x * x * (3 - 2 * x);
 
 /** a looping channel at phase `ph` (any real; wrapped), through its keys on a
  * closed Catmull-Rom spline */
-export function cycle(keys: CycleKeys, ph: number) {
-  const phase = ((ph % 1) + 1) % 1;
+export function cycle(keys: CycleKeys, phaseIn: number) {
+  const phase = ((phaseIn % 1) + 1) % 1;
   const n = keys.length;
   let i = n - 1;
   for (let k = 0; k < n; k += 1) {
@@ -24,41 +24,41 @@ export function cycle(keys: CycleKeys, ph: number) {
       i = k;
     }
   }
-  const k0 = keys[(i - 1 + n) % n],
-    k1 = keys[i],
-    k2 = keys[(i + 1) % n],
-    k3 = keys[(i + 2) % n];
-  const [t1] = k1,
-    t2 = k2[0] <= t1 ? k2[0] + 1 : k2[0],
-    u = (phase < t1 ? phase + 1 : phase) - t1,
-    d = t2 - t1,
-    s = d > 0 ? u / d : 0;
-  const s2 = s * s,
-    s3 = s2 * s;
+  const prevKey = keys[(i - 1 + n) % n],
+    key = keys[i],
+    nextKey = keys[(i + 1) % n],
+    afterKey = keys[(i + 2) % n];
+  const [keyT] = key,
+    nextT = nextKey[0] <= keyT ? nextKey[0] + 1 : nextKey[0],
+    elapsed = (phase < keyT ? phase + 1 : phase) - keyT,
+    span = nextT - keyT,
+    frac = span > 0 ? elapsed / span : 0;
+  const frac2 = frac * frac,
+    frac3 = frac2 * frac;
   return (
     0.5 *
-    (2 * k1[1] +
-      (-k0[1] + k2[1]) * s +
-      (2 * k0[1] - 5 * k1[1] + 4 * k2[1] - k3[1]) * s2 +
-      (-k0[1] + 3 * k1[1] - 3 * k2[1] + k3[1]) * s3)
+    (2 * key[1] +
+      (-prevKey[1] + nextKey[1]) * frac +
+      (2 * prevKey[1] - 5 * key[1] + 4 * nextKey[1] - afterKey[1]) * frac2 +
+      (-prevKey[1] + 3 * key[1] - 3 * nextKey[1] + afterKey[1]) * frac3)
   );
 }
 
 /** lay `b` over `a` by weight `w` (clamped to 1) on the given channels; in place */
 export function mixPose(
-  a: PoseMap,
-  b: PoseMap,
-  w: number,
+  base: PoseMap,
+  over: PoseMap,
+  weight: number,
   chans: readonly string[]
 ) {
-  if (w <= 0) {
-    return a;
+  if (weight <= 0) {
+    return base;
   }
-  const wt = Math.min(1, w);
+  const amount = Math.min(1, weight);
   for (const k of chans) {
-    a[k] += (b[k] - a[k]) * wt;
+    base[k] += (over[k] - base[k]) * amount;
   }
-  return a;
+  return base;
 }
 
 /** a keyed one-shot: poses at f = 0..1. A key may name only the channels it
@@ -70,34 +70,34 @@ export interface Clip {
 
 /** fill every key with every channel the clip uses (carried forward, then
  * back), so keys blend cleanly; records the channel list. Run once. */
-export function prepareClip(c: Clip) {
-  const all = new Set<string>(c.keys.flatMap((key) => Object.keys(key[1])));
-  for (let i = 1; i < c.keys.length; i += 1) {
-    c.keys[i][1] = { ...c.keys[i - 1][1], ...c.keys[i][1] };
+export function prepareClip(clip: Clip) {
+  const all = new Set<string>(clip.keys.flatMap((key) => Object.keys(key[1])));
+  for (let i = 1; i < clip.keys.length; i += 1) {
+    clip.keys[i][1] = { ...clip.keys[i - 1][1], ...clip.keys[i][1] };
   }
-  for (let i = c.keys.length - 2; i >= 0; i -= 1) {
-    for (const ch of all) {
-      if (c.keys[i][1][ch] === null) {
-        c.keys[i][1][ch] = c.keys[i + 1][1][ch];
+  for (let i = clip.keys.length - 2; i >= 0; i -= 1) {
+    for (const chan of all) {
+      if (clip.keys[i][1][chan] === null) {
+        clip.keys[i][1][chan] = clip.keys[i + 1][1][chan];
       }
     }
   }
-  c.chans = [...all];
-  return c;
+  clip.chans = [...all];
+  return clip;
 }
 
 /** a prepared clip at f, eased between its keys */
-export function sampleClip(c: Clip, f: number): PoseMap {
+export function sampleClip(clip: Clip, progress: number): PoseMap {
   let i = 0;
-  while (i < c.keys.length - 2 && c.keys[i + 1][0] <= f) {
+  while (i < clip.keys.length - 2 && clip.keys[i + 1][0] <= progress) {
     i += 1;
   }
-  const [f0, p0] = c.keys[i],
-    [f1, p1] = c.keys[i + 1],
-    u = ease(clamp((f - f0) / Math.max(1e-4, f1 - f0), 0, 1)),
-    o: PoseMap = {};
-  for (const ch of c.chans ?? []) {
-    o[ch] = p0[ch] + (p1[ch] - p0[ch]) * u;
+  const [fromF, fromPose] = clip.keys[i],
+    [toF, toPose] = clip.keys[i + 1],
+    blend = ease(clamp((progress - fromF) / Math.max(1e-4, toF - fromF), 0, 1)),
+    pose: PoseMap = {};
+  for (const chan of clip.chans ?? []) {
+    pose[chan] = fromPose[chan] + (toPose[chan] - fromPose[chan]) * blend;
   }
-  return o;
+  return pose;
 }

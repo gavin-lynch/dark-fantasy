@@ -141,8 +141,8 @@ export class Player {
   vel: THREE.Vector3;
   w: PlayerWorld;
 
-  constructor(scene, W, phys, atlas, spawn, yaw, sfx, shape) {
-    this.w = W;
+  constructor(scene, world, phys, atlas, spawn, yaw, sfx, shape) {
+    this.w = world;
     this.shape = shape;
     this.phys = phys;
     this.sfx = sfx;
@@ -213,8 +213,8 @@ export class Player {
     return this.swim;
   }
 
-  respawn(p, yaw?) {
-    this.pos.copy(p);
+  respawn(position, yaw?) {
+    this.pos.copy(position);
     this.vel.set(0, 0, 0);
     // only an actual number claims the facing; null/undefined means
     // "keep looking where you looked" (the fall-respawn and the ?at=
@@ -235,13 +235,13 @@ export class Player {
     this.hurtT = 0;
     this.downedT = 0;
     this.attack = null;
-    this.mover.place(p);
-    for (const tl of this.hero.tails) {
-      tl.init = false;
+    this.mover.place(position);
+    for (const tail of this.hero.tails) {
+      tail.init = false;
     }
   }
-  ray(o, d, len) {
-    return this.mover.ray(o, d, len);
+  ray(from, dir, len) {
+    return this.mover.ray(from, dir, len);
   }
 
   // ---------- getting hurt ----------
@@ -262,9 +262,9 @@ export class Player {
     this.hurtT = 0.42;
     let dx = this.pos.x - from.x,
       dz = this.pos.z - from.z;
-    const d = Math.hypot(dx, dz) || 1;
-    dx /= d;
-    dz /= d;
+    const dist = Math.hypot(dx, dz) || 1;
+    dx /= dist;
+    dz /= dist;
     this.vel.x = dx * knock;
     this.vel.z = dz * knock;
     if (!this.swim) {
@@ -282,10 +282,10 @@ export class Player {
 
   // ---------- the sword ----------
   // a swing turns you toward what you're pushing the stick at, or else toward the nearest thing worth hitting
-  startAttack(step, wx, wz, mag) {
+  startAttack(step, wishX, wishZ, mag) {
     const _A = ATTACKS[step];
     if (mag > 0.2) {
-      this.facing = Math.atan2(wx, wz);
+      this.facing = Math.atan2(wishX, wishZ);
     } else {
       const aim: { best: number | null; bd: number } = { best: null, bd: 3.2 };
       this.aimAtFoes(aim);
@@ -309,70 +309,70 @@ export class Player {
     }
   }
   aimAtFoes(aim) {
-    for (const f of this.enemies?.() ?? []) {
+    for (const foe of this.enemies?.() ?? []) {
       // enemies first: turn to the nearest one in front
-      const dx = f.pos.x - this.pos.x,
-        dz = f.pos.z - this.pos.z,
-        d = Math.hypot(dx, dz) - 0.5;
-      const dd = d + (f.tree ? 1.2 : 0); // the dead before trees
+      const dx = foe.pos.x - this.pos.x,
+        dz = foe.pos.z - this.pos.z,
+        dist = Math.hypot(dx, dz) - 0.5;
+      const rankDist = dist + (foe.tree ? 1.2 : 0); // the dead before trees
       if (
-        dd < aim.bd + 1 &&
-        Math.abs(f.pos.y - this.pos.y) < 2.6 &&
+        rankDist < aim.bd + 1 &&
+        Math.abs(foe.pos.y - this.pos.y) < 2.6 &&
         Math.abs(wrapA(Math.atan2(dx, dz) - this.facing)) < 1.7
       ) {
-        aim.bd = dd - 1;
+        aim.bd = rankDist - 1;
         aim.best = Math.atan2(dx, dz);
       }
     }
   }
   aimAtProps(aim) {
-    for (const p of this.phys.props) {
+    for (const prop of this.phys.props) {
       if (
-        !p.mesh ||
-        p.kind === "door" ||
-        p.kind === "plank" ||
-        p.kind === "boat"
+        !prop.mesh ||
+        prop.kind === "door" ||
+        prop.kind === "plank" ||
+        prop.kind === "boat"
       ) {
         continue;
       }
-      const tr = p.body.translation(),
-        dx = tr.x - this.pos.x,
-        dz = tr.z - this.pos.z,
-        d = Math.hypot(dx, dz);
+      const propPos = prop.body.translation(),
+        dx = propPos.x - this.pos.x,
+        dz = propPos.z - this.pos.z,
+        dist = Math.hypot(dx, dz);
       if (
-        d < aim.bd &&
-        Math.abs(tr.y - this.pos.y - 0.6) < 1.6 &&
+        dist < aim.bd &&
+        Math.abs(propPos.y - this.pos.y - 0.6) < 1.6 &&
         Math.abs(wrapA(Math.atan2(dx, dz) - this.facing)) < 1.4
       ) {
-        aim.bd = d;
+        aim.bd = dist;
         aim.best = Math.atan2(dx, dz);
       }
     }
   }
   updateAttack(dt) {
-    const a = this.attack,
-      A = ATTACKS[a.step];
-    a.t += dt;
-    const f = a.t / A.dur;
-    if (!a.swung && f > A.win[0] - 0.08) {
-      a.swung = true;
-      this.sfx?.swing(a.step);
+    const swing = this.attack,
+      spec = ATTACKS[swing.step];
+    swing.t += dt;
+    const phase = swing.t / spec.dur;
+    if (!swing.swung && phase > spec.win[0] - 0.08) {
+      swing.swung = true;
+      this.sfx?.swing(swing.step);
     }
     // a step into the swing
-    if (!a.lunged && f > A.win[0] - 0.05 && this.grounded) {
-      a.lunged = true;
-      const v = a.step === 2 ? 5.2 : 3.6;
-      this.vel.x += Math.sin(this.facing) * v;
-      this.vel.z += Math.cos(this.facing) * v;
+    if (!swing.lunged && phase > spec.win[0] - 0.05 && this.grounded) {
+      swing.lunged = true;
+      const lungeSpeed = swing.step === 2 ? 5.2 : 3.6;
+      this.vel.x += Math.sin(this.facing) * lungeSpeed;
+      this.vel.z += Math.cos(this.facing) * lungeSpeed;
     }
-    if (a.step === 3) {
+    if (swing.step === 3) {
       this.vel.y = Math.max(this.vel.y, -2.5); // the spin slash hangs a moment in the air
     }
-    if (f >= A.win[0] && f <= A.win[1]) {
-      this.swordHits(a, A, f);
+    if (phase >= spec.win[0] && phase <= spec.win[1]) {
+      this.swordHits(swing, spec, phase);
     }
-    if (a.step === 2 && !a.slam && f > 0.56) {
-      a.slam = true;
+    if (swing.step === 2 && !swing.slam && phase > 0.56) {
+      swing.slam = true;
       this.events.push({
         slam: this.pos
           .clone()
@@ -386,10 +386,10 @@ export class Player {
       });
     }
     this.drawnT = Math.max(this.drawnT, 2.5);
-    if (a.t >= A.dur) {
-      if (a.queued && this.grounded) {
+    if (swing.t >= spec.dur) {
+      if (swing.queued && this.grounded) {
         this.startAttack(
-          a.step + 1,
+          swing.step + 1,
           ...(this.lastIn ?? ([0, 0, 0] as [number, number, number]))
         );
         this.attack.chain = true;
@@ -400,123 +400,135 @@ export class Player {
     }
   }
   // what the blade meets: props in the arc in front get knocked (and break if they're breakable); a wall rings
-  swordHits(a, A, f) {
-    const fx = Math.sin(this.facing),
-      fz = Math.cos(this.facing);
-    for (const p of this.phys.props) {
-      this.swordHitProp(a, A, p, fx, fz);
+  swordHits(swing, spec, phase) {
+    const fwdX = Math.sin(this.facing),
+      fwdZ = Math.cos(this.facing);
+    for (const prop of this.phys.props) {
+      this.swordHitProp(swing, spec, prop, fwdX, fwdZ);
     }
     // enemies: each once per swing, inside the same arc (a little more reach for their bodies)
-    for (const fo of this.enemies?.() ?? []) {
-      this.swordHitFoe(a, A, fo, fx, fz);
+    for (const foe of this.enemies?.() ?? []) {
+      this.swordHitFoe(swing, spec, foe, fwdX, fwdZ);
     }
     // the blade rings off a wall right in front
-    if (!a.rang && f > (A.win[0] + A.win[1]) / 2) {
-      a.rang = true;
-      const o = { x: this.pos.x, y: this.pos.y + 1.2, z: this.pos.z },
-        h = this.ray(o, { x: fx, y: 0, z: fz }, 1.7);
-      if (h && !this.phys.byCollider.get(h.collider.handle)) {
+    if (!swing.rang && phase > (spec.win[0] + spec.win[1]) / 2) {
+      swing.rang = true;
+      const from = { x: this.pos.x, y: this.pos.y + 1.2, z: this.pos.z },
+        wallHit = this.ray(from, { x: fwdX, y: 0, z: fwdZ }, 1.7);
+      if (wallHit && !this.phys.byCollider.get(wallHit.collider.handle)) {
         this.events.push({
           clang: new THREE.Vector3(
-            o.x + fx * h.timeOfImpact,
-            o.y,
-            o.z + fz * h.timeOfImpact
+            from.x + fwdX * wallHit.timeOfImpact,
+            from.y,
+            from.z + fwdZ * wallHit.timeOfImpact
           ),
         });
       }
     }
   }
-  swordHitProp(a, A, p, fx, fz) {
-    if (a.hit.has(p) || !p.mesh || p.kind === "plank") {
+  swordHitProp(swing, spec, prop, fwdX, fwdZ) {
+    if (swing.hit.has(prop) || !prop.mesh || prop.kind === "plank") {
       return;
     }
-    const tr = p.body.translation(),
-      dx = tr.x - this.pos.x,
-      dz = tr.z - this.pos.z,
-      dy = tr.y - this.pos.y,
-      d = Math.hypot(dx, dz);
-    if (d > A.reach || dy < -0.6 || dy > 2.4) {
+    const propPos = prop.body.translation(),
+      dx = propPos.x - this.pos.x,
+      dz = propPos.z - this.pos.z,
+      dy = propPos.y - this.pos.y,
+      dist = Math.hypot(dx, dz);
+    if (dist > spec.reach || dy < -0.6 || dy > 2.4) {
       return;
     }
-    if (d > 0.3 && (dx * fx + dz * fz) / d < Math.cos(A.arc)) {
+    if (dist > 0.3 && (dx * fwdX + dz * fwdZ) / dist < Math.cos(spec.arc)) {
       return;
     }
-    a.hit.add(p);
-    const ox = d > 0.05 ? dx / d : fx,
-      oz = d > 0.05 ? dz / d : fz,
-      mass = p.body.mass();
-    const dmg = a.step === 2 ? 2 : 1;
-    p.hp -= dmg;
-    const pt = new THREE.Vector3(
-      tr.x - ox * 0.25,
-      tr.y + 0.1,
-      tr.z - oz * 0.25
+    swing.hit.add(prop);
+    const pushX = dist > 0.05 ? dx / dist : fwdX,
+      pushZ = dist > 0.05 ? dz / dist : fwdZ,
+      mass = prop.body.mass();
+    const dmg = swing.step === 2 ? 2 : 1;
+    prop.hp -= dmg;
+    const hitPos = new THREE.Vector3(
+      propPos.x - pushX * 0.25,
+      propPos.y + 0.1,
+      propPos.z - pushZ * 0.25
     );
-    if (p.hp <= 0 && p.shard) {
-      this.phys.breakProp(p, { x: ox, z: oz });
+    if (prop.hp <= 0 && prop.shard) {
+      this.phys.breakProp(prop, { x: pushX, z: pushZ });
       this.events.push({
-        hit: pt,
-        kind: p.kind,
+        hit: hitPos,
+        kind: prop.kind,
         broke: true,
-        power: A.power,
+        power: spec.power,
       });
       return;
     }
-    const dv = 7 * A.power,
-      J = Math.min(mass * dv, 900 * A.power);
-    p.body.wakeUp();
-    p.body.applyImpulse(
-      { x: ox * J, y: J * (a.step === 2 ? 0.25 : 0.45), z: oz * J },
-      true
-    );
-    p.body.applyTorqueImpulse(
+    const deltaV = 7 * spec.power,
+      impulse = Math.min(mass * deltaV, 900 * spec.power);
+    prop.body.wakeUp();
+    prop.body.applyImpulse(
       {
-        x: (Math.random() - 0.5) * J * 0.3,
-        y: (Math.random() - 0.5) * J * 0.3,
-        z: (Math.random() - 0.5) * J * 0.3,
+        x: pushX * impulse,
+        y: impulse * (swing.step === 2 ? 0.25 : 0.45),
+        z: pushZ * impulse,
       },
       true
     );
-    this.events.push({ hit: pt, kind: p.kind, broke: false, power: A.power });
+    prop.body.applyTorqueImpulse(
+      {
+        x: (Math.random() - 0.5) * impulse * 0.3,
+        y: (Math.random() - 0.5) * impulse * 0.3,
+        z: (Math.random() - 0.5) * impulse * 0.3,
+      },
+      true
+    );
+    this.events.push({
+      hit: hitPos,
+      kind: prop.kind,
+      broke: false,
+      power: spec.power,
+    });
   }
-  swordHitFoe(a, A, fo, fx, fz) {
-    if (a.hit.has(fo)) {
+  swordHitFoe(swing, spec, foe, fwdX, fwdZ) {
+    if (swing.hit.has(foe)) {
       return;
     }
-    const c =
-      fo.kind === "bat"
-        ? fo.pos
-        : { x: fo.pos.x, y: fo.pos.y + 0.9, z: fo.pos.z };
-    const dx = c.x - this.pos.x,
-      dz = c.z - this.pos.z,
-      dy = c.y - this.pos.y,
-      d = Math.hypot(dx, dz),
-      rad = fo.K.rad ?? 0.5;
-    if (d - rad > A.reach || dy < -0.8 || dy > 3.0) {
+    const target =
+      foe.kind === "bat"
+        ? foe.pos
+        : { x: foe.pos.x, y: foe.pos.y + 0.9, z: foe.pos.z };
+    const dx = target.x - this.pos.x,
+      dz = target.z - this.pos.z,
+      dy = target.y - this.pos.y,
+      dist = Math.hypot(dx, dz),
+      rad = foe.K.rad ?? 0.5;
+    if (dist - rad > spec.reach || dy < -0.8 || dy > 3.0) {
       return;
     }
-    if (d > rad + 0.2 && (dx * fx + dz * fz) / d < Math.cos(A.arc)) {
+    if (
+      dist > rad + 0.2 &&
+      (dx * fwdX + dz * fwdZ) / dist < Math.cos(spec.arc)
+    ) {
       return;
     }
-    a.hit.add(fo);
-    const ox = d > 0.05 ? dx / d : fx,
-      oz = d > 0.05 ? dz / d : fz;
+    swing.hit.add(foe);
+    const pushX = dist > 0.05 ? dx / dist : fwdX,
+      pushZ = dist > 0.05 ? dz / dist : fwdZ;
     const broke = this.foeHit(
-      fo,
-      { x: ox, z: oz },
-      A.power,
-      a.step === 2 ? 2 : 1,
-      a.step
+      foe,
+      { x: pushX, z: pushZ },
+      spec.power,
+      swing.step === 2 ? 2 : 1,
+      swing.step
     );
     this.events.push({
       hit: new THREE.Vector3(
-        c.x - ox * 0.3,
-        fo.kind === "bat" ? c.y : this.pos.y + 1.1,
-        c.z - oz * 0.3
+        target.x - pushX * 0.3,
+        foe.kind === "bat" ? target.y : this.pos.y + 1.1,
+        target.z - pushZ * 0.3
       ),
-      kind: fo.kind,
+      kind: foe.kind,
       broke,
-      power: A.power,
+      power: spec.power,
       foe: true,
     });
   }
@@ -532,13 +544,13 @@ export class Player {
     this.mover.update(this, dt, inp, camYaw);
   }
 
-  swordInput(ctrl, wx, wz, mag) {
+  swordInput(ctrl, wishX, wishZ, mag) {
     // the sword: click to swing; click again in the back half of a swing to chain the next (three on the ground);
     // in the air it's one spinning slash
-    this.lastIn = [wx, wz, mag];
+    this.lastIn = [wishX, wishZ, mag];
     if (ctrl.attack && !this.mantle && this.dashT < 0) {
       if (!this.attack) {
-        this.startAttack(this.grounded ? 0 : 3, wx, wz, mag);
+        this.startAttack(this.grounded ? 0 : 3, wishX, wishZ, mag);
       } else if (this.attack.step < 2 && this.attack.t > 0.06) {
         this.attack.queued = true; // buffered: a click any time in a swing chains the next
       }
@@ -547,7 +559,7 @@ export class Player {
 
   // the picture: pose and skin the knight, the scarf, the shade, the blob shadow
   animate(dt, t) {
-    const hs = Math.hypot(this.vel.x, this.vel.z);
+    const groundSpeed = Math.hypot(this.vel.x, this.vel.z);
     this.root.position.copy(this.pos);
     this.root.rotation.y = this.facing;
     let lookYaw: number | null = null,
@@ -555,10 +567,10 @@ export class Player {
     if (this.lookAt) {
       const dx = this.lookAt.x - this.pos.x,
         dz = this.lookAt.z - this.pos.z,
-        d = Math.hypot(dx, dz);
+        dist = Math.hypot(dx, dz);
       lookYaw = wrapA(Math.atan2(dx, dz) - this.facing);
       lookPitch = -clamp(
-        Math.atan2(this.lookAt.y - (this.pos.y + 1.6), d) * 0.6,
+        Math.atan2(this.lookAt.y - (this.pos.y + 1.6), dist) * 0.6,
         -0.4,
         0.5
       );
@@ -568,7 +580,7 @@ export class Player {
     }
     const surf = waveY(this.pos.x, this.pos.z, t, this.w.waterY);
     this.hero.anim.update(dt, {
-      speed: hs,
+      speed: groundSpeed,
       grounded: this.grounded,
       vy: this.vel.y,
       land: this.landT,
@@ -626,13 +638,13 @@ export class Player {
       { x: 0, y: -1, z: 0 },
       14
     );
-    const gy = hit ? this.pos.y + 0.6 - hit.timeOfImpact : -99;
-    this.groundY = gy;
-    const hgt = Math.max(0, this.pos.y - gy),
-      sc = Math.max(0.4, 1.3 - hgt * 0.13);
-    this.shadow.position.set(this.pos.x, gy + 0.03, this.pos.z);
-    this.shadow.scale.set(sc, 1, sc);
-    this.shadow.visible = hit !== null && hgt < 8 && gy > surf - 0.05;
-    updateScarf(this.hero, dt, t, Math.max(gy, -5), this.swim);
+    const groundY = hit ? this.pos.y + 0.6 - hit.timeOfImpact : -99;
+    this.groundY = groundY;
+    const hgt = Math.max(0, this.pos.y - groundY),
+      shadowScale = Math.max(0.4, 1.3 - hgt * 0.13);
+    this.shadow.position.set(this.pos.x, groundY + 0.03, this.pos.z);
+    this.shadow.scale.set(shadowScale, 1, shadowScale);
+    this.shadow.visible = hit !== null && hgt < 8 && groundY > surf - 0.05;
+    updateScarf(this.hero, dt, t, Math.max(groundY, -5), this.swim);
   }
 }

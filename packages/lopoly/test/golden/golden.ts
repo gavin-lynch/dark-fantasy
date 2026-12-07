@@ -37,18 +37,18 @@ const golden = `${import.meta.dir}/.golden`;
 const repo = join(import.meta.dir, "..", "..", "..", "..");
 const PORT = 8182;
 const COLLECT = 9334;
-const W = 640;
-const H = 480;
+const WIDTH = 640;
+const HEIGHT = 480;
 
 // ---------- vendor: three-psx's context, served from inside this repo ----------
 const vendor = join(golden, "three-psx", "src");
 mkdirSync(vendor, { recursive: true });
 await Promise.all(
-  ["PSX.ts", "shaders.ts", "presets.ts"].map(async (f) => {
-    const src = await Bun.file(join(upstream, f)).text();
+  ["PSX.ts", "shaders.ts", "presets.ts"].map(async (file) => {
+    const src = await Bun.file(join(upstream, file)).text();
     // upstream imports each other by .js; serve.ts transpiles .ts paths
     writeFileSync(
-      join(vendor, f),
+      join(vendor, file),
       src.replace(/(?<path>\.\/\w+)\.js/g, "$<path>.ts")
     );
   })
@@ -60,16 +60,16 @@ await Promise.all(
 const legacyDir = join(golden, "legacy");
 mkdirSync(legacyDir, { recursive: true });
 let haveLegacy = true;
-for (const f of ["ps1.ts", "bits.ts"]) {
+for (const file of ["ps1.ts", "bits.ts"]) {
   const old = Bun.spawnSync({
-    cmd: ["git", "show", `8e9cbe1^:src/engine/${f}`],
+    cmd: ["git", "show", `8e9cbe1^:src/engine/${file}`],
     cwd: repo,
   });
   if (old.exitCode !== 0) {
     haveLegacy = false;
     break;
   }
-  writeFileSync(join(legacyDir, f), old.stdout.toString());
+  writeFileSync(join(legacyDir, file), old.stdout.toString());
 }
 
 // ---------- the fixed scene, once per library ----------
@@ -91,8 +91,8 @@ function checker(a: string, b: string): THREE.Texture {
 }
 
 const canvas = document.createElement("canvas");
-canvas.width = ${W};
-canvas.height = ${H};
+canvas.width = ${WIDTH};
+canvas.height = ${HEIGHT};
 document.body.appendChild(canvas);
 // one renderer, built identically for both pages, with the drawing buffer
 // kept so readPixels can see the final frame
@@ -103,7 +103,7 @@ const renderer = new THREE.WebGLRenderer({
 });
 renderer.setPixelRatio(1);
 const psx = new ${ctor}({ renderer, width: 320, height: 240 });
-psx.setSize(${W}, ${H});
+psx.setSize(${WIDTH}, ${HEIGHT});
 psx.setFog(0x101018, 4, 30);
 psx.setLight([-0.5, -1, -0.3], 0xffffff, 0x404050);
 
@@ -133,8 +133,8 @@ camera.lookAt(0, 1.2, 0);
 psx.render(scene, camera, T);
 
 const gl = renderer.getContext();
-const px = new Uint8Array(${W} * ${H} * 4);
-gl.readPixels(0, 0, ${W}, ${H}, gl.RGBA, gl.UNSIGNED_BYTE, px);
+const px = new Uint8Array(${WIDTH} * ${HEIGHT} * 4);
+gl.readPixels(0, 0, ${WIDTH}, ${HEIGHT}, gl.RGBA, gl.UNSIGNED_BYTE, px);
 fetch("http://localhost:${COLLECT}/pix?key=${key}", {
   method: "POST",
   body: px,
@@ -239,8 +239,8 @@ function attr(
 }
 
 const canvas = document.createElement("canvas");
-canvas.width = ${W};
-canvas.height = ${H};
+canvas.width = ${WIDTH};
+canvas.height = ${HEIGHT};
 document.body.appendChild(canvas);
 const renderer = new THREE.WebGLRenderer({
   canvas,
@@ -249,7 +249,7 @@ const renderer = new THREE.WebGLRenderer({
 });
 renderer.setPixelRatio(1);
 const psx = new PSXContext({ renderer, width: 320, height: 240 });
-psx.setSize(${W}, ${H});
+psx.setSize(${WIDTH}, ${HEIGHT});
 psx.setFog(0x101018, 4, 30, { a: 0.6, near: 25, far: 60 });
 psx.setGteAmbient(0x404050);
 psx.setGteLight(0, [-0.5, -1, -0.3], 0xfff0d0, 1);
@@ -366,8 +366,8 @@ camera.lookAt(0, 1.2, 0);
 psx.render(scene, camera, T);
 
 const gl = renderer.getContext();
-const px = new Uint8Array(${W} * ${H} * 4);
-gl.readPixels(0, 0, ${W}, ${H}, gl.RGBA, gl.UNSIGNED_BYTE, px);
+const px = new Uint8Array(${WIDTH} * ${HEIGHT} * 4);
+gl.readPixels(0, 0, ${WIDTH}, ${HEIGHT}, gl.RGBA, gl.UNSIGNED_BYTE, px);
 fetch("http://localhost:${COLLECT}/pix?key=game", {
   method: "POST",
   body: px,
@@ -1455,8 +1455,8 @@ if (!gl) {
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
   const probe = MAT({});
   await renderer.renderAsync(scene, camera);
-  const px = new Uint8Array(${W} * ${H} * 4);
-  gl.readPixels(0, 0, ${W}, ${H}, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  const px = new Uint8Array(${WIDTH} * ${HEIGHT} * 4);
+  gl.readPixels(0, 0, ${WIDTH}, ${HEIGHT}, gl.RGBA, gl.UNSIGNED_BYTE, px);
   fetch(
     "http://localhost:${COLLECT}/pix?key=${key}&meta=" +
       (probe.isNodeMaterial ? "node" : "other"),
@@ -1477,8 +1477,8 @@ renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
 const probe = MAT({});
 renderer.render(scene, camera);
 const gl = renderer.getContext();
-const px = new Uint8Array(${W} * ${H} * 4);
-gl.readPixels(0, 0, ${W}, ${H}, gl.RGBA, gl.UNSIGNED_BYTE, px);
+const px = new Uint8Array(${WIDTH} * ${HEIGHT} * 4);
+gl.readPixels(0, 0, ${WIDTH}, ${HEIGHT}, gl.RGBA, gl.UNSIGNED_BYTE, px);
 fetch(
   "http://localhost:${COLLECT}/pix?key=${key}&meta=" +
     (probe.isShaderMaterial ? "shader" : "other"),
@@ -1519,7 +1519,7 @@ function checker(a: string, b: string): THREE.Texture {
 }
 
 // one PSXContext owns the shared state; its own renderer never draws
-const psx = new PSXContext({ width: ${W}, height: ${H} });
+const psx = new PSXContext({ width: ${WIDTH}, height: ${HEIGHT} });
 psx.setFog(0x101018, 6, 30, { a: 0.7, near: 10, far: 60 });
 psx.setGteAmbient(0x404050, 1.2);
 psx.setGteLight(0, [0.2, 0.8, 0.5], 0xffd9a0, 1);
@@ -1535,12 +1535,12 @@ const FEAT = { wobble: true, affineLight: true };
 ${mint}
 
 const canvas = document.createElement("canvas");
-canvas.width = ${W};
-canvas.height = ${H};
+canvas.width = ${WIDTH};
+canvas.height = ${HEIGHT};
 document.body.appendChild(canvas);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x101018);
-const camera = new THREE.PerspectiveCamera(60, ${W} / ${H}, 0.1, 100);
+const camera = new THREE.PerspectiveCamera(60, ${WIDTH} / ${HEIGHT}, 0.1, 100);
 camera.position.set(5.5, 2.6, 7.5);
 camera.lookAt(0, 0.7, 0);
 
@@ -1722,8 +1722,8 @@ if (!gl) {
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
   const probe = MAT({});
   await renderer.renderAsync(scene, camera);
-  const px = new Uint8Array(${W} * ${H} * 4);
-  gl.readPixels(0, 0, ${W}, ${H}, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  const px = new Uint8Array(${WIDTH} * ${HEIGHT} * 4);
+  gl.readPixels(0, 0, ${WIDTH}, ${HEIGHT}, gl.RGBA, gl.UNSIGNED_BYTE, px);
   fetch(
     "http://localhost:${COLLECT}/pix?key=${key}&meta=" +
       (probe.isNodeMaterial ? "node" : "other"),
@@ -1744,8 +1744,8 @@ renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
 const probe = MAT({});
 renderer.render(scene, camera);
 const gl = renderer.getContext();
-const px = new Uint8Array(${W} * ${H} * 4);
-gl.readPixels(0, 0, ${W}, ${H}, gl.RGBA, gl.UNSIGNED_BYTE, px);
+const px = new Uint8Array(${WIDTH} * ${HEIGHT} * 4);
+gl.readPixels(0, 0, ${WIDTH}, ${HEIGHT}, gl.RGBA, gl.UNSIGNED_BYTE, px);
 fetch(
   "http://localhost:${COLLECT}/pix?key=${key}&meta=" +
     (probe.isShaderMaterial ? "shader" : "other"),
@@ -1786,7 +1786,7 @@ function checker(a: string, b: string): THREE.Texture {
 }
 
 // one PSXContext owns the shared state; its own renderer never draws
-const psx = new PSXContext({ width: ${W}, height: ${H} });
+const psx = new PSXContext({ width: ${WIDTH}, height: ${HEIGHT} });
 psx.setFog(0x101018, 4, 30, { a: 0.7, near: 10, far: 60 });
 psx.setLight([-0.5, -1, -0.3], 0xffffff, 0x404050);
 // the GTE trio, too (the wall's three-directional light) — the same
@@ -1806,12 +1806,12 @@ psx.shared.wobbleAmp.value.set(0.01, 0.008, 0.01);
 ${mint}
 
 const canvas = document.createElement("canvas");
-canvas.width = ${W};
-canvas.height = ${H};
+canvas.width = ${WIDTH};
+canvas.height = ${HEIGHT};
 document.body.appendChild(canvas);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x101018);
-const camera = new THREE.PerspectiveCamera(60, ${W} / ${H}, 0.1, 100);
+const camera = new THREE.PerspectiveCamera(60, ${WIDTH} / ${HEIGHT}, 0.1, 100);
 
 const floorTex = checker("#3a5", "#294");
 floorTex.repeat.set(12, 12);
@@ -1912,19 +1912,19 @@ for (const key of pageKeys) {
 // ---------- collector: the pages POST their pixels here ----------
 const pix = new Map<string, Uint8Array>();
 const meta = new Map<string, string>();
-const ms = new Map<string, number>();
+const timings = new Map<string, number>();
 const errs = new Map<string, string[]>();
 startCollector(COLLECT, {
   "/pix": async (req, url) => {
     const key = url.searchParams.get("key") ?? "?";
     pix.set(key, new Uint8Array(await req.arrayBuffer()));
-    const m = url.searchParams.get("meta");
-    if (m !== null) {
-      meta.set(key, m);
+    const metaParam = url.searchParams.get("meta");
+    if (metaParam !== null) {
+      meta.set(key, metaParam);
     }
-    const t = url.searchParams.get("ms");
-    if (t !== null) {
-      ms.set(key, Number(t));
+    const msParam = url.searchParams.get("ms");
+    if (msParam !== null) {
+      timings.set(key, Number(msParam));
     }
   },
   "/err": async (req, url) => {
@@ -1963,8 +1963,8 @@ async function shootOnce(key: string): Promise<boolean> {
   });
   if (!got) {
     console.log(`golden: ${key} produced no pixels`);
-    for (const e of errs.get(key) ?? []) {
-      console.log("   page:", e.slice(0, 300));
+    for (const msg of errs.get(key) ?? []) {
+      console.log("   page:", msg.slice(0, 300));
     }
     const noise = chromeNoise(tail);
     if (noise) {
@@ -2014,7 +2014,7 @@ const ATTEMPTS = Number(process.env.GOLDEN_ATTEMPTS ?? 3);
 async function attemptOnce(): Promise<boolean> {
   pix.clear();
   meta.clear();
-  ms.clear();
+  timings.clear();
   errs.clear();
   if (!(await shootAll(pageKeys))) {
     console.log(
@@ -2027,8 +2027,8 @@ async function attemptOnce(): Promise<boolean> {
   const gameErrs = errs.get("game") ?? [];
   if (gameErrs.length > 0) {
     console.log(`golden: game page logged ${gameErrs.length} error(s):`);
-    for (const e of gameErrs) {
-      console.log("  ", e.slice(0, 300));
+    for (const msg of gameErrs) {
+      console.log("  ", msg.slice(0, 300));
     }
     return false;
   }
@@ -2070,33 +2070,33 @@ function census(key: string, minColours: number): boolean {
 
 // ---------- the verdicts: byte-identity against the oracles ----------
 function identical(key: string, oracle: string, label: string): boolean {
-  const a = pix.get(key);
-  const b = pix.get(oracle);
-  if (!(a && b)) {
+  const subjectPx = pix.get(key);
+  const oraclePx = pix.get(oracle);
+  if (!(subjectPx && oraclePx)) {
     console.log(`golden: missing ${label} pixels`);
     return false;
   }
-  if (a.length !== b.length) {
+  if (subjectPx.length !== oraclePx.length) {
     console.log(
-      `golden: ${label}: size mismatch (${a.length} vs ${b.length} bytes)`
+      `golden: ${label}: size mismatch (${subjectPx.length} vs ${oraclePx.length} bytes)`
     );
     return false;
   }
   let diff = 0;
   let maxDelta = 0;
-  for (let i = 0; i < a.length; i += 1) {
-    if (a[i] !== b[i]) {
+  for (let i = 0; i < subjectPx.length; i += 1) {
+    if (subjectPx[i] !== oraclePx[i]) {
       diff += 1;
-      maxDelta = Math.max(maxDelta, Math.abs(a[i] - b[i]));
+      maxDelta = Math.max(maxDelta, Math.abs(subjectPx[i] - oraclePx[i]));
     }
   }
-  const total = a.length / 4;
+  const total = subjectPx.length / 4;
   if (diff === 0) {
     console.log(`golden: ${label} pixel-for-pixel identical (${total} px)`);
     return true;
   }
   console.log(
-    `golden: ${label}: ${diff} of ${a.length} bytes differ across ${total} px, max channel delta ${maxDelta}`
+    `golden: ${label}: ${diff} of ${subjectPx.length} bytes differ across ${total} px, max channel delta ${maxDelta}`
   );
   return false;
 }
@@ -2106,10 +2106,10 @@ function identical(key: string, oracle: string, label: string): boolean {
 // fails), the oracle wants none (it must really be the paint side — two
 // identical fallbacks would otherwise prove nothing)
 function bakedFrom(key: string, want: number): boolean {
-  const m = meta.get(key);
-  if (m !== String(want)) {
+  const actual = meta.get(key);
+  if (actual !== String(want)) {
     console.log(
-      `golden: ${key}: baked-from-file count is ${m ?? "missing"}, wanted ${want}`
+      `golden: ${key}: baked-from-file count is ${actual ?? "missing"}, wanted ${want}`
     );
     return false;
   }
@@ -2122,9 +2122,11 @@ function bakedFrom(key: string, want: number): boolean {
 // everything); the oracle must report "code" (the build sequence ran).
 // Two identical fallbacks would otherwise prove nothing.
 function viaIs(key: string, want: string): boolean {
-  const m = meta.get(key);
-  if (m !== want) {
-    console.log(`golden: ${key}: level built via ${m ?? "?"}, wanted ${want}`);
+  const actual = meta.get(key);
+  if (actual !== want) {
+    console.log(
+      `golden: ${key}: level built via ${actual ?? "?"}, wanted ${want}`
+    );
     return false;
   }
   console.log(`golden: ${key}: level built via ${want}`);
@@ -2149,36 +2151,36 @@ function nearIdentical(
   maxPx: number,
   maxDelta: number
 ): boolean {
-  const a = pix.get(key);
-  const b = pix.get(ref);
-  if (!(a && b)) {
+  const subjectPx = pix.get(key);
+  const refPx = pix.get(ref);
+  if (!(subjectPx && refPx)) {
     console.log(`golden: ${label} produced no pixels`);
     return false;
   }
-  if (a.length !== b.length) {
+  if (subjectPx.length !== refPx.length) {
     console.log(`golden: ${label} size mismatch`);
     return false;
   }
-  let px = 0;
+  let diffPx = 0;
   let worst = 0;
-  for (let i = 0; i < a.length; i += 4) {
+  for (let i = 0; i < subjectPx.length; i += 4) {
     let diff = false;
     for (let c = 0; c < 3; c += 1) {
-      const d = Math.abs(a[i + c] - b[i + c]);
-      if (d > 0) {
+      const delta = Math.abs(subjectPx[i + c] - refPx[i + c]);
+      if (delta > 0) {
         diff = true;
       }
-      if (d > worst) {
-        worst = d;
+      if (delta > worst) {
+        worst = delta;
       }
     }
     if (diff) {
-      px += 1;
+      diffPx += 1;
     }
   }
-  const ok = px <= maxPx && worst <= maxDelta;
+  const ok = diffPx <= maxPx && worst <= maxDelta;
   console.log(
-    `golden: ${label} within tolerance — ${px} px differ (max ${worst}), bar ${maxPx} px / delta ${maxDelta}`
+    `golden: ${label} within tolerance — ${diffPx} px differ (max ${worst}), bar ${maxPx} px / delta ${maxDelta}`
   );
   return ok;
 }
@@ -2197,11 +2199,11 @@ function nativeVs(
   maxDelta: number
 ): boolean {
   if ((meta.get(key) ?? "").startsWith("skip")) {
-    const se = errs.get(key) ?? [];
+    const pageErrs = errs.get(key) ?? [];
     console.log(
-      `golden: ${label}: native WebGPU dump absent — skipped (adapter ${(errs.get(`adapter-${key}`) ?? ["none"])[0]}, ${se.length} page errors)`
+      `golden: ${label}: native WebGPU dump absent — skipped (adapter ${(errs.get(`adapter-${key}`) ?? ["none"])[0]}, ${pageErrs.length} page errors)`
     );
-    for (const x of se.slice(0, 2)) {
+    for (const x of pageErrs.slice(0, 2)) {
       console.log("   p11:", x.slice(0, 300));
     }
     return true;
@@ -2215,13 +2217,13 @@ function nativeVs(
   console.log(
     `golden: ${label}: adapter ${(errs.get(`adapter-${key}`) ?? ["?"])[0]}`
   );
-  const a = pix.get(key);
-  const b = pix.get("qref");
-  if (!(a && b) || a.length !== b.length) {
+  const nativePx = pix.get(key);
+  const refPx = pix.get("qref");
+  if (!(nativePx && refPx) || nativePx.length !== refPx.length) {
     console.log(`golden: ${label}: stage dump missing (want qref too)`);
     return false;
   }
-  return dumpCompare(a, b, label, barPx, maxDelta);
+  return dumpCompare(nativePx, refPx, label, barPx, maxDelta);
 }
 
 /** The pair-eleven content contract, storage-agnostic: the native rtOut
@@ -2232,29 +2234,29 @@ function nativeVs(
  * pass — a broken frame cannot match the oracle in both orders. */
 /** one row order: differing pixels (RGB) and the worst channel delta */
 function orderCount(
-  a: Uint8Array,
-  b: Uint8Array,
+  subjectPx: Uint8Array,
+  refPx: Uint8Array,
   mirror: boolean
 ): { px: number; worst: number } {
-  const DW = 320;
-  let px = 0;
+  const dumpWidth = 320;
+  let diffPx = 0;
   let worst = 0;
-  for (let i = 0; i < a.length; i += 4) {
-    const pt = i / 4;
-    const y = Math.trunc(pt / DW);
-    const x = pt % DW;
-    const j = mirror ? ((239 - y) * DW + x) * 4 : i;
+  for (let i = 0; i < subjectPx.length; i += 4) {
+    const pixel = i / 4;
+    const y = Math.trunc(pixel / dumpWidth);
+    const x = pixel % dumpWidth;
+    const refIdx = mirror ? ((239 - y) * dumpWidth + x) * 4 : i;
     for (let c = 0; c < 3; c += 1) {
-      const d = Math.abs(a[i + c] - b[j + c]);
-      if (d > worst) {
-        worst = d;
+      const delta = Math.abs(subjectPx[i + c] - refPx[refIdx + c]);
+      if (delta > worst) {
+        worst = delta;
       }
-      if (d > 0 && c === 0) {
-        px += 1;
+      if (delta > 0 && c === 0) {
+        diffPx += 1;
       }
     }
   }
-  return { px, worst };
+  return { px: diffPx, worst };
 }
 
 /** The pair-eleven content contract, storage-agnostic: the native rtOut
@@ -2264,14 +2266,14 @@ function orderCount(
  * stores otherwise), so the verdict tries both and the BETTER one must
  * pass — a broken frame cannot match the oracle in both orders. */
 function dumpCompare(
-  a: Uint8Array,
-  b: Uint8Array,
+  subjectPx: Uint8Array,
+  refPx: Uint8Array,
   label: string,
   barPx: number,
   maxDelta: number
 ): boolean {
-  const raw = orderCount(a, b, false);
-  const mir = orderCount(a, b, true);
+  const raw = orderCount(subjectPx, refPx, false);
+  const mir = orderCount(subjectPx, refPx, true);
   const use = mir.px <= raw.px ? { ...mir, m: true } : { ...raw, m: false };
   const ok = use.px <= barPx && use.worst <= maxDelta;
   console.log(
@@ -2293,33 +2295,33 @@ function dumpCompare(
  * errors are ALL device-loss class is tolerated — any other error, any
  * other platform, any other adapter keeps the hard fail. A Metal
  * Device Lost is still a bug and stays red. */
-function softwareLoss(key: string, e: string[]): boolean {
+function softwareLoss(key: string, pageErrs: string[]): boolean {
   if (process.platform !== "linux") {
     return false;
   }
-  const a = (errs.get(`adapter-${key}`) ?? [])[0] ?? "";
-  if (!/swiftshader|llvmpipe|software/.test(a)) {
+  const adapter = (errs.get(`adapter-${key}`) ?? [])[0] ?? "";
+  if (!/swiftshader|llvmpipe|software/.test(adapter)) {
     return false;
   }
-  const lost = e.filter((x) =>
+  const lost = pageErrs.filter((x) =>
     /WebGPU Device Lost|mapAsync|readRenderTargetPixels|readback failed|rt census failed/.test(
       x
     )
   );
-  return e.length > 0 && lost.length === e.length;
+  return pageErrs.length > 0 && lost.length === pageErrs.length;
 }
 
 function doorLive(key: string, minColours: number): boolean {
-  const m = meta.get(key) ?? "";
-  if (m.startsWith("skip")) {
+  const canvasMeta = meta.get(key) ?? "";
+  if (canvasMeta.startsWith("skip")) {
     // the runner's flat-canvas law (pair eleven rework): createImageBitmap
     // of a presented WebGPU canvas reads uniform there even on the beat —
     // but the CONTEXT and the console are still machine-checkable truth:
     // census skipped only when the canvas really is webgpu (no silent
     // fallback) and the boot logged zero errors; anything else is a FAIL
-    const e = errs.get(key) ?? [];
-    const loss = softwareLoss(key, e);
-    const ok = m.endsWith("webgpu") && (e.length === 0 || loss);
+    const pageErrs = errs.get(key) ?? [];
+    const loss = softwareLoss(key, pageErrs);
+    const ok = canvasMeta.endsWith("webgpu") && (pageErrs.length === 0 || loss);
     let proof = "INSUFFICIENT";
     if (ok && loss) {
       proof =
@@ -2328,23 +2330,23 @@ function doorLive(key: string, minColours: number): boolean {
       proof = "accepted, census skipped";
     }
     console.log(
-      `golden: door boot: canvas never lit (${m}, adapter ${(errs.get(`adapter-${key}`) ?? ["none"])[0]}, ${e.length} errors) — boot proof ${proof}`
+      `golden: door boot: canvas never lit (${canvasMeta}, adapter ${(errs.get(`adapter-${key}`) ?? ["none"])[0]}, ${pageErrs.length} errors) — boot proof ${proof}`
     );
-    for (const x of e.slice(0, 3)) {
+    for (const x of pageErrs.slice(0, 3)) {
       console.log("   door:", x.slice(0, 300));
     }
     return ok;
   }
-  if (m !== "webgpu") {
+  if (canvasMeta !== "webgpu") {
     console.log(
-      `golden: door boot: canvas is ${m}, not webgpu — silent fallback?`
+      `golden: door boot: canvas is ${canvasMeta}, not webgpu — silent fallback?`
     );
     return false;
   }
-  const e = errs.get(key) ?? [];
-  if (e.length > 0) {
-    console.log(`golden: door boot logged ${e.length} error(s):`);
-    for (const x of e.slice(0, 6)) {
+  const pageErrs = errs.get(key) ?? [];
+  if (pageErrs.length > 0) {
+    console.log(`golden: door boot logged ${pageErrs.length} error(s):`);
+    for (const x of pageErrs.slice(0, 6)) {
       console.log("  ", x.slice(0, 300));
     }
     return false;
@@ -2353,10 +2355,10 @@ function doorLive(key: string, minColours: number): boolean {
 }
 
 function metaIs(key: string, want: string, label: string): boolean {
-  const m = meta.get(key);
-  if (m !== want) {
+  const actual = meta.get(key);
+  if (actual !== want) {
     console.log(
-      `golden: ${key}: ${label} is ${m ?? "missing"}, wanted ${want}`
+      `golden: ${key}: ${label} is ${actual ?? "missing"}, wanted ${want}`
     );
     return false;
   }
@@ -2408,20 +2410,22 @@ function judge(): boolean {
 
 // recursion, not a for-of with awaits: the harness's own lint
 // (noAwaitInLoops) is what shaped shootAll this way too
-async function runAttempts(a: number): Promise<{ green: boolean; on: number }> {
-  if (a > 1) {
-    console.log(`golden: retry — attempt ${a} of ${ATTEMPTS}`);
+async function runAttempts(
+  attempt: number
+): Promise<{ green: boolean; on: number }> {
+  if (attempt > 1) {
+    console.log(`golden: retry — attempt ${attempt} of ${ATTEMPTS}`);
     for (const key of pageKeys) {
       rmSync(`${profile}-${key}`, { recursive: true, force: true });
     }
   }
   if (await attemptOnce()) {
-    return { green: true, on: a };
+    return { green: true, on: attempt };
   }
-  if (a >= ATTEMPTS) {
+  if (attempt >= ATTEMPTS) {
     return { green: false, on: 0 };
   }
-  return runAttempts(a + 1);
+  return runAttempts(attempt + 1);
 }
 
 const { green, on: greenOn } = await runAttempts(1);
@@ -2432,7 +2436,7 @@ serve.kill("SIGKILL");
 // the idle builders stand down and read the files. Info, not a verdict:
 // timings jitter by nature. From the LAST attempt's maps.
 console.log(
-  `golden: level boot — ${ms.get("lvlcode") ?? "?"} ms built in code, ${ms.get("lvlfile") ?? "?"} ms from files`
+  `golden: level boot — ${timings.get("lvlcode") ?? "?"} ms built in code, ${timings.get("lvlfile") ?? "?"} ms from files`
 );
 console.log(
   green

@@ -62,13 +62,13 @@ export const FIELD_INPUT: InputMap = {
   clamp: { rotate: [-1, 1] },
 };
 
-export function fieldInput(f: IntentFrame): FieldInput {
+export function fieldInput(frame: IntentFrame): FieldInput {
   return {
-    rotate: Math.sign(axis(f, "rotate")) as -1 | 0 | 1,
-    recenter: hit(f, "recenter"),
-    cycleZoom: hit(f, "cycleZoom"),
-    wheel: axis(f, "zoom"),
-    dragX: axis(f, "dragX") + f.lookX,
-    dragY: f.lookY,
+    rotate: Math.sign(axis(frame, "rotate")) as -1 | 0 | 1,
+    recenter: hit(frame, "recenter"),
+    cycleZoom: hit(frame, "cycleZoom"),
+    wheel: axis(frame, "zoom"),
+    dragX: axis(frame, "dragX") + frame.lookX,
+    dragY: frame.lookY,
   };
 }

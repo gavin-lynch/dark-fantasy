@@ -23,13 +23,13 @@ export class FieldGlance {
   }
 
   start(
-    at: { x: number; y: number; z: number },
+    spot: { x: number; y: number; z: number },
     from: { x: number; z: number }
   ) {
-    if (Math.hypot(at.x - from.x, at.z - from.z) < NEAR) {
+    if (Math.hypot(spot.x - from.x, spot.z - from.z) < NEAR) {
       return false;
     }
-    this.target.set(at.x, at.y + 1, at.z);
+    this.target.set(spot.x, spot.y + 1, spot.z);
     this.time = 0;
     return true;
   }
@@ -40,16 +40,16 @@ export class FieldGlance {
       return;
     }
     this.time = manual ? TOTAL : this.time + dt;
-    const w = envelope(this.time, RISE, HOLD, FALL);
-    if (w <= 0) {
+    const weight = envelope(this.time, RISE, HOLD, FALL);
+    if (weight <= 0) {
       return;
     }
     this.rig.copy(camera.quaternion);
     // rise a little, so the spot is seen over whatever stands in front of it
     this.lifted.copy(camera.position);
     this.lifted.y += 2.5;
-    camera.position.lerp(this.lifted, w);
+    camera.position.lerp(this.lifted, weight);
     camera.lookAt(this.target);
-    camera.quaternion.slerp(this.rig, 1 - w);
+    camera.quaternion.slerp(this.rig, 1 - weight);
   }
 }

@@ -4,21 +4,21 @@
 import * as THREE from "three";
 import { PSXContext } from "../src/index.ts";
 
-function checkerTexture(a: string, b: string): THREE.Texture {
-  const c = document.createElement("canvas");
-  c.width = 64;
-  c.height = 64;
-  const g = c.getContext("2d");
-  if (!g) {
+function checkerTexture(colorA: string, colorB: string): THREE.Texture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 64;
+  canvas.height = 64;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) {
     throw new Error("no 2d canvas for the checker texture");
   }
   for (let y = 0; y < 8; y += 1) {
     for (let x = 0; x < 8; x += 1) {
-      g.fillStyle = (x + y) % 2 ? a : b;
-      g.fillRect(x * 8, y * 8, 8, 8);
+      ctx.fillStyle = (x + y) % 2 ? colorA : colorB;
+      ctx.fillRect(x * 8, y * 8, 8, 8);
     }
   }
-  return new THREE.CanvasTexture(c);
+  return new THREE.CanvasTexture(canvas);
 }
 
 const psx = new PSXContext({ width: 320, height: 240 });

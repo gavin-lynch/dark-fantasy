@@ -7,7 +7,7 @@
 // reach (talk, examine, a door prompt). Three.js-free.
 import { damp } from "./motion.ts";
 
-interface Pt {
+interface Point {
   x: number;
   y: number;
   z: number;
@@ -26,33 +26,34 @@ export interface Volume {
   y1?: number;
 }
 
-export function contains(v: Volume, p: Pt) {
+export function contains(volume: Volume, point: Point) {
   // an unset side compares false, as undefined does: it contains nothing
   const {
     x0 = Number.NaN,
     x1 = Number.NaN,
     z0 = Number.NaN,
     z1 = Number.NaN,
-  } = v;
+  } = volume;
   return (
-    (v.round
-      ? Math.hypot(p.x - v.round.x, p.z - v.round.z) < v.round.r
-      : p.x > x0 && p.x < x1 && p.z > z0 && p.z < z1) &&
-    (v.y0 === undefined || p.y > v.y0) &&
-    (v.y1 === undefined || p.y < v.y1)
+    (volume.round
+      ? Math.hypot(point.x - volume.round.x, point.z - volume.round.z) <
+        volume.round.r
+      : point.x > x0 && point.x < x1 && point.z > z0 && point.z < z1) &&
+    (volume.y0 === undefined || point.y > volume.y0) &&
+    (volume.y1 === undefined || point.y < volume.y1)
   );
 }
 
-const _s = { x: 0, y: 0, z: 0 };
+const _sample = { x: 0, y: 0, z: 0 };
 /** does the segment a→b pass through the volume? sampled at `steps`
  * interior points (the ends are left out: the eye and the subject) */
-export function crosses(v: Volume, a: Pt, b: Pt, steps = 14) {
+export function crosses(volume: Volume, a: Point, b: Point, steps = 14) {
   for (let i = 1; i < steps; i += 1) {
     const t = i / steps;
-    _s.x = a.x + (b.x - a.x) * t;
-    _s.y = a.y + (b.y - a.y) * t;
-    _s.z = a.z + (b.z - a.z) * t;
-    if (contains(v, _s)) {
+    _sample.x = a.x + (b.x - a.x) * t;
+    _sample.y = a.y + (b.y - a.y) * t;
+    _sample.z = a.z + (b.z - a.z) * t;
+    if (contains(volume, _sample)) {
       return true;
     }
   }
@@ -76,12 +77,12 @@ export class VolumeField<V extends Volume> {
   readonly volumes: V[];
   readonly w: number[];
   private readonly inside: boolean[];
-  private readonly near: ((v: V, p: Pt) => number) | null;
+  private readonly near: ((v: V, point: Point) => number) | null;
   private readonly rate: number;
 
   constructor(
     volumes: V[],
-    near: ((v: V, p: Pt) => number) | null = null,
+    near: ((v: V, point: Point) => number) | null = null,
     rate = 3.5
   ) {
     this.volumes = volumes;
@@ -91,26 +92,26 @@ export class VolumeField<V extends Volume> {
     this.inside = volumes.map(() => false);
   }
 
-  update(p: Pt, dt = 0): FieldStep<V> {
-    const k = damp(this.rate, dt);
+  update(point: Point, dt = 0): FieldStep<V> {
+    const ease = damp(this.rate, dt);
     const out: FieldStep<V> = {
       entered: [],
       exited: [],
       best: null,
       bestW: 0,
     };
-    this.volumes.forEach((v, i) => {
-      const inside = contains(v, p);
-      const target = inside ? 1 : (this.near?.(v, p) ?? 0);
-      this.w[i] += (target - this.w[i]) * k;
+    this.volumes.forEach((volume, i) => {
+      const inside = contains(volume, point);
+      const target = inside ? 1 : (this.near?.(volume, point) ?? 0);
+      this.w[i] += (target - this.w[i]) * ease;
       if (this.w[i] > out.bestW) {
         out.bestW = this.w[i];
-        out.best = v;
+        out.best = volume;
       }
       if (inside && !this.inside[i]) {
-        out.entered.push(v);
+        out.entered.push(volume);
       } else if (!inside && this.inside[i]) {
-        out.exited.push(v);
+        out.exited.push(volume);
       }
       this.inside[i] = inside;
     });
@@ -124,20 +125,20 @@ export function nearest<T>(
   from: { x: number; z: number },
   candidates: Iterable<T>,
   reach: number,
-  position: (c: T) => { x: number; z: number },
-  eligible?: (c: T) => boolean
+  position: (candidate: T) => { x: number; z: number },
+  eligible?: (candidate: T) => boolean
 ): T | null {
   let best: T | null = null,
-    bd = reach;
-  for (const c of candidates) {
-    if (eligible && !eligible(c)) {
+    bestDist = reach;
+  for (const candidate of candidates) {
+    if (eligible && !eligible(candidate)) {
       continue;
     }
-    const q = position(c),
-      d = Math.hypot(q.x - from.x, q.z - from.z);
-    if (d < bd) {
-      best = c;
-      bd = d;
+    const pos = position(candidate),
+      dist = Math.hypot(pos.x - from.x, pos.z - from.z);
+    if (dist < bestDist) {
+      best = candidate;
+      bestDist = dist;
     }
   }
   return best;

@@ -105,9 +105,9 @@ export function createFinale(deps: FinaleDeps) {
   const sparks: FinaleSpark[] = [];
   let dawnK = 0,
     dawnT = -1;
-  const sparkMats = gemCols.map((c) =>
+  const sparkMats = gemCols.map((color) =>
     mat({
-      color: c,
+      color,
       mode: "unlit",
       blend: "add",
       intensity: 1.2,
@@ -122,7 +122,7 @@ export function createFinale(deps: FinaleDeps) {
       // the shards: a spiral round the knight, then up to the spire
       {
         from: 0,
-        run: (_k, t, dt) => {
+        run: (_progress, t, dt) => {
           for (let i = sparks.length - 1; i >= 0; i -= 1) {
             finaleSpark(sparks[i], i, t, dt);
           }
@@ -132,16 +132,25 @@ export function createFinale(deps: FinaleDeps) {
       {
         from: 0,
         to: 2.0,
-        run: (_k, _t, dt) => cam.update(dt, player, deps.camNone),
+        run: (_progress, _time, dt) => cam.update(dt, player, deps.camNone),
       },
-      { from: 2.0, to: 6.5, run: (k) => shot(TERRACE, k) },
-      { from: 6.5, to: 9.6, dur: 3.1, run: (k) => shot(COURTYARD, k) },
+      { from: 2.0, to: 6.5, run: (progress) => shot(TERRACE, progress) },
+      {
+        from: 6.5,
+        to: 9.6,
+        dur: 3.1,
+        run: (progress) => shot(COURTYARD, progress),
+      },
       { at: 2.2, fire: () => deps.ringBell() },
       { from: 2.6, dur: 1.6, run: climbBeam },
       { at: 2.2, fire: scatterCrows },
       { at: 4.0, fire: breakDawn },
-      { from: 6.8, dur: 2.0, run: (k) => deps.openDoors(ease(k)) },
-      { from: 0, run: (_k, t) => finaleCaptions(t) },
+      {
+        from: 6.8,
+        dur: 2.0,
+        run: (progress) => deps.openDoors(ease(progress)),
+      },
+      { from: 0, run: (_progress, t) => finaleCaptions(t) },
     ],
     { end: 9.6, onEnd: endFinale }
   );
@@ -159,18 +168,18 @@ export function createFinale(deps: FinaleDeps) {
     if (document.pointerLockElement) {
       document.exitPointerLock();
     }
-    const p0 = player.pos.clone().add(new THREE.Vector3(0, 1.0, 0));
+    const center = player.pos.clone().add(new THREE.Vector3(0, 1.0, 0));
     for (let i = 0; i < deps.gemCount; i += 1) {
-      const m = new THREE.Mesh(gemGeo, sparkMats[i % sparkMats.length]);
-      m.scale.setScalar(0.22);
-      m.renderOrder = 4;
-      scene.add(m);
-      sparks.push({ m, i, p0 });
+      const mesh = new THREE.Mesh(gemGeo, sparkMats[i % sparkMats.length]);
+      mesh.scale.setScalar(0.22);
+      mesh.renderOrder = 4;
+      scene.add(mesh);
+      sparks.push({ m: mesh, i, p0: center });
     }
   }
 
-  function applyDawn(k) {
-    const env = HOLLOWMERE_CLIMATE({ dawnK: k });
+  function applyDawn(amount) {
+    const env = HOLLOWMERE_CLIMATE({ dawnK: amount });
     fog[0] = fogHex(env);
     fog[2] = env.fogFar;
     if (!deps.under()) {
@@ -179,15 +188,15 @@ export function createFinale(deps: FinaleDeps) {
     applyEnv(env);
     for (const name of ["level", "foliage", "decals"]) {
       level.meshes[name].material.uniforms.uColor.value.set(
-        1 + 0.12 * k,
-        1 + 0.05 * k,
-        1 - 0.06 * k
+        1 + 0.12 * amount,
+        1 + 0.05 * amount,
+        1 - 0.06 * amount
       );
     }
     level.meshes.water.material.uniforms.uColor.value.set(
-      1 + 0.18 * k,
-      1 + 0.14 * k,
-      1 + 0.06 * k
+      1 + 0.18 * amount,
+      1 + 0.14 * amount,
+      1 + 0.06 * amount
     );
   }
 
@@ -207,11 +216,11 @@ export function createFinale(deps: FinaleDeps) {
 
   // the crows burst off the keep when the bell rings
   function scatterCrows() {
-    for (const c of crows) {
-      c.flee = new THREE.Vector3(
-        Math.cos(c.ph) * 6,
+    for (const crow of crows) {
+      crow.flee = new THREE.Vector3(
+        Math.cos(crow.ph) * 6,
         3 + Math.random() * 3,
-        Math.sin(c.ph) * 6
+        Math.sin(crow.ph) * 6
       );
     }
   }
@@ -227,13 +236,17 @@ export function createFinale(deps: FinaleDeps) {
 
   // the beam of light climbing from the spire once the bell has rung
   function climbBeam(u: number, t: number) {
-    const k = ease(u);
+    const eased = ease(u);
     beam.visible = true;
-    beam.scale.set(1, Math.max(0.01, k), 1);
-    beam.position.set(level.beamAt.x, level.beamAt.y + 80 * k, level.beamAt.z);
+    beam.scale.set(1, Math.max(0.01, eased), 1);
+    beam.position.set(
+      level.beamAt.x,
+      level.beamAt.y + 80 * eased,
+      level.beamAt.z
+    );
     beam.material.setColor(
       "#ffe8a8",
-      0.35 + 0.45 * (1 - k) + 0.1 * Math.sin(t * 6)
+      0.35 + 0.45 * (1 - eased) + 0.1 * Math.sin(t * 6)
     );
   }
 
@@ -259,27 +272,27 @@ export function createFinale(deps: FinaleDeps) {
     timeline.t = 1e9;
   }
 
-  function finaleSpark(s, i, t, dt) {
-    const u = t - s.i * 0.06;
-    if (u < 1.7) {
-      const a = u * 5 + s.i * 0.42,
-        r = 1.1 + u * 0.4;
-      s.m.position.set(
-        s.p0.x + Math.cos(a) * r,
-        s.p0.y + u * 1.8,
-        s.p0.z + Math.sin(a) * r
+  function finaleSpark(spark, i, t, dt) {
+    const elapsed = t - spark.i * 0.06;
+    if (elapsed < 1.7) {
+      const a = elapsed * 5 + spark.i * 0.42,
+        r = 1.1 + elapsed * 0.4;
+      spark.m.position.set(
+        spark.p0.x + Math.cos(a) * r,
+        spark.p0.y + elapsed * 1.8,
+        spark.p0.z + Math.sin(a) * r
       );
     } else {
-      if (!s.from) {
-        s.from = s.m.position.clone();
+      if (!spark.from) {
+        spark.from = spark.m.position.clone();
       }
-      const k = ease((u - 1.7) / 1.3);
-      s.m.position.lerpVectors(s.from, level.beamAt, k);
-      s.m.position.y += Math.sin(k * Math.PI) * 12;
+      const eased = ease((elapsed - 1.7) / 1.3);
+      spark.m.position.lerpVectors(spark.from, level.beamAt, eased);
+      spark.m.position.y += Math.sin(eased * Math.PI) * 12;
     }
-    s.m.rotation.y += dt * 8;
-    if (u > 3.0) {
-      scene.remove(s.m);
+    spark.m.rotation.y += dt * 8;
+    if (elapsed > 3.0) {
+      scene.remove(spark.m);
       sparks.splice(i, 1);
       if (!sparks.length) {
         deps.burst(level.beamAt, "#fff0b0");
@@ -288,8 +301,8 @@ export function createFinale(deps: FinaleDeps) {
   }
 
   // a dolly from a to b over the shot, looking at one spot
-  function shot({ a, b, look }: Shot, k: number) {
-    camera.position.lerpVectors(a, b, ease(k));
+  function shot({ a, b, look }: Shot, progress: number) {
+    camera.position.lerpVectors(a, b, ease(progress));
     camera.lookAt(look);
     camera.fov = 56;
     camera.updateProjectionMatrix();

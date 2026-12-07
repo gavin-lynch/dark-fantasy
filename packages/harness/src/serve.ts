@@ -6,7 +6,7 @@ import type { Subprocess } from "bun";
 import { spawn } from "bun";
 import { fetchOk, waitUntil } from "./wait.ts";
 
-export async function startRepoServer(o: {
+export async function startRepoServer(opts: {
   /** the repo root serve.ts runs from */
   repo: string;
   port: number;
@@ -16,12 +16,12 @@ export async function startRepoServer(o: {
   /** the tool's log prefix ("golden", "bake", …) */
   label: string;
 }): Promise<Subprocess<"ignore", "ignore", "ignore">> {
-  const serve = spawn(["bun", "serve.ts", String(o.port)], {
-    cwd: o.repo,
+  const serve = spawn(["bun", "serve.ts", String(opts.port)], {
+    cwd: opts.repo,
     stdio: ["ignore", "ignore", "ignore"],
   });
-  if (!(await waitUntil(() => fetchOk(o.check), o.tries))) {
-    console.log(`${o.label}: serve.ts did not come up`);
+  if (!(await waitUntil(() => fetchOk(opts.check), opts.tries))) {
+    console.log(`${opts.label}: serve.ts did not come up`);
     serve.kill("SIGKILL");
     process.exit(1);
   }

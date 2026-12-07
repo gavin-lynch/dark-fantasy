@@ -24,39 +24,42 @@ export function createPSXGui(
   { title = "PSX", toggleKey = "h" }: PSXGuiOptions = {}
 ): GUI {
   const gui = new GUI({ title });
-  const u = psx.blitMaterial.uniforms;
-  const s = psx.shared;
+  const { uniforms } = psx.blitMaterial;
+  const { shared } = psx;
 
   const state = {
     resolution:
-      Object.keys(RESOLUTION_PRESETS).find((k) => {
-        const [w, h] = RESOLUTION_PRESETS[k];
-        return w === s.resolution.value.x && h === s.resolution.value.y;
+      Object.keys(RESOLUTION_PRESETS).find((key) => {
+        const [w, h] = RESOLUTION_PRESETS[key];
+        return (
+          w === shared.resolution.value.x && h === shared.resolution.value.y
+        );
       }) ?? "320x240",
     colorDepth:
       Object.keys(COLOR_DEPTHS).find(
-        (k) => 2 ** COLOR_DEPTHS[k] - 1 === u.uColorLevels.value
+        (key) => 2 ** COLOR_DEPTHS[key] - 1 === uniforms.uColorLevels.value
       ) ?? "15-bit (PS1)",
     ditherMode:
       Object.keys(DITHER_MODES).find(
-        (k) =>
-          DITHER_MODES[k as keyof typeof DITHER_MODES] === u.uDitherMode.value
+        (key) =>
+          DITHER_MODES[key as keyof typeof DITHER_MODES] ===
+          uniforms.uDitherMode.value
       ) ?? "Bayer 4x4",
-    wobble: s.wobbleAmp.value.x,
+    wobble: shared.wobbleAmp.value.x,
   };
 
   const render = gui.addFolder("Render Presets");
   render
     .add(state, "resolution", Object.keys(RESOLUTION_PRESETS))
-    .onChange((k: string) => {
-      const [w, h] = RESOLUTION_PRESETS[k];
+    .onChange((preset: string) => {
+      const [w, h] = RESOLUTION_PRESETS[preset];
       psx.setResolution(w, h);
     });
   render
     .add(state, "colorDepth", Object.keys(COLOR_DEPTHS))
     .name("color depth")
-    .onChange((k: string) => {
-      psx.setColorBits(COLOR_DEPTHS[k]);
+    .onChange((depth: string) => {
+      psx.setColorBits(COLOR_DEPTHS[depth]);
     });
   render.add(psx, "scaleMode", SCALE_MODES).name("upscale");
 
@@ -64,35 +67,36 @@ export function createPSXGui(
   dither
     .add(state, "ditherMode", Object.keys(DITHER_MODES))
     .name("algorithm")
-    .onChange((k: string) => {
-      u.uDitherMode.value = DITHER_MODES[k as keyof typeof DITHER_MODES];
+    .onChange((mode: string) => {
+      uniforms.uDitherMode.value =
+        DITHER_MODES[mode as keyof typeof DITHER_MODES];
     });
-  dither.add(u.uDither, "value", 0, 2).name("strength");
-  dither.add(u.uDitherScale, "value", 1, 8, 1).name("scale");
+  dither.add(uniforms.uDither, "value", 0, 2).name("strength");
+  dither.add(uniforms.uDitherScale, "value", 1, 8, 1).name("scale");
 
   const vertex = gui.addFolder("Vertex FX");
-  vertex.add(s.jitter, "value", 0, 1).name("screen snapping");
+  vertex.add(shared.jitter, "value", 0, 1).name("screen snapping");
   vertex
     .add(state, "wobble", 0, 0.1)
     .name("wobble amount")
     .onChange((v: number) => {
-      s.wobbleAmp.value.setScalar(v);
+      shared.wobbleAmp.value.setScalar(v);
     });
   vertex.add(psx, "wobbleHoldFps", 1, 60, 1).name("wobble hold fps");
 
   const post = gui.addFolder("Post FX");
-  post.add(u.uBloom, "value", 0, 1.5).name("bloom");
-  post.add(u.uBloomThreshold, "value", 0, 1).name("bloom threshold");
-  post.add(u.uContrast, "value", 0.5, 1.6).name("contrast");
-  post.add(u.uSaturation, "value", 0, 2).name("saturation");
+  post.add(uniforms.uBloom, "value", 0, 1.5).name("bloom");
+  post.add(uniforms.uBloomThreshold, "value", 0, 1).name("bloom threshold");
+  post.add(uniforms.uContrast, "value", 0.5, 1.6).name("contrast");
+  post.add(uniforms.uSaturation, "value", 0, 2).name("saturation");
 
   const fog = gui.addFolder("Fog & Light");
-  fog.add(s.fogNear, "value", 0, 100).name("fog near");
-  fog.add(s.fogFar, "value", 1, 400).name("fog far");
+  fog.add(shared.fogNear, "value", 0, 100).name("fog near");
+  fog.add(shared.fogFar, "value", 1, 400).name("fog far");
   fog
-    .addColor({ c: `#${s.fogColor.value.getHexString()}` }, "c")
+    .addColor({ c: `#${shared.fogColor.value.getHexString()}` }, "c")
     .name("fog color")
-    .onChange((c: string) => s.fogColor.value.set(c));
+    .onChange((hex: string) => shared.fogColor.value.set(hex));
 
   if (toggleKey) {
     window.addEventListener("keydown", (e) => {

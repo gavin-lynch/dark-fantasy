@@ -113,15 +113,15 @@ export const U = {
 
 // lights: directions point toward the light
 export function setLight(
-  i: number,
+  slot: number,
   dir: THREE.Vector3,
   color: THREE.ColorRepresentation,
-  k = 1
+  intensity = 1
 ) {
-  core().setGteLight(i, dir, color, k);
+  core().setGteLight(slot, dir, color, intensity);
 }
-export function setAmbient(color: THREE.ColorRepresentation, k = 1) {
-  core().setGteAmbient(color, k);
+export function setAmbient(color: THREE.ColorRepresentation, intensity = 1) {
+  core().setGteAmbient(color, intensity);
 }
 // fog: a near depth cue (near..far), and optionally a long thin tail beyond it ({ a, near, far }: the near fog only
 // reaches a, the rest builds slowly out to the tail's end), so distant hills and mountains fade in layers
@@ -171,67 +171,75 @@ export interface MatOpts {
   depthWrite?: boolean;
 }
 
-function matMode(o: MatOpts) {
-  if (o.unlit || o.mode === "unlit") {
+function matMode(opts: MatOpts) {
+  if (opts.unlit || opts.mode === "unlit") {
     return 2;
   }
-  return o.mode === "prelit" ? 0 : 1;
+  return opts.mode === "prelit" ? 0 : 1;
 }
 
-function matBlend(o: MatOpts) {
-  const blend = o.blend ?? null;
+function matBlend(opts: MatOpts) {
+  const blend = opts.blend ?? null;
   if (blend !== null) {
     return blend;
   }
-  if (o.opacity !== null && o.opacity !== undefined && o.opacity < 1) {
+  if (opts.opacity !== null && opts.opacity !== undefined && opts.opacity < 1) {
     return "half";
   }
-  return o.additive ? "add" : blend;
+  return opts.additive ? "add" : blend;
 }
 
-export function mat(o: MatOpts = {}) {
-  const mode = matMode(o);
-  const blend = matBlend(o);
-  const col = new THREE.Color(o.color ?? "#ffffff");
-  const k = o.intensity ?? 1;
+export function mat(opts: MatOpts = {}) {
+  const mode = matMode(opts);
+  const blend = matBlend(opts);
+  const col = new THREE.Color(opts.color ?? "#ffffff");
+  const intensity = opts.intensity ?? 1;
   // the game's own model: affineLight + the uniform cutout (the game has
   // no fixed 0.3 path); its textures arrive pre-authored, so no filtering
   const base = core().material({
-    map: o.map ?? null,
+    map: opts.map ?? null,
     filter: false,
-    color: new THREE.Color(col.r * k, col.g * k, col.b * k),
+    color: new THREE.Color(
+      col.r * intensity,
+      col.g * intensity,
+      col.b * intensity
+    ),
     unlit: mode === 2,
     prelit: mode === 0,
-    vertexColors: !!o.vertexColors,
-    noFog: o.fog === false,
+    vertexColors: !!opts.vertexColors,
+    noFog: opts.fog === false,
     blend,
-    amb: o.amb ?? 0,
-    sunK: o.sunK ?? { value: 1 },
-    scroll: o.scroll ?? [0, 0],
-    wave: o.wave ?? 0,
-    alphaTest: o.alphaTest ?? 0.5,
-    fade: !!o.fade,
-    tile: !!o.tiled,
-    affine: o.affine,
-    decal: o.decal,
-    depthTest: o.depthTest,
-    depthWrite: o.depthWrite,
+    amb: opts.amb ?? 0,
+    sunK: opts.sunK ?? { value: 1 },
+    scroll: opts.scroll ?? [0, 0],
+    wave: opts.wave ?? 0,
+    alphaTest: opts.alphaTest ?? 0.5,
+    fade: !!opts.fade,
+    tile: !!opts.tiled,
+    affine: opts.affine,
+    decal: opts.decal,
+    depthTest: opts.depthTest,
+    depthWrite: opts.depthWrite,
     features: { affineLight: true },
   });
-  const m = Object.assign(base, {
-    setColor(c: THREE.ColorRepresentation, kk = 1) {
-      const q = new THREE.Color(c);
-      base.uniforms.uColor.value.set(q.r * kk, q.g * kk, q.b * kk);
+  const material = Object.assign(base, {
+    setColor(color: THREE.ColorRepresentation, scale = 1) {
+      const parsed = new THREE.Color(color);
+      base.uniforms.uColor.value.set(
+        parsed.r * scale,
+        parsed.g * scale,
+        parsed.b * scale
+      );
     },
   });
-  m.side = o.side ?? THREE.FrontSide;
+  material.side = opts.side ?? THREE.FrontSide;
   // keep the options the material was minted with: the level export
   // (tools/bake-level.ts) files them in the glb's material extras, and
   // loading one back rebuilds the very same material — the lossless
   // channel for the game's own authored content (name flags stay the
   // convention for DCC files, see lopoly's applyToGLTF)
-  m.userData.psx = { ...o, map: undefined };
-  return m;
+  material.userData.psx = { ...opts, map: undefined };
+  return material;
 }
 /** the game's material, as mat() mints it */
 export type Mat = ReturnType<typeof mat>;
@@ -240,32 +248,32 @@ export type MatMesh = THREE.Mesh<THREE.BufferGeometry, Mat>;
 
 // ---------- textures ----------
 export function canvasTex(
-  w: number,
-  h: number,
+  width: number,
+  height: number,
   draw: (g: CanvasRenderingContext2D, w: number, h: number) => void,
   { repeat = true } = {}
 ) {
-  const c = document.createElement("canvas");
-  c.width = w;
-  c.height = h;
-  const g = c.getContext("2d", { willReadFrequently: true });
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const g = canvas.getContext("2d", { willReadFrequently: true });
   if (!g) {
     throw new Error("canvasTex: no 2d canvas context");
   }
-  draw(g, w, h);
-  return texFromCanvas(c, repeat);
+  draw(g, width, height);
+  return texFromCanvas(canvas, repeat);
 }
-export function texFromCanvas(c: HTMLCanvasElement, repeat = false) {
-  const t = new THREE.CanvasTexture(c);
-  t.magFilter = THREE.NearestFilter;
-  t.minFilter = THREE.NearestFilter;
-  t.generateMipmaps = false;
+export function texFromCanvas(canvas: HTMLCanvasElement, repeat = false) {
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.magFilter = THREE.NearestFilter;
+  texture.minFilter = THREE.NearestFilter;
+  texture.generateMipmaps = false;
   const wrap = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
-  t.wrapS = wrap;
-  t.wrapT = wrap;
-  t.colorSpace = THREE.NoColorSpace;
-  t.userData.g = c.getContext("2d");
-  return t;
+  texture.wrapS = wrap;
+  texture.wrapT = wrap;
+  texture.colorSpace = THREE.NoColorSpace;
+  texture.userData.g = canvas.getContext("2d");
+  return texture;
 }
 
 // ---------- the frame: 320x240 scene -> 15-bit dither + HUD -> scaled to the window ----------

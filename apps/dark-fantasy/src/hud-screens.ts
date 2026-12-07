@@ -3,11 +3,11 @@
 // paints the game.
 import { BLOOD, BONE, BONE_D, GOLD, Hud, INK, SOUL } from "@df/kit/hud.ts";
 
-const W = 320;
+const SCREEN_W = 320;
 
 export class HollowmereHud extends Hud {
-  drawPlayChrome(s, fb, t) {
-    this.soulMeter(8, 8, s.gems, s.total, t, fb.pickup);
+  drawPlayChrome(state, feedback, t) {
+    this.soulMeter(8, 8, state.gems, state.total, t, feedback.pickup);
   }
 
   skull(x, y) {
@@ -50,28 +50,28 @@ export class HollowmereHud extends Hud {
     this.px(x + 7, y + 4, 1, 1, BLOOD);
   }
 
-  soulMeter(x, y, n, total, t, flash) {
-    const bw = 112,
-      k = n / total;
-    this.px(x - 2, y - 2, bw + 66, 18, "rgba(10,6,14,0.55)");
+  soulMeter(x, y, count, total, time, flash) {
+    const barW = 112,
+      fill = count / total;
+    this.px(x - 2, y - 2, barW + 66, 18, "rgba(10,6,14,0.55)");
     this.skull(x, y + 1);
-    const bx = x + 13;
-    this.px(bx, y + 2, bw + 4, 9, "#2a1e18");
-    this.px(bx, y + 2, bw + 4, 1, GOLD);
-    this.px(bx, y + 10, bw + 4, 1, "#8a5a20");
-    this.px(bx + bw + 3, y + 2, 1, 9, "#8a5a20");
-    this.px(bx, y + 2, 1, 9, GOLD);
-    this.px(bx + 2, y + 4, bw, 5, "#0a0812");
-    const fw = Math.round(bw * k);
-    for (let i = 0; i < fw; i += 1) {
-      const s = 0.5 + 0.5 * Math.sin(i * 0.35 - t * 6);
-      this.px(bx + 2 + i, y + 4, 1, 1, "#e8fcff");
-      this.px(bx + 2 + i, y + 5, 1, 2, s > 0.7 ? "#c8f4ff" : SOUL);
-      this.px(bx + 2 + i, y + 7, 1, 2, "#2a8ad0");
+    const barX = x + 13;
+    this.px(barX, y + 2, barW + 4, 9, "#2a1e18");
+    this.px(barX, y + 2, barW + 4, 1, GOLD);
+    this.px(barX, y + 10, barW + 4, 1, "#8a5a20");
+    this.px(barX + barW + 3, y + 2, 1, 9, "#8a5a20");
+    this.px(barX, y + 2, 1, 9, GOLD);
+    this.px(barX + 2, y + 4, barW, 5, "#0a0812");
+    const fillW = Math.round(barW * fill);
+    for (let i = 0; i < fillW; i += 1) {
+      const shimmer = 0.5 + 0.5 * Math.sin(i * 0.35 - time * 6);
+      this.px(barX + 2 + i, y + 4, 1, 1, "#e8fcff");
+      this.px(barX + 2 + i, y + 5, 1, 2, shimmer > 0.7 ? "#c8f4ff" : SOUL);
+      this.px(barX + 2 + i, y + 7, 1, 2, "#2a8ad0");
     }
     for (let i = 1; i < total; i += 1) {
       this.px(
-        bx + 2 + Math.round((bw * i) / total),
+        barX + 2 + Math.round((barW * i) / total),
         y + 4,
         1,
         5,
@@ -80,17 +80,22 @@ export class HollowmereHud extends Hud {
     }
     if (flash > 0) {
       this.px(
-        bx + 2,
+        barX + 2,
         y + 4,
-        fw,
+        fillW,
         5,
         `rgba(255,255,255,${Math.min(0.8, flash)})`
       );
     }
-    this.put(`${String(n).padStart(2, "0")}/${total}`, bx + bw + 8, y + 1, {
-      color: n === total ? GOLD : BONE,
-      outline: INK,
-    });
+    this.put(
+      `${String(count).padStart(2, "0")}/${total}`,
+      barX + barW + 8,
+      y + 1,
+      {
+        color: count === total ? GOLD : BONE,
+        outline: INK,
+      }
+    );
   }
 
   drawFallen(y) {
@@ -101,8 +106,8 @@ export class HollowmereHud extends Hud {
     });
   }
 
-  drawAllDone(t, cy) {
-    const y = 66 + cy + Math.round(Math.sin(t * 3) * 2);
+  drawAllDone(time, offsetY) {
+    const y = 66 + offsetY + Math.round(Math.sin(time * 3) * 2);
     this.panel(40, y - 10, 240, 46, { alpha: 0.86 });
     this.put("THE BELLS RING AGAIN", 160, y, {
       center: true,
@@ -115,15 +120,15 @@ export class HollowmereHud extends Hud {
     });
   }
 
-  title(s) {
-    const { t } = s;
-    const { ctx: g } = this;
+  title(state) {
+    const { t: time } = state;
+    const { ctx } = this;
     for (let y = 30; y < 110; y += 1) {
-      const k = 1 - Math.abs(y - 70) / 40;
-      g.fillStyle = `rgba(14,6,20,${0.55 * k})`;
-      g.fillRect(0, y, W, 1);
+      const fade = 1 - Math.abs(y - 70) / 40;
+      ctx.fillStyle = `rgba(14,6,20,${0.55 * fade})`;
+      ctx.fillRect(0, y, SCREEN_W, 1);
     }
-    const y = 44 + Math.round(Math.sin(t * 1.4) * 2);
+    const y = 44 + Math.round(Math.sin(time * 1.4) * 2);
     this.put("HOLLOWMERE", 160, y, {
       size: 24,
       center: true,
@@ -146,18 +151,25 @@ export class HollowmereHud extends Hud {
       color: "#c8b8f0",
       outline: INK,
     });
-    if (Math.floor(t * 2.2) % 2 === 0) {
-      this.put(s.touch ? "TAP TO START" : "PRESS START", 160, 152, {
+    if (Math.floor(time * 2.2) % 2 === 0) {
+      this.put(state.touch ? "TAP TO START" : "PRESS START", 160, 152, {
         center: true,
         color: "#ffffff",
         outline: "#1a0a20",
       });
     }
-    if (!s.touch) {
-      const c = this.text("/ ENTER / CLICK", 8, "#d8cce8", INK, undefined, INK),
-        cx = Math.round(160 - (3 + c.width) / 2);
-      this.glyph("x", cx, 175);
-      g.drawImage(c, cx + 10, 171);
+    if (!state.touch) {
+      const hint = this.text(
+          "/ ENTER / CLICK",
+          8,
+          "#d8cce8",
+          INK,
+          undefined,
+          INK
+        ),
+        hintX = Math.round(160 - (3 + hint.width) / 2);
+      this.glyph("x", hintX, 175);
+      ctx.drawImage(hint, hintX + 10, 171);
     }
     this.put("A PS1-STYLE DARK FANTASY", 160, 216, {
       center: true,
@@ -166,42 +178,45 @@ export class HollowmereHud extends Hud {
     });
   }
 
-  pause(s) {
-    const { t } = s;
+  pause(state) {
+    const { t: time } = state;
     const fmt = (sec) => {
-      const h = Math.floor(sec / 3600),
-        m = Math.floor(sec / 60) % 60,
-        q = Math.floor(sec) % 60;
-      return `${String(h).padStart(3, "0")}:${String(m).padStart(2, "0")}:${String(q).padStart(2, "0")}`;
+      const hours = Math.floor(sec / 3600),
+        mins = Math.floor(sec / 60) % 60,
+        secs = Math.floor(sec) % 60;
+      return `${String(hours).padStart(3, "0")}:${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
     };
-    this.put(s.page === 0 ? "Knight's Condition" : "System", 312, 6, {
+    this.put(state.page === 0 ? "Knight's Condition" : "System", 312, 6, {
       right: true,
       color: BONE,
       size: 8,
     });
-    const tw = (s.page === 0 ? 18 : 6) * 8;
-    this.px(312 - tw, 16, tw, 1, BONE);
-    if (s.page === 0) {
-      this.pauseStats(s);
+    const ruleW = (state.page === 0 ? 18 : 6) * 8;
+    this.px(312 - ruleW, 16, ruleW, 1, BONE);
+    if (state.page === 0) {
+      this.pauseStats(state);
       this.pauseProfile();
     } else {
-      this.pauseControls(s);
-      this.pauseParts(s);
+      this.pauseControls(state);
+      this.pauseParts(state);
     }
     this.put("*", 12, 216, { color: GOLD, outline: INK });
-    this.put(`${s.gems}/ ${s.total}`, 24, 216, { color: BONE, outline: INK });
+    this.put(`${state.gems}/ ${state.total}`, 24, 216, {
+      color: BONE,
+      outline: INK,
+    });
     this.put("Time", 70, 216, { color: BONE, outline: INK });
-    this.put(fmt(s.playT || 0), 106, 216, { color: BONE, outline: INK });
-    if (!s.touch) {
+    this.put(fmt(state.playT || 0), 106, 216, { color: BONE, outline: INK });
+    if (!state.touch) {
       this.shoulder("L1", 196, 214);
       this.shoulder("R1", 290, 214);
     }
-    this.put(s.page === 0 ? "SYSTEM" : "KNIGHT", 256, 215, {
+    this.put(state.page === 0 ? "SYSTEM" : "KNIGHT", 256, 215, {
       center: true,
       color: "#c8b8f0",
       outline: INK,
     });
-    if (!s.touch && Math.floor(t * 2) % 2 === 0) {
+    if (!state.touch && Math.floor(time * 2) % 2 === 0) {
       this.put("START / ESC", 312, 226, {
         right: true,
         color: "#ffffff",
@@ -210,8 +225,8 @@ export class HollowmereHud extends Hud {
     }
   }
 
-  pauseStats(s) {
-    const { ctx: g } = this;
+  pauseStats(state) {
+    const { ctx } = this;
     this.panel(10, 22, 172, 74, { alpha: 0.8 });
     this.put("SIR ALDRIC", 18, 28, { color: BONE });
     this.px(18, 38, 80, 1, BONE);
@@ -225,14 +240,19 @@ export class HollowmereHud extends Hud {
     this.put("HP", 18, 44, { color: GOLD });
     this.put(`${hp}/ ${hp}`, 52, 44, { color: BONE });
     this.put("OATH", 132, 44, { color: "#c8b8f0" });
-    g.fillStyle = "#3a7aff";
-    g.fillRect(168, 46, 5, 5);
+    ctx.fillStyle = "#3a7aff";
+    ctx.fillRect(168, 46, 5, 5);
     this.put("STR 14 DEF 22 AGI 8", 18, 58, { color: BONE });
     this.put("RES  9 WIL 17 LCK 5", 18, 70, { color: BONE });
     this.put("SKULLS", 18, 82, { color: SOUL });
-    this.put(`${String(s.gems).padStart(2, "0")} / ${s.total}`, 96, 82, {
-      color: BONE,
-    });
+    this.put(
+      `${String(state.gems).padStart(2, "0")} / ${state.total}`,
+      96,
+      82,
+      {
+        color: BONE,
+      }
+    );
   }
 
   pauseProfile() {
@@ -255,10 +275,10 @@ export class HollowmereHud extends Hud {
     }
   }
 
-  pauseControls(s) {
+  pauseControls(state) {
     this.panel(10, 22, 300, 96, { alpha: 0.82 });
     this.tab(16, 22, "Controls");
-    const rows = s.touch
+    const rows = state.touch
       ? [
           ["x", "TAP", "JUMP / CLIMB"],
           ["t", "TAP", "SWORD (TAP x3)"],
@@ -275,24 +295,24 @@ export class HollowmereHud extends Hud {
           ["s", "E", "TALK"],
           [null, "WASD", "MOVE"],
           [null, "MOUSE", "CAMERA"],
-          [null, "M", `MUSIC ${s.music ? "ON" : "OFF"}`],
+          [null, "M", `MUSIC ${state.music ? "ON" : "OFF"}`],
         ];
-    rows.forEach(([gk, key, what], i) => {
+    rows.forEach(([glyphKey, key, what], i) => {
       const y = 28 + i * 12.5;
-      if (gk) {
-        this.glyph(gk, 24, y + 5);
+      if (glyphKey) {
+        this.glyph(glyphKey, 24, y + 5);
       }
       this.keycap(key, 36, y);
       this.put(what, 132, y + 1, { color: BONE });
     });
   }
 
-  pauseParts(s) {
+  pauseParts(state) {
     this.panel(10, 132, 300, 80, { alpha: 0.82 });
     this.tab(16, 132, "PS1 Parts");
-    s.toggles.forEach(([k, name, on], i) => {
+    state.toggles.forEach(([key, name, on], i) => {
       const y = 140 + i * 11;
-      this.put(k, 22, y, { color: GOLD });
+      this.put(key, 22, y, { color: GOLD });
       this.put(name, 40, y, { color: BONE });
       this.put(on ? "ON" : "OFF", 280, y, {
         color: on ? "#7aff9a" : "#ff6a6a",

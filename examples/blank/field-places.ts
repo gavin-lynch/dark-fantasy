@@ -52,8 +52,8 @@ export function createPlaces() {
     replyT = 0;
 
   return {
-    update(dt: number, at: { x: number; y: number; z: number }, use: boolean) {
-      const { entered, best, bestW } = field.update(at, dt);
+    update(dt: number, pos: { x: number; y: number; z: number }, use: boolean) {
+      const { entered, best, bestW } = field.update(pos, dt);
       if (entered.length > 0) {
         shown = entered.at(-1);
         cardT = 2.5;
@@ -62,7 +62,7 @@ export function createPlaces() {
       card.textContent = cardT > 0 && shown ? shown.name : "";
       card.style.opacity = String(shown === best ? bestW : 0);
 
-      const spot = nearest(at, SPOTS, REACH, (s) => s);
+      const spot = nearest(pos, SPOTS, REACH, (s) => s);
       if (spot && use) {
         ({ reply } = spot);
         replyT = 2;

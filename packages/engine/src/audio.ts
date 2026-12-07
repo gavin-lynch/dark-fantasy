@@ -29,8 +29,8 @@ export class Audio {
     if (this.ctx) {
       return this.wake();
     }
-    const C = window.AudioContext || window.webkitAudioContext;
-    if (!C) {
+    const AudioContextCtor = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextCtor) {
       return;
     }
     // iPhones count a page's WebAudio as "ambient" sound, which the ring/silent switch mutes; a game's sound is playback
@@ -42,7 +42,7 @@ export class Audio {
     } catch {
       /* not supported */
     }
-    this.ctx = new C();
+    this.ctx = new AudioContextCtor();
     this.wake();
     this.masterGain = this.ctx.createGain();
     this.masterGain.gain.value = 0.9;
@@ -53,9 +53,9 @@ export class Audio {
     this.muffle.connect(this.ctx.destination);
     const len = this.ctx.sampleRate * 2,
       buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate),
-      d = buf.getChannelData(0);
+      samples = buf.getChannelData(0);
     for (let i = 0; i < len; i += 1) {
-      d[i] = Math.random() * 2 - 1;
+      samples[i] = Math.random() * 2 - 1;
     }
     this.noiseBuf = buf;
     // the music bus, on top of the master
@@ -86,7 +86,7 @@ export class Audio {
   // an FM bell: a sine carrier with a decaying modulator (bright at the strike, then pure)
   // an FM bell: a sine carrier with a decaying modulator (bright at the strike, then pure)
   bell(
-    f,
+    freq,
     vol = 0.05,
     dur = 3,
     ratio = 3.5,
@@ -97,31 +97,31 @@ export class Audio {
     if (!this.ctx) {
       return;
     }
-    const t = this.ctx.currentTime + when,
-      c = this.ctx.createOscillator(),
-      m = this.ctx.createOscillator(),
-      mg = this.ctx.createGain(),
-      g = this.ctx.createGain();
-    c.frequency.value = f;
-    m.frequency.value = f * ratio;
-    mg.gain.setValueAtTime(f * index, t);
-    mg.gain.exponentialRampToValueAtTime(f * 0.05, t + dur * 0.6);
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(vol, t + 0.01);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    m.connect(mg);
-    mg.connect(c.frequency);
-    c.connect(g);
-    g.connect(bus);
-    c.start(t);
-    m.start(t);
-    c.stop(t + dur + 0.05);
-    m.stop(t + dur + 0.05);
+    const startT = this.ctx.currentTime + when,
+      carrier = this.ctx.createOscillator(),
+      modulator = this.ctx.createOscillator(),
+      modGain = this.ctx.createGain(),
+      outGain = this.ctx.createGain();
+    carrier.frequency.value = freq;
+    modulator.frequency.value = freq * ratio;
+    modGain.gain.setValueAtTime(freq * index, startT);
+    modGain.gain.exponentialRampToValueAtTime(freq * 0.05, startT + dur * 0.6);
+    outGain.gain.setValueAtTime(0.0001, startT);
+    outGain.gain.exponentialRampToValueAtTime(vol, startT + 0.01);
+    outGain.gain.exponentialRampToValueAtTime(0.0001, startT + dur);
+    modulator.connect(modGain);
+    modGain.connect(carrier.frequency);
+    carrier.connect(outGain);
+    outGain.connect(bus);
+    carrier.start(startT);
+    modulator.start(startT);
+    carrier.stop(startT + dur + 0.05);
+    modulator.stop(startT + dur + 0.05);
   }
   // the cracked bell at the keep: inharmonic partials, long and low
   tone(
-    f0: number,
-    f1: number,
+    startFreq: number,
+    endFreq: number,
     dur: number,
     type: OscillatorType = "square",
     vol = 0.1,
@@ -130,24 +130,27 @@ export class Audio {
     if (!this.ctx) {
       return;
     }
-    const t = this.ctx.currentTime + when,
-      o = this.ctx.createOscillator(),
-      g = this.ctx.createGain();
-    o.type = type;
-    o.frequency.setValueAtTime(f0, t);
-    o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
-    g.gain.setValueAtTime(vol, t);
-    g.gain.exponentialRampToValueAtTime(0.0005, t + dur);
-    o.connect(g);
-    g.connect(this.masterGain);
-    o.start(t);
-    o.stop(t + dur + 0.02);
+    const startT = this.ctx.currentTime + when,
+      osc = this.ctx.createOscillator(),
+      outGain = this.ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(startFreq, startT);
+    osc.frequency.exponentialRampToValueAtTime(
+      Math.max(20, endFreq),
+      startT + dur
+    );
+    outGain.gain.setValueAtTime(vol, startT);
+    outGain.gain.exponentialRampToValueAtTime(0.0005, startT + dur);
+    osc.connect(outGain);
+    outGain.connect(this.masterGain);
+    osc.start(startT);
+    osc.stop(startT + dur + 0.02);
   }
   noise(
     dur: number,
     vol: number,
-    f0: number,
-    f1: number,
+    startFreq: number,
+    endFreq: number,
     type: BiquadFilterType = "lowpass",
     when = 0,
     q = 1
@@ -155,28 +158,31 @@ export class Audio {
     if (!this.ctx) {
       return;
     }
-    const t = this.ctx.currentTime + when,
-      s = this.ctx.createBufferSource(),
-      f = this.ctx.createBiquadFilter(),
-      g = this.ctx.createGain();
-    s.buffer = this.noiseBuf;
-    s.playbackRate.value = 0.5 + Math.random();
-    f.type = type;
-    f.Q.value = q;
-    f.frequency.setValueAtTime(f0, t);
-    f.frequency.exponentialRampToValueAtTime(Math.max(30, f1), t + dur);
-    g.gain.setValueAtTime(vol, t);
-    g.gain.exponentialRampToValueAtTime(0.0005, t + dur);
-    s.connect(f);
-    f.connect(g);
-    g.connect(this.masterGain);
-    s.start(t, Math.random());
-    s.stop(t + dur + 0.02);
+    const startT = this.ctx.currentTime + when,
+      source = this.ctx.createBufferSource(),
+      filter = this.ctx.createBiquadFilter(),
+      outGain = this.ctx.createGain();
+    source.buffer = this.noiseBuf;
+    source.playbackRate.value = 0.5 + Math.random();
+    filter.type = type;
+    filter.Q.value = q;
+    filter.frequency.setValueAtTime(startFreq, startT);
+    filter.frequency.exponentialRampToValueAtTime(
+      Math.max(30, endFreq),
+      startT + dur
+    );
+    outGain.gain.setValueAtTime(vol, startT);
+    outGain.gain.exponentialRampToValueAtTime(0.0005, startT + dur);
+    source.connect(filter);
+    filter.connect(outGain);
+    outGain.connect(this.masterGain);
+    source.start(startT, Math.random());
+    source.stop(startT + dur + 0.02);
   }
-  underwater(on) {
+  underwater(submerged) {
     if (this.muffle) {
       this.muffle.frequency.setTargetAtTime(
-        on ? 520 : 20_000,
+        submerged ? 520 : 20_000,
         this.ctx.currentTime,
         0.08
       );

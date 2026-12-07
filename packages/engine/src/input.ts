@@ -145,9 +145,9 @@ export function createInput<P>(deps: InputDeps<P>) {
 
   // sound on phones: it may only start, or start again after the phone suspended it, inside a touch or a key press. On a
   // touch screen the very first touch on the title starts it (whichever of touchend and pointerup the browser sends first)
-  for (const t of ["touchend", "pointerup", "keydown"]) {
+  for (const eventType of ["touchend", "pointerup", "keydown"]) {
     addEventListener(
-      t,
+      eventType,
       () => {
         if (!sfx.ctx && touch.on && state.mode === "title") {
           sfx.start();
@@ -186,13 +186,13 @@ export function createInput<P>(deps: InputDeps<P>) {
       label: () => `CRT ${frame.features().crt ? "ON" : "OFF"}`,
     },
   };
-  function toggle(n) {
-    const t = toggles[n];
-    if (!t) {
+  function toggle(slot) {
+    const entry = toggles[slot];
+    if (!entry) {
       return;
     }
-    t.flip();
-    deps.toast(t.label());
+    entry.flip();
+    deps.toast(entry.label());
   }
 
   // the menu keys (title start, pause, the pause pages) come off the
@@ -219,9 +219,9 @@ export function createInput<P>(deps: InputDeps<P>) {
       state.music = sfx.toggleMusic();
       deps.toast(`MUSIC ${state.music ? "ON" : "OFF"}`);
     }
-    const d = /^Digit(?<n>[1-6])$/.exec(e.code);
-    if (d?.groups) {
-      toggle(Number(d.groups.n));
+    const digit = /^Digit(?<n>[1-6])$/.exec(e.code);
+    if (digit?.groups) {
+      toggle(Number(digit.groups.n));
     }
   }
 
@@ -229,14 +229,14 @@ export function createInput<P>(deps: InputDeps<P>) {
     if (e.repeat) {
       return;
     }
-    const b = keys.down(e.code);
+    const binding = keys.down(e.code);
     if (menuKey(e)) {
       return;
     }
-    if (b?.press) {
-      keys.tap(b.press);
+    if (binding?.press) {
+      keys.tap(binding.press);
     }
-    if (b?.stop) {
+    if (binding?.stop) {
       e.preventDefault();
     }
     commandKey(e);
@@ -311,7 +311,7 @@ export function createInput<P>(deps: InputDeps<P>) {
   // every device through the title's map, then the edge presses and the
   // mouse look start the next frame fresh
   function readIntents(): IntentFrame {
-    const f = composeIntents(map, {
+    const intents = composeIntents(map, {
       keys,
       pad: readPadState(),
       padPrev,
@@ -327,7 +327,7 @@ export function createInput<P>(deps: InputDeps<P>) {
     keys.clearHits();
     mdx = 0;
     mdy = 0;
-    return f;
+    return intents;
   }
 
   return { readIntents, startGame, togglePause, flipPage, toggle, touch };

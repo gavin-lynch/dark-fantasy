@@ -155,7 +155,7 @@ if (!(got && glb)) {
   const noise = tail
     .join("")
     .split(/\r?\n/)
-    .filter((l) => l.includes("CONSOLE") || l.includes("ERROR"))
+    .filter((line) => line.includes("CONSOLE") || line.includes("ERROR"))
     .slice(-6)
     .join("\n");
   if (noise) {

@@ -56,7 +56,7 @@ export interface SwordDeps {
   fx: (
     pos,
     color,
-    n,
+    count,
     opts?: {
       speed?: number;
       up?: number;
@@ -131,12 +131,12 @@ export function createSword(deps: SwordDeps) {
     SWT = new THREE.Vector3(...deps.sword.tip);
 
   function updateTrail() {
-    const sw = player.hero.sword;
-    if (player.hero.anim.trail && sw.visible) {
-      sw.updateMatrixWorld(true);
+    const blade = player.hero.sword;
+    if (player.hero.anim.trail && blade.visible) {
+      blade.updateMatrixWorld(true);
       trailPts.unshift([
-        sw.localToWorld(SWB.clone()),
-        sw.localToWorld(SWT.clone()),
+        blade.localToWorld(SWB.clone()),
+        blade.localToWorld(SWT.clone()),
       ]);
       if (trailPts.length > TRAIL_N) {
         trailPts.pop();
@@ -144,89 +144,92 @@ export function createSword(deps: SwordDeps) {
     } else if (trailPts.length) {
       trailPts.pop();
     }
-    const P = trailGeo.attributes.position.array,
-      Cc = trailGeo.attributes.color.array;
-    P.fill(0);
-    Cc.fill(0);
+    const positions = trailGeo.attributes.position.array,
+      colors = trailGeo.attributes.color.array;
+    positions.fill(0);
+    colors.fill(0);
     for (let i = 0; i < trailPts.length - 1; i += 1) {
-      const [a0, a1] = trailPts[i],
-        [b0, b1] = trailPts[i + 1],
-        ka = 1 - i / TRAIL_N,
-        kb = 1 - (i + 1) / TRAIL_N;
-      const v = [a0, a1, b1, a0, b1, b0],
-        k = [ka * 0.25, ka, kb, ka * 0.25, kb, kb * 0.25];
+      const [base0, tip0] = trailPts[i],
+        [base1, tip1] = trailPts[i + 1],
+        fade0 = 1 - i / TRAIL_N,
+        fade1 = 1 - (i + 1) / TRAIL_N;
+      const verts = [base0, tip0, tip1, base0, tip1, base1],
+        shade = [fade0 * 0.25, fade0, fade1, fade0 * 0.25, fade1, fade1 * 0.25];
       for (let j = 0; j < 6; j += 1) {
-        P.set([v[j].x, v[j].y, v[j].z], (i * 6 + j) * 3);
-        Cc.set([0.5 * k[j], 0.72 * k[j], 0.85 * k[j]], (i * 6 + j) * 3);
+        positions.set([verts[j].x, verts[j].y, verts[j].z], (i * 6 + j) * 3);
+        colors.set(
+          [0.5 * shade[j], 0.72 * shade[j], 0.85 * shade[j]],
+          (i * 6 + j) * 3
+        );
       }
     }
     trailGeo.attributes.position.needsUpdate = true;
     trailGeo.attributes.color.needsUpdate = true;
   }
 
-  function swordHit(e) {
-    const col = HIT_COL[e.kind] ?? "#fff4c0";
-    deps.fx(e.hit, "#fff8d8", 6, {
+  function swordHit(hitEvent) {
+    const col = HIT_COL[hitEvent.kind] ?? "#fff4c0";
+    deps.fx(hitEvent.hit, "#fff8d8", 6, {
       speed: 3.0,
       up: 1.6,
       size: 0.09,
       life: 0.25,
       grav: 6,
     });
-    deps.fx(e.hit, col, e.broke ? 10 : 5, {
-      speed: e.broke ? 3.2 : 2.0,
+    deps.fx(hitEvent.hit, col, hitEvent.broke ? 10 : 5, {
+      speed: hitEvent.broke ? 3.2 : 2.0,
       up: 2.0,
       size: 0.13,
       life: 0.45,
       add: false,
       grav: 10,
     });
-    if (e.foe) {
-      deps.feedback.hitstop = e.broke ? 0.11 : 0.075;
+    if (hitEvent.foe) {
+      deps.feedback.hitstop = hitEvent.broke ? 0.11 : 0.075;
     } else {
-      deps.feedback.hitstop = e.broke ? 0.07 : 0.05;
+      deps.feedback.hitstop = hitEvent.broke ? 0.07 : 0.05;
     }
     let shakeAmt = 0.08;
-    if (e.power > 1.5) {
+    if (hitEvent.power > 1.5) {
       shakeAmt = 0.18;
-    } else if (e.foe) {
+    } else if (hitEvent.foe) {
       shakeAmt = 0.12;
     }
     deps.feedback.shakeBy(shakeAmt);
-    sfx.slashHit(e.kind, e.broke);
+    sfx.slashHit(hitEvent.kind, hitEvent.broke);
   }
 
   function swingAtVillagers() {
-    const a = player.attack as
+    const swing = player.attack as
       | (NonNullable<typeof player.attack> & { warned?: boolean })
       | null;
-    if (!a || a.warned) {
+    if (!swing || swing.warned) {
       return;
     }
-    const A = deps.attacks[a.step],
-      f = a.t / A.dur;
-    if (f < A.win[0] || f > A.win[1]) {
+    const spec = deps.attacks[swing.step],
+      frac = swing.t / spec.dur;
+    if (frac < spec.win[0] || frac > spec.win[1]) {
       return;
     }
-    for (const n of deps.npcs) {
-      if (n.hidden) {
+    for (const npc of deps.npcs) {
+      if (npc.hidden) {
         continue;
       }
-      const p = n.p.root.position,
-        dx = p.x - player.pos.x,
-        dz = p.z - player.pos.z,
-        d = Math.hypot(dx, dz);
-      if (d > A.reach + 0.3 || Math.abs(p.y - player.pos.y) > 2) {
+      const npcPos = npc.p.root.position,
+        dx = npcPos.x - player.pos.x,
+        dz = npcPos.z - player.pos.z,
+        dist = Math.hypot(dx, dz);
+      if (dist > spec.reach + 0.3 || Math.abs(npcPos.y - player.pos.y) > 2) {
         continue;
       }
-      a.warned = true;
+      swing.warned = true;
       state.bark = {
-        name: n.name,
-        text: (deps.finaleT() >= 0 && OUCH_DAWN?.[n.name]) || OUCH[n.name],
+        name: npc.name,
+        text: (deps.finaleT() >= 0 && OUCH_DAWN?.[npc.name]) || OUCH[npc.name],
         t: 3.0,
       };
-      n.p.root.rotation.y = Math.atan2(-dx, -dz);
-      n.flinch = 0.4;
+      npc.p.root.rotation.y = Math.atan2(-dx, -dz);
+      npc.flinch = 0.4;
       sfx.blip();
       break;
     }

@@ -99,7 +99,7 @@ export const WALK: Gait = {
 // so the swing is crisp. With the wrist turned down (wrR.x near pi/2) the blade runs on along the arm, so a
 // sweep of the arm out at the side (shR.z) round the body (shR.y) cuts a wide flat arc. win: when it can hit;
 // reach, arc (half-angle) and power are used by player.js.
-const K = (f: number, pose: PoseMap): AttackKey => [f, pose];
+const keyPose = (f: number, pose: PoseMap): AttackKey => [f, pose];
 export const ATTACKS: AttackDef[] = [
   {
     name: "forehand",
@@ -109,7 +109,7 @@ export const ATTACKS: AttackDef[] = [
     arc: 1.45,
     power: 1.0,
     keys: [
-      K(0, {
+      keyPose(0, {
         "shR.z": 1.15,
         "shR.y": 0.6,
         "shR.x": -0.35,
@@ -128,7 +128,7 @@ export const ATTACKS: AttackDef[] = [
         "body.y": -0.04,
         "head.y": 0.3,
       }),
-      K(0.3, {
+      keyPose(0.3, {
         "shR.z": 1.45,
         "shR.y": -0.5,
         "shR.x": -0.12,
@@ -136,7 +136,7 @@ export const ATTACKS: AttackDef[] = [
         "wrR.x": 1.3,
         "torso.y": -0.15,
       }),
-      K(0.55, {
+      keyPose(0.55, {
         "shR.z": 1.42,
         "shR.y": -2.35,
         "shR.x": -0.02,
@@ -153,7 +153,7 @@ export const ATTACKS: AttackDef[] = [
         "shL.z": 0.6,
         "head.y": -0.25,
       }),
-      K(1, {
+      keyPose(1, {
         "shR.z": 0.95,
         "shR.y": -2.0,
         "shR.x": -0.35,
@@ -172,7 +172,7 @@ export const ATTACKS: AttackDef[] = [
     arc: 1.45,
     power: 1.0,
     keys: [
-      K(0, {
+      keyPose(0, {
         "shR.z": 1.2,
         "shR.y": -2.3,
         "shR.x": -0.3,
@@ -190,7 +190,7 @@ export const ATTACKS: AttackDef[] = [
         "body.y": -0.05,
         "head.y": -0.2,
       }),
-      K(0.3, {
+      keyPose(0.3, {
         "shR.z": 1.45,
         "shR.y": -1.7,
         "shR.x": -0.1,
@@ -198,7 +198,7 @@ export const ATTACKS: AttackDef[] = [
         "wrR.x": 1.35,
         "torso.y": 0.35,
       }),
-      K(0.55, {
+      keyPose(0.55, {
         "shR.z": 1.4,
         "shR.y": 0.75,
         "shR.x": -0.05,
@@ -215,7 +215,7 @@ export const ATTACKS: AttackDef[] = [
         "shL.z": 0.7,
         "head.y": 0.3,
       }),
-      K(1, {
+      keyPose(1, {
         "shR.z": 0.95,
         "shR.y": 0.4,
         "shR.x": -0.4,
@@ -234,7 +234,7 @@ export const ATTACKS: AttackDef[] = [
     arc: 0.95,
     power: 1.9,
     keys: [
-      K(0, {
+      keyPose(0, {
         "shR.x": -0.6,
         "shR.z": 0.35,
         "shR.y": -0.2,
@@ -253,7 +253,7 @@ export const ATTACKS: AttackDef[] = [
         "knR.x": 0.2,
         "head.x": 0,
       }),
-      K(0.38, {
+      keyPose(0.38, {
         "shR.x": -3.0,
         "shR.z": 0.2,
         "shR.y": -0.35,
@@ -268,7 +268,7 @@ export const ATTACKS: AttackDef[] = [
         sq: 1.04,
         "head.x": -0.2,
       }),
-      K(0.56, {
+      keyPose(0.56, {
         "shR.x": -0.5,
         "shR.z": 0.25,
         "shR.y": -0.3,
@@ -287,7 +287,7 @@ export const ATTACKS: AttackDef[] = [
         "thR.x": 0.55,
         "knR.x": 0.55,
       }),
-      K(1, {
+      keyPose(1, {
         "shR.x": -0.45,
         "elR.x": -0.7,
         "wrR.x": 0.8,
@@ -308,7 +308,7 @@ export const ATTACKS: AttackDef[] = [
     arc: Math.PI,
     power: 1.2,
     keys: [
-      K(0, {
+      keyPose(0, {
         "shR.z": 1.2,
         "shR.y": 0.4,
         "shR.x": -0.3,
@@ -324,7 +324,7 @@ export const ATTACKS: AttackDef[] = [
         "knR.x": 1.1,
         "torso.x": 0.15,
       }),
-      K(0.15, {
+      keyPose(0.15, {
         "shR.z": 1.5,
         "shR.y": -1.0,
         "shR.x": -0.05,
@@ -332,8 +332,8 @@ export const ATTACKS: AttackDef[] = [
         "wrR.x": 1.45,
         "body.ry": -0.4,
       }),
-      K(0.85, { "body.ry": -5.9 }),
-      K(1, {
+      keyPose(0.85, { "body.ry": -5.9 }),
+      keyPose(1, {
         "body.ry": -6.283,
         "shR.z": 1.1,
         "shR.y": -1.2,
@@ -386,8 +386,8 @@ export const GUARD = {
   "wrR.x": 0.35,
 };
 // fill every key with every channel the attack uses, so poses blend cleanly
-for (const A of ATTACKS) {
-  prepareClip(A);
+for (const attack of ATTACKS) {
+  prepareClip(attack);
 }
 
 export const KNIGHT_CLIPS: HeroClips = {

@@ -83,15 +83,15 @@ export class KinematicMover<
         .setFriction(0),
       this.body
     );
-    const cc = world.createCharacterController(0.02);
-    cc.setUp({ x: 0, y: 1, z: 0 });
-    cc.setMaxSlopeClimbAngle((spec.maxClimb * Math.PI) / 180);
-    cc.setMinSlopeSlideAngle((spec.minSlide * Math.PI) / 180);
-    cc.enableAutostep(spec.step.height, spec.step.width, true);
-    cc.enableSnapToGround(spec.snap);
-    cc.setApplyImpulsesToDynamicBodies(false); // pushing is the policy's, with its own strength
-    cc.setSlideEnabled(true);
-    this.controller = cc;
+    const controller = world.createCharacterController(0.02);
+    controller.setUp({ x: 0, y: 1, z: 0 });
+    controller.setMaxSlopeClimbAngle((spec.maxClimb * Math.PI) / 180);
+    controller.setMinSlopeSlideAngle((spec.minSlide * Math.PI) / 180);
+    controller.enableAutostep(spec.step.height, spec.step.width, true);
+    controller.enableSnapToGround(spec.snap);
+    controller.setApplyImpulsesToDynamicBodies(false); // pushing is the policy's, with its own strength
+    controller.setSlideEnabled(true);
+    this.controller = controller;
     this.frame = {
       dt: 0,
       wasGrounded: false,
@@ -111,17 +111,17 @@ export class KinematicMover<
   }
 
   /** teleport: the body is there now, and stays there next step */
-  place(p: Vec3) {
-    const at = { x: p.x, y: p.y + this.lift, z: p.z };
+  place(pos: Vec3) {
+    const at = { x: pos.x, y: pos.y + this.lift, z: pos.z };
     this.body.setTranslation(at, true);
     this.body.setNextKinematicTranslation(at);
   }
   /** the body follows a scripted position on the next physics step */
-  follow(p: Vec3) {
+  follow(pos: Vec3) {
     this.body.setNextKinematicTranslation({
-      x: p.x,
-      y: p.y + this.lift,
-      z: p.z,
+      x: pos.x,
+      y: pos.y + this.lift,
+      z: pos.z,
     });
   }
   /** snapping down steps and slopes — off while the policy owns the vertical */
@@ -132,9 +132,9 @@ export class KinematicMover<
       this.controller.disableSnapToGround();
     }
   }
-  ray(o: Vec3, d: Vec3, len: number) {
+  ray(from: Vec3, dir: Vec3, len: number) {
     return this.world.castRay(
-      new RAPIER.Ray(o, d),
+      new RAPIER.Ray(from, dir),
       len,
       true,
       undefined,
@@ -143,129 +143,150 @@ export class KinematicMover<
     );
   }
 
-  update(s: S, dt: number, input: I, camYaw: number) {
+  update(state: S, dt: number, input: I, camYaw: number) {
     const { policy } = this;
-    if (!policy.before(s, input, camYaw, dt)) {
+    if (!policy.before(state, input, camYaw, dt)) {
       return;
     }
-    const f = this.solve(s, dt);
-    this.probeGround(s, f);
-    policy.moved?.(s, f);
-    if (s.grounded && !s.floating) {
-      if (s.vel.y < 0) {
-        s.vel.y = 0;
+    const frame = this.solve(state, dt);
+    this.probeGround(state, frame);
+    policy.moved?.(state, frame);
+    if (state.grounded && !state.floating) {
+      if (state.vel.y < 0) {
+        state.vel.y = 0;
       }
-      policy.stand?.(s, f.wasGrounded ? null : s.fallFrom - s.pos.y, f);
-      s.fallFrom = s.pos.y;
+      policy.stand?.(
+        state,
+        frame.wasGrounded ? null : state.fallFrom - state.pos.y,
+        frame
+      );
+      state.fallFrom = state.pos.y;
     } else {
-      if (f.wasGrounded) {
-        s.fallFrom = s.pos.y;
+      if (frame.wasGrounded) {
+        state.fallFrom = state.pos.y;
       }
-      s.fallFrom = Math.max(s.fallFrom, s.pos.y);
+      state.fallFrom = Math.max(state.fallFrom, state.pos.y);
     }
-    this.ride(s, dt, f.groundPt);
-    policy.after?.(s, f);
+    this.ride(state, dt, frame.groundPt);
+    policy.after?.(state, frame);
   }
 
   // run the character controller, then sort out what it touched
-  private solve(s: S, dt: number) {
+  private solve(state: S, dt: number) {
     const want = {
-      x: s.vel.x * dt + s.carry.x,
-      y: s.vel.y * dt + s.carry.y,
-      z: s.vel.z * dt + s.carry.z,
+      x: state.vel.x * dt + state.carry.x,
+      y: state.vel.y * dt + state.carry.y,
+      z: state.vel.z * dt + state.carry.z,
     };
-    const cc = this.controller;
-    cc.computeColliderMovement(
+    const { controller } = this;
+    controller.computeColliderMovement(
       this.collider,
       want,
       RAPIER.QueryFilterFlags.EXCLUDE_SENSORS,
       this.spec.filter
     );
-    const m = cc.computedMovement();
-    const f = this.frame;
-    f.dt = dt;
-    f.wasGrounded = s.grounded;
-    f.fallV = s.vel.y;
-    f.horizSpeed = Math.hypot(s.vel.x, s.vel.z);
-    f.groundPt = null;
-    f.wallAhead = false;
-    f.touched.clear();
-    s.grounded = cc.computedGrounded();
-    s.groundBody = null;
-    for (let i = 0; i < cc.numComputedCollisions(); i += 1) {
-      this.contact(s, cc.computedCollision(i), f);
+    const moved = controller.computedMovement();
+    const { frame } = this;
+    frame.dt = dt;
+    frame.wasGrounded = state.grounded;
+    frame.fallV = state.vel.y;
+    frame.horizSpeed = Math.hypot(state.vel.x, state.vel.z);
+    frame.groundPt = null;
+    frame.wallAhead = false;
+    frame.touched.clear();
+    state.grounded = controller.computedGrounded();
+    state.groundBody = null;
+    for (let i = 0; i < controller.numComputedCollisions(); i += 1) {
+      this.contact(state, controller.computedCollision(i), frame);
     }
-    if (s.vel.y > 0 && m.y < want.y - 1e-3 && !s.grounded && !s.floating) {
-      s.vel.y = 0;
+    if (
+      state.vel.y > 0 &&
+      moved.y < want.y - 1e-3 &&
+      !state.grounded &&
+      !state.floating
+    ) {
+      state.vel.y = 0;
     }
     // Rapier's controller never settles a resting capsule: it hops a tenth of
     // a millimetre between heights (and creeps on slopes), and the snapped
     // picture of a camera following that flickers. Standing still holds.
     if (
-      s.grounded &&
-      f.wasGrounded &&
+      state.grounded &&
+      frame.wasGrounded &&
       want.x === 0 &&
       want.z === 0 &&
-      s.carry.y === 0 &&
-      Math.abs(m.x) + Math.abs(m.y) + Math.abs(m.z) < REST
+      state.carry.y === 0 &&
+      Math.abs(moved.x) + Math.abs(moved.y) + Math.abs(moved.z) < REST
     ) {
-      this.follow(s.pos);
-      return f;
+      this.follow(state.pos);
+      return frame;
     }
-    s.pos.x += m.x;
-    s.pos.y += m.y;
-    s.pos.z += m.z;
-    this.follow(s.pos);
-    return f;
+    state.pos.x += moved.x;
+    state.pos.y += moved.y;
+    state.pos.z += moved.z;
+    this.follow(state.pos);
+    return frame;
   }
 
   private contact(
-    s: S,
-    c: R.CharacterCollision | null,
-    f: MoveFrame<R.RigidBody>
+    state: S,
+    collision: R.CharacterCollision | null,
+    frame: MoveFrame<R.RigidBody>
   ) {
-    if (!c?.collider) {
+    if (!collision?.collider) {
       return;
     }
-    const h = this.hit;
-    h.point = { x: c.witness2.x, y: c.witness2.y, z: c.witness2.z };
-    h.body = c.collider.parent();
-    h.dynamic = h.body?.isDynamic() ?? false;
-    h.collider = c.collider.handle;
-    h.band = contactBand(h.point.y - s.pos.y, this.height);
-    if (h.band === "feet") {
-      if (h.dynamic) {
-        s.groundBody = h.body;
-        f.groundPt = h.point;
+    const { hit } = this;
+    hit.point = {
+      x: collision.witness2.x,
+      y: collision.witness2.y,
+      z: collision.witness2.z,
+    };
+    hit.body = collision.collider.parent();
+    hit.dynamic = hit.body?.isDynamic() ?? false;
+    hit.collider = collision.collider.handle;
+    hit.band = contactBand(hit.point.y - state.pos.y, this.height);
+    if (hit.band === "feet") {
+      if (hit.dynamic) {
+        state.groundBody = hit.body;
+        frame.groundPt = hit.point;
       }
-    } else if (h.band === "head") {
-      if (s.vel.y > 0) {
-        s.vel.y = 0; // bump your head
+    } else if (hit.band === "head") {
+      if (state.vel.y > 0) {
+        state.vel.y = 0; // bump your head
       }
       return;
     } else {
-      const ex = h.point.x - s.pos.x,
-        ez = h.point.z - s.pos.z,
-        L = Math.hypot(ex, ez) || 1;
-      if (Math.sin(s.facing) * (ex / L) + Math.cos(s.facing) * (ez / L) > 0.5) {
-        f.wallAhead = true;
+      const offX = hit.point.x - state.pos.x,
+        offZ = hit.point.z - state.pos.z,
+        dist = Math.hypot(offX, offZ) || 1;
+      if (
+        Math.sin(state.facing) * (offX / dist) +
+          Math.cos(state.facing) * (offZ / dist) >
+        0.5
+      ) {
+        frame.wallAhead = true;
       }
     }
-    this.policy.contact?.(s, h, f);
+    this.policy.contact?.(state, hit, frame);
   }
 
   // what's underfoot (snapping to the ground doesn't report a contact, so look)
-  private probeGround(s: S, f: MoveFrame<R.RigidBody>) {
-    if (!s.grounded || s.groundBody) {
+  private probeGround(state: S, frame: MoveFrame<R.RigidBody>) {
+    if (!state.grounded || state.groundBody) {
       return;
     }
-    for (const [ox, oz] of PROBE) {
-      const o = { x: s.pos.x + ox, y: s.pos.y + 0.25, z: s.pos.z + oz };
-      const hit = this.ray(o, { x: 0, y: -1, z: 0 }, 0.6);
-      const b = hit?.collider.parent();
-      if (hit && b?.isDynamic()) {
-        s.groundBody = b;
-        f.groundPt = { x: o.x, y: o.y - hit.timeOfImpact, z: o.z };
+    for (const [offX, offZ] of PROBE) {
+      const from = {
+        x: state.pos.x + offX,
+        y: state.pos.y + 0.25,
+        z: state.pos.z + offZ,
+      };
+      const hit = this.ray(from, { x: 0, y: -1, z: 0 }, 0.6);
+      const body = hit?.collider.parent();
+      if (hit && body?.isDynamic()) {
+        state.groundBody = body;
+        frame.groundPt = { x: from.x, y: from.y - hit.timeOfImpact, z: from.z };
         return;
       }
       if (hit) {
@@ -275,20 +296,20 @@ export class KinematicMover<
   }
 
   // standing on something that moves: ride along with it, and press down on it
-  private ride(s: S, dt: number, at: Vec3 | null) {
-    s.carry.x = 0;
-    s.carry.y = 0;
-    s.carry.z = 0;
-    const b = s.groundBody as R.RigidBody | null;
-    if (b && at) {
-      const v = b.velocityAtPoint(at);
-      s.carry.x = v.x * dt;
-      s.carry.y = Math.min(0, v.y) * dt;
-      s.carry.z = v.z * dt;
+  private ride(state: S, dt: number, groundPt: Vec3 | null) {
+    state.carry.x = 0;
+    state.carry.y = 0;
+    state.carry.z = 0;
+    const body = state.groundBody as R.RigidBody | null;
+    if (body && groundPt) {
+      const v = body.velocityAtPoint(groundPt);
+      state.carry.x = v.x * dt;
+      state.carry.y = Math.min(0, v.y) * dt;
+      state.carry.z = v.z * dt;
       const { mass, gravity, press } = this.spec;
-      b.applyImpulseAtPoint(
+      body.applyImpulseAtPoint(
         { x: 0, y: -mass * gravity * dt * press, z: 0 },
-        at,
+        groundPt,
         true
       );
     }

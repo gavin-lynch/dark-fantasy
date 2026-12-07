@@ -5,16 +5,16 @@ import * as THREE from "three";
 import { applyDrawFlags } from "../src/context/context.ts";
 
 const flags = (opts: Parameters<typeof applyDrawFlags>[1]) => {
-  const m = new THREE.ShaderMaterial();
-  applyDrawFlags(m, opts);
-  return m;
+  const material = new THREE.ShaderMaterial();
+  applyDrawFlags(material, opts);
+  return material;
 };
 
 test("decal polygon-offsets into the wall, scaled by strength", () => {
-  const on = flags({ decal: true });
-  expect(on.polygonOffset).toBe(true);
-  expect(on.polygonOffsetFactor).toBe(-2);
-  expect(on.polygonOffsetUnits).toBe(-8);
+  const decal = flags({ decal: true });
+  expect(decal.polygonOffset).toBe(true);
+  expect(decal.polygonOffsetFactor).toBe(-2);
+  expect(decal.polygonOffsetUnits).toBe(-8);
   // a thicker surface sinks deeper — the game's numeric form
   expect(flags({ decal: 2 }).polygonOffsetUnits).toBe(-16);
   // and absent, three's defaults stand

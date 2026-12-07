@@ -51,18 +51,18 @@ export class Timeline {
   update(dt: number) {
     this.t += dt;
     const { t } = this;
-    this.tracks.forEach((tr, i) => {
-      if ("at" in tr) {
-        if (!this.fired[i] && t > tr.at) {
+    this.tracks.forEach((track, i) => {
+      if ("at" in track) {
+        if (!this.fired[i] && t > track.at) {
           this.fired[i] = true;
-          tr.fire();
+          track.fire();
         }
         return;
       }
-      const to = tr.to ?? Number.POSITIVE_INFINITY;
-      if (t >= tr.from && t < to) {
-        const dur = tr.dur ?? to - tr.from;
-        tr.run(Math.min(1, (t - tr.from) / dur), t, dt);
+      const to = track.to ?? Number.POSITIVE_INFINITY;
+      if (t >= track.from && t < to) {
+        const dur = track.dur ?? to - track.from;
+        track.run(Math.min(1, (t - track.from) / dur), t, dt);
       }
     });
     if (t >= this.end) {

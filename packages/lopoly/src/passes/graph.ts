@@ -31,16 +31,16 @@ const FULL_VS = "void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }";
 
 // one big triangle over the whole clip space, cheaper than a quad
 function fullTri(material: THREE.Material): THREE.Scene {
-  const g = new THREE.BufferGeometry();
-  g.setAttribute(
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute(
     "position",
     new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)
   );
-  const m = new THREE.Mesh(g, material);
-  m.frustumCulled = false;
-  const s = new THREE.Scene();
-  s.add(m);
-  return s;
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.frustumCulled = false;
+  const scene = new THREE.Scene();
+  scene.add(mesh);
+  return scene;
 }
 
 const QUANT_FS = /* glsl */ `
@@ -188,14 +188,14 @@ async function retryAdapter(
     | undefined,
   tries: number
 ): Promise<{ info?: Record<string, string> } | null> {
-  const a = (await gpu?.requestAdapter?.()) as {
+  const adapter = (await gpu?.requestAdapter?.()) as {
     info?: Record<string, string>;
   } | null;
-  if (a || tries <= 0) {
-    return a;
+  if (adapter || tries <= 0) {
+    return adapter;
   }
-  await new Promise((r) => {
-    setTimeout(r, 200);
+  await new Promise((resolve) => {
+    setTimeout(resolve, 200);
   });
   return retryAdapter(gpu, tries - 1);
 }
@@ -221,14 +221,14 @@ async function dialectFlip(): Promise<boolean> {
   // (the CI's pair-eleven skip despite the same browser printing its
   // info moments before), and a null here would silently default the
   // law to Metal's — retry like the pages do, and only then decide
-  const a = await retryAdapter(gpu, 5);
+  const adapter = await retryAdapter(gpu, 5);
   // every field, not just description: Dawn often leaves description
   // empty and states the truth in vendor/architecture/device (the
   // runner's adapter POST shows which field SwiftShader lands in)
-  const i = a?.info;
-  const d =
-    `${i?.description ?? ""} ${i?.vendor ?? ""} ${i?.architecture ?? ""} ${i?.device ?? ""}`.toLowerCase();
-  return !/vulkan|swiftshader|llvmpipe/.test(d);
+  const info = adapter?.info;
+  const desc =
+    `${info?.description ?? ""} ${info?.vendor ?? ""} ${info?.architecture ?? ""} ${info?.device ?? ""}`.toLowerCase();
+  return !/vulkan|swiftshader|llvmpipe/.test(desc);
 }
 
 export class PSXFrame {
@@ -329,17 +329,17 @@ export class PSXFrame {
             powerPreference: "high-performance",
             preserveDrawingBuffer: true,
           }))) as THREE.WebGLRenderer;
-    const r = this.renderer;
+    const activeRenderer = this.renderer;
     this.backend = backend;
-    r.outputColorSpace = THREE.LinearSRGBColorSpace;
-    r.setPixelRatio(1);
-    r.autoClear = true;
+    activeRenderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+    activeRenderer.setPixelRatio(1);
+    activeRenderer.autoClear = true;
     // the look's internal size unless the caller names one; the CRT
     // constants when the look wears them (the gate is the uCrt flag)
     const size = look.lowRes;
-    const w = width ?? size?.[0] ?? RES.x;
-    const h = height ?? size?.[1] ?? RES.y;
-    this.width = w;
+    const internalW = width ?? size?.[0] ?? RES.x;
+    const internalH = height ?? size?.[1] ?? RES.y;
+    this.width = internalW;
     this.context = context;
     this.lowRes = size !== null;
     this.quantize = look.quantize;
@@ -350,19 +350,22 @@ export class PSXFrame {
     this.tall = 1.0;
     this.reserve = null;
     this.aspect = 4 / 3;
-    this.size = new THREE.Vector2(w, h);
-    this.gameSize = new THREE.Vector2(w, w / this.aspect);
+    this.size = new THREE.Vector2(internalW, internalH);
+    this.gameSize = new THREE.Vector2(internalW, internalW / this.aspect);
 
-    const rt = (filter: THREE.MagnificationTextureFilter, depth: boolean) =>
-      new THREE.WebGLRenderTarget(w, h, {
+    const makeTarget = (
+      filter: THREE.MagnificationTextureFilter,
+      depth: boolean
+    ) =>
+      new THREE.WebGLRenderTarget(internalW, internalH, {
         minFilter: filter,
         magFilter: filter,
         depthBuffer: depth,
         generateMipmaps: false,
         colorSpace: THREE.NoColorSpace,
       });
-    this.rtScene = rt(THREE.NearestFilter, true);
-    this.rtOut = rt(THREE.LinearFilter, false);
+    this.rtScene = makeTarget(THREE.NearestFilter, true);
+    this.rtOut = makeTarget(THREE.LinearFilter, false);
     this.lastLook = look;
     if (backend !== "tsl") {
       const quantMat = new THREE.ShaderMaterial({
@@ -385,7 +388,7 @@ export class PSXFrame {
       this.quantScene = fullTri(this.quantMat);
     }
 
-    this.glowSize = new THREE.Vector2(w / 2, h / 2);
+    this.glowSize = new THREE.Vector2(internalW / 2, internalH / 2);
     const grt = () =>
       new THREE.WebGLRenderTarget(this.glowSize.x, this.glowSize.y, {
         minFilter: THREE.LinearFilter,
@@ -581,27 +584,28 @@ export class PSXFrame {
    * upright it grows taller toward square, centred in what `reserve` keeps.
    */
   setSize(width: number, height: number): this {
-    const W = Math.max(1, Math.round(width));
-    const H = Math.max(1, Math.round(height));
-    this.out.set(W, H);
-    let w = W;
-    let h = Math.round((W * 3) / 4);
-    if (h > H) {
-      h = H;
-      w = Math.round((H * 4) / 3);
+    const outW = Math.max(1, Math.round(width));
+    const outH = Math.max(1, Math.round(height));
+    this.out.set(outW, outH);
+    let viewW = outW;
+    let viewH = Math.round((outW * 3) / 4);
+    if (viewH > outH) {
+      viewH = outH;
+      viewW = Math.round((outH * 4) / 3);
     }
-    let y = Math.floor((H - h) / 2);
-    if (this.tall && H > W) {
-      const rs = this.reserve?.() || { top: 0, bottom: 0 };
-      const room = H - Math.round(rs.top) - Math.round(rs.bottom);
-      if (room > h) {
-        h = Math.min(room, Math.round(W * this.tall));
-        w = W;
-        y = Math.round(rs.bottom) + Math.floor((room - h) / 2);
+    let y = Math.floor((outH - viewH) / 2);
+    if (this.tall && outH > outW) {
+      const reserved = this.reserve?.() || { top: 0, bottom: 0 };
+      const room =
+        outH - Math.round(reserved.top) - Math.round(reserved.bottom);
+      if (room > viewH) {
+        viewH = Math.min(room, Math.round(outW * this.tall));
+        viewW = outW;
+        y = Math.round(reserved.bottom) + Math.floor((room - viewH) / 2);
       }
     }
-    this.view = { x: Math.floor((W - w) / 2), y, w, h }; // y counts up from the bottom, as GL's viewport does
-    this.aspect = w / h;
+    this.view = { x: Math.floor((outW - viewW) / 2), y, w: viewW, h: viewH }; // y counts up from the bottom, as GL's viewport does
+    this.aspect = viewW / viewH;
     this.setLow(this.lowRes);
     return this;
   }
@@ -634,17 +638,17 @@ export class PSXFrame {
     const crt = look.crt ?? CRT;
     this.quantize = look.quantize;
     this.crt = look.crt !== null;
-    const q = this.quantState;
-    q.uQuant.value = this.quantize ? 1 : 0;
-    const b = this.blitState;
-    b.uLines.value = crt.lines;
-    b.uGlow.value = crt.glow;
-    b.uKnee.value = crt.knee;
-    b.uWhite.value = crt.white;
-    b.uVig.value = crt.vig;
-    b.uSat.value = crt.sat;
-    b.uSmear.value = crt.smear;
-    b.uCurve.value = crt.curve;
+    const quant = this.quantState;
+    quant.uQuant.value = this.quantize ? 1 : 0;
+    const blit = this.blitState;
+    blit.uLines.value = crt.lines;
+    blit.uGlow.value = crt.glow;
+    blit.uKnee.value = crt.knee;
+    blit.uWhite.value = crt.white;
+    blit.uVig.value = crt.vig;
+    blit.uSat.value = crt.sat;
+    blit.uSmear.value = crt.smear;
+    blit.uCurve.value = crt.curve;
     this.brightState.uThr.value = crt.thr;
     return this.setLow(look.lowRes !== null);
   }
@@ -701,38 +705,38 @@ export class PSXFrame {
       // awaited entry is the only honest one
       throw new Error("PSXFrame: the tsl backend renders via renderAsync()");
     }
-    const { renderer: r } = this;
-    r.setRenderTarget(this.rtScene);
-    r.setClearColor(0x00_00_00, 1);
-    r.render(scene, camera);
+    const { renderer } = this;
+    renderer.setRenderTarget(this.rtScene);
+    renderer.setClearColor(0x00_00_00, 1);
+    renderer.render(scene, camera);
 
-    const q = this.quantState;
-    q.uQuant.value = this.quantize ? 1 : 0;
-    q.uUnder.value = this.underwater || 0;
-    q.uTime.value = this.time || 0;
-    q.tHud.value = this.hud;
-    q.uHud.value = this.hud ? 1 : 0;
-    r.setRenderTarget(this.rtOut);
-    r.render(this.quantScene, this.blitCamera);
+    const quant = this.quantState;
+    quant.uQuant.value = this.quantize ? 1 : 0;
+    quant.uUnder.value = this.underwater || 0;
+    quant.uTime.value = this.time || 0;
+    quant.tHud.value = this.hud;
+    quant.uHud.value = this.hud ? 1 : 0;
+    renderer.setRenderTarget(this.rtOut);
+    renderer.render(this.quantScene, this.blitCamera);
 
     if (this.crt) {
       this.glowPass();
     }
 
-    const b = this.blitState;
-    r.setRenderTarget(null);
-    r.setScissorTest(false);
-    r.setViewport(0, 0, this.out.x, this.out.y);
-    r.setClearColor(0x00_00_00, 1);
-    r.clear();
-    const v = this.view;
-    r.setViewport(v.x, v.y, v.w, v.h);
-    b.uOut.value.set(v.w, v.h);
-    b.uOff.value.set(v.x, v.y);
-    b.uCrt.value = this.crt ? 1 : 0;
-    r.autoClear = false;
-    r.render(this.blitScene, this.blitCamera);
-    r.autoClear = true;
+    const blit = this.blitState;
+    renderer.setRenderTarget(null);
+    renderer.setScissorTest(false);
+    renderer.setViewport(0, 0, this.out.x, this.out.y);
+    renderer.setClearColor(0x00_00_00, 1);
+    renderer.clear();
+    const { view } = this;
+    renderer.setViewport(view.x, view.y, view.w, view.h);
+    blit.uOut.value.set(view.w, view.h);
+    blit.uOff.value.set(view.x, view.y);
+    blit.uCrt.value = this.crt ? 1 : 0;
+    renderer.autoClear = false;
+    renderer.render(this.blitScene, this.blitCamera);
+    renderer.autoClear = true;
     return this;
   }
 
@@ -746,7 +750,7 @@ export class PSXFrame {
    * texture utils an attachment has no image to upload — a false there
    * copyExternalImageToTexture's a null source and the pass dies). */
   private async prepTsl(
-    r: THREE.WebGLRenderer & {
+    renderer: THREE.WebGLRenderer & {
       isWebGPURenderer?: boolean;
       init?: () => Promise<unknown>;
       backend?: { isWebGLBackend?: boolean };
@@ -754,11 +758,11 @@ export class PSXFrame {
       coordinateSystem?: unknown;
     }
   ): Promise<void> {
-    if (!r.isWebGPURenderer) {
+    if (!renderer.isWebGPURenderer) {
       return;
     }
-    if (r._initialized === false) {
-      await r.init?.();
+    if (renderer._initialized === false) {
+      await renderer.init?.();
     }
     // the identity blit camera is base THREE.Camera — r180 gives it no
     // updateProjectionMatrix, and WebGPURenderer calls exactly that the
@@ -766,8 +770,8 @@ export class PSXFrame {
     // (the native run died there). The blit program derives everything
     // from screenCoordinate, never the projection; adopting the
     // renderer's system up front skips the branch on both backends
-    if (r.coordinateSystem !== undefined) {
-      this.blitCamera.coordinateSystem = r.coordinateSystem;
+    if (renderer.coordinateSystem !== undefined) {
+      this.blitCamera.coordinateSystem = renderer.coordinateSystem;
     }
     // the live boxes (the day/night sunK) push their values into their
     // nodes at EVERY frame boundary: between frames a rebuilt bind group
@@ -784,7 +788,7 @@ export class PSXFrame {
       // under the Metal-era assumption — so native MEASURES the store
       // order (dialectFlip) instead of trusting one machine's law. The
       // fallback's raw-sample law is pair-ten's proven constant.
-      const native = !r.backend?.isWebGLBackend;
+      const native = !renderer.backend?.isWebGLBackend;
       this.buildTslPasses(native, native ? await dialectFlip() : false);
     }
   }
@@ -794,119 +798,122 @@ export class PSXFrame {
    * passes would complete out of order and the blit would read an
    * empty rtOut). The classic backend may use either entry point. */
   async renderAsync(scene: THREE.Scene, camera: THREE.Camera): Promise<this> {
-    const r = this.renderer as unknown as THREE.WebGLRenderer & {
+    const renderer = this.renderer as unknown as THREE.WebGLRenderer & {
       renderAsync: (s: THREE.Scene, c: THREE.Camera) => Promise<void>;
       isWebGPURenderer?: boolean;
       init?: () => Promise<unknown>;
       backend?: { isWebGLBackend?: boolean };
       _initialized?: boolean;
     };
-    await this.prepTsl(r);
-    r.setRenderTarget(this.rtScene);
-    r.setClearColor(0x00_00_00, 1);
-    await r.renderAsync(scene, camera);
+    await this.prepTsl(renderer);
+    renderer.setRenderTarget(this.rtScene);
+    renderer.setClearColor(0x00_00_00, 1);
+    await renderer.renderAsync(scene, camera);
 
-    const q = this.quantState;
-    q.uQuant.value = this.quantize ? 1 : 0;
-    q.uUnder.value = this.underwater || 0;
-    q.uTime.value = this.time || 0;
+    const quant = this.quantState;
+    quant.uQuant.value = this.quantize ? 1 : 0;
+    quant.uUnder.value = this.underwater || 0;
+    quant.uTime.value = this.time || 0;
     // on "tsl" a null value throws at the node builder's first compile
     // (texture() demands a real THREE.Texture; the fallback tolerates
     // nulls and stays as-is) — the 1x1 dummy stays bound, gated by uHud
     if (this.hud || this.backend !== "tsl") {
-      q.tHud.value = this.hud;
+      quant.tHud.value = this.hud;
     }
-    q.uHud.value = this.hud ? 1 : 0;
-    r.setRenderTarget(this.rtOut);
-    await r.renderAsync(this.quantScene, this.blitCamera);
+    quant.uHud.value = this.hud ? 1 : 0;
+    renderer.setRenderTarget(this.rtOut);
+    await renderer.renderAsync(this.quantScene, this.blitCamera);
 
     if (this.crt) {
       if (this.backend === "tsl") {
         // each material draws once, targets are written before their
         // first sampler bind, and the blit's glow sampler is primed on
         // an RT pass (see the FrameOptions.backend note)
-        r.setRenderTarget(this.glowA);
-        await r.renderAsync(this.brightScene, this.blitCamera);
-        r.setRenderTarget(this.glowB);
-        await r.renderAsync(this.blurScene, this.blitCamera);
-        r.setRenderTarget(this.glowC ?? this.glowA);
-        await r.renderAsync(this.blurVScene ?? this.blurScene, this.blitCamera);
+        renderer.setRenderTarget(this.glowA);
+        await renderer.renderAsync(this.brightScene, this.blitCamera);
+        renderer.setRenderTarget(this.glowB);
+        await renderer.renderAsync(this.blurScene, this.blitCamera);
+        renderer.setRenderTarget(this.glowC ?? this.glowA);
+        await renderer.renderAsync(
+          this.blurVScene ?? this.blurScene,
+          this.blitCamera
+        );
         if (this.glowPrime && this.primeScene) {
           // bind the glow texture's sampler on an RT pass, after the V
           // blur wrote it: the canvas blit's own first bind of a fresh
           // target reads empty (the pair-ten bisect)
-          r.setRenderTarget(this.glowPrime);
-          await r.renderAsync(this.primeScene, this.blitCamera);
+          renderer.setRenderTarget(this.glowPrime);
+          await renderer.renderAsync(this.primeScene, this.blitCamera);
         }
       } else {
-        await this.glowPassAsync(r);
+        await this.glowPassAsync(renderer);
       }
     }
 
-    const b = this.blitState;
-    const v = this.view;
-    r.setRenderTarget(null);
-    r.setScissorTest(false);
-    r.setViewport(0, 0, this.out.x, this.out.y);
-    r.setClearColor(0x00_00_00, 1);
-    r.clear();
+    const blit = this.blitState;
+    const { view } = this;
+    renderer.setRenderTarget(null);
+    renderer.setScissorTest(false);
+    renderer.setViewport(0, 0, this.out.x, this.out.y);
+    renderer.setClearColor(0x00_00_00, 1);
+    renderer.clear();
     // the view box in the backend's own y-terms: bottom-origin through
     // on the classic WebGLRenderer, top-origin (flipped by the
     // WebGLBackend) on the common one — both must reach gl.viewport as
     // (x, H - h - y_top) === (x, y_bottom)
-    r.setViewport(
-      v.x,
-      this.backend === "tsl" ? this.out.y - v.h - v.y : v.y,
-      v.w,
-      v.h
+    renderer.setViewport(
+      view.x,
+      this.backend === "tsl" ? this.out.y - view.h - view.y : view.y,
+      view.w,
+      view.h
     );
-    b.uOut.value.set(v.w, v.h);
-    b.uOff.value.set(v.x, v.y);
-    b.uCrt.value = this.crt ? 1 : 0;
-    r.autoClear = false;
-    await r.renderAsync(this.blitScene, this.blitCamera);
-    r.autoClear = true;
+    blit.uOut.value.set(view.w, view.h);
+    blit.uOff.value.set(view.x, view.y);
+    blit.uCrt.value = this.crt ? 1 : 0;
+    renderer.autoClear = false;
+    await renderer.renderAsync(this.blitScene, this.blitCamera);
+    renderer.autoClear = true;
     return this;
   }
 
   /** the classic-path glow chain (tSrc swaps between the two blurs —
    * live on the WebGLRenderer, where binds resolve at draw time) */
   private async glowPassAsync(
-    r: THREE.WebGLRenderer & {
+    renderer: THREE.WebGLRenderer & {
       renderAsync: (s: THREE.Scene, c: THREE.Camera) => Promise<void>;
     }
   ): Promise<void> {
-    const b = this.blurState;
-    r.setRenderTarget(this.glowA);
-    await r.renderAsync(this.brightScene, this.blitCamera);
-    b.tSrc.value = this.glowA.texture;
-    b.uDir.value.set(1, 0);
-    b.uSig.value = 1.8;
-    r.setRenderTarget(this.glowB);
-    await r.renderAsync(this.blurScene, this.blitCamera);
-    b.tSrc.value = this.glowB.texture;
-    b.uDir.value.set(0, 1);
-    b.uSig.value = 1.35;
-    r.setRenderTarget(this.glowA);
-    await r.renderAsync(this.blurScene, this.blitCamera);
+    const blur = this.blurState;
+    renderer.setRenderTarget(this.glowA);
+    await renderer.renderAsync(this.brightScene, this.blitCamera);
+    blur.tSrc.value = this.glowA.texture;
+    blur.uDir.value.set(1, 0);
+    blur.uSig.value = 1.8;
+    renderer.setRenderTarget(this.glowB);
+    await renderer.renderAsync(this.blurScene, this.blitCamera);
+    blur.tSrc.value = this.glowB.texture;
+    blur.uDir.value.set(0, 1);
+    blur.uSig.value = 1.35;
+    renderer.setRenderTarget(this.glowA);
+    await renderer.renderAsync(this.blurScene, this.blitCamera);
   }
 
   /** the glow: bright parts at half size, blurred across, then down */
   private glowPass(): void {
-    const { renderer: r } = this;
-    const b = this.blurState;
-    r.setRenderTarget(this.glowA);
-    r.render(this.brightScene, this.blitCamera);
-    b.tSrc.value = this.glowA.texture;
-    b.uDir.value.set(1, 0);
-    b.uSig.value = 1.8;
-    r.setRenderTarget(this.glowB);
-    r.render(this.blurScene, this.blitCamera);
-    b.tSrc.value = this.glowB.texture;
-    b.uDir.value.set(0, 1);
-    b.uSig.value = 1.35;
-    r.setRenderTarget(this.glowA);
-    r.render(this.blurScene, this.blitCamera);
+    const { renderer } = this;
+    const blur = this.blurState;
+    renderer.setRenderTarget(this.glowA);
+    renderer.render(this.brightScene, this.blitCamera);
+    blur.tSrc.value = this.glowA.texture;
+    blur.uDir.value.set(1, 0);
+    blur.uSig.value = 1.8;
+    renderer.setRenderTarget(this.glowB);
+    renderer.render(this.blurScene, this.blitCamera);
+    blur.tSrc.value = this.glowB.texture;
+    blur.uDir.value.set(0, 1);
+    blur.uSig.value = 1.35;
+    renderer.setRenderTarget(this.glowA);
+    renderer.render(this.blurScene, this.blitCamera);
   }
 
   /** the internal picture as it is before scaling (for stills) */
@@ -918,7 +925,7 @@ export class PSXFrame {
   }
 
   dispose(): void {
-    for (const t of [
+    for (const target of [
       this.rtScene,
       this.rtOut,
       this.glowA,
@@ -926,16 +933,16 @@ export class PSXFrame {
       ...(this.glowC ? [this.glowC] : []),
       ...(this.glowPrime ? [this.glowPrime] : []),
     ]) {
-      t.dispose();
+      target.dispose();
     }
-    for (const m of [
+    for (const material of [
       this.quantMat,
       this.brightMat,
       this.blurMat,
       this.blitMat,
       ...(this.blurVMat ? [this.blurVMat] : []),
     ]) {
-      m.dispose();
+      material.dispose();
     }
   }
 }

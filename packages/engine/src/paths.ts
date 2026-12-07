@@ -43,21 +43,21 @@ export class Waypath {
       this.wait -= dt;
       return { sp: 0, heading: null };
     }
-    const t = this.pts[this.i],
-      dx = t.x - pos.x,
-      dz = t.z - pos.z,
-      L = Math.hypot(dx, dz);
-    if (L < 0.12) {
-      this.face = t.face ?? null;
-      this.wait = t.wait ?? 1.2 + Math.random() * 2;
+    const target = this.pts[this.i],
+      dx = target.x - pos.x,
+      dz = target.z - pos.z,
+      dist = Math.hypot(dx, dz);
+    if (dist < 0.12) {
+      this.face = target.face ?? null;
+      this.wait = target.wait ?? 1.2 + Math.random() * 2;
       this.i = (this.i + 1) % this.pts.length;
       return { sp: 0, heading: null };
     }
     this.face = null;
-    const sp = Math.min(speed, L * 3);
-    pos.x += (dx / L) * sp * dt;
-    pos.z += (dz / L) * sp * dt;
+    const stepSpeed = Math.min(speed, dist * 3);
+    pos.x += (dx / dist) * stepSpeed * dt;
+    pos.z += (dz / dist) * stepSpeed * dt;
     pos.y = ground(pos.x, pos.z, pos.y + 0.4);
-    return { sp, heading: Math.atan2(dx, dz) };
+    return { sp: stepSpeed, heading: Math.atan2(dx, dz) };
   }
 }

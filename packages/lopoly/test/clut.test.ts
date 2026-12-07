@@ -11,44 +11,44 @@ const game = (await import("@df/engine/ps1.ts")) as unknown as {
     g: CanvasRenderingContext2D,
     w: number,
     h: number,
-    o?: Parameters<typeof mine>[3]
+    opts?: Parameters<typeof mine>[3]
   ) => void;
 };
 
-const W = 13;
-const H = 9;
+const WIDTH = 13;
+const HEIGHT = 9;
 
 // a ragged input: gradients that miss 8-multiple alignment, alphas on both
 // sides of the 127 cut
 const source = () => {
-  const d = new Uint8ClampedArray(W * H * 4);
-  for (let y = 0; y < H; y += 1) {
-    for (let x = 0; x < W; x += 1) {
-      const i = (y * W + x) * 4;
-      d[i] = (x * 19 + y * 7) % 256;
-      d[i + 1] = (x * 5 + y * 23) % 256;
-      d[i + 2] = (x + y) % 2 === 0 ? 251 : 3;
-      d[i + 3] = (x + y) % 3 === 0 ? 40 : 230;
+  const pixels = new Uint8ClampedArray(WIDTH * HEIGHT * 4);
+  for (let y = 0; y < HEIGHT; y += 1) {
+    for (let x = 0; x < WIDTH; x += 1) {
+      const i = (y * WIDTH + x) * 4;
+      pixels[i] = (x * 19 + y * 7) % 256;
+      pixels[i + 1] = (x * 5 + y * 23) % 256;
+      pixels[i + 2] = (x + y) % 2 === 0 ? 251 : 3;
+      pixels[i + 3] = (x + y) % 3 === 0 ? 40 : 230;
     }
   }
-  return d;
+  return pixels;
 };
 
 const runThrough = (
   fn: typeof mine,
   opts?: Parameters<typeof mine>[3]
 ): Uint8ClampedArray => {
-  const px = source();
+  const pixels = source();
   let out: Uint8ClampedArray | null = null;
   fn(
     {
-      getImageData: () => ({ data: px }),
+      getImageData: () => ({ data: pixels }),
       putImageData: (id: ImageData) => {
         out = id.data as Uint8ClampedArray;
       },
     } as unknown as CanvasRenderingContext2D,
-    W,
-    H,
+    WIDTH,
+    HEIGHT,
     opts
   );
   if (!out) {
@@ -77,13 +77,13 @@ test("the cut holds across every option the game passes", () => {
 });
 
 test("the invariants the cut exists to enforce", () => {
-  const d = runThrough(mine);
-  for (let i = 0; i < d.length; i += 4) {
-    expect(d[i + 3]).toBe(d[i + 3] > 127 ? 255 : 0); // alpha on/off
-    if (d[i + 3] === 255) {
+  const pixels = runThrough(mine);
+  for (let i = 0; i < pixels.length; i += 4) {
+    expect(pixels[i + 3]).toBe(pixels[i + 3] > 127 ? 255 : 0); // alpha on/off
+    if (pixels[i + 3] === 255) {
       for (let c = 0; c < 3; c += 1) {
-        expect(d[i + c] % 8).toBe(0); // on the 15-bit grid
-        expect(d[i + c]).toBeLessThanOrEqual(248);
+        expect(pixels[i + c] % 8).toBe(0); // on the 15-bit grid
+        expect(pixels[i + c]).toBeLessThanOrEqual(248);
       }
     }
   }
