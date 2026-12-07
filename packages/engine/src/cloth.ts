@@ -9,6 +9,7 @@
 import * as THREE from "three";
 import type { Physics } from "@df/sim/physics.ts";
 import { RAPIER } from "@df/sim/rapier.ts";
+import { solveLinks } from "@df/sim/verlet.ts";
 import { mat } from "@df/render/material/material.ts";
 
 const COLS = 11,
@@ -290,7 +291,7 @@ export class Banner {
       brushed = 0;
     for (let s = 0; s < SUB; s += 1) {
       this.moveFree(step, time, nrm, wind);
-      this.solveLinks();
+      solveLinks(this.x, this.pin, this.restLengths, ITER);
       if (far < 3) {
         brushed += this.collideBody(body, step);
       }
@@ -353,47 +354,6 @@ export class Banner {
       cur[offset + 1] += vy + ay * step * step;
       cur[offset + 2] += vz + az * step * step;
     }
-  }
-
-  // the links
-  solveLinks() {
-    const { restLengths: links } = this;
-    for (let pass = 0; pass < ITER; pass += 1) {
-      for (let at = 0; at < links.length; at += 4) {
-        this.solveLink(links[at], links[at + 1], links[at + 2], links[at + 3]);
-      }
-    }
-  }
-
-  solveLink(ia: number, ib: number, rest: number, stiffness: number) {
-    const cur = this.x;
-    const offA = ia * 3,
-      offB = ib * 3;
-    const dx = cur[offB] - cur[offA],
-      dy = cur[offB + 1] - cur[offA + 1],
-      dz = cur[offB + 2] - cur[offA + 2],
-      dist = Math.hypot(dx, dy, dz) || 1e-6;
-    const pull = ((dist - rest) / dist) * stiffness,
-      pinA = this.pin[ia],
-      pinB = this.pin[ib];
-    if (pinA && pinB) {
-      return;
-    }
-    let weightA = 0.5,
-      weightB = 0.5;
-    if (pinA) {
-      weightA = 0;
-      weightB = 1;
-    } else if (pinB) {
-      weightA = 1;
-      weightB = 0;
-    }
-    cur[offA] += dx * pull * weightA;
-    cur[offA + 1] += dy * pull * weightA;
-    cur[offA + 2] += dz * pull * weightA;
-    cur[offB] -= dx * pull * weightB;
-    cur[offB + 1] -= dy * pull * weightB;
-    cur[offB + 2] -= dz * pull * weightB;
   }
 
   // the knight's body: a capsule the cloth slides round, dragged along a little by his speed

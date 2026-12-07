@@ -16,6 +16,7 @@ import { ease } from "@df/core/math/scalar.ts";
 import type { Mat } from "@df/render/material/material.ts";
 import { mat } from "@df/render/material/material.ts";
 import { clamp } from "@df/core/math/scalar.ts";
+import { integrate, relax } from "@df/sim/verlet.ts";
 import * as THREE from "three";
 
 /** the biped rig's joint channels: every pose this rig mixes names these */
@@ -1470,18 +1471,15 @@ function tailVerlet(
 ) {
   const { dt, windV, keep, inWater } = env;
   for (let i = 1; i < tail.pts.length; i += 1) {
-    const point = tail.pts[i],
-      prev = tail.prev[i];
-    _delta.subVectors(point, prev).multiplyScalar(keep);
-    prev.copy(point);
-    point
-      .add(_delta)
-      .addScaledVector(
-        _tmpB
-          .set(0, (inWater ? -1.5 : -9.8) * tail.grav, 0)
-          .addScaledVector(windV, inWater ? 0 : tail.wind),
-        dt * dt
-      );
+    integrate(
+      tail.pts[i],
+      tail.prev[i],
+      keep,
+      _tmpB
+        .set(0, (inWater ? -1.5 : -9.8) * tail.grav, 0)
+        .addScaledVector(windV, inWater ? 0 : tail.wind),
+      dt
+    );
   }
 }
 function stiffPull(
@@ -1501,19 +1499,10 @@ function stiffPull(
     );
   }
 }
+// the root point is the anchor: the first link moves only the point below it
 function tailLinks(tail: Pick<RibbonCloth, "pts" | "seg">) {
   for (let i = 1; i < tail.pts.length; i += 1) {
-    const a = tail.pts[i - 1],
-      b = tail.pts[i];
-    _delta.subVectors(b, a);
-    const len = _delta.length() || 1e-6,
-      stretch = (len - tail.seg) / len;
-    if (i === 1) {
-      b.addScaledVector(_delta, -stretch);
-    } else {
-      a.addScaledVector(_delta, stretch * 0.5);
-      b.addScaledVector(_delta, -stretch * 0.5);
-    }
+    relax(tail.pts[i - 1], tail.pts[i], tail.seg, i === 1 ? 0 : 0.5);
   }
 }
 // the ribbon's quads, facing the way the knight faces
@@ -1576,18 +1565,6 @@ function cloakPin(
     z = -0.135 - 0.04 * (1 - u * u);
   return hero.torso.localToWorld(_tmpA.set(x, 0.37, z)).clone();
 }
-function clothLink(
-  a: THREE.Vector3,
-  b: THREE.Vector3,
-  restLen: number,
-  weightA = 0.5
-) {
-  _delta.subVectors(b, a);
-  const dist = _delta.length() || 1e-6,
-    stretch = (dist - restLen) / dist;
-  a.addScaledVector(_delta, stretch * weightA);
-  b.addScaledVector(_delta, -stretch * (1 - weightA));
-}
 function updateCloak(hero: Pick<Hero, "cloak" | "torso">, env: ClothEnv) {
   const { collide } = env;
   const { cloak } = hero,
@@ -1633,18 +1610,15 @@ function cloakVerlet(
   const { cols, rows } = cloak;
   for (let row = 1; row < rows; row += 1) {
     for (let col = 0; col < cols; col += 1) {
-      const point = cloak.pts[row * cols + col],
-        prev = cloak.prev[row * cols + col];
-      _delta.subVectors(point, prev).multiplyScalar(keep);
-      prev.copy(point);
-      point
-        .add(_delta)
-        .addScaledVector(
-          _tmpB
-            .set(0, inWater ? -1.5 : -9.8, 0)
-            .addScaledVector(windV, inWater ? 0 : 0.3),
-          dt * dt
-        );
+      integrate(
+        cloak.pts[row * cols + col],
+        cloak.prev[row * cols + col],
+        keep,
+        _tmpB
+          .set(0, inWater ? -1.5 : -9.8, 0)
+          .addScaledVector(windV, inWater ? 0 : 0.3),
+        dt
+      );
     }
   }
 }
@@ -1660,7 +1634,7 @@ function clothRelax(
     for (let col = 0; col < cols; col += 1) {
       const pinW = row === 0 ? 0 : 0.5;
       if (row + 1 < rows) {
-        clothLink(
+        relax(
           cloak.pts[idx(row, col)],
           cloak.pts[idx(row + 1, col)],
           seg,
@@ -1668,7 +1642,7 @@ function clothRelax(
         );
       }
       if (col + 1 < cols && row > 0) {
-        clothLink(
+        relax(
           cloak.pts[idx(row, col)],
           cloak.pts[idx(row, col + 1)],
           hseg,
@@ -1676,13 +1650,13 @@ function clothRelax(
         );
       }
       if (row + 1 < rows && col + 1 < cols) {
-        clothLink(
+        relax(
           cloak.pts[idx(row, col)],
           cloak.pts[idx(row + 1, col + 1)],
           diag,
           pinW
         );
-        clothLink(
+        relax(
           cloak.pts[idx(row, col + 1)],
           cloak.pts[idx(row + 1, col)],
           diag,

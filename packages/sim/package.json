@@ -10,6 +10,7 @@
     "./rapier.ts": "./src/rapier.ts",
     "./shatter.ts": "./src/shatter.ts",
     "./static.ts": "./src/static.ts",
+    "./verlet.ts": "./src/verlet.ts",
     "./water.ts": "./src/water.ts",
     "./world.ts": "./src/world.ts"
   },
