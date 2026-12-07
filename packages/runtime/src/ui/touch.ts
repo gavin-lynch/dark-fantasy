@@ -489,7 +489,8 @@ export interface TouchHandlers {
   pause?: () => void;
   resume?: () => void;
   page?: () => void;
-  tap?: () => void;
+  /** a short tap on the look pad; screen coords when the pause Settings page needs them */
+  tap?: (x?: number, y?: number) => void;
 }
 
 type FaceBtn = TouchButton;
@@ -866,7 +867,7 @@ export class Touch {
       performance.now() - pointer.t0 < 260 &&
       Math.hypot(pointer.x - pointer.x0, pointer.y - pointer.y0) < 12
     ) {
-      this.h.tap?.();
+      this.h.tap?.(pointer.x, pointer.y);
     }
   }
   // a finger lifted off a button

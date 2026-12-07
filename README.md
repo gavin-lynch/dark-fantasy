@@ -53,7 +53,7 @@ To play on a phone or tablet, run `bun run lan` (or `bun serve.ts 8181 --lan`) i
   - if the phone suspends it (a call, another app, the screen locking), it comes back on the next touch.
   - the sea and wind are mixed much softer. A phone's small speaker can't play the deep drone, so their noise used to come across as loud static. The sea is now a low rumble everywhere, and on phones both are under half as loud again.
 
-The number keys switch each PS1 feature on and off, so you can compare (listed on the pause screen's System page): `1` vertex snap, `2` affine textures, `3` 15-bit colour with dither, `4` 320×240 vs full resolution, `5` 30 vs 60 fps, `6` the CRT look (on by default; see below).
+The number keys switch each PS1 feature on and off, so you can compare (listed on the pause screen's System page): `1` vertex snap, `2` affine textures, `3` 15-bit colour with dither, `4` 320×240 vs full resolution, `5` 30 vs 60 fps, `6` the CRT look (on by default; see below). `7` inverts the camera's up and down (mouse, arrow keys, a pad's right stick and touch drags); the game remembers it between visits. On the pause screen's System page you can also click or tap any of these to switch it.
 
 ## The valley
 
@@ -249,7 +249,7 @@ The mere is physical for the knight and for props.
 
 - **In play:** a MediEvil-like soul meter (a bone skull, a gold-and-iron bar that fills with cold light, and the count), the life embers under it (they pulse when you're down to two), and a brute's name and life bar along the bottom while you fight one. During the finale: letterbox bars and a caption.
 - **Prompts and dialogue:** prompts use PlayStation face-button glyphs next to the keyboard key (on a touch screen, just the glyph of the matching on-screen button). Dialogue sits in a framed panel with the speaker's name on a tab; villagers' remarks when you swing near them use the same panel without stopping play.
-- **Pause:** a "Knight's Condition" screen in the style of the era's status pages. It has a stats panel, a Profile panel on its own tab, skulls and play time along the bottom, and L1 / R1 tabs. The knight himself turns slowly on the right: he and a leather-and-swirl backdrop are rendered on their own layer. The second page, System, lists the controls and the PS1 switches.
+- **Pause:** a "Knight's Condition" screen in the style of the era's status pages. It has a stats panel, a Profile panel on its own tab, skulls and play time along the bottom, and L1 / R1 tabs. The knight himself turns slowly on the right: he and a leather-and-swirl backdrop are rendered on their own layer. The second page, System, lists the controls and the settings (the PS1 switches and invert camera Y), and a click or tap on a setting switches it.
 - **Title and cards:** the title screen and the place-name cards are framed banners.
 - **Loading:** the world takes a few seconds to build (longer on a phone or a first visit), so `index.html` shows "NOW LOADING" with stepping dots under the soul meter's little bone skull, which bobs and has glowing soul-blue eyes. It is drawn in a tiny pixel font by an inline script, so it appears at once and needs nothing else to load. It fades out as the first frame is drawn. If the game fails to load, it reads "LOAD FAILED / TAP TO RETRY" (the skull's eyes turn red), and a tap reloads the page. The first frame always comes after one update, so it opens straight on the title camera.
 

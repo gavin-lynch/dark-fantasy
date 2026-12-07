@@ -1,5 +1,5 @@
 // Hollowmere's shell over the runtime's input devices: the title/pause flow
-// (start, pause, the pause pages), music, the PS1 feature toggles (keys 1-6),
+// (start, pause, the pause pages), music, the settings toggles (keys 1-7),
 // going full screen from a tap, waking the sound on phones, and the picture's
 // layout round the touch controls.
 
@@ -20,6 +20,8 @@ export interface InputHud {
   resize: (width: number) => void;
   /** the HUD's theme, which the touch controls share */
   theme: UiTheme;
+  /** HUD picture height in pixels (taller on a phone held upright) */
+  height: number;
 }
 
 /** The slice of game state the menus read and write. */
@@ -102,7 +104,27 @@ export function createInput<P>(deps: InputDeps<P>) {
       });
   }
 
-  // the PS1 feature toggles (keys 1-6): UI here, switches via setFeature (D6)
+  // invert the camera's up and down (mouse, arrow keys, a pad's right stick, a
+  // touch drag); kept in this browser between visits
+  const pref = {
+    get(key: string) {
+      try {
+        return localStorage.getItem(`hollowmere.${key}`);
+      } catch {
+        return null;
+      }
+    },
+    set(key: string, value: string) {
+      try {
+        localStorage.setItem(`hollowmere.${key}`, value);
+      } catch {
+        /* private window: just this visit */
+      }
+    },
+  };
+  let invertY = pref.get("invertY") === "1";
+
+  // the settings toggles (keys 1-7): UI here; PS1 switches via setFeature (D6)
   const toggles: Record<number, { flip: () => void; label: () => string }> = {
     1: {
       flip: () => setFeature("snap", !features().snap),
@@ -128,6 +150,13 @@ export function createInput<P>(deps: InputDeps<P>) {
       flip: () => frame.setFeature("crt", !frame.features().crt),
       label: () => `CRT ${frame.features().crt ? "ON" : "OFF"}`,
     },
+    7: {
+      flip: () => {
+        invertY = !invertY;
+        pref.set("invertY", invertY ? "1" : "0");
+      },
+      label: () => `INVERT CAMERA Y ${invertY ? "ON" : "OFF"}`,
+    },
   };
   function toggle(slot: number) {
     const entry = toggles[slot];
@@ -136,6 +165,37 @@ export function createInput<P>(deps: InputDeps<P>) {
     }
     entry.flip();
     deps.toast(entry.label());
+  }
+
+  // the System page's switches can be clicked or tapped. Which row is under a
+  // point: the screen point into the HUD's 320-wide picture, then into the
+  // pause page's centred 4:3 band (rows as hud-screens draws them)
+  function menuRow(x: number, y: number): number {
+    if (state.mode !== "paused" || state.page !== 1) {
+      return 0;
+    }
+    const rect = canvas.getBoundingClientRect();
+    const scale = canvas.width / rect.width;
+    const { view } = frame;
+    const hx = (((x - rect.left) * scale - view.x) / view.w) * 320;
+    const hy =
+      (((y - rect.top) * scale - (canvas.height - view.y - view.h)) / view.h) *
+        hud.height -
+      Math.round((hud.height - 240) / 2);
+    if (hx < 12 || hx > 308) {
+      return 0;
+    }
+    const i = Math.floor((hy - 138) / 10);
+    const count = Object.keys(toggles).length;
+    return i >= 0 && i < count ? i + 1 : 0;
+  }
+  function menuTap(x: number, y: number): number {
+    const n = menuRow(x, y);
+    if (n) {
+      toggle(n);
+      sfx.select();
+    }
+    return n;
   }
 
   // touch controls (phones and tablets). Starting from a tap also goes full screen where the browser allows it,
@@ -164,9 +224,11 @@ export function createInput<P>(deps: InputDeps<P>) {
             flipPage();
           }
         },
-        tap: () => {
+        tap: (x, y) => {
           if (state.mode === "play" && map.touch.tap) {
             devices.keys.tap(map.touch.tap);
+          } else if (x !== undefined && y !== undefined) {
+            menuTap(x, y);
           }
         },
         layout: () => layout(),
@@ -193,18 +255,21 @@ export function createInput<P>(deps: InputDeps<P>) {
           state.music = sfx.toggleMusic();
           deps.toast(`MUSIC ${state.music ? "ON" : "OFF"}`);
         }
-        const digit = /^Digit(?<n>[1-6])$/.exec(e.code);
+        const digit = /^Digit(?<n>[1-7])$/.exec(e.code);
         if (digit?.groups) {
           toggle(Number(digit.groups.n));
         }
       },
-      pointerMenu: () => {
+      pointerMenu: (e) => {
         if (state.mode === "title") {
           startGame();
           return true;
         }
         if (state.mode === "paused") {
-          togglePause();
+          // a setting switch, or back to the game
+          if (!menuTap(e.clientX, e.clientY)) {
+            togglePause();
+          }
           return true;
         }
         return false;
@@ -250,8 +315,22 @@ export function createInput<P>(deps: InputDeps<P>) {
     state.touch = touch.on;
     touch.sync(state);
     sfx.ambientGain = touch.on ? 0.45 : 1; // the sea and wind, softer on a phone's speaker
+    if (invertY) {
+      intents.lookY = -intents.lookY;
+      if ("camY" in intents.axes) {
+        intents.axes.camY = -intents.axes.camY;
+      }
+    }
     return intents;
   }
 
-  return { readIntents, startGame, togglePause, flipPage, toggle, touch };
+  return {
+    readIntents,
+    startGame,
+    togglePause,
+    flipPage,
+    toggle,
+    touch,
+    invertY: () => invertY,
+  };
 }

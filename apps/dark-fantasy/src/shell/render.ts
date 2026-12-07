@@ -34,6 +34,7 @@ export interface RenderDeps {
   fog: FogArgs;
   ready: () => void;
   fps30: () => boolean;
+  invertY: () => boolean;
 }
 
 export function createRender({
@@ -49,6 +50,7 @@ export function createRender({
   fog: FOG,
   ready,
   fps30,
+  invertY,
 }: RenderDeps) {
   // the camera's fov is always set as it would be for a 4:3 picture; a taller picture (a phone held upright) keeps the
   // same view across and widens the vertical angle to match, so it sees more above and below (applied in render())
@@ -71,6 +73,7 @@ export function createRender({
       ["4", "320 X 240", frameFeatures.lowRes],
       ["5", "30 FPS", fps30()],
       ["6", "CRT", frameFeatures.crt],
+      ["7", "INVERT CAMERA Y", invertY()],
     ];
   };
   const pauseView = createPauseView({ scene, camera, player, vfov });

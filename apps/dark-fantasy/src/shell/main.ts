@@ -326,6 +326,7 @@ const view = createRender({
   fog: FOG,
   ready,
   fps30: () => fps30,
+  invertY: input.invertY,
 });
 const frameSystems = createFrameSystems({
   state,

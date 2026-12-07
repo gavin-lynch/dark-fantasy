@@ -7,7 +7,7 @@ import type { GameState } from "../shell/types.ts";
 
 const SCREEN_W = 320;
 
-/** one row of the "PS1 Parts" page: the key that flips it, its name, whether it is on */
+/** one row of the Settings page: the key that flips it, its name, whether it is on */
 export type PartToggle = [key: string, name: string, on: boolean];
 const isPartToggle = (entry: unknown): entry is PartToggle =>
   Array.isArray(entry) && entry.length === 3;
@@ -342,13 +342,14 @@ export class HollowmereHud extends Hud {
 
   pauseParts(state: Pick<GameState, "toggles">) {
     this.panel(10, 132, 300, 80, { alpha: 0.82 });
-    this.tab(16, 132, "PS1 Parts");
+    this.tab(16, 132, "Settings");
+    // main's menuRow() finds a click or tap on these rows
     state.toggles.forEach((entry, i) => {
       if (!isPartToggle(entry)) {
         return;
       }
       const [key, name, on] = entry;
-      const y = 140 + i * 11;
+      const y = 140 + i * 10;
       this.put(key, 22, y, { color: this.theme.gold });
       this.put(name, 40, y, { color: this.theme.bone });
       this.put(on ? "ON" : "OFF", 280, y, {
