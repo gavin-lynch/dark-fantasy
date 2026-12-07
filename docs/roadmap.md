@@ -283,6 +283,16 @@ this file is only _what, in what order, and how we'll know it's done_.
   live server would have been broken ever since (the golden pages each
   carried their own importmap and hid it).
 - Everything pushed to origin.
+- **Phase 3 — engine library hygiene (2026-12-07):** boundary hygiene +
+  lopoly layered layout so packages read as reusable engine libraries.
+  Default look is `LOOKS.period` (hosts pass `LOOKS.hollowmere`); Hollowmere
+  title/pause/victory chrome left kit for `HollowmereHud`; dialog runtime
+  left `main.ts`; lopoly `src/` is `core/` / `context/` / `compose/` /
+  `passes/` / `authoring/` / `presets/` / `adapters/` with named exports
+  (`lopoly`, `./gui`, `./png`, `./backends/tsl`) and no wide `./*`. Package
+  count stays four. Gate: `deps` + `verify` + golden GREEN ×2. Commits
+  `78f23c4` / `085d8bf` / `10a52c6`. Still wait: enemy FSM, registries,
+  SkySpec, physics megafile split, hon-meo adopt, hypervizier Phase 3.
 
 ## The queue
 
@@ -509,31 +519,27 @@ tools/              stays (repo tooling, neither app nor package)
     Gate: two consecutive GREEN suites (the harness-touch bar from the
     maintenance notes, met attempt-1 twice) + all three bakes + verify.
 
-## Phase 3 — engine library hygiene (active queue)
+## Phase 3 — engine library hygiene — ✅ CLOSED 2026-12-07
 
 Boundary hygiene + lopoly layered layout so packages read as reusable
 engine libraries. Package _count_ stays four (`lopoly`, `@df/engine`,
 `@df/kit`, `@df/harness`) until a second consumer forces a split.
 Macro rule unchanged: no `@df/audio` / `@df/physics` / `@df/ai` packages
 without that consumer. Hypervizier re-principling and hon-meo adopt stay
-in On hold below.
+in On hold below. See Done above for the close-out.
 
-1. **Default look → `period`** — `PSXContext` / `PSXFrame` / engine `Frame`
-   default to `LOOKS.period`; Hollowmere passes `LOOKS.hollowmere`
-   explicitly (app, goldens that pin CRT, examples as needed).
-2. **HUD content inversion** — kit keeps draw primitives; Hollowmere
-   title/pause/victory chrome moves to `apps/dark-fantasy` (injected
-   subclass, same pattern as `HeroShape`).
-3. **lopoly layers** — reorganize `packages/lopoly/src` into
-   `core/` / `context/` / `compose/` / `passes/` / `authoring/` /
-   `presets/` / `adapters/` per [psx-engine-design.md](./psx-engine-design.md);
-   one package, named export subpaths (`./gui`, `./png`), drop wide `./*`.
-4. **Macro clarity** — optional engine megafile splits (same package),
-   dialog runtime out of `main.ts`, package README seams; still wait on
-   enemy FSM / registries / SkySpec.
-
-Gate each step: `bun run deps`, `bun run verify`, and two consecutive
-golden greens when the harness is touched.
+1. ~~**Default look → `period`**~~ **done (2026-12-07)** — constructors
+   default to `LOOKS.period`; Hollowmere / goldens / blank pass looks
+   explicitly.
+2. ~~**HUD content inversion**~~ **done (2026-12-07)** — kit primitives +
+   overridable hooks; `apps/dark-fantasy/src/hud-screens.ts`
+   (`HollowmereHud`).
+3. ~~**lopoly layers**~~ **done (2026-12-07)** — layered `src/` + named
+   exports per [psx-engine-design.md](./psx-engine-design.md); compat
+   shims at old paths.
+4. ~~**Macro clarity**~~ **done (2026-12-07)** — dialog runtime extracted;
+   engine/kit README seams; physics megafile split deferred (second
+   consumer); enemy FSM / registries / SkySpec still wait.
 
 ## On hold — do not start without an explicit go
 
