@@ -29,6 +29,7 @@ import { FIELD_INPUT, fieldInput } from "./field-input.ts";
 import type { FieldInput, FieldSubject } from "./field-camera.ts";
 import { FieldFraming } from "./field-camera.ts";
 import { createPlaces } from "./field-places.ts";
+import { FieldGlance } from "./field-glance.ts";
 import type { Walker, WalkerInput } from "./field-walker.ts";
 import {
   FIELD_LOCOMOTION,
@@ -139,6 +140,7 @@ const mover = new KinematicMover<Walker, WalkerInput>(
 );
 hero.root.position.set(walker.pos.x, walker.pos.y, walker.pos.z);
 const places = createPlaces();
+const glance = new FieldGlance();
 
 // the camera: the same runner the knight's chase camera uses, with a squad-
 // command field policy instead, read through the engine's intent path with
@@ -197,7 +199,11 @@ function loop(now) {
   const f = readIntents();
   const wi = walkerInput(f);
   mover.update(walker, dt, wi, camRunner.state.yaw);
-  places.update(dt, walker.pos, wi.use);
+  for (const p of places.update(dt, walker.pos, wi.use)) {
+    if (p.glance) {
+      glance.start(p.glance, walker.pos);
+    }
+  }
   solids.timestep = Math.max(dt, 1e-3);
   solids.step();
   const speed = Math.hypot(walker.vel.x, walker.vel.z);
@@ -234,7 +240,13 @@ function loop(now) {
   subject.speed = speed;
   subject.airborne = !walker.grounded;
   if (snapped) {
-    camRunner.update(dt, subject, fieldInput(f));
+    const fi = fieldInput(f);
+    camRunner.update(dt, subject, fi);
+    glance.apply(
+      dt,
+      camera,
+      fi.rotate !== 0 || fi.dragX !== 0 || fi.dragY !== 0
+    );
   } else {
     camRunner.snap(subject);
     snapped = true;

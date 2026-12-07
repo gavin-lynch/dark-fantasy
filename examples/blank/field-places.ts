@@ -5,8 +5,10 @@
 import type { Volume } from "@df/engine/volumes.ts";
 import { VolumeField, nearest } from "@df/engine/volumes.ts";
 
-interface Place extends Volume {
+export interface Place extends Volume {
   name: string;
+  /** a spot the camera glances at on the way in */
+  glance?: { x: number; y: number; z: number };
 }
 interface ActSpot {
   x: number;
@@ -16,7 +18,15 @@ interface ActSpot {
 }
 
 export const PLACES: Place[] = [
-  { name: "THE DAIS", x0: 4, x1: 8, z0: 2, z1: 6, y0: 0.2 },
+  {
+    name: "THE DAIS",
+    x0: 4,
+    x1: 8,
+    z0: 2,
+    z1: 6,
+    y0: 0.2,
+    glance: { x: 0, y: 1.2, z: 0 },
+  },
   { name: "THE HUT YARD", round: { x: 0, z: 0, r: 5 } },
 ];
 export const SPOTS: ActSpot[] = [
@@ -63,6 +73,7 @@ export function createPlaces() {
       } else {
         prompt.textContent = spot ? `${spot.prompt} [F]` : "";
       }
+      return entered;
     },
   };
 }

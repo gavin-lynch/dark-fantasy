@@ -12,6 +12,7 @@ import type { ChaseInput, FollowCam } from "./policies/camera.ts";
 import type { Player } from "./player.ts";
 import type { Sfx } from "./sfx.ts";
 import type { Enemies } from "./enemies.ts";
+import { Timeline } from "@df/engine/timeline.ts";
 
 type Level = Awaited<ReturnType<typeof buildLevel>>;
 
@@ -33,18 +34,28 @@ export interface FinaleSpark {
   from?: THREE.Vector3;
 }
 
-export interface FinaleState {
-  t: number;
-  sparks: FinaleSpark[];
-  cutA: number | null;
-  rang?: boolean;
-  scatter?: boolean;
-}
-
 /** Smoothstep, the easing every camera and dawn move uses. */
 export const ease = (x) => {
   const t = Math.max(0, Math.min(1, x));
   return t * t * (3 - 2 * t);
+};
+
+interface Shot {
+  a: THREE.Vector3;
+  b: THREE.Vector3;
+  look: THREE.Vector3;
+}
+/** the keep from the terrace as the bell rings */
+const TERRACE: Shot = {
+  a: new THREE.Vector3(22, CY + 8, -18),
+  b: new THREE.Vector3(12, CY + 12, -28),
+  look: new THREE.Vector3(0, CY + 30, -94),
+};
+/** into the courtyard as the great doors swing */
+const COURTYARD: Shot = {
+  a: new THREE.Vector3(3.5, CY + 3.0, -72),
+  b: new THREE.Vector3(0.6, CY + 3.3, -76.5),
+  look: new THREE.Vector3(0, CY + 3.2, -85),
 };
 
 const lerpC = (a, b, k) => new THREE.Color(a).lerp(new THREE.Color(b), k);
@@ -91,7 +102,7 @@ export function createFinale(deps: FinaleDeps) {
     crows,
   } = deps;
 
-  const finale: FinaleState = { t: -1, sparks: [], cutA: null };
+  const sparks: FinaleSpark[] = [];
   let dawnK = 0,
     dawnT = -1;
   const sparkMats = gemCols.map((c) =>
@@ -105,11 +116,40 @@ export function createFinale(deps: FinaleDeps) {
     })
   );
 
+  // the set pieces, in the order they are evaluated each frame
+  const timeline = new Timeline(
+    [
+      // the shards: a spiral round the knight, then up to the spire
+      {
+        from: 0,
+        run: (_k, t, dt) => {
+          for (let i = sparks.length - 1; i >= 0; i -= 1) {
+            finaleSpark(sparks[i], i, t, dt);
+          }
+        },
+      },
+      // the camera: hold on the knight, then the keep from the terrace, then the courtyard
+      {
+        from: 0,
+        to: 2.0,
+        run: (_k, _t, dt) => cam.update(dt, player, deps.camNone),
+      },
+      { from: 2.0, to: 6.5, run: (k) => shot(TERRACE, k) },
+      { from: 6.5, to: 9.6, dur: 3.1, run: (k) => shot(COURTYARD, k) },
+      { at: 2.2, fire: () => deps.ringBell() },
+      { from: 2.6, dur: 1.6, run: climbBeam },
+      { at: 2.2, fire: scatterCrows },
+      { at: 4.0, fire: breakDawn },
+      { from: 6.8, dur: 2.0, run: (k) => deps.openDoors(ease(k)) },
+      { from: 0, run: (_k, t) => finaleCaptions(t) },
+    ],
+    { end: 9.6, onEnd: endFinale }
+  );
+
   function startFinale() {
-    if (finale.t >= 0) {
+    if (!timeline.start()) {
       return;
     }
-    finale.t = 0;
     state.mode = "finale";
     state.dialog = null;
     state.prompt = null;
@@ -125,7 +165,7 @@ export function createFinale(deps: FinaleDeps) {
       m.scale.setScalar(0.22);
       m.renderOrder = 4;
       scene.add(m);
-      finale.sparks.push({ m, i, p0 });
+      sparks.push({ m, i, p0 });
     }
   }
 
@@ -176,50 +216,32 @@ export function createFinale(deps: FinaleDeps) {
   }
 
   function runFinale(dt) {
-    finale.t += dt;
-    const { t } = finale;
-    // the shards: a spiral round the knight, then up to the spire
-    for (let i = finale.sparks.length - 1; i >= 0; i -= 1) {
-      finaleSpark(finale.sparks[i], i, t, dt);
-    }
-    finaleCamera(t, dt);
-    // the bell rings
-    if (t > 2.2 && !finale.rang) {
-      finale.rang = true;
-      deps.ringBell();
-    }
-    // the beam climbs from the spire
-    if (t > 2.6) {
-      climbBeam(t);
-    }
-    if (t > 2.2 && !finale.scatter) {
-      finale.scatter = true;
-      for (const c of crows) {
-        c.flee = new THREE.Vector3(
-          Math.cos(c.ph) * 6,
-          3 + Math.random() * 3,
-          Math.sin(c.ph) * 6
-        );
-      }
-    }
-    // dawn
-    if (t > 4.0 && dawnT < 0) {
-      dawnT = 0;
-      state.flash = 0.9;
-      level.sky.material.uniforms.map.value = level.dawnSky;
-      sfx.dawn = true;
-      enemies.dawn();
-    }
-    finaleDoors(t);
-    finaleCaptions(t);
-    if (t >= 9.6) {
-      endFinale();
+    timeline.update(dt);
+  }
+
+  // the crows burst off the keep when the bell rings
+  function scatterCrows() {
+    for (const c of crows) {
+      c.flee = new THREE.Vector3(
+        Math.cos(c.ph) * 6,
+        3 + Math.random() * 3,
+        Math.sin(c.ph) * 6
+      );
     }
   }
 
+  // the flash, and the sky turns to dawn
+  function breakDawn() {
+    dawnT = 0;
+    state.flash = 0.9;
+    level.sky.material.uniforms.map.value = level.dawnSky;
+    sfx.dawn = true;
+    enemies.dawn();
+  }
+
   // the beam of light climbing from the spire once the bell has rung
-  function climbBeam(t) {
-    const k = ease((t - 2.6) / 1.6);
+  function climbBeam(u: number, t: number) {
+    const k = ease(u);
     beam.visible = true;
     beam.scale.set(1, Math.max(0.01, k), 1);
     beam.position.set(level.beamAt.x, level.beamAt.y + 80 * k, level.beamAt.z);
@@ -248,14 +270,7 @@ export function createFinale(deps: FinaleDeps) {
     state.allDone = 7;
     deps.onFinaleEnd();
     state.area = { text: "THE GREAT HALL IS OPEN", t: 2.8 };
-    finale.t = 1e9;
-  }
-
-  // the great doors
-  function finaleDoors(t) {
-    if (t > 6.8) {
-      deps.openDoors(ease((t - 6.8) / 2.0));
-    }
+    timeline.t = 1e9;
   }
 
   function finaleSpark(s, i, t, dt) {
@@ -279,48 +294,28 @@ export function createFinale(deps: FinaleDeps) {
     s.m.rotation.y += dt * 8;
     if (u > 3.0) {
       scene.remove(s.m);
-      finale.sparks.splice(i, 1);
-      if (!finale.sparks.length) {
+      sparks.splice(i, 1);
+      if (!sparks.length) {
         deps.burst(level.beamAt, "#fff0b0");
       }
     }
   }
 
-  // the camera: hold on the knight, cut to the keep from the terrace, cut into the courtyard, cut back
-  function finaleCamera(t, dt) {
-    const shot = (a, b, look, k) => {
-      camera.position.lerpVectors(a, b, ease(k));
-      camera.lookAt(look);
-      camera.fov = 56;
-      camera.updateProjectionMatrix();
-    };
-    if (t < 2.0) {
-      cam.update(dt, player, deps.camNone);
-    } else if (t < 6.5) {
-      shot(
-        new THREE.Vector3(22, CY + 8, -18),
-        new THREE.Vector3(12, CY + 12, -28),
-        new THREE.Vector3(0, CY + 30, -94),
-        (t - 2) / 4.5
-      );
-    } else if (t < 9.6) {
-      shot(
-        new THREE.Vector3(3.5, CY + 3.0, -72),
-        new THREE.Vector3(0.6, CY + 3.3, -76.5),
-        new THREE.Vector3(0, CY + 3.2, -85),
-        (t - 6.5) / 3.1
-      );
-    }
+  // a dolly from a to b over the shot, looking at one spot
+  function shot({ a, b, look }: Shot, k: number) {
+    camera.position.lerpVectors(a, b, ease(k));
+    camera.lookAt(look);
+    camera.fov = 56;
+    camera.updateProjectionMatrix();
   }
 
   return {
-    finale,
     startFinale,
     runFinale,
     stepDawn,
     /** how far the dawn has come, 0 to 1 (the wisps and other readers follow it) */
     dawnK: () => dawnK,
     /** seconds since the finale started; -1 before it, 1e9 after it ends */
-    t: () => finale.t,
+    t: () => timeline.t,
   };
 }
