@@ -4,9 +4,16 @@
 import * as THREE from "three";
 import { mat } from "@df/engine/ps1.ts";
 import { ATTACKS } from "./hero.ts";
-import type { Player } from "./player.ts";
+import type { makeHero } from "./hero.ts";
 // what the sword needs of sound, typed structurally (game/sfx.ts satisfies it)
 import type { Feedback } from "./feedback.ts";
+
+/** the swordsman, structurally: where he is, his rig, the swing in progress */
+interface SwordBearer {
+  pos: THREE.Vector3;
+  hero: ReturnType<typeof makeHero>;
+  attack: { step: number; t: number } | null;
+}
 
 interface SwordSfx {
   slashHit: (kind: string, broke: boolean) => void;
@@ -37,7 +44,7 @@ export interface SwordDeps {
   state: SwordGameStatus;
   feedback: Feedback;
   sfx: SwordSfx;
-  player: Player;
+  player: SwordBearer;
   npcs: NpcLike[];
   fx: (
     pos,

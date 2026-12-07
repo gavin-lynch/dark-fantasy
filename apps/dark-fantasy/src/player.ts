@@ -1,0 +1,637 @@
+// The player: the knight. Its body is kit's kinematic mover; how it runs, jumps, dash-rolls, skids, climbs,
+// pushes and swims is the knight's LocomotionPolicy (policies/locomotion.ts). This file is the rest of him:
+// health and getting hurt, the sword, and the picture (pose, skin, scarf, shade, blob shadow).
+import * as THREE from "three";
+import type { RigidBody } from "@dimforge/rapier3d-compat";
+import { waveY } from "@df/engine/physics.ts";
+import type { JumpGate } from "@df/engine/locomotion.ts";
+import { makeHero, skinHero, updateScarf, ATTACKS } from "@df/kit/hero.ts";
+import type { HeroShape } from "@df/kit/hero.ts";
+import { KinematicMover } from "@df/kit/mover.ts";
+import { blobShadow } from "@df/kit/shadow.ts";
+import { damp, wrapA } from "@df/engine/motion.ts";
+import { clamp } from "@df/engine/v3.ts";
+import type { KnightInput } from "./policies/input.ts";
+import { KNIGHT_LOCOMOTION, KNIGHT_MOVER } from "./policies/locomotion.ts";
+
+/** What Player reads of the world, structurally — the water surface and the
+ * sun probe are the player's whole world-knowledge */
+interface PlayerWorld {
+  waterY: number;
+  sunlit: (p: [number, number, number]) => boolean;
+}
+
+export type StepInput = Pick<
+  KnightInput,
+  "x" | "y" | "jump" | "jumpHeld" | "dash" | "attack" | "diveHeld"
+>;
+/** this frame's intent as the locomotion hooks read it */
+export interface StepCtx {
+  dt: number;
+  ctrl: StepInput;
+  wishX: number;
+  wishZ: number;
+  mag: number;
+  horizSpeed0: number;
+  surf: number;
+  depth: number;
+}
+
+// what the knight reports to the game through its event queue: each record
+// carries one of the event fields, plus the modifiers that describe it
+// (kind/power for hits, heavy/big for feels). game/main.ts dispatches these.
+export interface PlayerEvent {
+  hit?: THREE.Vector3;
+  hurt?: THREE.Vector3;
+  clang?: THREE.Vector3;
+  slam?: THREE.Vector3;
+  splash?: THREE.Vector3;
+  dust?: THREE.Vector3;
+  bubble?: THREE.Vector3;
+  kind?: string;
+  broke?: boolean;
+  power?: number;
+  foe?: boolean;
+  heavy?: boolean;
+  big?: boolean;
+  dmg?: number;
+}
+
+export class Player {
+  accel: number;
+  airDash: boolean;
+  attack: {
+    step: number;
+    t: number;
+    queued?: boolean;
+    chain?: boolean;
+    hit?: boolean | Set<unknown>;
+    swung?: boolean;
+    lunged?: boolean;
+    slam?: boolean;
+  } | null;
+  bank: number;
+  canClimb: boolean;
+  carry: THREE.Vector3;
+  climbOK: boolean;
+  climbProbe: number;
+  dashCD: number;
+  dashT: number;
+  dive: boolean;
+  downedT: number;
+  drawnT: number;
+  events: PlayerEvent[];
+  facing: number;
+  fallFrom: number;
+  foeHit: (...args: unknown[]) => boolean;
+  enemies:
+    | (() => Array<
+        Record<string, unknown> & {
+          pos: THREE.Vector3;
+          rad?: number;
+          kind?: string;
+          K?: { r?: number; rad?: number };
+        }
+      >)
+    | null;
+  groundBody: RigidBody | null;
+  grounded: boolean;
+  groundY: number;
+  hero: ReturnType<typeof makeHero>;
+  hp: number;
+  hurtT: number;
+  invulnT: number;
+  jumpGate: JumpGate;
+  jumping: boolean;
+  landT: number;
+  lastIn: [number, number, number] | null;
+  lookAt: THREE.Vector3 | null;
+  mantle: {
+    t: number;
+    from: THREE.Vector3;
+    to: THREE.Vector3;
+    dur: number;
+  } | null;
+  maxHp: number;
+  mover: KinematicMover<Player, StepInput>;
+  phys: import("@df/engine/physics.ts").Physics;
+  pos: THREE.Vector3;
+  prevFacing: number;
+  prevSpeed: number;
+  pushing: boolean;
+  root: THREE.Object3D;
+  safePos: THREE.Vector3;
+  safeT: number;
+  shape: HeroShape;
+  sfx: { [k: string]: ((...a: unknown[]) => void) | undefined } | null;
+  shadow: THREE.Mesh;
+  sheathe: boolean;
+  skid: number;
+  step: StepCtx | null;
+  stepT: number;
+  stroke: number;
+  strokeSnd: boolean;
+  sunUniform: { value: number };
+  surprise: number;
+  swim: boolean;
+  t: number;
+  talking: boolean;
+  underT: number;
+  vel: THREE.Vector3;
+  w: PlayerWorld;
+
+  constructor(scene, W, phys, atlas, spawn, yaw, sfx, shape) {
+    this.w = W;
+    this.shape = shape;
+    this.phys = phys;
+    this.sfx = sfx;
+    this.pos = spawn.clone();
+    this.vel = new THREE.Vector3();
+    this.facing = yaw;
+    this.grounded = true;
+    this.jumpGate = { buf: 0, coyote: 0 };
+    this.landT = 0;
+    this.jumping = false;
+    this.dashT = -1;
+    this.dashCD = 0;
+    this.airDash = true;
+    this.pushing = false;
+    this.safePos = spawn.clone();
+    this.safeT = 0;
+    this.step = null;
+    this.stepT = 0;
+    this.fallFrom = spawn.y;
+    this.carry = new THREE.Vector3();
+    this.groundBody = null;
+    this.groundY = spawn.y;
+    this.swim = false;
+    this.dive = false;
+    this.stroke = 0;
+    this.underT = 0;
+    this.mantle = null;
+    this.skid = 0;
+    this.bank = 0;
+    this.accel = 0;
+    this.prevFacing = yaw;
+    this.prevSpeed = 0;
+    this.surprise = 0;
+    this.talking = false;
+    this.lookAt = null;
+    this.events = [];
+    this.sunUniform = { value: 1 };
+    this.t = 0;
+    this.attack = null;
+    this.drawnT = 0; // the sword: the swing in progress, and how long it stays drawn
+    this.maxHp = 8;
+    this.hp = 8;
+    this.invulnT = 0;
+    this.hurtT = 0;
+    this.downedT = 0; // health; a moment's grace after a hit; knocked down
+    this.enemies = null;
+    this.foeHit = () => false; // () => the enemies the sword can hit, and how a hit lands (enemies.js)
+    this.sheathe = false;
+    this.strokeSnd = false;
+    this.canClimb = false;
+    this.climbOK = false;
+    this.climbProbe = 0;
+    this.lastIn = null;
+    this.mover = new KinematicMover(
+      phys.world,
+      spawn,
+      KNIGHT_MOVER,
+      KNIGHT_LOCOMOTION
+    );
+    this.hero = makeHero(scene, this.shape, { sunK: this.sunUniform });
+    this.root = this.hero.root;
+    this.shadow = blobShadow(atlas);
+    scene.add(this.shadow);
+  }
+
+  /** swimming owns the vertical: no landing, no ceiling stop */
+  get floating() {
+    return this.swim;
+  }
+
+  respawn(p, yaw?) {
+    this.pos.copy(p);
+    this.vel.set(0, 0, 0);
+    // only an actual number claims the facing; null/undefined means
+    // "keep looking where you looked" (the fall-respawn and the ?at=
+    // override both arrive without one — a loose !== null let undefined
+    // through, NaN'd the camera and culled the world)
+    if (typeof yaw === "number") {
+      this.facing = yaw;
+    }
+    this.grounded = true;
+    this.dashT = -1;
+    this.dashCD = 0;
+    this.carry.set(0, 0, 0);
+    this.groundBody = null;
+    this.swim = false;
+    this.dive = false;
+    this.mantle = null;
+    this.mover.snap(true);
+    this.hurtT = 0;
+    this.downedT = 0;
+    this.attack = null;
+    this.mover.place(p);
+    for (const tl of this.hero.tails) {
+      tl.init = false;
+    }
+  }
+  ray(o, d, len) {
+    return this.mover.ray(o, d, len);
+  }
+
+  // ---------- getting hurt ----------
+  // a blow from `from`: knocked back and up, a moment's grace (and none at all while rolling: the roll dodges);
+  // at no health left he goes down
+  hurt(dmg, from, knock = 6, up = 4) {
+    if (
+      this.invulnT > 0 ||
+      this.dashT >= 0 ||
+      this.downedT > 0 ||
+      this.hp <= 0 ||
+      this.mantle
+    ) {
+      return false;
+    }
+    this.hp = Math.max(0, this.hp - dmg);
+    this.invulnT = 1.2;
+    this.hurtT = 0.42;
+    let dx = this.pos.x - from.x,
+      dz = this.pos.z - from.z;
+    const d = Math.hypot(dx, dz) || 1;
+    dx /= d;
+    dz /= d;
+    this.vel.x = dx * knock;
+    this.vel.z = dz * knock;
+    if (!this.swim) {
+      this.vel.y = Math.max(this.vel.y, up);
+      this.grounded = false;
+    }
+    this.facing = Math.atan2(-dx, -dz); // turned to face what hit him
+    this.attack = null;
+    this.events.push({ hurt: this.pos.clone(), dmg, heavy: knock > 9 });
+    if (this.hp <= 0) {
+      this.downedT = 2.8;
+    }
+    return true;
+  }
+
+  // ---------- the sword ----------
+  // a swing turns you toward what you're pushing the stick at, or else toward the nearest thing worth hitting
+  startAttack(step, wx, wz, mag) {
+    const _A = ATTACKS[step];
+    if (mag > 0.2) {
+      this.facing = Math.atan2(wx, wz);
+    } else {
+      const aim: { best: number | null; bd: number } = { best: null, bd: 3.2 };
+      this.aimAtFoes(aim);
+      this.aimAtProps(aim);
+      if (aim.best !== null) {
+        this.facing = aim.best;
+      }
+    }
+    this.attack = {
+      step,
+      t: 0,
+      hit: new Set(),
+      queued: false,
+      lunged: false,
+      swung: false,
+    };
+    this.drawnT = 3.0;
+    this.sheathe = true;
+    if (step === 3) {
+      this.vel.y = Math.max(this.vel.y, 2.5);
+    }
+  }
+  aimAtFoes(aim) {
+    for (const f of this.enemies?.() ?? []) {
+      // enemies first: turn to the nearest one in front
+      const dx = f.pos.x - this.pos.x,
+        dz = f.pos.z - this.pos.z,
+        d = Math.hypot(dx, dz) - 0.5;
+      const dd = d + (f.tree ? 1.2 : 0); // the dead before trees
+      if (
+        dd < aim.bd + 1 &&
+        Math.abs(f.pos.y - this.pos.y) < 2.6 &&
+        Math.abs(wrapA(Math.atan2(dx, dz) - this.facing)) < 1.7
+      ) {
+        aim.bd = dd - 1;
+        aim.best = Math.atan2(dx, dz);
+      }
+    }
+  }
+  aimAtProps(aim) {
+    for (const p of this.phys.props) {
+      if (
+        !p.mesh ||
+        p.kind === "door" ||
+        p.kind === "plank" ||
+        p.kind === "boat"
+      ) {
+        continue;
+      }
+      const tr = p.body.translation(),
+        dx = tr.x - this.pos.x,
+        dz = tr.z - this.pos.z,
+        d = Math.hypot(dx, dz);
+      if (
+        d < aim.bd &&
+        Math.abs(tr.y - this.pos.y - 0.6) < 1.6 &&
+        Math.abs(wrapA(Math.atan2(dx, dz) - this.facing)) < 1.4
+      ) {
+        aim.bd = d;
+        aim.best = Math.atan2(dx, dz);
+      }
+    }
+  }
+  updateAttack(dt) {
+    const a = this.attack,
+      A = ATTACKS[a.step];
+    a.t += dt;
+    const f = a.t / A.dur;
+    if (!a.swung && f > A.win[0] - 0.08) {
+      a.swung = true;
+      this.sfx?.swing(a.step);
+    }
+    // a step into the swing
+    if (!a.lunged && f > A.win[0] - 0.05 && this.grounded) {
+      a.lunged = true;
+      const v = a.step === 2 ? 5.2 : 3.6;
+      this.vel.x += Math.sin(this.facing) * v;
+      this.vel.z += Math.cos(this.facing) * v;
+    }
+    if (a.step === 3) {
+      this.vel.y = Math.max(this.vel.y, -2.5); // the spin slash hangs a moment in the air
+    }
+    if (f >= A.win[0] && f <= A.win[1]) {
+      this.swordHits(a, A, f);
+    }
+    if (a.step === 2 && !a.slam && f > 0.56) {
+      a.slam = true;
+      this.events.push({
+        slam: this.pos
+          .clone()
+          .add(
+            new THREE.Vector3(
+              Math.sin(this.facing) * 1.6,
+              0,
+              Math.cos(this.facing) * 1.6
+            )
+          ),
+      });
+    }
+    this.drawnT = Math.max(this.drawnT, 2.5);
+    if (a.t >= A.dur) {
+      if (a.queued && this.grounded) {
+        this.startAttack(
+          a.step + 1,
+          ...(this.lastIn ?? ([0, 0, 0] as [number, number, number]))
+        );
+        this.attack.chain = true;
+      } // flows on from the last pose
+      else {
+        this.attack = null;
+      }
+    }
+  }
+  // what the blade meets: props in the arc in front get knocked (and break if they're breakable); a wall rings
+  swordHits(a, A, f) {
+    const fx = Math.sin(this.facing),
+      fz = Math.cos(this.facing);
+    for (const p of this.phys.props) {
+      this.swordHitProp(a, A, p, fx, fz);
+    }
+    // enemies: each once per swing, inside the same arc (a little more reach for their bodies)
+    for (const fo of this.enemies?.() ?? []) {
+      this.swordHitFoe(a, A, fo, fx, fz);
+    }
+    // the blade rings off a wall right in front
+    if (!a.rang && f > (A.win[0] + A.win[1]) / 2) {
+      a.rang = true;
+      const o = { x: this.pos.x, y: this.pos.y + 1.2, z: this.pos.z },
+        h = this.ray(o, { x: fx, y: 0, z: fz }, 1.7);
+      if (h && !this.phys.byCollider.get(h.collider.handle)) {
+        this.events.push({
+          clang: new THREE.Vector3(
+            o.x + fx * h.timeOfImpact,
+            o.y,
+            o.z + fz * h.timeOfImpact
+          ),
+        });
+      }
+    }
+  }
+  swordHitProp(a, A, p, fx, fz) {
+    if (a.hit.has(p) || !p.mesh || p.kind === "plank") {
+      return;
+    }
+    const tr = p.body.translation(),
+      dx = tr.x - this.pos.x,
+      dz = tr.z - this.pos.z,
+      dy = tr.y - this.pos.y,
+      d = Math.hypot(dx, dz);
+    if (d > A.reach || dy < -0.6 || dy > 2.4) {
+      return;
+    }
+    if (d > 0.3 && (dx * fx + dz * fz) / d < Math.cos(A.arc)) {
+      return;
+    }
+    a.hit.add(p);
+    const ox = d > 0.05 ? dx / d : fx,
+      oz = d > 0.05 ? dz / d : fz,
+      mass = p.body.mass();
+    const dmg = a.step === 2 ? 2 : 1;
+    p.hp -= dmg;
+    const pt = new THREE.Vector3(
+      tr.x - ox * 0.25,
+      tr.y + 0.1,
+      tr.z - oz * 0.25
+    );
+    if (p.hp <= 0 && p.shard) {
+      this.phys.breakProp(p, { x: ox, z: oz });
+      this.events.push({
+        hit: pt,
+        kind: p.kind,
+        broke: true,
+        power: A.power,
+      });
+      return;
+    }
+    const dv = 7 * A.power,
+      J = Math.min(mass * dv, 900 * A.power);
+    p.body.wakeUp();
+    p.body.applyImpulse(
+      { x: ox * J, y: J * (a.step === 2 ? 0.25 : 0.45), z: oz * J },
+      true
+    );
+    p.body.applyTorqueImpulse(
+      {
+        x: (Math.random() - 0.5) * J * 0.3,
+        y: (Math.random() - 0.5) * J * 0.3,
+        z: (Math.random() - 0.5) * J * 0.3,
+      },
+      true
+    );
+    this.events.push({ hit: pt, kind: p.kind, broke: false, power: A.power });
+  }
+  swordHitFoe(a, A, fo, fx, fz) {
+    if (a.hit.has(fo)) {
+      return;
+    }
+    const c =
+      fo.kind === "bat"
+        ? fo.pos
+        : { x: fo.pos.x, y: fo.pos.y + 0.9, z: fo.pos.z };
+    const dx = c.x - this.pos.x,
+      dz = c.z - this.pos.z,
+      dy = c.y - this.pos.y,
+      d = Math.hypot(dx, dz),
+      rad = fo.K.rad ?? 0.5;
+    if (d - rad > A.reach || dy < -0.8 || dy > 3.0) {
+      return;
+    }
+    if (d > rad + 0.2 && (dx * fx + dz * fz) / d < Math.cos(A.arc)) {
+      return;
+    }
+    a.hit.add(fo);
+    const ox = d > 0.05 ? dx / d : fx,
+      oz = d > 0.05 ? dz / d : fz;
+    const broke = this.foeHit(
+      fo,
+      { x: ox, z: oz },
+      A.power,
+      a.step === 2 ? 2 : 1,
+      a.step
+    );
+    this.events.push({
+      hit: new THREE.Vector3(
+        c.x - ox * 0.3,
+        fo.kind === "bat" ? c.y : this.pos.y + 1.1,
+        c.z - oz * 0.3
+      ),
+      kind: fo.kind,
+      broke,
+      power: A.power,
+      foe: true,
+    });
+  }
+
+  // inp: { x, y } move (camera relative), jump (pressed this step), jumpHeld, dash (pressed), diveHeld
+  update(dt, inp: StepInput, camYaw, t) {
+    this.t = t;
+    this.invulnT = Math.max(0, this.invulnT - dt);
+    this.hurtT = Math.max(0, this.hurtT - dt);
+    if (this.downedT > 0) {
+      this.downedT -= dt;
+    }
+    this.mover.update(this, dt, inp, camYaw);
+  }
+
+  swordInput(ctrl, wx, wz, mag) {
+    // the sword: click to swing; click again in the back half of a swing to chain the next (three on the ground);
+    // in the air it's one spinning slash
+    this.lastIn = [wx, wz, mag];
+    if (ctrl.attack && !this.mantle && this.dashT < 0) {
+      if (!this.attack) {
+        this.startAttack(this.grounded ? 0 : 3, wx, wz, mag);
+      } else if (this.attack.step < 2 && this.attack.t > 0.06) {
+        this.attack.queued = true; // buffered: a click any time in a swing chains the next
+      }
+    }
+  }
+
+  // the picture: pose and skin the knight, the scarf, the shade, the blob shadow
+  animate(dt, t) {
+    const hs = Math.hypot(this.vel.x, this.vel.z);
+    this.root.position.copy(this.pos);
+    this.root.rotation.y = this.facing;
+    let lookYaw: number | null = null,
+      lookPitch = 0;
+    if (this.lookAt) {
+      const dx = this.lookAt.x - this.pos.x,
+        dz = this.lookAt.z - this.pos.z,
+        d = Math.hypot(dx, dz);
+      lookYaw = wrapA(Math.atan2(dx, dz) - this.facing);
+      lookPitch = -clamp(
+        Math.atan2(this.lookAt.y - (this.pos.y + 1.6), d) * 0.6,
+        -0.4,
+        0.5
+      );
+      if (Math.abs(lookYaw) > 1.9) {
+        lookYaw = null;
+      }
+    }
+    const surf = waveY(this.pos.x, this.pos.z, t, this.w.waterY);
+    this.hero.anim.update(dt, {
+      speed: hs,
+      grounded: this.grounded,
+      vy: this.vel.y,
+      land: this.landT,
+      dash: this.dashT,
+      push: this.pushing,
+      skid: this.skid,
+      bank: this.bank,
+      accel: this.accel,
+      swim: this.swim,
+      dive: this.dive,
+      divePitch: clamp(-this.vel.y * 0.12, -0.6, 0.6),
+      strokePhase: this.stroke,
+      mantle: this.mantle ? Math.min(1, this.mantle.t) : -1,
+      lookYaw,
+      lookPitch,
+      talking: this.talking,
+      surprise: this.surprise,
+      t,
+      drawn: this.drawnT > 0 && !this.swim,
+      hurt: this.hurtT,
+      down: this.downedT,
+      attack: this.attack
+        ? {
+            step: this.attack.step,
+            f: Math.min(1, this.attack.t / ATTACKS[this.attack.step].dur),
+            w:
+              (this.attack.chain ? 1 : Math.min(1, this.attack.t / 0.05)) *
+              (this.attack.queued
+                ? 1
+                : Math.min(
+                    1,
+                    (ATTACKS[this.attack.step].dur - this.attack.t) / 0.12 +
+                      0.15
+                  )),
+          }
+        : null,
+    });
+    skinHero(this.hero);
+    this.root.visible = !(
+      this.invulnT > 0 &&
+      this.hurtT <= 0 &&
+      this.downedT <= 0 &&
+      Math.floor(this.invulnT * 14) % 2 === 0
+    ); // blink while the grace lasts
+
+    const lit =
+      this.w.sunlit([this.pos.x, this.pos.y + 1.5, this.pos.z]) && !this.dive
+        ? 1
+        : 0.15;
+    this.sunUniform.value += (lit - this.sunUniform.value) * damp(8, dt);
+
+    // what's underneath (anything: the ground, a crate, the boat)
+    const hit = this.ray(
+      { x: this.pos.x, y: this.pos.y + 0.6, z: this.pos.z },
+      { x: 0, y: -1, z: 0 },
+      14
+    );
+    const gy = hit ? this.pos.y + 0.6 - hit.timeOfImpact : -99;
+    this.groundY = gy;
+    const hgt = Math.max(0, this.pos.y - gy),
+      sc = Math.max(0.4, 1.3 - hgt * 0.13);
+    this.shadow.position.set(this.pos.x, gy + 0.03, this.pos.z);
+    this.shadow.scale.set(sc, 1, sc);
+    this.shadow.visible = hit !== null && hgt < 8 && gy > surf - 0.05;
+    updateScarf(this.hero, dt, t, Math.max(gy, -5), this.swim);
+  }
+}

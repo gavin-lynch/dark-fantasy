@@ -9,7 +9,7 @@ import type { buildLevel } from "./level.ts";
 import { SUN, LIGHT, DAWN_SUN, DAWN, CY } from "./level.ts";
 import { FOG_COLOR, DAWN_FOG } from "./texture-painters.ts";
 import type { ChaseInput, FollowCam } from "./policies/camera.ts";
-import type { Player } from "@df/kit/player.ts";
+import type { Player } from "./player.ts";
 import type { Sfx } from "./sfx.ts";
 import type { Enemies } from "./enemies.ts";
 

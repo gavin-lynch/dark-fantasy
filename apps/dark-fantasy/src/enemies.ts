@@ -15,7 +15,7 @@ import * as THREE from "three";
 import { mat, rng, ps1Texture } from "@df/engine/ps1.ts";
 import { defineSprite, spriteTex } from "@df/engine/textures.ts";
 import { RAPIER, G, groups, flags, GRAVITY } from "@df/engine/physics.ts";
-import { blobShadow } from "@df/kit/player.ts";
+import { blobShadow } from "@df/kit/shadow.ts";
 import { damp, wrapA } from "@df/engine/motion.ts";
 import { clamp } from "@df/engine/v3.ts";
 

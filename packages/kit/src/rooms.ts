@@ -8,7 +8,7 @@ import * as THREE from "three";
 import { U } from "@df/engine/ps1.ts";
 import type { World } from "@df/engine/world.ts";
 import { tintHero } from "./hero.ts";
-import type { Player } from "./player.ts";
+import type { makeHero } from "./hero.ts";
 import { sm as smooth } from "@df/engine/v3.ts";
 import { VolumeTracker } from "@df/engine/volumes.ts";
 import { damp } from "@df/engine/motion.ts";
@@ -43,7 +43,7 @@ export interface RoomsGameStatus {
 export interface RoomsDeps {
   state: RoomsGameStatus;
   level: RoomsLevel;
-  player: Player;
+  player: { pos: THREE.Vector3; hero: ReturnType<typeof makeHero> };
   camera: THREE.PerspectiveCamera;
   focus: RoomFocus;
 }

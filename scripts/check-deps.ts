@@ -8,10 +8,9 @@
 //   kit            three + engine + kit              (mechanics, no content)
 //   src/game       anything                          (the content)
 //
-// The one known leak — kit/player.ts type-imports ../src/game/level.ts in a
-// DYNAMIC import() — is deliberately outside the static law below and named
-// for the item-15 audit; sword.ts's "typed structurally, game satisfies" is
-// the fix template. Run with `bun run deps` (part of `bun run verify`).
+// Kit types what it needs of the game structurally (sword.ts, rooms.ts: the
+// game satisfies the shape), so no kit file reaches into a title, statically
+// or through import(). Run with `bun run deps` (part of `bun run verify`).
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 

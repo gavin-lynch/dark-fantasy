@@ -14,8 +14,8 @@ import {
 import { spriteTex } from "@df/engine/textures.ts";
 import { buildLevel, SUN, LIGHT, WATER_Y, CY } from "./level.ts";
 import { FOG_COLOR } from "./texture-painters.ts";
-import type { PlayerEvent } from "@df/kit/player.ts";
-import { Player } from "@df/kit/player.ts";
+import type { PlayerEvent } from "./player.ts";
+import { Player } from "./player.ts";
 import { createFollowCam } from "./policies/camera.ts";
 import { HOLLOWMERE_INPUT, knightInput } from "./policies/input.ts";
 import {

@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import { mat } from "@df/engine/ps1.ts";
 import { ease } from "./finale.ts";
-import type { Player } from "@df/kit/player.ts";
+import type { Player } from "./player.ts";
 import type { Sfx } from "./sfx.ts";
 
 /** The slice of game state the crystal reads. */
