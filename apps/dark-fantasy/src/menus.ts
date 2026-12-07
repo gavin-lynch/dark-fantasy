@@ -8,6 +8,8 @@ import { features, setFeature } from "@df/render/material/context.ts";
 import type { Frame } from "@df/render/material/frame.ts";
 import type { Audio } from "@df/runtime/audio/audio.ts";
 import { InputDevices } from "@df/runtime/input/devices.ts";
+import type { ModeStack } from "@df/runtime/shell/modes.ts";
+import type { GameMode } from "./types.ts";
 
 // what the menus need of the camera, the HUD and the player, typed structurally
 export interface InputCam<P = unknown> {
@@ -29,6 +31,7 @@ export interface InputGameStatus {
 /** Everything in main.ts the menus need, passed in explicitly. */
 export interface InputDeps<P = unknown> {
   state: InputGameStatus;
+  modes: Pick<ModeStack<GameMode>, "push" | "pop" | "reset">;
   sfx: Audio;
   cam: InputCam<P>;
   player: P;
@@ -46,7 +49,7 @@ export interface InputDeps<P = unknown> {
 }
 
 export function createInput<P>(deps: InputDeps<P>) {
-  const { state, sfx, cam, player, frame, hud, canvas, map } = deps;
+  const { state, modes, sfx, cam, player, frame, hud, canvas, map } = deps;
 
   function startGame() {
     if (state.mode !== "title") {
@@ -54,13 +57,13 @@ export function createInput<P>(deps: InputDeps<P>) {
     }
     sfx.start();
     sfx.select();
-    state.mode = "play";
+    modes.reset("play");
     cam.snap(player);
   }
 
   function togglePause() {
     if (state.mode === "play") {
-      state.mode = "paused";
+      modes.push("paused");
       state.page = 0;
       state.dialog = null;
       sfx.select();
@@ -68,7 +71,7 @@ export function createInput<P>(deps: InputDeps<P>) {
         document.exitPointerLock();
       }
     } else if (state.mode === "paused") {
-      state.mode = "play";
+      modes.pop();
       sfx.blip();
     }
     if (map.pauseDrops) {

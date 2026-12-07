@@ -2,7 +2,6 @@
 // Keep: run, jump, climb, swim, and gather the fifteen soul shards.
 
 import type { MatMesh } from "@df/render/material/material.ts";
-import { Frame } from "@df/render/material/frame.ts";
 import { mat } from "@df/render/material/material.ts";
 import { uniforms } from "@df/render/material/uniforms.ts";
 import { features } from "@df/render/material/context.ts";
@@ -35,7 +34,7 @@ import { HOLLOWMERE_INPUT, knightInput } from "./policies/input.ts";
 import { Sfx } from "./sfx.ts";
 import { FOG_COLOR } from "./texture-painters.ts";
 
-import { initPhysics, RAPIER, GROUP, groups } from "@df/sim/rapier.ts";
+import { RAPIER, GROUP, groups } from "@df/sim/rapier.ts";
 import { waveY } from "@df/sim/water.ts";
 import { Physics } from "@df/sim/physics.ts";
 
@@ -69,7 +68,11 @@ import { createSkulls } from "./skulls.ts";
 import type { TreeEvent, TreeItem } from "./trees.ts";
 import { Trees } from "./trees.ts";
 import { HollowmereProps } from "./props.ts";
-import type { FoeEntry, GameState, Npc } from "./types.ts";
+import type { FoeEntry, GameMode, GameState, Npc } from "./types.ts";
+import { Clock } from "@df/core/time/clock.ts";
+import { boot } from "@df/runtime/shell/boot.ts";
+import { startLoop } from "@df/runtime/shell/loop.ts";
+import { ModeStack } from "@df/runtime/shell/modes.ts";
 
 interface FogTail {
   a: number;
@@ -90,21 +93,13 @@ interface Ember {
   pull?: { t: number; p: THREE.Vector3; v: THREE.Vector3 };
 }
 
-await initPhysics();
-
 const params = new URLSearchParams(location.search);
 // ?gpu=tsl boots the valley through lopoly's TSL backend on native
 // WebGPU (roadmap item 11); the door lives in render/material/context.ts, where the
 // context mints — absent or gpu=gl is the classic WebGL path
 // this title's picture: ?look= picks a named Look; absent/unknown → hollowmere
 const look = pickLook(params.get("look"));
-const canvas = document.querySelector<HTMLCanvasElement>("#c");
-if (!canvas) {
-  throw new Error("main: index.html has no #c canvas");
-}
-const frame = new Frame(canvas, look);
-const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(56, 4 / 3, 0.15, 1600);
+const { canvas, frame, scene, camera, ready } = await boot({ look });
 
 // the GTE lights for everything that moves: the moon, a violet fill from the south, a little warm bounce
 applyEnv(DUSK_ENV);
@@ -1240,6 +1235,9 @@ const state: GameState = {
   dying: null,
   boss: null,
 };
+const modes = new ModeStack<GameMode>(state.mode, (mode) => {
+  state.mode = mode;
+});
 let fps30 = params.get("fps") !== "60";
 const toggleList = (): PartToggle[] => {
   const contextFeatures = features();
@@ -1340,6 +1338,7 @@ cam.snap(player);
 // plus the title/pause flow and the PS1 feature toggles
 const input = createInput({
   state,
+  modes,
   sfx,
   cam,
   player,
@@ -1351,6 +1350,7 @@ const input = createInput({
     get: () => fps30,
     set: (v) => {
       fps30 = v;
+      clock.renderEvery = v ? 1 / 30 : 0;
     },
   },
   map: HOLLOWMERE_INPUT,
@@ -1478,6 +1478,7 @@ const finale = createFinale({
   level,
   enemies,
   state,
+  modes,
   gemCount: gems.length,
   gemGeo,
   gemCols: GEM_COLS,
@@ -2243,7 +2244,6 @@ function pauseView() {
 }
 
 let under = false;
-let boot = document.querySelector<HTMLElement>("#boot"); // NOW LOADING (index.html), until the first frame is drawn
 // ---------- the frame's work list ----------
 // every per-frame job the world runs, in order, as systems (engine/scheduler.ts).
 // The gates read the context: `playing` is the common one; jobs that must run
@@ -2309,12 +2309,7 @@ function render() {
   frame.render(scene, camera);
   camera.fov = fov;
   camera.updateProjectionMatrix();
-  if (boot) {
-    boot.style.opacity = "0";
-    const b = boot;
-    setTimeout(() => b.remove(), 400);
-    boot = null;
-  } // the first frame is up: NOW LOADING fades
+  ready(); // the first frame is up: NOW LOADING fades
   if (heldCam) {
     camera.layers.set(0);
     camera.position.copy(heldCam.pos);
@@ -2325,41 +2320,23 @@ function render() {
 }
 
 // ---------- the loop: logic at 60 Hz, picture at 30 fps (like most PS1 3D games) ----------
-const DT = 1 / 60;
-let last = performance.now(),
-  acc = DT,
-  racc = 1; // acc starts at one step, so the first frame drawn has had an update (the title camera in place)
+// ?t= freezes the clock at that time: a still, drawn every frame
 const fixedT = params.has("t") ? Number(params.get("t")) : null;
-function loop(now: number) {
-  requestAnimationFrame(loop);
-  const dt = Math.max(0, Math.min(0.1, (now - last) / 1000));
-  last = now;
-  if (fixedT !== null) {
-    state.t = fixedT;
-    render();
-    return;
-  }
-  acc += dt;
-  racc += dt;
-  let steps = 0;
-  while (acc >= DT && steps < 6) {
-    step(DT);
-    acc -= DT;
-    steps += 1;
-  }
-  if (steps === 6) {
-    acc = 0;
-  }
-  const every = fps30 ? 1 / 30 - 0.004 : 0;
-  if (racc >= every) {
-    racc = fps30 ? Math.min(racc - 1 / 30, 1 / 30) : 0;
-    if (racc < 0) {
-      racc = 0;
-    }
-    render();
-  }
-}
-requestAnimationFrame(loop);
+const clock = new Clock(performance.now(), {
+  step: 1 / 60,
+  renderEvery: fps30 ? 1 / 30 : 0,
+});
+startLoop(clock, {
+  step,
+  render:
+    fixedT === null
+      ? render
+      : () => {
+          state.t = fixedT;
+          render();
+        },
+  frozen: fixedT !== null,
+});
 
 // for poking at it from the console
 (window as unknown as { game: Record<string, unknown> }).game = {
@@ -2386,14 +2363,14 @@ requestAnimationFrame(loop);
   fish,
   step(n = 1) {
     for (let i = 0; i < n; i += 1) {
-      step(DT);
+      step(clock.step);
     }
     render();
   },
   render,
   start: startGame,
   view(x: number, y: number, z: number, tx: number, ty: number, tz: number) {
-    state.mode = "shot";
+    modes.reset("shot");
     camera.position.set(x, y, z);
     camera.lookAt(tx, ty, tz);
     render();
@@ -2405,7 +2382,7 @@ requestAnimationFrame(loop);
       yaw === null ? null : (yaw * Math.PI) / 180
     );
     cam.snap(player);
-    state.mode = "play";
+    modes.reset("play");
     render();
   },
 };

@@ -17,7 +17,8 @@ import type { Player } from "./player.ts";
 import type { ChaseInput, FollowCam } from "./policies/camera.ts";
 import { HOLLOWMERE_CLIMATE } from "./policies/climate.ts";
 import type { Sfx } from "./sfx.ts";
-import type { GameState } from "./types.ts";
+import type { GameMode, GameState } from "./types.ts";
+import type { ModeStack } from "@df/runtime/shell/modes.ts";
 
 type Level = Awaited<ReturnType<typeof buildLevel>>;
 
@@ -68,6 +69,7 @@ export interface FinaleDeps {
   level: Level;
   enemies: Enemies;
   state: FinaleGameStatus;
+  modes: Pick<ModeStack<GameMode>, "reset">;
   gemCount: number;
   gemGeo: THREE.BufferGeometry;
   gemCols: string[];
@@ -157,7 +159,7 @@ export function createFinale(deps: FinaleDeps) {
     if (!timeline.start()) {
       return;
     }
-    state.mode = "finale";
+    deps.modes.reset("finale");
     state.dialog = null;
     state.prompt = null;
     state.flash = 1.0;
@@ -261,7 +263,7 @@ export function createFinale(deps: FinaleDeps) {
 
   // the great hall opening up once the doors have swung
   function endFinale() {
-    state.mode = "play";
+    deps.modes.reset("play");
     state.caption = null;
     cam.snap(player);
     state.allDone = 7;
