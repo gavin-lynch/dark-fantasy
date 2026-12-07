@@ -1,12 +1,9 @@
-// The page every foe is painted on: one 128 px canvas of 4 x 4 cells of 32 px (bone, rust, cloth,
-// stone, membrane, eyes...), registered for the bake and handed out as a texture.
-import * as THREE from "three";
+import type * as THREE from "three";
+import { shadeRgb } from "@df/render/texture/paint.ts";
+import { pick } from "@df/core/math/random.ts";
 import { ps1Texture, rng } from "@df/render/material/psx.ts";
 import { defineSprite, spriteTex } from "@df/render/texture/textures.ts";
-import type { Rng, Vec2 } from "./types.ts";
-
-const pick = (rand: Rng, options: readonly string[]) =>
-  options[Math.trunc(rand() * options.length)];
+import type { Vec2 } from "./types.ts";
 
 // ---------- the page: 4 x 4 cells of 32 px ----------
 export const CELL = {
@@ -28,12 +25,6 @@ export const CELL = {
   blade: [3, 3],
 } satisfies Record<string, Vec2>;
 export type CellName = keyof typeof CELL;
-const shade = (hex: THREE.ColorRepresentation | undefined, factor: number) => {
-  const color = new THREE.Color(hex).multiplyScalar(factor);
-  return `rgb(${Math.trunc(Math.min(255, color.r * 255))},${Math.trunc(Math.min(255, color.g * 255))},${Math.trunc(
-    Math.min(255, color.b * 255)
-  )})`;
-};
 function paint(ctx: CanvasRenderingContext2D) {
   const rand = rng(4242);
   const rect = (x: number, y: number, w: number, h: number, color: string) => {
@@ -273,7 +264,7 @@ function paint(ctx: CanvasRenderingContext2D) {
     },
     horn() {
       for (let y = 0; y < 32; y += 1) {
-        rect(0, y, 32, 1, shade("#e0d0a8", 0.45 + (y / 32) * 0.6));
+        rect(0, y, 32, 1, shadeRgb("#e0d0a8", 0.45 + (y / 32) * 0.6));
       }
       for (let y = 2; y < 32; y += 4) {
         rect(0, y, 32, 1, "#6a5a3a");
@@ -343,7 +334,7 @@ function paint(ctx: CanvasRenderingContext2D) {
             if (midDist < 0.15) {
               return "#6a6a7a";
             }
-            return shade("#a4a8b8", 1.02 - midDist * 0.35);
+            return shadeRgb("#a4a8b8", 1.02 - midDist * 0.35);
           })()
         );
       }

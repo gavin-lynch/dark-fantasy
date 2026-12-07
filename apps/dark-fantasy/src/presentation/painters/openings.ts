@@ -1,13 +1,9 @@
 // The atlas's tile painters for openings: windows, doors and their arches, gates, the portcullis,
 // lancets, slits and stained glass.
-import type { Ctx, Rng } from "./kit.ts";
-import {
-  castleWinPixel,
-  glassPixel,
-  inLancet,
-  shadeColour,
-  wrapPainter,
-} from "./kit.ts";
+import { shadeRgb } from "@df/render/texture/paint.ts";
+import type { Rng } from "@df/core/math/random.ts";
+import type { Ctx } from "./kit.ts";
+import { castleWinPixel, glassPixel, inLancet, wrapPainter } from "./kit.ts";
 import { MASONRY } from "./masonry.ts";
 
 export const OPENINGS = {
@@ -26,9 +22,7 @@ export const OPENINGS = {
         pen.px(
           x,
           y,
-          lead
-            ? "#4a2a14"
-            : shadeColour(dist < 0.35 ? "#ffd890" : "#ffb04a", glow)
+          lead ? "#4a2a14" : shadeRgb(dist < 0.35 ? "#ffd890" : "#ffb04a", glow)
         );
       }
     }
@@ -217,7 +211,7 @@ export const OPENINGS = {
           continue;
         }
         const plank = Math.floor(x / 5);
-        ctx.fillStyle = shadeColour(
+        ctx.fillStyle = shadeRgb(
           ["#7a4a2e", "#6e4228", "#86543a", "#744630", "#80503a", "#6a4026"][
             plank % 6
           ],
@@ -260,7 +254,7 @@ export const OPENINGS = {
           continue;
         }
         const plank = Math.floor(x / 4);
-        ctx.fillStyle = shadeColour(
+        ctx.fillStyle = shadeRgb(
           ["#5a3a24", "#4e321e", "#664228", "#523620"][plank % 4],
           1 - 0.1 * (y / height)
         );

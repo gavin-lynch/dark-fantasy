@@ -1,5 +1,4 @@
 export type Vec3 = number[];
-export type Rng = () => number;
 // a fire for the flame sprites: where it burns, how big, and which way its card faces (none: camera-facing)
 export interface FireSpot {
   p: Vec3;

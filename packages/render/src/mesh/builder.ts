@@ -1,5 +1,15 @@
 // Geometry builder for PS1-style tiled meshes (extracted so level.ts keeps a single class).
 import * as THREE from "three";
+import {
+  add,
+  cross,
+  dot,
+  len,
+  lerp3,
+  mul,
+  norm,
+  sub,
+} from "@df/core/math/vec3.ts";
 import { tileUV } from "../texture/textures.ts";
 
 type Vec3 = readonly number[];
@@ -65,26 +75,6 @@ export interface CardsOpts {
 }
 /** one face of a box: origin corner, u and v directions, width along u, height along v */
 type BoxFace = [Vec3, Vec3, Vec3, number, number];
-
-const sub = (a: Vec3, b: Vec3) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const add = (a: Vec3, b: Vec3) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
-const mul = (a: Vec3, k: number) => [a[0] * k, a[1] * k, a[2] * k];
-const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const cross = (a: Vec3, b: Vec3) => [
-  a[1] * b[2] - a[2] * b[1],
-  a[2] * b[0] - a[0] * b[2],
-  a[0] * b[1] - a[1] * b[0],
-];
-const len = (a: Vec3) => Math.hypot(a[0], a[1], a[2]);
-const norm = (a: Vec3) => {
-  const l = len(a) || 1;
-  return [a[0] / l, a[1] / l, a[2] / l];
-};
-const lerp3 = (a: Vec3, b: Vec3, t: number) => [
-  a[0] + (b[0] - a[0]) * t,
-  a[1] + (b[1] - a[1]) * t,
-  a[2] + (b[2] - a[2]) * t,
-];
 
 // ---------- geometry builder ----------
 const TILE_CACHE: Record<string, TileUV> = {};

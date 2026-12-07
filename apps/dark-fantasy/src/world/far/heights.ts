@@ -1,11 +1,10 @@
 // The shape of the far lands: value noise, ridges and fbm, the valley's square kept clear, the lake
 // and its far shore, the gorge, forest and farmland masks, and the height field that blends the
 // valley's own ground out into them over 70 m.
-import { clamp, smoothstep } from "@df/core/math/scalar.ts";
+import { clamp, lerp, smoothstep } from "@df/core/math/scalar.ts";
 import type { World } from "@df/sim/world.ts";
 import { FALLS, ISLES, TARN } from "../../content/far-places.ts";
 
-export const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 export const VALLEY_X = 20,
   VALLEY_Z = -28,
   HALF = 92;
@@ -91,7 +90,8 @@ export const farmland = (x: number, z: number) =>
 function gorge(z: number) {
   const t = clamp((-120 - z) / 182, 0, 1);
   return {
-    x: mix(-39.5, TARN.x, smoothstep(0, 1, t)) + 10 * Math.sin(t * Math.PI * 2),
+    x:
+      lerp(-39.5, TARN.x, smoothstep(0, 1, t)) + 10 * Math.sin(t * Math.PI * 2),
     y: 1.2 + 3 * t,
     hw: 7 + 12 * t,
   };
@@ -136,8 +136,8 @@ function landH(x: number, z: number) {
         )) *
       smoothstep(-118, -126, z) *
       (1 - smoothstep(-298, -310, z));
-  height = mix(height, gorgeHere.y + 2 * vnoise(x / 9, z / 9), gorgeK);
-  height = mix(
+  height = lerp(height, gorgeHere.y + 2 * vnoise(x / 9, z / 9), gorgeK);
+  height = lerp(
     height,
     0.4,
     1 -
@@ -148,7 +148,7 @@ function landH(x: number, z: number) {
       )
   );
   // the lake, and the islands in it
-  height = mix(height, -4.5, lakeK(x, z));
+  height = lerp(height, -4.5, lakeK(x, z));
   for (const isle of ISLES) {
     const k = Math.max(
       0,
@@ -170,5 +170,5 @@ export function farH(world: Pick<World, "H">, x: number, z: number) {
     return world.H(x, z) - 0.6;
   }
   const edge = world.H(clamp(x, -72, 112), clamp(z, -120, 64));
-  return mix(edge, landH(x, z), smoothstep(0, 70, dist));
+  return lerp(edge, landH(x, z), smoothstep(0, 70, dist));
 }

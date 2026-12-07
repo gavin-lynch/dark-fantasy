@@ -2,11 +2,12 @@
 // balls), lamps and braziers, trees, bushes, reeds and rocks, wall decals, wheels and carts, statues,
 // mushrooms and net racks.
 import * as THREE from "three";
+import type { Rng } from "@df/core/math/random.ts";
 import type { Builder } from "@df/render/mesh/builder.ts";
 import { add, cross, mul, norm } from "@df/core/math/vec3.ts";
 import type { World } from "@df/sim/world.ts";
 import { rbox } from "./shapes.ts";
-import type { FireSpot, Hint, PropDef, Rng, Vec3 } from "./types.ts";
+import type { FireSpot, Hint, PropDef, Vec3 } from "./types.ts";
 
 // crates, barrels, pots and balls are physics props (physics.js): the level only says where they start
 let PROPS: PropDef[] = [];

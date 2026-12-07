@@ -1,13 +1,10 @@
 // The atlas's tile painters for masonry: field stone, castle block and its cap, plaster in and out,
 // brick, clay, panelling and graves.
-import type { Ctx, Rng } from "./kit.ts";
-import {
-  castleStreak,
-  paintCastleBlock,
-  pick,
-  shadeColour,
-  wrapPainter,
-} from "./kit.ts";
+import { shadeRgb } from "@df/render/texture/paint.ts";
+import { pick } from "@df/core/math/random.ts";
+import type { Rng } from "@df/core/math/random.ts";
+import type { Ctx } from "./kit.ts";
+import { castleStreak, paintCastleBlock, wrapPainter } from "./kit.ts";
 
 export const MASONRY = {
   stone(ctx: Ctx, width: number, height: number, rand: Rng) {
@@ -26,15 +23,11 @@ export const MASONRY = {
           "#aaa6ae",
         ]);
         pen.rect(x + 1, y + 1, 14, 6, col);
-        pen.rect(x + 1, y + 1, 14, 1, shadeColour(col, 1.16));
-        pen.rect(x + 1, y + 6, 14, 1, shadeColour(col, 0.76));
-        pen.rect(x + 14, y + 1, 1, 6, shadeColour(col, 0.84));
+        pen.rect(x + 1, y + 1, 14, 1, shadeRgb(col, 1.16));
+        pen.rect(x + 1, y + 6, 14, 1, shadeRgb(col, 0.76));
+        pen.rect(x + 14, y + 1, 1, 6, shadeRgb(col, 0.84));
         if (rand() < 0.4) {
-          pen.px(
-            x + 3 + rand() * 10,
-            y + 3 + rand() * 2,
-            shadeColour(col, 0.78)
-          );
+          pen.px(x + 3 + rand() * 10, y + 3 + rand() * 2, shadeRgb(col, 0.78));
         }
         if (rand() < 0.15) {
           pen.rect(x + 2, y + 5, 4, 1, "#5a9a5a");
@@ -80,15 +73,15 @@ export const MASONRY = {
       for (let x = (y / 16) % 2 ? 8 : 0; x < width + 8; x += 16) {
         const col = pick(rand, ["#9a9cb0", "#a4a6ba", "#9094a8", "#a0a2b4"]);
         pen.rect(x + 1, y + 1, 14, 14, col);
-        pen.rect(x + 1, y + 1, 14, 1, shadeColour(col, 1.15));
-        pen.rect(x + 1, y + 14, 14, 1, shadeColour(col, 0.78));
+        pen.rect(x + 1, y + 1, 14, 1, shadeRgb(col, 1.15));
+        pen.rect(x + 1, y + 14, 14, 1, shadeRgb(col, 0.78));
         if (rand() < 0.3) {
           pen.rect(
             x + 3 + rand() * 8,
             y + 4 + rand() * 8,
             3,
             1,
-            shadeColour(col, 0.7)
+            shadeRgb(col, 0.7)
           );
         }
       }
@@ -201,9 +194,9 @@ export const MASONRY = {
             "#8a4030",
           ]),
           shade = 0.5 + 0.5 * (row / 7);
-        pen.rect(x + 1, y + 1, 14, 6, shadeColour(col, shade));
-        pen.rect(x + 1, y + 1, 14, 1, shadeColour(col, shade * 1.18));
-        pen.rect(x + 1, y + 6, 14, 1, shadeColour(col, shade * 0.78));
+        pen.rect(x + 1, y + 1, 14, 6, shadeRgb(col, shade));
+        pen.rect(x + 1, y + 1, 14, 1, shadeRgb(col, shade * 1.18));
+        pen.rect(x + 1, y + 6, 14, 1, shadeRgb(col, shade * 0.78));
       }
     }
   },

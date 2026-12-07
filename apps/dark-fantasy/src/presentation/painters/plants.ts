@@ -1,7 +1,10 @@
 // The atlas's tile painters for plants: bark, leaves, dead and live trees, bushes, reeds, fronds,
 // pines, canopies, blades and hay.
-import type { Ctx, Rng } from "./kit.ts";
-import { branch, grain, pick, shadeColour, wrapPainter } from "./kit.ts";
+import { shadeRgb } from "@df/render/texture/paint.ts";
+import { pick } from "@df/core/math/random.ts";
+import type { Rng } from "@df/core/math/random.ts";
+import type { Ctx } from "./kit.ts";
+import { branch, grain, wrapPainter } from "./kit.ts";
 
 export const PLANTS = {
   bark(ctx: Ctx, width: number, height: number, rand: Rng) {
@@ -150,7 +153,7 @@ export const PLANTS = {
         } else if (x > half * 0.5) {
           shade = 0.76;
         }
-        ctx.fillStyle = shadeColour(tier > 0.8 ? "#1e5a48" : "#2a7a5e", shade);
+        ctx.fillStyle = shadeRgb(tier > 0.8 ? "#1e5a48" : "#2a7a5e", shade);
         ctx.fillRect(Math.round(32 + x), y, 1, 1);
       }
     }
@@ -179,9 +182,9 @@ export const PLANTS = {
           }
           let leaf = col;
           if (i2 + j < -rad * 0.6) {
-            leaf = shadeColour(col, 1.35);
+            leaf = shadeRgb(col, 1.35);
           } else if (i2 + j > rad * 0.5) {
-            leaf = shadeColour(col, 0.72);
+            leaf = shadeRgb(col, 0.72);
           }
           pen.px(cx + i2, cy + j, leaf);
         }
@@ -195,7 +198,7 @@ export const PLANTS = {
     const pen = wrapPainter(ctx, width, height);
     for (let y = 0; y < height; y += 1) {
       const dist = Math.abs(y - 31.5) / 32;
-      let steel = shadeColour("#b8c4d8", 1.05 - dist * 0.3);
+      let steel = shadeRgb("#b8c4d8", 1.05 - dist * 0.3);
       if (dist > 0.8) {
         steel = "#f0f4ff";
       } else if (dist < 0.12) {

@@ -1,21 +1,10 @@
-import * as THREE from "three";
+import { shadeRgb } from "@df/render/texture/paint.ts";
+import { pick } from "@df/core/math/random.ts";
+import type { Rng } from "@df/core/math/random.ts";
 
-export type Rng = () => number;
 export type Ctx = CanvasRenderingContext2D;
 
-export const pick = <T>(rand: Rng, options: readonly T[]) =>
-  options[Math.trunc(rand() * options.length)];
-
 // ---------- painting helpers ----------
-export const shadeColour = (
-  hex: THREE.ColorRepresentation | undefined,
-  scale = 1
-) => {
-  const color = new THREE.Color(hex).multiplyScalar(scale);
-  return `rgb(${Math.trunc(Math.min(255, color.r * 255))},${Math.trunc(Math.min(255, color.g * 255))},${Math.trunc(
-    Math.min(255, color.b * 255)
-  )})`;
-};
 export function wrapPainter(
   ctx: Pick<Ctx, "fillStyle" | "fillRect">,
   width: number,
@@ -206,7 +195,7 @@ function paintSlate(pen: Pen, x: number, y: number, col: string) {
       if (j > 4 && (i === 0 || i === 8)) {
         continue;
       }
-      pen.px(x + i, y + j, shadeColour(col, slateShade(i, j)));
+      pen.px(x + i, y + j, shadeRgb(col, slateShade(i, j)));
     }
   }
 }
@@ -220,7 +209,7 @@ export function slate(
 ) {
   // overlapping rows of slates or tiles, a little moss
   const pen = wrapPainter(ctx, width, height);
-  pen.fill(shadeColour(cols[0], 0.4));
+  pen.fill(shadeRgb(cols[0], 0.4));
   for (let row = 0; row < 8; row += 1) {
     const y = row * 8,
       off = row % 2 ? 5 : 0;
@@ -236,12 +225,12 @@ export function slate(
 // the colour of one pixel of a rock lump: a dark rim, a lit top-left, a shaded bottom-right
 function lumpColour(col: string, dist: number, lit: number) {
   if (dist > 0.8) {
-    return shadeColour(col, 0.74);
+    return shadeRgb(col, 0.74);
   }
   if (lit > 0.45) {
-    return shadeColour(col, 1.22);
+    return shadeRgb(col, 1.22);
   }
-  return lit < -0.45 ? shadeColour(col, 0.84) : col;
+  return lit < -0.45 ? shadeRgb(col, 0.84) : col;
 }
 
 export function paintRockLump(
@@ -290,7 +279,7 @@ export function paintCastleBlock(
       pen.px(
         x + i,
         y + j,
-        shadeColour(col, shade * (0.94 + 0.06 * Math.sin((x + i) * 0.9 + j)))
+        shadeRgb(col, shade * (0.94 + 0.06 * Math.sin((x + i) * 0.9 + j)))
       );
     }
   }
@@ -311,7 +300,7 @@ export function castleStreak(
   const streakX = x + 3 + rand() * (blockWidth - 6);
   for (let j = 2; j < 14; j += 1) {
     if (rand() < 0.8) {
-      pen.px(streakX, y + j, shadeColour(col, 0.8));
+      pen.px(streakX, y + j, shadeRgb(col, 0.8));
     }
   }
 }
@@ -342,7 +331,7 @@ export function castleWinPixel(pen: Pen, x: number, y: number) {
       y,
       x === 16 || y === 30
         ? "#2a1a10"
-        : shadeColour(dist < 0.5 ? "#ffb050" : "#e8602a", 1.1 - dist * 0.4)
+        : shadeRgb(dist < 0.5 ? "#ffb050" : "#e8602a", 1.1 - dist * 0.4)
     );
   } else if (inLancet(x, y, 16, 3, 11, 58)) {
     pen.px(x, y, y > 56 ? "#6a6872" : "#3a3842");
@@ -380,7 +369,7 @@ export function glassPixel(pen: Pen, x: number, y: number) {
   } else if (ring === 1) {
     col = ["#c81e2e", "#2a3ec0"][seg % 2];
   }
-  pen.px(x, y, lead ? "#16101a" : shadeColour(col, 1.1 - dist / 60));
+  pen.px(x, y, lead ? "#16101a" : shadeRgb(col, 1.1 - dist / 60));
 }
 
 const SMOKE_BLOBS = [

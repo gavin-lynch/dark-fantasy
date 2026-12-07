@@ -1,6 +1,6 @@
 // How a foe holds itself each frame: the walkers' walk cycle, body and state poses blended toward
 // their targets, and the bats' wing beat, fold and sweep.
-import { clamp, damp } from "@df/core/math/scalar.ts";
+import { clamp, damp, ease } from "@df/core/math/scalar.ts";
 import {
   BRUTE_STRIKE,
   BRUTE_WINDUP,
@@ -10,8 +10,6 @@ import {
 } from "../../content/foe-kinds.ts";
 import { wing } from "./geo.ts";
 import type { BatFoe, FoeState, Pose, WalkerFoe, WingPose } from "./types.ts";
-
-export const ease = (x: number) => x * x * (3 - 2 * x);
 
 // the walk cycle: legs, arm swing, hips
 export function manWalkPose(

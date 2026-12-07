@@ -2,13 +2,13 @@
 // 128 px canvas (shading painted in), each named villager's page and the umbrella canopies, all
 // registered for the bake.
 import * as THREE from "three";
+import type { Rng } from "@df/core/math/random.ts";
 import { canvasTex } from "@df/render/texture/canvas.ts";
 import { mat } from "@df/render/material/material.ts";
 import { defineSprite, spriteTex } from "@df/render/texture/textures.ts";
 import { mixHex, shadeHex } from "@df/render/texture/paint.ts";
 import { VILLAGERS } from "../../content/villagers.ts";
 import { REGIONS, TEX } from "./atlas.ts";
-import type { Rng } from "./geo.ts";
 import type { PersonLook } from "./looks.ts";
 import { deriveLook } from "./looks.ts";
 

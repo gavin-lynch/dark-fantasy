@@ -1,7 +1,17 @@
 // Colour helpers for canvas painters: a colour scaled brighter or darker, and two colours mixed,
-// as the "#rrggbb" strings a 2d context's fillStyle takes.
+// as the strings a 2d context's fillStyle takes ("rgb(...)" clamped per channel, or "#rrggbb").
 import "../color.ts";
 import * as THREE from "three";
+
+export const shadeRgb = (
+  hex: THREE.ColorRepresentation | undefined,
+  factor = 1
+) => {
+  const color = new THREE.Color(hex).multiplyScalar(factor);
+  return `rgb(${Math.trunc(Math.min(255, color.r * 255))},${Math.trunc(Math.min(255, color.g * 255))},${Math.trunc(
+    Math.min(255, color.b * 255)
+  )})`;
+};
 
 export const shadeHex = (
   hex: THREE.ColorRepresentation | undefined,

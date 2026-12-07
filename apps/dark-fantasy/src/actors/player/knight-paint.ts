@@ -1,6 +1,7 @@
 // The knight's two hand-painted pages: armour and cloth on one, helm, crest, plume and glowing eyes
 // on the other, painted in code and cut to the PS1 palette.
-import * as THREE from "three";
+import type * as THREE from "three";
+import { mixHex, shadeRgb } from "@df/render/texture/paint.ts";
 import { texFromCanvas } from "@df/render/texture/canvas.ts";
 import { ps1Texture } from "@df/render/material/psx.ts";
 import { clamp } from "@df/core/math/scalar.ts";
@@ -8,28 +9,20 @@ import { PAGE_A, PAGE_B, TEX_SIZE } from "./knight-atlas.ts";
 import { bandK, chainK, edgeK, glowCol, joyMask, lameK } from "./knight-kit.ts";
 
 // ---------- hand-painted textures ----------
-const tint = (hex: THREE.ColorRepresentation, scale = 1) => {
-  const color = new THREE.Color(hex).multiplyScalar(scale);
-  return `rgb(${Math.trunc(Math.min(255, color.r * 255))},${Math.trunc(Math.min(255, color.g * 255))},${Math.trunc(
-    Math.min(255, color.b * 255)
-  )})`;
-};
 const bladeCol = (fromSpine: number, fromMid: number) => {
   if (fromSpine > 0.82 || fromMid > 0.9) {
     return "#f4f8ff";
   }
   if (fromSpine < 0.14) {
-    return tint("#7a8498", 1);
+    return shadeRgb("#7a8498", 1);
   }
-  return tint("#c4cee0", 1.05 - fromSpine * 0.35);
+  return shadeRgb("#c4cee0", 1.05 - fromSpine * 0.35);
 };
 const mixc = (
   a: THREE.ColorRepresentation,
   b: THREE.ColorRepresentation,
   t: number
-) =>
-  "#" +
-  new THREE.Color(a).lerp(new THREE.Color(b), clamp(t, 0, 1)).getHexString();
+) => mixHex(a, b, clamp(t, 0, 1));
 function painter(ctx: CanvasRenderingContext2D, seed = 1) {
   let rngState = seed;
   const rnd = () => {
@@ -105,19 +98,19 @@ export function paintBody() {
         plot(
           regX + x,
           regY + y,
-          tint(col, steelK(u, v) * edgeK(y, y0, y1 - 1, 1.25, 0.6))
+          shadeRgb(col, steelK(u, v) * edgeK(y, y0, y1 - 1, 1.25, 0.6))
         );
       }
     }
     for (let x = Math.floor(u0 * regW); x < Math.ceil(u1 * regW); x += 1) {
       const shine = 0.75 + 0.4 * (lit((x + 0.5) / regW) * 0.5 + 0.5);
       if (trimTop) {
-        plot(regX + x, regY + y0, tint(PAL.gold, shine * 1.2));
-        plot(regX + x, regY + y0 + 1, tint(PAL.gold, shine * 0.85));
+        plot(regX + x, regY + y0, shadeRgb(PAL.gold, shine * 1.2));
+        plot(regX + x, regY + y0 + 1, shadeRgb(PAL.gold, shine * 0.85));
       }
       if (trimBot) {
-        plot(regX + x, regY + y1 - 2, tint(PAL.gold, shine * 1.1));
-        plot(regX + x, regY + y1 - 1, tint(PAL.goldD, shine));
+        plot(regX + x, regY + y1 - 2, shadeRgb(PAL.gold, shine * 1.1));
+        plot(regX + x, regY + y1 - 1, shadeRgb(PAL.goldD, shine));
       }
     }
   };
@@ -132,7 +125,7 @@ export function paintBody() {
       const x = reg[0] + rnd() * reg[2],
         y = reg[1] + y0 + rnd() * (y1 - y0);
       for (let k = 0; k < 4; k += 1) {
-        plot(x + k, y + k * 0.35, tint(PAL.steelL, 0.95));
+        plot(x + k, y + k * 0.35, shadeRgb(PAL.steelL, 0.95));
       }
     }
   };
@@ -143,19 +136,19 @@ export function paintBody() {
     plate(torso, 0, 7, { trimBot: true });
     plate(torso, 7, 63, { trimTop: false });
     for (let y = 7; y < 63; y += 1) {
-      plot(ridgeX, torso[1] + y, tint(PAL.steelL, 1.05));
-      plot(ridgeX + 1, torso[1] + y, tint(PAL.steel, 0.55));
+      plot(ridgeX, torso[1] + y, shadeRgb(PAL.steelL, 1.05));
+      plot(ridgeX + 1, torso[1] + y, shadeRgb(PAL.steel, 0.55));
     } // the ridge
     for (let x = 0; x < 128; x += 1) {
       const k = 0.75 + 0.4 * (lit((x + 0.5) / 128) * 0.5 + 0.5);
-      plot(torso[0] + x, torso[1] + 7, tint(PAL.gold, k * 1.15));
-      plot(torso[0] + x, torso[1] + 8, tint(PAL.goldD, k));
-      plot(torso[0] + x, torso[1] + 61, tint(PAL.gold, k));
-      plot(torso[0] + x, torso[1] + 62, tint(PAL.goldD, k));
+      plot(torso[0] + x, torso[1] + 7, shadeRgb(PAL.gold, k * 1.15));
+      plot(torso[0] + x, torso[1] + 8, shadeRgb(PAL.goldD, k));
+      plot(torso[0] + x, torso[1] + 61, shadeRgb(PAL.gold, k));
+      plot(torso[0] + x, torso[1] + 62, shadeRgb(PAL.goldD, k));
     }
     for (const side of [-1, 1]) {
       for (let y = 9; y < 61; y += 1) {
-        plot(ridgeX + side * 37, torso[1] + y, tint(PAL.gold, 0.95));
+        plot(ridgeX + side * 37, torso[1] + y, shadeRgb(PAL.gold, 0.95));
         plot(ridgeX + side * 38, torso[1] + y, PAL.goldD);
       } // side seams
     }
@@ -170,7 +163,7 @@ export function paintBody() {
         plot(
           ridgeX + Math.cos(angle) * k,
           torso[1] + 30 + Math.sin(angle) * k * 0.9,
-          tint(PAL.gold, 1.1 - k * 0.03)
+          shadeRgb(PAL.gold, 1.1 - k * 0.03)
         );
       }
     }
@@ -193,7 +186,7 @@ export function paintBody() {
         plot(
           torso[0] + x,
           torso[1] + y,
-          tint(
+          shadeRgb(
             PAL.leather,
             (y === 72 || y === 79 ? 0.6 : 1) *
               (0.8 + 0.3 * (lit((x + 0.5) / 128) * 0.5 + 0.5))
@@ -217,7 +210,7 @@ export function paintBody() {
         plot(
           torso[0] + x,
           torso[1] + y,
-          tint(
+          shadeRgb(
             PAL.mail,
             ring2 * (0.75 + 0.35 * (lit((x + 0.5) / 128) * 0.5 + 0.5))
           )
@@ -234,7 +227,7 @@ export function paintBody() {
         plot(
           leg[0] + x,
           leg[1] + y,
-          tint(PAL.trousers, 0.75 + 0.3 * (lit((x + 0.5) / 64) * 0.5 + 0.5))
+          shadeRgb(PAL.trousers, 0.75 + 0.3 * (lit((x + 0.5) / 64) * 0.5 + 0.5))
         );
       }
     }
@@ -245,7 +238,7 @@ export function paintBody() {
     plate(leg, 60, 96, { trimTop: true, trimBot: true });
     for (const y of [70, 82]) {
       for (let x = 0; x < 64; x += 1) {
-        plot(leg[0] + x, leg[1] + y, tint(PAL.steel, 0.5));
+        plot(leg[0] + x, leg[1] + y, shadeRgb(PAL.steel, 0.5));
       }
     }
     scratches(leg, 4, 90, 10);
@@ -259,7 +252,7 @@ export function paintBody() {
         plot(
           arm[0] + x,
           arm[1] + y,
-          tint("#3a3442", 0.75 + 0.3 * (lit((x + 0.5) / 64) * 0.5 + 0.5))
+          shadeRgb("#3a3442", 0.75 + 0.3 * (lit((x + 0.5) / 64) * 0.5 + 0.5))
         );
       }
     }
@@ -279,14 +272,18 @@ export function paintBody() {
       plot(
         PAGE_A.gaunt[0],
         PAGE_A.gaunt[1] + y,
-        tint(PAL.gold, y < 2 ? 1.15 : 0.85),
+        shadeRgb(PAL.gold, y < 2 ? 1.15 : 0.85),
         64,
         1
       );
     }
     for (let y = 14; y < 32; y += 4) {
       for (let x = 0; x < 64; x += 1) {
-        plot(PAGE_A.gaunt[0] + x, PAGE_A.gaunt[1] + y, tint(PAL.steel, 0.45));
+        plot(
+          PAGE_A.gaunt[0] + x,
+          PAGE_A.gaunt[1] + y,
+          shadeRgb(PAL.steel, 0.45)
+        );
       }
     }
   };
@@ -302,7 +299,7 @@ export function paintBody() {
         plot(
           foot[0] + x,
           foot[1] + y,
-          tint(
+          shadeRgb(
             PAL.steel,
             steelK((x + 0.5) / 64, 0) * lameK(lameRow) * (1 - lame * 0.02)
           )
@@ -317,7 +314,7 @@ export function paintBody() {
       plot(
         foot[0] + 10,
         foot[1] + y,
-        tint(PAL.gold, y === 34 ? 1.25 : 1),
+        shadeRgb(PAL.gold, y === 34 ? 1.25 : 1),
         44,
         1
       );
@@ -345,7 +342,7 @@ export function paintBody() {
         plot(
           PAGE_A.scarf[0] + x,
           PAGE_A.scarf[1] + y,
-          tint(
+          shadeRgb(
             PAL.cream,
             (0.82 + 0.22 * (lit((x + 0.5) / 64) * 0.5 + 0.5)) *
               (x % 4 === 0 ? 0.9 : 1)
@@ -367,13 +364,13 @@ export function paintBody() {
         plot(
           cloak[0] + x,
           cloak[1] + y,
-          tint(PAL.cloak, 0.78 + 0.22 * fold - 0.12 * (y / 64))
+          shadeRgb(PAL.cloak, 0.78 + 0.22 * fold - 0.12 * (y / 64))
         );
       }
     }
     for (let x = 0; x < 64; x += 1) {
       for (let y = 54; y < 60; y += 1) {
-        plot(cloak[0] + x, cloak[1] + y, tint(PAL.gold, chainK(x, y)));
+        plot(cloak[0] + x, cloak[1] + y, shadeRgb(PAL.gold, chainK(x, y)));
       }
     }
     for (let y = 0; y < 60; y += 1) {
@@ -385,7 +382,7 @@ export function paintBody() {
       ctx.clearRect(cloak[0] + x, cloak[1] + hem, 1, 64 - hem);
     }
     for (let x = 0; x < 64; x += 1) {
-      plot(cloak[0] + x, cloak[1], tint(PAL.cloakD, 0.9), 1, 3);
+      plot(cloak[0] + x, cloak[1], shadeRgb(PAL.cloakD, 0.9), 1, 3);
     }
   };
   pbCloak();
@@ -396,7 +393,7 @@ export function paintBody() {
         plot(
           PAGE_A.scabbard[0] + x,
           PAGE_A.scabbard[1] + y,
-          tint("#2a1c14", 0.8 + 0.35 * (lit((x + 0.5) / 64) * 0.5 + 0.5))
+          shadeRgb("#2a1c14", 0.8 + 0.35 * (lit((x + 0.5) / 64) * 0.5 + 0.5))
         );
       }
     }
@@ -416,7 +413,7 @@ export function paintBody() {
         plot(
           PAGE_A.gold[0] + x,
           PAGE_A.gold[1] + y,
-          tint(PAL.gold, 0.75 + 0.45 * (lit((x + 0.5) / 32) * 0.5 + 0.5))
+          shadeRgb(PAL.gold, 0.75 + 0.45 * (lit((x + 0.5) / 32) * 0.5 + 0.5))
         );
       }
     }
@@ -428,7 +425,7 @@ export function paintBody() {
         plot(
           PAGE_A.grip[0] + x,
           PAGE_A.grip[1] + y,
-          tint(PAL.leather, (x + y) % 6 < 3 ? 1.2 : 0.7)
+          shadeRgb(PAL.leather, (x + y) % 6 < 3 ? 1.2 : 0.7)
         );
       }
     }
@@ -437,7 +434,7 @@ export function paintBody() {
         plot(
           PAGE_A.pouch[0] + x,
           PAGE_A.pouch[1] + y,
-          tint(PAL.leather, 0.8 + 0.3 * (lit((x + 0.5) / 32) * 0.5 + 0.5))
+          shadeRgb(PAL.leather, 0.8 + 0.3 * (lit((x + 0.5) / 32) * 0.5 + 0.5))
         );
       }
     }
@@ -451,7 +448,7 @@ export function paintBody() {
         plot(
           PAGE_A.leather[0] + x,
           PAGE_A.leather[1] + y,
-          tint(PAL.leather, 0.9)
+          shadeRgb(PAL.leather, 0.9)
         );
       }
     }
@@ -488,7 +485,7 @@ export function paintHead() {
         plot(
           helmReg[0] + x,
           helmReg[1] + y,
-          tint(mixc(PAL.steel, "#4a5668", 1 - v), shade)
+          shadeRgb(mixc(PAL.steel, "#4a5668", 1 - v), shade)
         );
       }
     }
@@ -501,14 +498,14 @@ export function paintHead() {
         plot(
           helmReg[0] + x,
           helmReg[1] + y,
-          tint(PAL.gold, shade * edgeK(y, 37, 41, 1.25, 0.7))
+          shadeRgb(PAL.gold, shade * edgeK(y, 37, 41, 1.25, 0.7))
         );
       }
       for (let y = 115; y < 128; y += 1) {
         plot(
           helmReg[0] + x,
           helmReg[1] + y,
-          tint(PAL.gold, shade * bandK(y, 115, 125, 1.3, 0.65))
+          shadeRgb(PAL.gold, shade * bandK(y, 115, 125, 1.3, 0.65))
         );
       }
     };
@@ -516,17 +513,17 @@ export function paintHead() {
       // the eye slit, with a lit bevel above and a shadow below
       const top = 63 + Math.round(front * 6),
         bot = 72 - Math.round(front * 4);
-      plot(helmReg[0] + x, helmReg[1] + top - 1, tint(PAL.steelL, 1.1));
+      plot(helmReg[0] + x, helmReg[1] + top - 1, shadeRgb(PAL.steelL, 1.1));
       for (let y = top; y < bot; y += 1) {
         plot(helmReg[0] + x, helmReg[1] + y, "#07080c");
       }
-      plot(helmReg[0] + x, helmReg[1] + bot, tint(PAL.steel, 0.4));
+      plot(helmReg[0] + x, helmReg[1] + bot, shadeRgb(PAL.steel, 0.4));
     };
     const vents = (x: number) => {
       for (let y = 84; y < 110; y += 5) {
         if ((x + Math.floor(y / 5)) % 4 === 0) {
           plot(helmReg[0] + x, helmReg[1] + y, "#0c0e14", 1, 2);
-          plot(helmReg[0] + x, helmReg[1] + y + 2, tint(PAL.steelL, 0.8));
+          plot(helmReg[0] + x, helmReg[1] + y + 2, shadeRgb(PAL.steelL, 0.8));
         }
       }
     };
@@ -550,7 +547,7 @@ export function paintHead() {
         plot(
           helmReg[0] + helmW / 2 - 1,
           helmReg[1] + y,
-          tint(PAL.gold, 1.1),
+          shadeRgb(PAL.gold, 1.1),
           2,
           1
         );
@@ -571,7 +568,7 @@ export function paintHead() {
       const x = helmReg[0] + rnd() * helmW,
         y = helmReg[1] + rnd() * 110;
       for (let k = 0; k < 4; k += 1) {
-        plot(x + k, y + k * 0.4, tint(PAL.steelL, 0.95));
+        plot(x + k, y + k * 0.4, shadeRgb(PAL.steelL, 0.95));
       }
     }
   };
@@ -584,7 +581,7 @@ export function paintHead() {
         plot(
           crest[0] + x,
           crest[1] + y,
-          tint(
+          shadeRgb(
             PAL.gold,
             (y < 3 ? 1.3 : 0.85 + 0.25 * Math.sin(x * 0.3)) * (y > 28 ? 0.6 : 1)
           )
@@ -599,7 +596,7 @@ export function paintHead() {
       for (let x = 0; x < plume[2]; x += 1) {
         const strand = Math.sin(x * 1.9) * 0.5 + Math.sin(x * 0.7 + 1) * 0.5,
           shade = 0.7 + 0.35 * strand + 0.15 * (y / plume[3]);
-        plot(plume[0] + x, plume[1] + y, tint(PAL.plume, shade));
+        plot(plume[0] + x, plume[1] + y, shadeRgb(PAL.plume, shade));
       }
     }
     for (let x = 0; x < plume[2]; x += 2) {

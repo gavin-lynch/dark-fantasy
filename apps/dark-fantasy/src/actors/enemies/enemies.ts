@@ -12,8 +12,9 @@
 // won't walk off a ledge or into deep water. They only think while you're within 70 m, stay on a leash round
 // home, stay destroyed once destroyed (a cleared place stays cleared), and at dawn they all crumble.
 import * as THREE from "three";
+import type { Rng } from "@df/core/math/random.ts";
 import type { KinematicCharacterController } from "@dimforge/rapier3d-compat";
-import { clamp, damp, wrapA } from "@df/core/math/scalar.ts";
+import { clamp, damp, ease, wrapA } from "@df/core/math/scalar.ts";
 import type { Physics } from "@df/sim/physics.ts";
 import { flags, GRAVITY, GROUP, groups, RAPIER } from "@df/sim/rapier.ts";
 import { mat } from "@df/render/material/material.ts";
@@ -25,13 +26,7 @@ import type { Sfx } from "../../presentation/sfx.ts";
 import type { Player } from "../player/player.ts";
 import { geo, WING_TRIS } from "./geo.ts";
 import { page } from "./paint.ts";
-import {
-  batWings,
-  ease,
-  manBodyPose,
-  manStatePose,
-  manWalkPose,
-} from "./pose.ts";
+import { batWings, manBodyPose, manStatePose, manWalkPose } from "./pose.ts";
 import type {
   Axis,
   BatFoe,
@@ -45,7 +40,6 @@ import type {
   Pose,
   Prop,
   Rig,
-  Rng,
   SpawnOpts,
   WalkerFoe,
   WalkerIntent,

@@ -1,10 +1,10 @@
 // A person's look, rolled from a seed and an outfit and finished with a named person's overrides:
 // the same seed always rolls the same look, so a page can be baked from it.
+import type { Rng } from "@df/core/math/random.ts";
 import { rng } from "@df/render/material/psx.ts";
 import { shadeHex } from "@df/render/texture/paint.ts";
 import type { Outfit } from "../../content/outfits.ts";
 import { HAIR, OUTFITS, SKIN, STREET_OUTFITS } from "../../content/outfits.ts";
-import type { Rng } from "./geo.ts";
 
 export interface PersonOpts {
   outfit?: string;

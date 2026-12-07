@@ -1,10 +1,11 @@
 // The dusk sky: a band that wraps round the dome, with stars, torn clouds, the pale moon and jagged
 // mountains in the haze, and the fog colours of night and dawn.
 import * as THREE from "three";
+import { pick } from "@df/core/math/random.ts";
+import type { Rng } from "@df/core/math/random.ts";
 import { texFromCanvas } from "@df/render/texture/canvas.ts";
 import { ps1Texture, rng } from "@df/render/material/psx.ts";
-import type { Ctx, Rng } from "./kit.ts";
-import { pick } from "./kit.ts";
+import type { Ctx } from "./kit.ts";
 
 // ---------- sky: a band that wraps round the dome; v = 0 is 30 degrees below the horizon, 1 the zenith ----------
 // Night over Hollowmere: deep indigo overhead, a bruised violet glow along the horizon, stars, torn clouds

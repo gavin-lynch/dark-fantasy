@@ -1,7 +1,10 @@
 // The atlas's tile painters for roofs and timber: slate in four colours, planks, crates, barrels,
 // wood, hulls and fences.
-import type { Ctx, Rng } from "./kit.ts";
-import { pick, shadeColour, slate, wrapPainter } from "./kit.ts";
+import { shadeRgb } from "@df/render/texture/paint.ts";
+import { pick } from "@df/core/math/random.ts";
+import type { Rng } from "@df/core/math/random.ts";
+import type { Ctx } from "./kit.ts";
+import { slate, wrapPainter } from "./kit.ts";
 
 export const TIMBER = {
   roof(ctx: Ctx, width: number, height: number, rand: Rng) {
@@ -49,13 +52,13 @@ export const TIMBER = {
         col = pick(rand, ["#5a4632", "#504030", "#624c38", "#56442f"]),
         cut = Math.trunc(rand() * width);
       pen.rect(0, y, width, 7, col);
-      pen.rect(0, y, width, 1, shadeColour(col, 1.2));
-      pen.rect(0, y + 6, width, 1, shadeColour(col, 0.76));
+      pen.rect(0, y, width, 1, shadeRgb(col, 1.2));
+      pen.rect(0, y + 6, width, 1, shadeRgb(col, 0.76));
       for (let k = 0; k < 3; k += 1) {
         const grainY = y + 2 + Math.trunc(rand() * 3);
         const x = rand() * width;
         for (let i = 0; i < 14; i += 1) {
-          pen.px(x + i, grainY + (i > 7 ? 1 : 0), shadeColour(col, 0.82));
+          pen.px(x + i, grainY + (i > 7 ? 1 : 0), shadeRgb(col, 0.82));
         }
       }
       pen.rect(cut, y, 1, 7, "#221a12");
@@ -112,7 +115,7 @@ export const TIMBER = {
       const col = pick(rand, ["#9a6a3e", "#8c6038", "#a67446", "#94663c"]);
       pen.rect(x, 0, 8, height, col);
       pen.rect(x, 0, 1, height, "#2a1c10");
-      pen.rect(x + 1, 0, 1, height, shadeColour(col, 1.18));
+      pen.rect(x + 1, 0, 1, height, shadeRgb(col, 1.18));
     }
     for (const y of [6, 29, 53]) {
       pen.rect(0, y, width, 5, "#34343c");

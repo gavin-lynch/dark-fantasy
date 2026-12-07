@@ -1,7 +1,10 @@
 // The atlas's tile painters for cloth: awnings, sails, tatters, banners, rugs, sacks, quilts and
 // nets.
-import type { Ctx, Rng } from "./kit.ts";
-import { medallionPixel, pick, shadeColour, wrapPainter } from "./kit.ts";
+import { shadeRgb } from "@df/render/texture/paint.ts";
+import { pick } from "@df/core/math/random.ts";
+import type { Rng } from "@df/core/math/random.ts";
+import type { Ctx } from "./kit.ts";
+import { medallionPixel, wrapPainter } from "./kit.ts";
 
 export const CLOTH = {
   awning(ctx: Ctx, width: number, _height: number, rand: Rng) {
@@ -16,16 +19,16 @@ export const CLOTH = {
         } else if (y > 48) {
           shade = 0.82;
         }
-        ctx.fillStyle = shadeColour(col, shade);
+        ctx.fillStyle = shadeRgb(col, shade);
         ctx.fillRect(x, y, 1, 1);
       }
       const depth = 2 + ((x * 7) % 5) + Math.round(Math.sin(x * 1.3) * 2);
       for (let y = 56; y < 56 + depth; y += 1) {
-        ctx.fillStyle = shadeColour(col, 0.76);
+        ctx.fillStyle = shadeRgb(col, 0.76);
         ctx.fillRect(x, y, 1, 1);
       }
       if (x % 8 === 0) {
-        ctx.fillStyle = shadeColour(col, 0.66);
+        ctx.fillStyle = shadeRgb(col, 0.66);
         ctx.fillRect(x, 0, 1, 56);
       }
     }
@@ -141,14 +144,14 @@ export const CLOTH = {
           "#8a5a32",
         ]);
         pen.rect(x * 16, y * 16, 16, 16, col);
-        pen.rect(x * 16, y * 16, 16, 1, shadeColour(col, 0.75));
-        pen.rect(x * 16, y * 16, 1, 16, shadeColour(col, 0.75));
+        pen.rect(x * 16, y * 16, 16, 1, shadeRgb(col, 0.75));
+        pen.rect(x * 16, y * 16, 1, 16, shadeRgb(col, 0.75));
         if ((x + y) % 2) {
           for (let i = 2; i < 14; i += 3) {
-            pen.px(x * 16 + i, y * 16 + i, shadeColour(col, 1.25));
+            pen.px(x * 16 + i, y * 16 + i, shadeRgb(col, 1.25));
           }
         } else {
-          pen.disc(x * 16 + 8, y * 16 + 8, 3, shadeColour(col, 0.78));
+          pen.disc(x * 16 + 8, y * 16 + 8, 3, shadeRgb(col, 0.78));
         }
       }
     }
@@ -162,9 +165,9 @@ export const CLOTH = {
           continue;
         }
         const fold = Math.sin((x / width) * Math.PI * 5) * 0.12;
-        let col = shadeColour("#d02232", 0.92 + fold);
+        let col = shadeRgb("#d02232", 0.92 + fold);
         if (x < 4 || x > 59 || y < 4) {
-          col = shadeColour("#f0c050", 0.9 + fold);
+          col = shadeRgb("#f0c050", 0.9 + fold);
         }
         ctx.fillStyle = col;
         ctx.fillRect(x, y, 1, 1);

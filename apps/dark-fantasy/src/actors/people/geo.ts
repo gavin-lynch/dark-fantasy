@@ -1,5 +1,3 @@
-// The people's geometry: lofted rings for torso, hips, head and hair, lathe limbs and the small
-// uv-boxed parts, flat shaded and mapped into the regions of the page.
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { ATLAS_UNITS, REGIONS } from "./atlas.ts";
@@ -8,7 +6,6 @@ import { ATLAS_UNITS, REGIONS } from "./atlas.ts";
 // ring: [y, rx, rz, cz = 0, nose = 0]; th0..th1 limits the angle (0 is the front, pi the back),
 // so hair shells and hoods can wrap round the back and leave the face open
 type Ring = [y: number, rx: number, rz: number, cz?: number, nose?: number];
-export type Rng = () => number;
 
 function loft(
   rings: Ring[],

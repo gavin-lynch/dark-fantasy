@@ -9,29 +9,15 @@
 // to a hatch. Its walls fade like the cottages' when the camera looks in (fade groups 16-20, room hi 3). The moving
 // magic (the rune circle, orbiting orbs, floating books, the orrery, the cauldron's glow) is main.js's.
 import * as THREE from "three";
-import type { Builder } from "@df/render/mesh/builder.ts";
-import { lerp3 } from "@df/core/math/vec3.ts";
-import type { World } from "@df/sim/world.ts";
 import type * as Furniture from "../shared/furniture.ts";
 import type * as Shapes from "../shared/shapes.ts";
 import type * as Structures from "../shared/structures.ts";
+import { add, lerp3, mul, norm } from "@df/core/math/vec3.ts";
+import type { Builder } from "@df/render/mesh/builder.ts";
+import type { World } from "@df/sim/world.ts";
 import type { FireSpot, WallFace } from "../shared/types.ts";
 
 export const TOWER = { x: 31.0, z: 24.0 };
-const add = (a: number[], b: number[]) => [
-  a[0] + b[0],
-  a[1] + b[1],
-  a[2] + b[2],
-];
-const mul = (a: number[], scale: number) => [
-  a[0] * scale,
-  a[1] * scale,
-  a[2] * scale,
-];
-const norm = (a: number[]) => {
-  const len = Math.hypot(...a) || 1;
-  return [a[0] / len, a[1] / len, a[2] / len];
-};
 
 // B: outside; BI: inside; BD: cut-out cards; BDec: decals. helpers from level.js: rbox, decal, lamp, GLOW
 export interface TowerDeps {

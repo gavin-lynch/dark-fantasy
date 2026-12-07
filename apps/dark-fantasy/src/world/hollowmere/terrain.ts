@@ -5,13 +5,13 @@
 // road climbs gently from the village past the graveyard and up the bluff beyond the gorge, then crosses
 // the great bridge straight into the keep's west gate. This module shapes that valley into the height
 // field (W.heights, which world.ts's queries read) and lays down its ground tiles.
+import type { Rng } from "@df/core/math/random.ts";
 import { rng } from "@df/render/material/psx.ts";
 import { cross, norm, sub } from "@df/core/math/vec3.ts";
 import { clamp, smoothstep } from "@df/core/math/scalar.ts";
 import type { Builder } from "@df/render/mesh/builder.ts";
 import type { World } from "@df/sim/world.ts";
 
-type Rng = () => number;
 type PathPoint = readonly [x: number, z: number];
 type RoadPoint = readonly [x: number, z: number, y: number | null];
 type SegmentVisitor = (dist: number, i: number, t: number) => void;

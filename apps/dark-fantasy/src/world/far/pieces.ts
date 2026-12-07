@@ -4,15 +4,9 @@ import * as THREE from "three";
 import type { Builder } from "@df/render/mesh/builder.ts";
 import { mat } from "@df/render/material/material.ts";
 import type { Rng } from "@df/core/math/random.ts";
+import { lerp } from "@df/core/math/scalar.ts";
 import { bedK } from "../hollowmere/terrain.ts";
-import {
-  farmland,
-  forest,
-  mix,
-  outside,
-  VALLEY_X,
-  VALLEY_Z,
-} from "./heights.ts";
+import { farmland, forest, outside, VALLEY_X, VALLEY_Z } from "./heights.ts";
 
 // ---------- building pieces ----------
 // a pitched roof over x0..x1, z0..z1 from height y, the ridge rh above it, running along x (or along z)
@@ -253,8 +247,8 @@ export function spire(
     pts: number[][][] = [];
   for (let j = 0; j <= rings; j += 1) {
     const t = j / rings,
-      rad = mix(r0, r1, t ** 0.7),
-      y = mix(y0, y1, t);
+      rad = lerp(r0, r1, t ** 0.7),
+      y = lerp(y0, y1, t);
     pts.push(
       Array.from({ length: n }, (_, i) => {
         const angle = (i / n) * Math.PI * 2 + j * 0.3,

@@ -1,7 +1,10 @@
 // The atlas's tile painters for props, signs and effects: iron, lamps, balls, books, skulls, the
 // shop signs, bronze, pumpkins, urns, candles, fire, smoke, embers and the blob shadow.
-import type { Ctx, Rng } from "./kit.ts";
-import { pick, shadeColour, smokeShade, wrapPainter } from "./kit.ts";
+import { shadeRgb } from "@df/render/texture/paint.ts";
+import { pick } from "@df/core/math/random.ts";
+import type { Rng } from "@df/core/math/random.ts";
+import type { Ctx } from "./kit.ts";
+import { smokeShade, wrapPainter } from "./kit.ts";
 
 export const PROPS = {
   iron(ctx: Ctx, width: number, height: number, _rand: Rng) {
@@ -67,7 +70,7 @@ export const PROPS = {
           shelfY + 30 - bookHeight,
           1,
           bookHeight,
-          shadeColour(col, 1.3)
+          shadeRgb(col, 1.3)
         );
         x += bookWidth + (rand() < 0.15 ? 2 : 0);
       }
@@ -194,7 +197,7 @@ export const PROPS = {
     for (let x = 0; x < width; x += 1) {
       const shine =
         0.7 + 0.5 * Math.max(0, Math.cos((x / width - 0.35) * 6.283));
-      pen.rect(x, 0, 1, height, shadeColour("#c89040", shine));
+      pen.rect(x, 0, 1, height, shadeRgb("#c89040", shine));
     }
     for (let i = 0; i < 30; i += 1) {
       pen.px(rand() * width, rand() * height, "#ffe8a0");
@@ -212,7 +215,7 @@ export const PROPS = {
     for (let x = 0; x < width; x += 1) {
       const rib = Math.cos((x / width) * Math.PI * 2 * 8),
         shade = 0.78 + 0.3 * Math.max(0, rib);
-      pen.rect(x, 0, 1, height, shadeColour("#ee7a26", shade));
+      pen.rect(x, 0, 1, height, shadeRgb("#ee7a26", shade));
       if (rib < -0.85) {
         pen.rect(x, 0, 1, height, "#a04a12");
       }
@@ -237,7 +240,7 @@ export const PROPS = {
         0,
         1,
         height,
-        shadeColour(
+        shadeRgb(
           "#2e3e96",
           0.75 + 0.35 * Math.max(0, Math.cos((x / width - 0.3) * Math.PI * 2))
         )

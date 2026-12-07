@@ -1,7 +1,10 @@
 // The atlas's tile painters for ground and water: moss, dirt, cobbles, sand, mud, rock, snow,
 // fields and the mere.
-import type { Ctx, Rng } from "./kit.ts";
-import { grain, paintRockLump, pick, shadeColour, wrapPainter } from "./kit.ts";
+import { shadeRgb } from "@df/render/texture/paint.ts";
+import { pick } from "@df/core/math/random.ts";
+import type { Rng } from "@df/core/math/random.ts";
+import type { Ctx } from "./kit.ts";
+import { grain, paintRockLump, wrapPainter } from "./kit.ts";
 
 export const GROUND = {
   grass(ctx: Ctx, width: number, height: number, rand: Rng) {
@@ -60,7 +63,7 @@ export const GROUND = {
       pen.px(x - 1, y, col);
       pen.px(x + 1, y, col);
       pen.px(x, y - 1, col);
-      pen.px(x, y, shadeColour(col, 1.3));
+      pen.px(x, y, shadeRgb(col, 1.3));
       pen.px(x, y + 1, "#2e5a32");
       pen.px(x, y + 2, "#2e5a32");
     }
@@ -83,8 +86,8 @@ export const GROUND = {
         y = rand() * height,
         col = pick(rand, ["#a8a0a0", "#9a9294", "#b4aca4", "#8e8688"]);
       pen.rect(x, y, 2, 2, col);
-      pen.px(x, y, shadeColour(col, 1.18));
-      pen.px(x + 1, y + 1, shadeColour(col, 0.8));
+      pen.px(x, y, shadeRgb(col, 1.18));
+      pen.px(x + 1, y + 1, shadeRgb(col, 0.8));
     }
     for (let i = 0; i < 30; i += 1) {
       pen.px(rand() * width, rand() * height, "#6e5236");
@@ -124,27 +127,27 @@ export const GROUND = {
           "#9a98a8",
         ]);
         pen.rect(x + 1, y + 1, settWidth - 1, rowHeight - 1, col);
-        pen.rect(x + 2, y + 1, settWidth - 3, 1, shadeColour(col, 1.16));
-        pen.rect(x + 1, y + 2, 1, rowHeight - 3, shadeColour(col, 1.08));
+        pen.rect(x + 2, y + 1, settWidth - 3, 1, shadeRgb(col, 1.16));
+        pen.rect(x + 1, y + 2, 1, rowHeight - 3, shadeRgb(col, 1.08));
         pen.rect(
           x + 2,
           y + rowHeight - 1,
           settWidth - 2,
           1,
-          shadeColour(col, 0.84)
+          shadeRgb(col, 0.84)
         );
         pen.rect(
           x + settWidth - 1,
           y + 2,
           1,
           rowHeight - 3,
-          shadeColour(col, 0.86)
+          shadeRgb(col, 0.86)
         );
         for (let i = 0; i < 3; i += 1) {
           pen.px(
             x + 2 + rand() * (settWidth - 4),
             y + 2 + rand() * (rowHeight - 4),
-            shadeColour(col, rand() < 0.5 ? 0.94 : 1.06)
+            shadeRgb(col, rand() < 0.5 ? 0.94 : 1.06)
           );
         }
         if (rand() < 0.3) {
@@ -172,7 +175,7 @@ export const GROUND = {
         y = rand() * height,
         col = pick(rand, ["#a8a29a", "#9a948e", "#b8b0a6"]);
       pen.rect(x, y, 2, 2, col);
-      pen.px(x, y, shadeColour(col, 1.2));
+      pen.px(x, y, shadeRgb(col, 1.2));
       pen.px(x + 1, y + 2, "#4a4252");
     }
     grain(pen, width, height, rand, ["#5e566a", "#968ca0"], 100);
@@ -337,7 +340,7 @@ export const GROUND = {
         pen.rect(x0, y, 32, 1, furrow);
       }
       for (let i = 0; i < 20; i += 1) {
-        pen.px(x0 + rand() * 32, y0 + rand() * 32, shadeColour(base, 1.25));
+        pen.px(x0 + rand() * 32, y0 + rand() * 32, shadeRgb(base, 1.25));
       }
     }
     for (const hedge of [0, 31, 32, 63]) {
