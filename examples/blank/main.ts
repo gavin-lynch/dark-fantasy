@@ -1,7 +1,8 @@
 // The proof for the engine split (docs/engine-split-plan.md, phase 6): a tiny
 // "game" built on engine/ and kit/ — with the knight LOOK injected as
 // content (apps/dark-fantasy/src/knight.ts), exactly as the full game composes it.
-// one walking biped, one light. It imports nothing from src/game/, so every
+// one walking biped on kit's kinematic mover (with its own, non-knight
+// locomotion policy), one light. It imports nothing from src/game/, so every
 // import here that resolves is a piece of machinery that survived being pulled
 // out of Hollowmere. If this boots and plays, the boundary is real.
 import * as THREE from "three";
@@ -18,13 +19,22 @@ import { World } from "@df/engine/world.ts";
 import { makeAtlas } from "@df/engine/textures.ts";
 import type { AtlasSpec } from "@df/engine/textures.ts";
 import { bake } from "@df/engine/bake.ts";
+import { G, GRAVITY, RAPIER, groups, initPhysics } from "@df/engine/physics.ts";
 import { makeHero, skinHero } from "@df/kit/hero.ts";
 import { CameraRunner, worldCameraEnv } from "@df/kit/camera.ts";
+import { KinematicMover } from "@df/kit/mover.ts";
 import { KeyActions } from "@df/engine/bindings.ts";
 import { composeIntents } from "@df/engine/intents.ts";
 import { FIELD_INPUT, fieldInput } from "./field-input.ts";
 import type { FieldInput, FieldSubject } from "./field-camera.ts";
 import { FieldFraming } from "./field-camera.ts";
+import type { Walker, WalkerInput } from "./field-walker.ts";
+import {
+  FIELD_LOCOMOTION,
+  WALKER_MOVER,
+  makeWalker,
+  walkerInput,
+} from "./field-walker.ts";
 import { KNIGHT } from "../../apps/dark-fantasy/src/knight.ts";
 
 // ---------- the blank game's spec: its own sky, its own ground tile ----------
@@ -80,9 +90,24 @@ scene.background = new THREE.Color("#8aa4c8");
 
 const fieldMat = mat({ map: atlas, tiled: true, mode: "prelit" });
 
-// the ground: a flat field, one tile repeated, light baked per vertex
+// the solids the walker stands on and bumps into, as Rapier boxes (min, max)
+await initPhysics();
+const solids = new RAPIER.World({ x: 0, y: -GRAVITY, z: 0 });
+function solid(x0, y0, z0, x1, y1, z1) {
+  solids.createCollider(
+    RAPIER.ColliderDesc.cuboid((x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2)
+      .setTranslation((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)
+      .setCollisionGroups(groups(G.STATIC, 0xff_ff))
+  );
+}
+
+// the ground: a flat field, one tile repeated, light baked per vertex, and a
+// low dais the walker steps up onto
 const B = new Builder();
 B.box(-30, -0.5, -30, 30, 0, 30, { tile: "grass" });
+B.box(4, 0, 2, 8, 0.3, 6, { tile: "grass" });
+solid(-30, -0.5, -30, 30, 0, 30);
+solid(4, 0, 2, 8, 0.3, 6);
 scene.add(
   new THREE.Mesh(B.geometry({ colors: bake(B, world, LIGHT, SUN) }), fieldMat)
 );
@@ -92,6 +117,7 @@ scene.add(
 const hut = new Builder();
 hut.box(-2, 0, -1.5, 2, 2.2, 1.5, { tile: "grass" });
 hut.prism(0, -1.5, 2.2, 3, 2.6, 0.3, 4, { tile: "grass" });
+solid(-2, 0, -1.5, 2, 2.2, 1.5);
 scene.add(
   new THREE.Mesh(
     hut.geometry({ colors: bake(hut, world, LIGHT, SUN) }),
@@ -99,11 +125,18 @@ scene.add(
   )
 );
 
-// the one actor: the std tier's biped, walking its default walk cycle round
-// the field (the game's own pose tables would slot in here)
+// the one actor: the std tier's biped (the game's own pose tables would slot
+// in here), moved by the field walker's policy on the kit mover
 const sunUniform = { value: 1 };
 const hero = makeHero(scene, KNIGHT, { sunK: sunUniform });
-hero.root.position.set(0, 0, 0);
+const walker = makeWalker({ x: 0, y: 0, z: 5 });
+const mover = new KinematicMover<Walker, WalkerInput>(
+  solids,
+  walker.pos,
+  WALKER_MOVER,
+  FIELD_LOCOMOTION
+);
+hero.root.position.set(walker.pos.x, walker.pos.y, walker.pos.z);
 
 // the camera: the same runner the knight's chase camera uses, with a squad-
 // command field policy instead, read through the engine's intent path with
@@ -133,7 +166,7 @@ addEventListener("blur", () => keys.clear());
 addEventListener("wheel", (e) => {
   wheel += Math.sign(e.deltaY);
 });
-function readField() {
+function readIntents() {
   const pad = [...(navigator.getGamepads?.() ?? [])].find((p) => p);
   const f = composeIntents(FIELD_INPUT, {
     keys,
@@ -148,7 +181,7 @@ function readField() {
   });
   keys.clearHits();
   wheel = 0;
-  return fieldInput(f);
+  return f;
 }
 
 let t = 0;
@@ -159,17 +192,21 @@ function loop(now) {
   last = now;
   t += dt;
 
-  // walk: phase forward, swing round the field
+  const f = readIntents();
+  mover.update(walker, dt, walkerInput(f), camRunner.state.yaw);
+  solids.timestep = Math.max(dt, 1e-3);
+  solids.step();
+  const speed = Math.hypot(walker.vel.x, walker.vel.z);
   hero.anim.update(dt, {
-    speed: 2,
-    grounded: true,
-    vy: 0,
+    speed,
+    grounded: walker.grounded,
+    vy: walker.vel.y,
     land: 0,
     dash: 0,
     push: false,
     skid: 0,
     bank: 0,
-    accel: 1,
+    accel: 0,
     swim: false,
     dive: false,
     divePitch: 0,
@@ -185,15 +222,15 @@ function loop(now) {
     down: 0,
     attack: null,
   });
-  const R = 8;
-  hero.root.position.set(Math.cos(t * 0.5) * R, 0, Math.sin(t * 0.5) * R);
-  hero.root.rotation.y = -t * 0.5 + Math.PI / 2;
+  hero.root.position.set(walker.pos.x, walker.pos.y, walker.pos.z);
+  hero.root.rotation.y = walker.facing;
   skinHero(hero);
 
-  subject.facing = Math.atan2(-Math.sin(t * 0.5), Math.cos(t * 0.5));
-  subject.speed = R * 0.5;
+  subject.facing = walker.facing;
+  subject.speed = speed;
+  subject.airborne = !walker.grounded;
   if (snapped) {
-    camRunner.update(dt, subject, readField());
+    camRunner.update(dt, subject, fieldInput(f));
   } else {
     camRunner.snap(subject);
     snapped = true;

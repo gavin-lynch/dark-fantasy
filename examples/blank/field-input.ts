@@ -1,4 +1,6 @@
-// The field camera's controls, declared the way any title declares them: Q/E,
+// The field's controls, declared the way any title declares them. WASD, the
+// arrows, the left stick or the touch stick walk the captain; shift / circle
+// jogs, space / cross hops, C / square picks up or puts down a load. Q/E,
 // the shoulders or the touch circle/cross turn; Z, triangle or the touch
 // triangle cycle the zoom presets; R, the right-stick click or the touch
 // square recentre behind the walker; the wheel zooms. The same engine path
@@ -9,6 +11,17 @@ import type { FieldInput } from "./field-camera.ts";
 
 export const FIELD_INPUT: InputMap = {
   keys: {
+    KeyW: { axis: ["moveY", 1] },
+    KeyS: { axis: ["moveY", -1] },
+    KeyA: { axis: ["moveX", -1] },
+    KeyD: { axis: ["moveX", 1] },
+    ArrowUp: { axis: ["moveY", 1] },
+    ArrowDown: { axis: ["moveY", -1] },
+    ArrowLeft: { axis: ["moveX", -1] },
+    ArrowRight: { axis: ["moveX", 1] },
+    ShiftLeft: { hold: "jog" },
+    Space: { press: "hop", stop: true },
+    KeyC: { press: "carry" },
     KeyQ: { axis: ["rotate", -1] },
     KeyE: { axis: ["rotate", 1] },
     KeyZ: { press: "cycleZoom" },
@@ -16,8 +29,15 @@ export const FIELD_INPUT: InputMap = {
   },
   pad: {
     deadzone: 0.18,
-    sticks: [{ index: 2, axis: "dragX", scale: 6 }],
+    sticks: [
+      { index: 0, axis: "moveX", scale: 1 },
+      { index: 1, axis: "moveY", scale: -1 },
+      { index: 2, axis: "dragX", scale: 6 },
+    ],
     buttons: {
+      0: { press: "hop" },
+      1: { hold: "jog" },
+      2: { press: "carry" },
       3: { press: "cycleZoom" },
       4: { axis: ["rotate", -1] },
       5: { axis: ["rotate", 1] },
@@ -35,6 +55,7 @@ export const FIELD_INPUT: InputMap = {
     },
   },
   wheel: "zoom",
+  unit: [["moveX", "moveY"]],
   clamp: { rotate: [-1, 1] },
 };
 
