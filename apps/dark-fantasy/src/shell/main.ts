@@ -1,8 +1,6 @@
 // Hollowmere: a small dark-fantasy PS1-style game. A knight in a village stuck in endless dusk under Blackspire
 // Keep: run, jump, climb, swim, and gather the fifteen soul shards.
 
-import type { MatMesh } from "@df/render/material/material.ts";
-import { mat } from "@df/render/material/material.ts";
 import { uniforms } from "@df/render/material/uniforms.ts";
 import { features } from "@df/render/material/context.ts";
 import { setFog } from "@df/render/material/context.ts";
@@ -14,9 +12,8 @@ import { talkStep } from "../presentation/dialog-runtime.ts";
 import type { PartToggle } from "../presentation/hud-screens.ts";
 import { HollowmereHud } from "../presentation/hud-screens.ts";
 import { buildLevel, WATER_Y } from "../world/level.ts";
-import { KEEP_Y } from "../world/hollowmere/terrain.ts";
 import { pickLook } from "../presentation/look.ts";
-import type { PlayerEvent, StepInput } from "../actors/player/player.ts";
+import type { StepInput } from "../actors/player/player.ts";
 import { Player } from "../actors/player/player.ts";
 import type { ChaseInput } from "../presentation/policies/camera.ts";
 import { createFollowCam } from "../presentation/policies/camera.ts";
@@ -34,28 +31,30 @@ import { FOG_COLOR } from "../presentation/texture-painters.ts";
 import { waveY } from "@df/sim/water.ts";
 import { Physics } from "@df/sim/physics.ts";
 
-import { Banner } from "@df/runtime/props/banner.ts";
-import { EventRouter } from "@df/core/time/events.ts";
 import { createInput } from "./menus.ts";
 import { Scheduler } from "@df/core/time/scheduler.ts";
 import { Feedback } from "@df/runtime/fx/feedback.ts";
 import { createFx } from "@df/runtime/fx/particles.ts";
 import { createRooms } from "@df/runtime/rooms/rooms.ts";
-import type { SwordHitEvent } from "../actors/player/sword.ts";
-import { createSword, HIT_COL } from "../actors/player/sword.ts";
+import { createSword } from "../actors/player/sword.ts";
 import { createAmbient } from "../world/hollowmere/ambient.ts";
-import { bannerTexture } from "../presentation/banner-art.ts";
 import { createBloom } from "../world/hollowmere/crystal.ts";
 import { SWORD_OUCH, SWORD_OUCH_DAWN } from "../content/dialogue.ts";
 import { FOES } from "../content/foes.ts";
 import { readFlags } from "./flags.ts";
+import { populate } from "../world/populate.ts";
+import { createBanners } from "../world/hollowmere/banners.ts";
+import { createEmbers } from "../presentation/embers.ts";
+import { createRipples } from "../presentation/ripples.ts";
+import { createEventFx } from "../presentation/event-fx.ts";
+import { createPauseView } from "../presentation/pause-view.ts";
 import {
   createVillagerAI,
   giveWalks,
   stageVillagers,
 } from "../actors/villagers.ts";
 import { createMagic, createWizard } from "../world/tower/magic.ts";
-import type { EnemyEvent, Foe } from "../actors/enemies/enemies.ts";
+import type { Foe } from "../actors/enemies/enemies.ts";
 import { Enemies } from "../actors/enemies/enemies.ts";
 import { buildFar } from "../world/far/far.ts";
 import { createFinale } from "./finale.ts";
@@ -66,7 +65,7 @@ import { KNIGHT } from "../actors/player/knight.ts";
 import { ATTACKS } from "../actors/player/knight-clips.ts";
 import { HOLLOWMERE } from "../content/level-spec.ts";
 import { createSkulls } from "../actors/fauna/skulls.ts";
-import type { TreeEvent, TreeItem } from "../actors/fauna/trees.ts";
+import type { TreeItem } from "../actors/fauna/trees.ts";
 import { Trees } from "../actors/fauna/trees.ts";
 import { HollowmereProps } from "../world/shared/props.ts";
 import type { GameMode, GameState, Npc } from "./types.ts";
@@ -83,13 +82,6 @@ interface FogTail {
 type FogArgs = [string, number, number, FogTail | null];
 /** the controls the knight steps with: the read input, or NONE while he can't act */
 type Controls = Omit<KnightInput, "start" | "shoulder">;
-interface Ember {
-  g: THREE.Group;
-  base: THREE.Vector3;
-  t: number;
-  /** set once the ember has started flying to the knight */
-  pull?: { t: number; p: THREE.Vector3; v: THREE.Vector3 };
-}
 
 const flags = readFlags(location.search);
 const look = pickLook(flags.look);
@@ -192,93 +184,16 @@ const magic = createMagic({ scene, tower, fx, sfx, wizard });
 
 const phys = new Physics(world, scene, sfx);
 const props = new HollowmereProps(phys, level.atlas);
-for (const prop of level.props) {
-  if (prop.kind === "crate") {
-    props.crate(prop.x, prop.y, prop.z, prop.s ?? 1, { mass: prop.mass });
-  } else if (prop.kind === "barrel") {
-    props.barrel(prop.x, prop.y, prop.z);
-  } else if (prop.kind === "pot") {
-    props.pot(prop.x, prop.y, prop.z);
-  } else if (prop.kind === "ball") {
-    props.ball(prop.x, prop.y, prop.z, prop.r, {
-      tile: prop.tile,
-      mass: prop.mass,
-      restitution: prop.restitution,
-    });
-  } else if (prop.kind === "loaf") {
-    props.loaf(prop.x, prop.y, prop.z);
-  } else if (prop.kind === "stool") {
-    props.stool(prop.x, prop.y, prop.z);
-  } else if (prop.kind === "chair") {
-    props.chair(prop.x, prop.y, prop.z, prop.rot ?? undefined);
-  } else if (prop.kind === "cup") {
-    props.cup(prop.x, prop.y, prop.z);
-  } else if (prop.kind === "sack") {
-    props.sack(prop.x, prop.y, prop.z);
-  } else if (prop.kind === "pumpkin") {
-    props.pumpkin(prop.x, prop.y, prop.z, prop.s ?? 1);
-  } else if (prop.kind === "urn") {
-    props.urn(prop.x, prop.y, prop.z);
-  }
-}
-for (const room of level.rooms) {
-  for (const door of room.doors) {
-    if (!door.noPhys) {
-      props.door(door);
-    }
-  }
-}
-for (const sign of level.signs) {
-  props.sign(sign.pivot, sign.tile);
-}
-const boat = props.boat(level.boatGeo, level.boat.pos, level.boat.moor);
-phys.onSplash = (pos) => splash(pos, 6);
-phys.onBreak = (pos, kind) => {
-  if (kind === "sack") {
-    fx(new THREE.Vector3(pos.x, pos.y + 0.2, pos.z), "#f4f0e4", 16, {
-      speed: 1.6,
-      up: 1.4,
-      size: 0.22,
-      life: 0.9,
-      add: false,
-      grav: 1,
-    }); // a puff of flour
-  } else if (kind === "pumpkin") {
-    fx(new THREE.Vector3(pos.x, pos.y, pos.z), "#f08a2a", 10, {
-      speed: 2.4,
-      up: 2.5,
-      size: 0.12,
-      life: 0.6,
-      add: false,
-      grav: 10,
-    });
-  } else {
-    dust(pos);
-  }
-  if (Math.random() < 0.2) {
-    spawnEmber(pos);
-  }
-};
-// the gem in the boat rides with it
-{
-  const boatPos = boat.body.translation(),
-    gem = gems.reduce((closest, other) =>
-      other.base.distanceTo(
-        new THREE.Vector3(boatPos.x, boatPos.y, boatPos.z)
-      ) <
-      closest.base.distanceTo(
-        new THREE.Vector3(boatPos.x, boatPos.y, boatPos.z)
-      )
-        ? other
-        : closest
-    );
-  gem.follow = {
-    body: boat.body,
-    local: gem.base
-      .clone()
-      .sub(new THREE.Vector3(boatPos.x, boatPos.y, boatPos.z)),
-  };
-}
+const boat = populate({
+  level,
+  phys,
+  props,
+  gems,
+  fx,
+  splash,
+  dust,
+  spawnEmber: (pos) => embers.spawn(pos),
+});
 const player = new Player(
   scene,
   world,
@@ -302,6 +217,9 @@ const villagerAI = createVillagerAI({
   finaleT: () => finale.t(),
 });
 
+const ripples = createRipples(scene);
+const { ripple } = ripples;
+
 // ---------- life in the mere: schools of little fish, big carp, and a shark further out (fish.js) ----------
 const fish = new Fish(scene, {
   world,
@@ -311,33 +229,7 @@ const fish = new Fish(scene, {
   ripple,
 });
 
-// ---------- banners of cloth: in the square on the way up to the avenue, and a pair in the keep's courtyard ----------
-// (in the keep's courtyard, a pair either side of the way in, so the view to the hall stays open)
-const banners = [
-  new Banner(scene, phys, {
-    texture: bannerTexture(),
-    pos: new THREE.Vector3(0, world.H(0, -12), -12),
-    yaw: 0,
-    sfx,
-  }),
-  ...[-1, 1].map(
-    (side) =>
-      new Banner(scene, phys, {
-        texture: bannerTexture(),
-        pos: new THREE.Vector3(side * 4.9, KEEP_Y, -72.0),
-        yaw: 0,
-        sfx,
-      })
-  ),
-];
-// a gusty breeze off the mere (the cloth and nothing else feels it, so far)
-const windAt = (t: number) => {
-  const gust =
-    2.2 +
-    1.7 * Math.sin(t * 0.61) * Math.sin(t * 0.23 + 1.3) +
-    0.8 * Math.sin(t * 1.9 + Math.sin(t * 0.7) * 2);
-  return new THREE.Vector3(0.55 * gust, 0, -0.84 * gust);
-};
+const banners = createBanners({ scene, phys, world, sfx });
 
 // ---------- the dead: grave thralls, gloom bats and barrow brutes across the land (none in the village) ----------
 const enemies = new Enemies(scene, {
@@ -388,45 +280,7 @@ function revive() {
     state.toastT = 4; // long enough to read
   }
 }
-// life embers: dropped by the dead and now and then by smashed pots and urns; each gives back three. Come near
-// and one comes to you, the way a gem flies to a little dragon (you can take them at full health too)
-const EMBER_GEO = (() => {
-  const geo = new THREE.OctahedronGeometry(0.26, 0)
-    .scale(1, 1.35, 1)
-    .toNonIndexed();
-  geo.computeVertexNormals();
-  return geo;
-})();
-const embers: Ember[] = [];
-function spawnEmber(pos: THREE.Vector3Like) {
-  const ember = new THREE.Group();
-  ember.add(
-    new THREE.Mesh(
-      EMBER_GEO,
-      mat({ color: "#ff3048", amb: 0.9, intensity: 1.35 })
-    )
-  );
-  const halo = new THREE.Mesh(
-    EMBER_GEO,
-    mat({
-      color: "#ff6070",
-      mode: "unlit",
-      blend: "add",
-      intensity: 0.35,
-      side: THREE.DoubleSide,
-      depthWrite: false,
-    })
-  );
-  halo.scale.setScalar(1.9);
-  halo.renderOrder = 3;
-  ember.add(halo);
-  scene.add(ember);
-  embers.push({
-    g: ember,
-    base: new THREE.Vector3(pos.x, pos.y + 0.75, pos.z),
-    t: 0,
-  });
-}
+const embers = createEmbers({ scene, fx, sfx, feedback, state });
 
 let { fps30 } = flags;
 const toggleList = (): PartToggle[] => {
@@ -533,61 +387,6 @@ const readInput = () => knightInput(input.readIntents());
 
 let moveYaw = 0,
   moveSig = "";
-// ripples: rings that spread on the water and fade (B + F, the colour going to black)
-const rings: { m: MatMesh; t: number; size: number }[] = [];
-let rippleT = 0;
-const RING_GEO = (() => {
-  const verts: number[] = [],
-    segments = 12;
-  for (let k = 0; k < segments; k += 1) {
-    const angle0 = (k / segments) * Math.PI * 2,
-      angle1 = ((k + 1) / segments) * Math.PI * 2,
-      ringPoint = (t: number, r: number) => [
-        Math.cos(t) * r,
-        0,
-        Math.sin(t) * r,
-      ];
-    verts.push(
-      ...ringPoint(angle0, 0.82),
-      ...ringPoint(angle1, 1),
-      ...ringPoint(angle0, 1),
-      ...ringPoint(angle0, 0.82),
-      ...ringPoint(angle1, 0.82),
-      ...ringPoint(angle1, 1)
-    );
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute("position", new THREE.Float32BufferAttribute(verts, 3));
-  geo.setAttribute(
-    "normal",
-    new THREE.Float32BufferAttribute(new Array(verts.length).fill(0), 3)
-  );
-  geo.setAttribute(
-    "uv",
-    new THREE.Float32BufferAttribute(
-      new Array((verts.length / 3) * 2).fill(0),
-      2
-    )
-  );
-  return geo;
-})();
-function ripple(pos: THREE.Vector3Like, size = 1.2, delay = 0) {
-  const mesh = new THREE.Mesh(
-    RING_GEO,
-    mat({
-      color: "#a8d8f0",
-      blend: "add",
-      mode: "unlit",
-      side: THREE.DoubleSide,
-    })
-  );
-  mesh.position.set(pos.x, 0, pos.z);
-  mesh.scale.setScalar(0.25);
-  mesh.renderOrder = 3;
-  mesh.visible = delay <= 0;
-  scene.add(mesh);
-  rings.push({ m: mesh, t: -delay, size });
-}
 // ---------- rooms: the camera's way in, walls and roofs that fade, a name card ----------
 // the rooms system now lives in rooms.ts
 const { updateRooms } = createRooms({
@@ -764,14 +563,7 @@ function playStep(dt: number, ctl: Controls) {
   if (!frozen) {
     playerEvents.drain(player.events);
   }
-  // rings on the water round a swimmer
-  if (player.swim && !player.dive) {
-    rippleT -= dt * (Math.hypot(player.vel.x, player.vel.z) > 0.5 ? 2.6 : 1.1);
-    if (rippleT < 0) {
-      rippleT = 1;
-      ripple(player.pos, 1.1);
-    }
-  }
+  ripples.wake(dt, player);
   if (!frozen) {
     player.animate(dt, state.t);
   }
@@ -806,11 +598,8 @@ function simStep(dt: number, ctl: StepInput) {
         sword.localToWorld(SWT.clone()),
       ];
     }
-    const body = { pos: player.pos, vel: player.vel, r: 0.42, h: 1.75 },
-      wind = windAt(state.t);
-    for (const banner of banners) {
-      banner.update(dt, state.t, body, blade, wind);
-    }
+    const body = { pos: player.pos, vel: player.vel, r: 0.42, h: 1.75 };
+    banners.update(dt, state.t, body, blade);
   }
   enemyEvents.drain(enemies.events);
   trees.update(dt);
@@ -823,206 +612,18 @@ function simStep(dt: number, ctl: StepInput) {
   fish.update(dt, state.t);
   treeEvents.drain(trees.events);
 }
-// The routers call a handler only when its record's named field is set: the
-// guard opening each handler never returns, it narrows the record's type.
-const isSwordHit = (e: PlayerEvent): e is PlayerEvent & SwordHitEvent =>
-  e.hit !== undefined &&
-  e.kind !== undefined &&
-  e.broke !== undefined &&
-  e.power !== undefined;
-const enemyEvents = new EventRouter<EnemyEvent>()
-  .on("die", ({ die, kind }) => {
-    if (!(die && kind)) {
-      return;
-    }
-    fx(die, HIT_COL[kind], kind === "brute" ? 26 : 16, {
-      speed: 3.4,
-      up: 3.2,
-      size: 0.14,
-      life: 0.7,
-      add: false,
-      grav: 10,
-    });
-    fx(die, "#c8f8ff", 10, {
-      speed: 2,
-      up: 2.5,
-      size: 0.12,
-      life: 0.8,
-      grav: -1,
-    });
-    dust(die.clone().setY(die.y - 0.6));
-  })
-  .on("slam", ({ slam }) => {
-    if (!slam) {
-      return;
-    }
-    dust(slam);
-    dust(slam.clone().add(new THREE.Vector3(1, 0, 0)));
-    dust(slam.clone().add(new THREE.Vector3(-1, 0, 0)));
-    fx(slam.clone().add(new THREE.Vector3(0, 0.2, 0)), "#d8c8a8", 18, {
-      speed: 4.5,
-      up: 1.5,
-      size: 0.18,
-      life: 0.5,
-      add: false,
-      grav: 6,
-    });
-    ripple(slam, 2.8);
-    feedback.shakeBy(0.32);
-    sfx.slam();
-  })
-  .on("rise", ({ rise }) => {
-    if (!rise) {
-      return;
-    }
-    fx(rise.clone().add(new THREE.Vector3(0, 0.2, 0)), "#6a4a30", 16, {
-      speed: 2,
-      up: 3,
-      size: 0.16,
-      life: 0.7,
-      add: false,
-      grav: 9,
-    });
-    dust(rise);
-    feedback.shakeBy(0.06);
-  })
-  .on("drop", ({ drop }) => {
-    if (!drop) {
-      return;
-    }
-    spawnEmber(drop);
-  });
-const treeEvents = new EventRouter<TreeEvent>()
-  .on("chips", ({ chips }) => {
-    if (!chips) {
-      return;
-    }
-    fx(chips, "#c89a60", 8, {
-      speed: 2.6,
-      up: 2.2,
-      size: 0.09,
-      life: 0.5,
-      add: false,
-      grav: 10,
-    });
-  })
-  .on("leaves", ({ leaves, n, wide }) => {
-    if (!(leaves && n !== undefined)) {
-      return;
-    }
-    fx(leaves, "#5aa860", n, {
-      speed: wide ? 3.2 : 1.6,
-      up: wide ? 2.5 : 1,
-      size: 0.14,
-      life: wide ? 1.4 : 0.9,
-      add: false,
-      grav: 2,
-    });
-  })
-  .on("fell", ({ fell, along, heavy }) => {
-    if (!(fell && along)) {
-      return;
-    }
-    dust(fell);
-    dust(along);
-    dust(along.clone().lerp(fell, 0.5));
-    fx(along, "#8a7a5a", 14, {
-      speed: 3,
-      up: 1.4,
-      size: 0.16,
-      life: 0.6,
-      add: false,
-      grav: 6,
-    });
-    feedback.shakeBy(heavy ? 0.28 : 0.18);
-    sfx.thud(1, "barrel");
-  });
-const playerEvents = new EventRouter<PlayerEvent>()
-  .on("hit", (e) => {
-    if (!isSwordHit(e)) {
-      return;
-    }
-    swordHit(e);
-  })
-  .on("hurt", ({ hurt, heavy }) => {
-    if (!hurt) {
-      return;
-    }
-    if (!state.tipHurt) {
-      state.tipHurt = true;
-      toast("ROLL TO DODGE!");
-    }
-    feedback.flash("hurt", heavy ? 0.7 : 0.5);
-    feedback.shakeBy(heavy ? 0.3 : 0.15);
-    feedback.hitstop = 0.06;
-    sfx.hurt(heavy);
-    fx(hurt.clone().add(new THREE.Vector3(0, 1.2, 0)), "#ff5060", 10, {
-      speed: 2.6,
-      up: 2,
-      size: 0.1,
-      life: 0.4,
-      grav: 8,
-    });
-  })
-  .on("clang", ({ clang }) => {
-    if (!clang) {
-      return;
-    }
-    fx(clang, "#fff4c0", 7, {
-      speed: 2.5,
-      up: 1.5,
-      size: 0.08,
-      life: 0.3,
-      grav: 8,
-    });
-    sfx.clang();
-    feedback.shakeBy(0.06);
-  })
-  .on("slam", ({ slam }) => {
-    if (!slam) {
-      return;
-    }
-    dust(slam);
-    fx(slam.clone().add(new THREE.Vector3(0, 0.2, 0)), "#e8d8c0", 10, {
-      speed: 3.2,
-      up: 1.2,
-      size: 0.16,
-      life: 0.45,
-      add: false,
-      grav: 5,
-    });
-    feedback.shakeBy(0.16);
-    sfx.thud(0.8, "hit");
-  })
-  .on("splash", ({ splash: pos, big }) => {
-    if (!pos) {
-      return;
-    }
-    splash(pos, big ? 18 : 10);
-    ripple(pos, 1.6);
-    if (big) {
-      ripple(pos, 2.4, 0.15);
-    }
-  })
-  .on("dust", ({ dust: pos }) => {
-    if (!pos) {
-      return;
-    }
-    dust(pos);
-  })
-  .on("bubble", ({ bubble }) => {
-    if (!bubble) {
-      return;
-    }
-    fx(bubble, "#d8f4ff", 1, {
-      speed: 0.2,
-      up: 1.2,
-      size: 0.07,
-      life: 1.4,
-      add: false,
-      grav: -1.5,
-    });
-  });
+const { enemyEvents, treeEvents, playerEvents } = createEventFx({
+  fx,
+  dust,
+  splash,
+  ripple,
+  feedback,
+  sfx,
+  state,
+  toast,
+  swordHit,
+  spawnEmber: (pos) => embers.spawn(pos),
+});
 function cameraStep(dt: number, ctl: ChaseInput) {
   if (state.mode === "title") {
     // attract mode: a slow orbit over the plaza
@@ -1039,26 +640,6 @@ function cameraStep(dt: number, ctl: ChaseInput) {
     feedback.jitter(camera.position, dt);
   } else if (state.mode === "finale") {
     finale.runFinale(dt);
-  }
-}
-function updateRings(dt: number) {
-  for (let i = rings.length - 1; i >= 0; i -= 1) {
-    const ring = rings[i];
-    ring.t += dt;
-    if (ring.t < 0) {
-      continue;
-    }
-    ring.m.visible = true;
-    const progress = ring.t / 1.3;
-    ring.m.scale.setScalar(0.25 + progress * ring.size);
-    ring.m.position.y =
-      waveY(ring.m.position.x, ring.m.position.z, state.t) + 0.02;
-    ring.m.material.setColor("#a8d8f0", Math.max(0, 1 - progress) * 0.8);
-    if (progress >= 1) {
-      scene.remove(ring.m);
-      ring.m.material.dispose();
-      rings.splice(i, 1);
-    }
   }
 }
 function worldStep(dt: number) {
@@ -1099,103 +680,6 @@ function worldStep(dt: number) {
     }
   }
 }
-function updateEmbers(dt: number) {
-  // life embers bob and turn. Come within 4.5 m and one pops up, curls round in an arc toward you, gathers speed and
-  // shrinks into you with a burst of sparks and a chime (taken at full health too)
-  const chest = new THREE.Vector3(
-    player.pos.x,
-    player.pos.y + 1.0,
-    player.pos.z
-  );
-  for (let i = embers.length - 1; i >= 0; i -= 1) {
-    updateEmber(embers[i], i, dt, chest);
-  }
-}
-function updateEmber(
-  ember: Ember,
-  i: number,
-  dt: number,
-  chest: THREE.Vector3
-) {
-  ember.t += dt;
-  if (!ember.pull) {
-    ember.g.position.set(
-      ember.base.x,
-      ember.base.y + Math.sin(state.t * 3 + i) * 0.12,
-      ember.base.z
-    );
-    ember.g.rotation.y += dt * 2.4;
-    ember.g.visible = ember.t < 26 || Math.floor(ember.t * 8) % 2 === 0;
-    if (
-      ember.t > 0.5 &&
-      player.downedT <= 0 &&
-      state.mode === "play" &&
-      ember.g.position.distanceTo(chest) < 4.5
-    ) {
-      const toChest = chest.clone().sub(ember.g.position).setY(0).normalize(),
-        side = new THREE.Vector3(-toChest.z, 0, toChest.x).multiplyScalar(
-          Math.random() < 0.5 ? -3.2 : 3.2
-        );
-      ember.pull = {
-        t: 0,
-        p: ember.g.position.clone(),
-        v: side
-          .add(new THREE.Vector3(0, 4.8, 0))
-          .addScaledVector(toChest, -1.2),
-      };
-      sfx.emberPull();
-    } else if (ember.t > 30) {
-      scene.remove(ember.g);
-      embers.splice(i, 1);
-    }
-    return;
-  }
-  const { pull } = ember;
-  pull.t += dt;
-  const toChest = chest.clone().sub(pull.p),
-    dist = toChest.length();
-  pull.v.addScaledVector(
-    toChest.multiplyScalar(1 / Math.max(dist, 0.01)),
-    (26 + pull.t * 110) * dt
-  ); // pulled harder and harder
-  pull.v.multiplyScalar(Math.exp(-1.6 * dt));
-  pull.p.addScaledVector(pull.v, dt);
-  ember.g.position.copy(pull.p);
-  ember.g.rotation.y += dt * 16;
-  ember.g.visible = true;
-  ember.g.scale.setScalar(Math.max(0.3, Math.min(1, dist / 1.6)));
-  if (Math.random() < 0.7) {
-    fx(pull.p.clone(), Math.random() < 0.5 ? "#ff7a90" : "#ffd070", 1, {
-      speed: 0.4,
-      up: 0.4,
-      size: 0.07,
-      life: 0.35,
-      grav: -1,
-    });
-  }
-  if (dist < 0.5 || pull.t > 2.2) {
-    player.hp = Math.min(player.maxHp, player.hp + 3);
-    feedback.flash("heal", 1);
-    feedback.flash("hurt", 0);
-    sfx.heal();
-    fx(chest.clone(), "#ff6a80", 14, {
-      speed: 2.6,
-      up: 1.6,
-      size: 0.1,
-      life: 0.5,
-      grav: 0,
-    });
-    fx(chest.clone(), "#ffe090", 10, {
-      speed: 1.6,
-      up: 2.8,
-      size: 0.08,
-      life: 0.7,
-      grav: -2,
-    });
-    scene.remove(ember.g);
-    embers.splice(i, 1);
-  }
-}
 function dyingStep(dt: number) {
   // falling: the knight sinks to one knee, the picture goes dark red, and he rises again in the square (revive())
   if (state.dying === null && player.downedT > 0) {
@@ -1234,81 +718,7 @@ function updateBoss() {
       : null;
 }
 
-// the condition screen's backdrop: dark leather with faint swirls (behind the knight, who is on layer 1)
-const backdrop = (() => {
-  const backCanvas = document.createElement("canvas");
-  backCanvas.width = 256;
-  backCanvas.height = 192;
-  const ctx = backCanvas.getContext("2d");
-  if (!ctx) {
-    throw new Error("main: no 2D canvas context for the pause backdrop");
-  }
-  for (let y = 0; y < 192; y += 1) {
-    for (let x = 0; x < 256; x += 1) {
-      const grain =
-          Math.sin(x * 0.9 + y * 0.31) * Math.sin(x * 0.23 - y * 0.8) +
-          Math.random() * 0.6,
-        vignette = 1 - 0.35 * Math.hypot((x - 170) / 200, (y - 96) / 140);
-      ctx.fillStyle = `rgb(${Math.trunc((70 + grain * 12) * vignette)},${Math.trunc((38 + grain * 8) * vignette)},${Math.trunc(
-        (44 + grain * 9) * vignette
-      )})`;
-      ctx.fillRect(x, y, 1, 1);
-    }
-  }
-  ctx.strokeStyle = "rgba(150,100,110,0.28)";
-  ctx.lineWidth = 1;
-  for (const [cx, cy, r0] of [
-    [40, 30, 60],
-    [200, 160, 70],
-    [230, 20, 40],
-    [90, 170, 45],
-  ]) {
-    for (let k = 0; k < 4; k += 1) {
-      ctx.beginPath();
-      ctx.arc(cx, cy, r0 - k * 9, k * 0.8, k * 0.8 + 4.2);
-      ctx.stroke();
-    }
-  }
-  const tex = new THREE.CanvasTexture(backCanvas);
-  tex.magFilter = THREE.NearestFilter;
-  tex.minFilter = THREE.NearestFilter;
-  tex.colorSpace = THREE.NoColorSpace;
-  const mesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(1, 1),
-    mat({ map: tex, mode: "unlit", fog: false, depthWrite: false })
-  );
-  mesh.renderOrder = -20;
-  mesh.frustumCulled = false;
-  mesh.layers.set(1);
-  scene.add(mesh);
-  return mesh;
-})();
-{
-  const { hero } = player;
-  hero.root.traverse((obj) => obj.layers.enable(1));
-  for (const tail of hero.tails) {
-    tail.mesh.layers.enable(1);
-  }
-  hero.cloak.mesh.layers.enable(1);
-  player.shadow.layers.enable(1);
-}
-function pauseView() {
-  const { pos } = player,
-    angle = player.facing + 0.45 + Math.sin(state.t * 0.35) * 0.4;
-  const dx = Math.sin(angle),
-    dz = Math.cos(angle),
-    right = new THREE.Vector3(dz, 0, -dx);
-  camera.position.set(pos.x + dx * 4.2, pos.y + 1.25, pos.z + dz * 4.2);
-  camera.fov = 40;
-  camera.updateProjectionMatrix();
-  camera.lookAt(pos.x - right.x * 1.25, pos.y + 0.98, pos.z - right.z * 1.25);
-  const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
-  backdrop.position.copy(camera.position).addScaledVector(fwd, 12);
-  backdrop.quaternion.copy(camera.quaternion);
-  const viewH =
-    2 * 12 * Math.tan(THREE.MathUtils.degToRad(vfov(40) / 2)) * 1.05;
-  backdrop.scale.set(viewH * camera.aspect, viewH, 1);
-}
+const pauseView = createPauseView({ scene, camera, player, vfov });
 
 let under = false;
 // ---------- the frame's work list ----------
@@ -1323,7 +733,7 @@ frameSystems
     update: (dt, c) => updateSkulls(dt, c.playing, state, player),
   })
   .add({ name: "bits", update: (dt) => updateBits(dt) })
-  .add({ name: "rings", update: (dt) => updateRings(dt) })
+  .add({ name: "rings", update: (dt, c) => ripples.update(dt, c.t) })
   .add({ name: "bloom", update: (dt, c) => bloom.update(dt, c.t) })
   .add({
     name: "villagers",
@@ -1334,7 +744,7 @@ frameSystems
     },
   })
   .add({ name: "world", update: (dt) => worldStep(dt) })
-  .add({ name: "embers", update: (dt) => updateEmbers(dt) })
+  .add({ name: "embers", update: (dt) => embers.update(dt, player) })
   .add({ name: "dying", update: (dt) => dyingStep(dt) })
   .add({ name: "boss", update: () => updateBoss() });
 
@@ -1347,7 +757,7 @@ function render() {
       fov: camera.fov,
     };
   if (paused) {
-    pauseView();
+    pauseView.place(state.t);
     camera.layers.set(1);
   }
   level.sky.position.copy(camera.position);
@@ -1423,8 +833,8 @@ startLoop(clock, {
   THREE,
   enemies,
   far,
-  banners,
-  spawnEmber,
+  banners: banners.list,
+  spawnEmber: embers.spawn,
   trees,
   fish,
   step(n = 1) {
