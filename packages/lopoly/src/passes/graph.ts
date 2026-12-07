@@ -30,7 +30,7 @@ export const RES = new THREE.Vector2(320, 240);
 const FULL_VS = "void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }";
 
 // one big triangle over the whole clip space, cheaper than a quad
-function fullTri(material: THREE.ShaderMaterial): THREE.Scene {
+function fullTri(material: THREE.Material): THREE.Scene {
   const g = new THREE.BufferGeometry();
   g.setAttribute(
     "position",
@@ -353,7 +353,7 @@ export class PSXFrame {
     this.size = new THREE.Vector2(w, h);
     this.gameSize = new THREE.Vector2(w, w / this.aspect);
 
-    const rt = (filter: THREE.TextureFilter, depth: boolean) =>
+    const rt = (filter: THREE.MagnificationTextureFilter, depth: boolean) =>
       new THREE.WebGLRenderTarget(w, h, {
         minFilter: filter,
         magFilter: filter,

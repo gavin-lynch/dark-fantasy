@@ -9,9 +9,8 @@
 // calls for (docs/psx-engine-design.md D1); the shaders now come from the
 // chunk composer (D3) rather than fixed strings.
 import * as THREE from "three";
-import type { MeshBasicNodeMaterial } from "three/webgpu";
-import { uniform } from "three/tsl";
-import type { TslNode } from "../compose/tsl/material.ts";
+import { uniform } from "../compose/tsl/nodes.ts";
+import type { PsxNodeMaterial, TslNode } from "../compose/tsl/material.ts";
 import { psxTslMaterial } from "../compose/tsl/material.ts";
 import { deriveFeatures } from "../core/shared.ts";
 import type { PSXMaterialOptions, PSXSharedUniforms } from "../core/shared.ts";
@@ -73,9 +72,7 @@ export interface PSXOptions {
  * material with its uniforms view (the assembled nodes, attached by
  * psxTslMaterial) on "tsl". Both { value }-shaped: the game's live
  * uniform writes are backend-blind. */
-export type PSXMaterial =
-  | THREE.ShaderMaterial
-  | (MeshBasicNodeMaterial & { uniforms: Record<string, TslNode> });
+export type PSXMaterial = THREE.ShaderMaterial | PsxNodeMaterial;
 
 /** Live picture switches the context owns (docs D6); frame owns the rest. */
 export type ContextFeatureName = "snap" | "affine";

@@ -129,11 +129,14 @@ export function effectiveFeatures(features: Features): Features {
 }
 
 export function gateOn(f: Gate, eff: Features | BlitFeatures): boolean {
-  return (
-    (!f.when || eff[f.when]) &&
-    !(Array.isArray(f.unless)
-      ? f.unless.some((k) => eff[k])
-      : f.unless && eff[f.unless]) &&
-    (!f.also || eff[f.also])
+  const on = eff as Partial<
+    Record<keyof Features | keyof BlitFeatures, boolean>
+  >;
+  return Boolean(
+    (!f.when || on[f.when]) &&
+      !(Array.isArray(f.unless)
+        ? f.unless.some((k) => on[k])
+        : f.unless && on[f.unless]) &&
+      (!f.also || on[f.also])
   );
 }

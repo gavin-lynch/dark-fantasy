@@ -4,7 +4,6 @@
 // both implementations over the same pixels (no canvas needed — a fake 2D
 // context is enough) and demands the same bytes back.
 import { expect, test } from "bun:test";
-import type * as THREE from "three";
 import { ps1Texture as mine } from "../src/authoring/clut.ts";
 
 const game = (await import("@df/engine/ps1.ts")) as unknown as {
@@ -44,7 +43,7 @@ const runThrough = (
   fn(
     {
       getImageData: () => ({ data: px }),
-      putImageData: (id: THREE.ImageData) => {
+      putImageData: (id: ImageData) => {
         out = id.data as Uint8ClampedArray;
       },
     } as unknown as CanvasRenderingContext2D,

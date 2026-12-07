@@ -45,8 +45,8 @@ import {
   vec3,
   vec4,
   viewportSize,
-} from "three/tsl";
-import type { TslNode } from "../../compose/tsl/material.ts";
+} from "../../compose/tsl/nodes.ts";
+import type { TslNode } from "../../compose/tsl/nodes.ts";
 
 /** A { value } box, so the frame's uniform writes (`state.uQuant.value
  * = …`) work unchanged on both backends: classic hands out

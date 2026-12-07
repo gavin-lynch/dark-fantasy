@@ -18,6 +18,7 @@
 // snap, the uRepeat'd affine uv chain with its nudge variant, the
 // blend modes and their draw states (item 9). Frame passes live in
 // tsl-frame.ts (item 10).
+import type { IUniform } from "three";
 import * as THREE from "three/webgpu";
 import {
   Fn,
@@ -48,7 +49,8 @@ import {
   vec4,
   varying,
   viewportSize,
-} from "three/tsl";
+  setNode,
+} from "./nodes.ts";
 import type { Features, Gate } from "../../core/features.ts";
 import {
   DEFAULT_FEATURES,
@@ -61,47 +63,15 @@ import type {
 } from "../../core/shared.ts";
 import { deriveFeatures } from "../../core/shared.ts";
 
-/**
- * The chain surface the emitter walks on. three ships no TypeScript for
- * TSL and the repo typechecks untyped imports as inferred-any, so this
- * interface exists to NAME the shared shape of a node expression — every
- * member mirrors a documented TSL chain method.
- */
-export interface TslNode {
-  abs: () => TslNode;
-  add: (x: TslNode | number) => TslNode;
-  and: (x: TslNode | boolean) => TslNode;
-  assign: (x: TslNode) => TslNode;
-  clamp: (a: TslNode | number, b: TslNode | number) => TslNode;
-  div: (x: TslNode | number) => TslNode;
-  discard: () => TslNode;
-  dot: (x: TslNode) => TslNode;
-  element: (i: TslNode | number) => TslNode;
-  equal: (x: TslNode | number) => TslNode;
-  floor: () => TslNode;
-  fract: () => TslNode;
-  greaterThan: (x: TslNode | number) => TslNode;
-  lessThan: (x: TslNode | number) => TslNode;
-  max: (x: TslNode | number) => TslNode;
-  mod: (x: TslNode | number) => TslNode;
-  mul: (x: TslNode | number) => TslNode;
-  normalize: () => TslNode;
-  sample: (uv: TslNode) => TslNode;
-  select: (ifTrue: TslNode, ifFalse: TslNode) => TslNode;
-  setInterpolation: (t: string) => TslNode;
-  sin: () => TslNode;
-  sub: (x: TslNode | number) => TslNode;
-  toInt: () => TslNode;
-  toVar: (name?: string) => TslNode;
-  readonly w: TslNode;
-  readonly x: TslNode;
-  readonly xy: TslNode;
-  readonly xyz: TslNode;
-  readonly zw: TslNode;
-  readonly y: TslNode;
-  readonly z: TslNode;
-  readonly a: TslNode;
-}
+import type { TslNode } from "./nodes.ts";
+
+export type { TslNode } from "./nodes.ts";
+
+/** the TSL backend's material: the graph's own nodes under the classic
+ * uniforms-map shape */
+export type PsxNodeMaterial = THREE.MeshBasicNodeMaterial & {
+  uniforms: Record<string, TslNode & IUniform>;
+};
 
 /** One emitted chunk: the same gating as a shaders.ts Fragment, but
  * contributing node work to the shared model instead of text. */
@@ -896,7 +866,7 @@ export function psxTslMaterial(
   shared: PSXSharedUniforms,
   o: PSXMaterialOptions = {},
   live?: (box: { value: unknown }) => TslNode
-): THREE.MeshBasicNodeMaterial {
+): PsxNodeMaterial {
   const eff = effectiveFeatures({
     ...DEFAULT_FEATURES,
     ...deriveFeatures(o),
@@ -926,28 +896,39 @@ export function psxTslMaterial(
       mat.blendDst = THREE.OneFactor;
     }
   }
-  mat.vertexNode = Fn(() => {
-    for (const c of chosenV) {
-      c.vs?.(m);
-    }
-    return m.s.clip;
-  })();
-  mat.colorNode = Fn(() => {
-    for (const c of chosenF) {
-      c.fs?.(m);
-    }
-    return m.s.outColor;
-  })();
+  setNode(
+    mat,
+    "vertexNode",
+    Fn(() => {
+      for (const c of chosenV) {
+        c.vs?.(m);
+      }
+      return m.s.clip;
+    })()
+  );
+  setNode(
+    mat,
+    "colorNode",
+    Fn(() => {
+      for (const c of chosenF) {
+        c.fs?.(m);
+      }
+      return m.s.outColor;
+    })()
+  );
   // the fixed alpha: the game model writes its blend-mode constant, the
   // three-psx path its opacity times the sampled texel's alpha (the
   // GLSL's `vec4(color, uOpacity * tex.a)`). The classic one is a
   // DEFERRED Fn: the flow emits the color chain (where the sample
   // chunk fills m.s.tex) before the alpha multiply, so the texture
   // read exists by the time this body runs — at mint it does not yet
-  mat.opacityNode =
+  setNode(
+    mat,
+    "opacityNode",
     eff.affineLight || eff.blend
       ? m.u.uOut
-      : (Fn(() => m.u.uOpacity.mul(m.s.tex.a))() as TslNode);
+      : Fn(() => m.u.uOpacity.mul(m.s.tex.a))()
+  );
   // the classic uniforms-map shape over the graph's own nodes: the game's
   // live per-material writes (m.uniforms.uColor.value.set(...), the debug
   // uv nudges, hero tints) mutate the very objects the nodes hold, so a
@@ -955,6 +936,7 @@ export function psxTslMaterial(
   // on the ShaderMaterial path. The frame boundary is the sync point for
   // replaced NUMBER values (the context's live bridges); object values are
   // live by reference either way.
-  (mat as unknown as { uniforms: Record<string, TslNode> }).uniforms = m.u;
-  return mat;
+  return Object.assign(mat, {
+    uniforms: m.u as Record<string, TslNode & IUniform>,
+  });
 }
