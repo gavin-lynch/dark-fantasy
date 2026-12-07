@@ -19,6 +19,9 @@ import { makeAtlas } from "@df/engine/textures.ts";
 import type { AtlasSpec } from "@df/engine/textures.ts";
 import { bake } from "@df/engine/bake.ts";
 import { makeHero, skinHero } from "@df/kit/hero.ts";
+import { CameraRunner, worldCameraEnv } from "@df/kit/camera.ts";
+import type { FieldInput, FieldSubject } from "./field-camera.ts";
+import { FieldFraming } from "./field-camera.ts";
 import { KNIGHT } from "../../apps/dark-fantasy/src/knight.ts";
 
 // ---------- the blank game's spec: its own sky, its own ground tile ----------
@@ -99,9 +102,45 @@ const sunUniform = { value: 1 };
 const hero = makeHero(scene, KNIGHT, { sunK: sunUniform });
 hero.root.position.set(0, 0, 0);
 
-// a lazy orbit camera
+// the camera: the same runner the knight's chase camera uses, with a squad-
+// command field policy instead (Q/E turn, Z cycles zoom, wheel zooms, R recentres)
+const subject: FieldSubject = {
+  pos: hero.root.position,
+  facing: 0,
+  speed: 0,
+  airborne: false,
+};
+const camRunner = new CameraRunner<FieldSubject, FieldInput, FieldFraming>(
+  camera,
+  worldCameraEnv(world),
+  new FieldFraming()
+);
+const held = new Set<string>();
+const fieldInput: FieldInput = {
+  rotate: 0,
+  recenter: false,
+  cycleZoom: false,
+  wheel: 0,
+  dragX: 0,
+  dragY: 0,
+};
+addEventListener("keydown", (e) => {
+  held.add(e.code);
+  if (e.code === "KeyZ") {
+    fieldInput.cycleZoom = true;
+  }
+  if (e.code === "KeyR") {
+    fieldInput.recenter = true;
+  }
+});
+addEventListener("keyup", (e) => held.delete(e.code));
+addEventListener("wheel", (e) => {
+  fieldInput.wheel += Math.sign(e.deltaY);
+});
+
 let t = 0;
 let last = 0;
+let snapped = false;
 function loop(now) {
   const dt = Math.min((now - last) / 1000, 0.1);
   last = now;
@@ -138,9 +177,19 @@ function loop(now) {
   hero.root.rotation.y = -t * 0.5 + Math.PI / 2;
   skinHero(hero);
 
-  const a = t * 0.2;
-  camera.position.set(Math.cos(a) * 16, 5, Math.sin(a) * 16);
-  camera.lookAt(hero.root.position);
+  subject.facing = Math.atan2(-Math.sin(t * 0.5), Math.cos(t * 0.5));
+  subject.speed = R * 0.5;
+  if (snapped) {
+    fieldInput.rotate = ((held.has("KeyE") ? 1 : 0) -
+      (held.has("KeyQ") ? 1 : 0)) as -1 | 0 | 1;
+    camRunner.update(dt, subject, fieldInput);
+    fieldInput.cycleZoom = false;
+    fieldInput.recenter = false;
+    fieldInput.wheel = 0;
+  } else {
+    camRunner.snap(subject);
+    snapped = true;
+  }
   frame.render(scene, camera);
   requestAnimationFrame(loop);
 }

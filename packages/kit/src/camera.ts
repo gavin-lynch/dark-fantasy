@@ -1,7 +1,7 @@
 // The camera runner: owns a three.js camera and the orbit state, and drives
 // them with whatever FramingPolicy the title hands it. A chase camera, a
 // squad-command field camera and a cutscene rail differ only in the policy.
-import type * as THREE from "three";
+import * as THREE from "three";
 import type {
   CameraEnv,
   CameraState,
@@ -11,11 +11,13 @@ import type {
 import {
   applyYawPull,
   boomStep,
+  focusOf,
   followStep,
   orbitDir,
 } from "@df/engine/camera.ts";
 import { damp } from "@df/engine/motion.ts";
 import { clamp } from "@df/engine/v3.ts";
+import type { World } from "@df/engine/world.ts";
 
 export class CameraRunner<
   S extends { pos: Vec3 },
@@ -38,10 +40,12 @@ export class CameraRunner<
     this.state = {
       ...f,
       yaw: 0,
+      yawVel: 0,
       pitchUser: 0,
       manualT: 9,
       curDist: f.dist,
       target: { x: 0, y: 0, z: 0 },
+      focus: { x: 0, y: 0, z: 0 },
     };
   }
 
@@ -49,16 +53,18 @@ export class CameraRunner<
   snap(subject: S) {
     const s = this.state;
     s.yaw = this.policy.snapYaw(subject);
+    s.yawVel = 0;
     s.target.x = subject.pos.x;
     s.target.y = subject.pos.y + s.height;
     s.target.z = subject.pos.z;
+    focusOf(s.target, undefined, s.focus);
     this.apply(subject);
   }
 
   update(dt: number, subject: S, input: I) {
     const s = this.state,
       p = this.policy;
-    const o = p.orbit(input, dt);
+    const o = p.orbit(input, dt, s, subject);
     s.manualT = o.active ? 0 : s.manualT + dt;
     s.yaw -= o.yaw;
     s.pitchUser = clamp(
@@ -80,26 +86,29 @@ export class CameraRunner<
 
     const pull = p.yawPull(s, subject);
     if (pull) {
-      s.yaw = applyYawPull(s.yaw, pull, dt);
+      applyYawPull(s, pull, dt);
     }
 
     this.want.x = subject.pos.x;
     this.want.y = subject.pos.y + s.height;
     this.want.z = subject.pos.z;
-    followStep(s.target, this.want, p.follow(s, subject), dt);
+    const follow = p.follow(s, subject);
+    followStep(s.target, this.want, follow, dt);
+    focusOf(s.target, follow.lead, s.focus);
     this.apply(subject, dt);
   }
 
   private apply(subject: S, dt = 1) {
     const s = this.state,
       p = this.policy,
+      c = s.focus,
       d = orbitDir(s.yaw, s.pitch, this.dir),
       b = p.boom(s, subject);
-    this.probe.x = s.target.x + d.x * s.dist;
-    this.probe.y = s.target.y + d.y * s.dist;
-    this.probe.z = s.target.z + d.z * s.dist;
+    this.probe.x = c.x + d.x * s.dist;
+    this.probe.y = c.y + d.y * s.dist;
+    this.probe.z = c.z + d.z * s.dist;
     const free = this.env.clearance(
-      s.target,
+      c,
       this.probe,
       b.radius,
       b.seeThrough ?? null
@@ -112,16 +121,27 @@ export class CameraRunner<
     );
     const pos = this.cam.position;
     pos.set(
-      s.target.x + d.x * s.curDist,
-      s.target.y + d.y * s.curDist,
-      s.target.z + d.z * s.curDist
+      c.x + d.x * s.curDist,
+      c.y + d.y * s.curDist,
+      c.z + d.z * s.curDist
     );
     p.adjust?.(pos, s, subject);
     const lo = p.lookOffset;
-    this.cam.lookAt(
-      s.target.x + (lo?.x ?? 0),
-      s.target.y + (lo?.y ?? 0),
-      s.target.z + (lo?.z ?? 0)
-    );
+    this.cam.lookAt(c.x + (lo?.x ?? 0), c.y + (lo?.y ?? 0), c.z + (lo?.z ?? 0));
   }
+}
+
+/** The engine's collision World answers the camera's clearance query. */
+export function worldCameraEnv(world: World): CameraEnv {
+  const a = new THREE.Vector3(),
+    b = new THREE.Vector3();
+  return {
+    clearance: (from, to, radius, seeThrough) =>
+      world.clearance(
+        a.set(from.x, from.y, from.z),
+        b.set(to.x, to.y, to.z),
+        radius,
+        seeThrough ?? null
+      ),
+  };
 }

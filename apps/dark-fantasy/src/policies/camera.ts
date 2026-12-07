@@ -5,10 +5,9 @@
 // narrows its field of view and ignores that house's walls (they fade away
 // instead of shoving the camera in). The runner eases every setting on a
 // spring, so changes of framing glide rather than cut.
-import * as THREE from "three";
+import type * as THREE from "three";
 import type {
   Boom,
-  CameraEnv,
   CameraState,
   Follow,
   Framing,
@@ -20,7 +19,7 @@ import { wrapA } from "@df/engine/motion.ts";
 import { waveY } from "@df/engine/physics.ts";
 import { clamp } from "@df/engine/v3.ts";
 import type { World } from "@df/engine/world.ts";
-import { CameraRunner } from "@df/kit/camera.ts";
+import { CameraRunner, worldCameraEnv } from "@df/kit/camera.ts";
 import type { RoomFocus } from "@df/kit/rooms.ts";
 
 /** The slice of the knight the camera reads. */
@@ -144,21 +143,6 @@ export class HollowmereFraming
       pos.y = s + (pos.y >= s ? 0.2 : -0.2);
     }
   }
-}
-
-/** The World answers the camera's clearance query. */
-export function worldCameraEnv(world: World): CameraEnv {
-  const a = new THREE.Vector3(),
-    b = new THREE.Vector3();
-  return {
-    clearance: (from, to, radius, seeThrough) =>
-      world.clearance(
-        a.set(from.x, from.y, from.z),
-        b.set(to.x, to.y, to.z),
-        radius,
-        seeThrough ?? null
-      ),
-  };
 }
 
 export type FollowCam = CameraRunner<

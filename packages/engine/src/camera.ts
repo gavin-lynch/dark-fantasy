@@ -31,7 +31,12 @@ export interface CameraState extends Framing {
   manualT: number;
   /** the boom length actually used after wall clearance */
   curDist: number;
+  /** the followed point, chasing the subject */
   target: Vec3;
+  /** what the lens orbits and aims at: target plus the policy's lead */
+  focus: Vec3;
+  /** yaw angular velocity, used only by a sprung YawPull */
+  yawVel: number;
 }
 
 /** One frame of manual orbit, already scaled to radians by the policy. */
@@ -42,18 +47,28 @@ export interface OrbitInput {
   active: boolean;
 }
 
-/** A pull of the yaw toward a heading: yaw += wrap(toward - yaw) * damp(rate) * gain. */
+/**
+ * A pull of the yaw toward a heading. Without `spring`:
+ * yaw += wrap(toward - yaw) * damp(rate) * gain. With `spring`, a critically
+ * damped spring on the raw (unwrapped) error, speed-capped — for policies
+ * that accumulate their own target yaw in steps.
+ */
 export interface YawPull {
   toward: number;
   rate: number;
   gain?: number;
+  spring?: { k: number; maxSpeed: number };
 }
 
-/** How the followed point chases the subject: sideways rate, vertical rate, max lag above. */
+/**
+ * How the followed point chases the subject: sideways rate, vertical rate, max
+ * lag above, and a lead offset (look-ahead, aim bias) added on top of it.
+ */
 export interface Follow {
   xz: number;
   y: number;
   maxDrop?: number;
+  lead?: Vec3;
 }
 
 /** Wall clearance for the boom: probe radius, a solid group to see through, and the closest it may come. */
@@ -79,14 +94,21 @@ export interface CameraEnv {
 
 /**
  * The title's rules. `S` is the title's own subject (a knight, a captain, a
- * cursor); `I` its own input record. Every method is a pure read of state and
- * subject — the runner applies the result with the shared mechanics.
+ * cursor); `I` its own input record. The runner calls `orbit` first each
+ * frame (the one hook with dt, where a policy may keep its own bookkeeping:
+ * zoom steps, drift timers), then reads the rest and applies the results
+ * with the shared mechanics.
  */
 export interface FramingPolicy<S extends { pos: Vec3 }, I> {
   initial: Framing;
   /** spring rate for pitch, distance, height and fov */
   ease: number;
-  orbit: (input: I, dt: number) => OrbitInput;
+  orbit: (
+    input: I,
+    dt: number,
+    state: Readonly<CameraState>,
+    subject: S
+  ) => OrbitInput;
   /** clamp range for the accumulated user pitch */
   pitchUserRange: [number, number];
   framing: (state: Readonly<CameraState>, subject: S) => Framing;
@@ -109,10 +131,22 @@ export function orbitDir(yaw: number, pitch: number, out: Vec3): Vec3 {
   return out;
 }
 
-export function applyYawPull(yaw: number, pull: YawPull, dt: number): number {
-  return (
-    yaw + wrapA(pull.toward - yaw) * damp(pull.rate, dt) * (pull.gain ?? 1)
-  );
+/** Advance yaw (and, for a sprung pull, its velocity) one step toward the pull. */
+export function applyYawPull(
+  s: { yaw: number; yawVel: number },
+  pull: YawPull,
+  dt: number
+): void {
+  const sp = pull.spring;
+  if (!sp) {
+    s.yaw +=
+      wrapA(pull.toward - s.yaw) * damp(pull.rate, dt) * (pull.gain ?? 1);
+    return;
+  }
+  const err = pull.toward - s.yaw;
+  s.yawVel += (err * sp.k * sp.k - 2 * sp.k * s.yawVel) * dt;
+  s.yawVel = Math.max(-sp.maxSpeed, Math.min(sp.maxSpeed, s.yawVel));
+  s.yaw += s.yawVel * dt;
 }
 
 /** Snap in to a wall at once, ease back out at `recover`. */
@@ -139,4 +173,12 @@ export function followStep(
   if (follow.maxDrop !== undefined && want.y < target.y - follow.maxDrop) {
     target.y = want.y + follow.maxDrop;
   }
+}
+
+/** The point the lens orbits: the followed point plus any lead. */
+export function focusOf(target: Vec3, lead: Vec3 | undefined, out: Vec3): Vec3 {
+  out.x = target.x + (lead?.x ?? 0);
+  out.y = target.y + (lead?.y ?? 0);
+  out.z = target.z + (lead?.z ?? 0);
+  return out;
 }
