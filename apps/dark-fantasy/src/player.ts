@@ -5,7 +5,7 @@
 import type { Vec3 } from "@df/core/math/vec3.ts";
 import type { JumpGate } from "@df/core/motion/locomotion.ts";
 import { damp, wrapA } from "@df/core/math/scalar.ts";
-import type { Physics } from "@df/engine/physics.ts";
+import type { Physics } from "@df/sim/physics.ts";
 import { waveY } from "@df/sim/water.ts";
 import { clamp } from "@df/core/math/scalar.ts";
 import type { World } from "@df/sim/world.ts";

@@ -296,7 +296,7 @@ placement of every module, and the rules between them, are in
 - `level.ts`: the geometry builder; the terrain (the hill, the Grand Stair's cut, the gorge, the bluff and its road); the half-timbered houses with arched doorways; the graveyard and gibbet; `grandStair`, `castle` (walls, towers, both gatehouses, the courtyard stairs, the bell tower), `keepHall` and `bridge`; the enterable houses and their furniture; the light bake (moon, sky, afterglow, lantern and fire pools); and the collision world. `CY`, `HALL`, `KEEP`, `BRIDGE`, `STAIR`, `DAWN` are exported for main.ts.
 - `player.ts`: the knight on the character controller, the sword attacks and their hit tests, the blob shadow and the follow camera.
 - `hero.ts`: the knight's mesh, pages, skinning, animation (including the sword swings) and cloth, and the sword.
-- `physics.ts`: the Rapier world and props.
+- `physics.ts`: the Rapier world (in `@df/sim`); `props.ts`: the props over it (`@df/kit`, extended by the game's `props.ts`).
 - `enemies.ts`: the dead: their painted page, segmented models, state machines, poses, hits and falling bones.
 - `tower.ts`: the Stargazer's Tower: its stone drums, roof, balcony, door, inside and furniture, colliders, room record and the spots main.ts hangs the magic on.
 - `trees.ts`: the fellable trees: each built and baked on its own, shudder, fall, logs and stump.

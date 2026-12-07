@@ -6,7 +6,10 @@
   "exports": {
     "./load-level.ts": "./src/load-level.ts",
     "./mover.ts": "./src/mover.ts",
+    "./physics.ts": "./src/physics.ts",
     "./rapier.ts": "./src/rapier.ts",
+    "./shatter.ts": "./src/shatter.ts",
+    "./static.ts": "./src/static.ts",
     "./water.ts": "./src/water.ts",
     "./world.ts": "./src/world.ts"
   },

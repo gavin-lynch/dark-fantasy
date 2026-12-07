@@ -10,6 +10,7 @@
     "./fx.ts": "./src/fx.ts",
     "./hero.ts": "./src/hero.ts",
     "./hud.ts": "./src/hud.ts",
+    "./props.ts": "./src/props.ts",
     "./rooms.ts": "./src/rooms.ts",
     "./shadow.ts": "./src/shadow.ts",
     "./sword.ts": "./src/sword.ts"

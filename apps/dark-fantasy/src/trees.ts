@@ -4,7 +4,8 @@
 // with a thud and a shower of leaves, and breaks into logs: real rolling, floating physics props you can push about.
 // A stump stays.
 
-import type { Physics } from "@df/engine/physics.ts";
+import type { Props } from "@df/kit/props.ts";
+import type { Physics } from "@df/sim/physics.ts";
 import { RAPIER } from "@df/sim/rapier.ts";
 import type { Mat } from "@df/render/material/material.ts";
 import { mat } from "@df/render/material/material.ts";
@@ -91,6 +92,7 @@ export class Trees {
   events: TreeEvent[];
   list: TreeItem[];
   phys: Physics;
+  props: Props;
   scene: THREE.Scene;
   sfx: Sfx | null;
   trunkMat: Mat;
@@ -98,10 +100,12 @@ export class Trees {
   constructor(
     scene: THREE.Scene,
     level: TreesLevel,
-    phys: Physics,
+    props: Props,
     sfx: Sfx | null
   ) {
+    const { phys } = props;
     this.scene = scene;
+    this.props = props;
     this.phys = phys;
     this.sfx = sfx;
     this.list = [];
@@ -333,7 +337,7 @@ export class Trees {
     for (let i = 0; i < count; i += 1) {
       const along = 0.5 * scale + i * (len * scale + 0.12) + (len * scale) / 2,
         pos = tree.pos.clone().addScaledVector(tree.dir, along);
-      this.phys.log(
+      this.props.log(
         pos.x,
         tree.pos.y + radius * scale + 0.25 + i * 0.05,
         pos.z,

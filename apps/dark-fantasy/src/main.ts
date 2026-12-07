@@ -37,7 +37,7 @@ import { FOG_COLOR } from "./texture-painters.ts";
 
 import { initPhysics, RAPIER, GROUP, groups } from "@df/sim/rapier.ts";
 import { waveY } from "@df/sim/water.ts";
-import { Physics } from "@df/engine/physics.ts";
+import { Physics } from "@df/sim/physics.ts";
 
 import { Banner } from "@df/engine/cloth.ts";
 import { EventRouter } from "@df/core/time/events.ts";
@@ -68,6 +68,7 @@ import { HOLLOWMERE } from "./level-spec.ts";
 import { createSkulls } from "./skulls.ts";
 import type { TreeEvent, TreeItem } from "./trees.ts";
 import { Trees } from "./trees.ts";
+import { HollowmereProps } from "./props.ts";
 import type { FoeEntry, GameState, Npc } from "./types.ts";
 
 interface FogTail {
@@ -888,47 +889,48 @@ const magic = (() => {
   };
 })();
 
-const phys = new Physics(world, scene, level.atlas, sfx);
+const phys = new Physics(world, scene, sfx);
+const props = new HollowmereProps(phys, level.atlas);
 for (const prop of level.props) {
   if (prop.kind === "crate") {
-    phys.crate(prop.x, prop.y, prop.z, prop.s ?? 1, { mass: prop.mass });
+    props.crate(prop.x, prop.y, prop.z, prop.s ?? 1, { mass: prop.mass });
   } else if (prop.kind === "barrel") {
-    phys.barrel(prop.x, prop.y, prop.z);
+    props.barrel(prop.x, prop.y, prop.z);
   } else if (prop.kind === "pot") {
-    phys.pot(prop.x, prop.y, prop.z);
+    props.pot(prop.x, prop.y, prop.z);
   } else if (prop.kind === "ball") {
-    phys.ball(prop.x, prop.y, prop.z, prop.r, {
+    props.ball(prop.x, prop.y, prop.z, prop.r, {
       tile: prop.tile,
       mass: prop.mass,
       restitution: prop.restitution,
     });
   } else if (prop.kind === "loaf") {
-    phys.loaf(prop.x, prop.y, prop.z);
+    props.loaf(prop.x, prop.y, prop.z);
   } else if (prop.kind === "stool") {
-    phys.stool(prop.x, prop.y, prop.z);
+    props.stool(prop.x, prop.y, prop.z);
   } else if (prop.kind === "chair") {
-    phys.chair(prop.x, prop.y, prop.z, prop.rot ?? undefined);
+    props.chair(prop.x, prop.y, prop.z, prop.rot ?? undefined);
   } else if (prop.kind === "cup") {
-    phys.cup(prop.x, prop.y, prop.z);
+    props.cup(prop.x, prop.y, prop.z);
   } else if (prop.kind === "sack") {
-    phys.sack(prop.x, prop.y, prop.z);
+    props.sack(prop.x, prop.y, prop.z);
   } else if (prop.kind === "pumpkin") {
-    phys.pumpkin(prop.x, prop.y, prop.z, prop.s ?? 1);
+    props.pumpkin(prop.x, prop.y, prop.z, prop.s ?? 1);
   } else if (prop.kind === "urn") {
-    phys.urn(prop.x, prop.y, prop.z);
+    props.urn(prop.x, prop.y, prop.z);
   }
 }
 for (const room of level.rooms) {
   for (const door of room.doors) {
     if (!door.noPhys) {
-      phys.door(door);
+      props.door(door);
     }
   }
 }
 for (const sign of level.signs) {
-  phys.sign(sign.pivot, sign.tile);
+  props.sign(sign.pivot, sign.tile);
 }
-const boat = phys.boat(level.boatGeo, level.boat.pos, level.boat.moor);
+const boat = props.boat(level.boatGeo, level.boat.pos, level.boat.moor);
 phys.onSplash = (pos) => splash(pos, 6);
 phys.onBreak = (pos, kind) => {
   if (kind === "sack") {
@@ -1108,7 +1110,7 @@ const enemies = new Enemies(scene, {
   atlas: level.atlas,
 });
 // the valley's trees, each one fellable (trees.js); the sword finds them as it finds the dead
-const trees = new Trees(scene, level, phys, sfx);
+const trees = new Trees(scene, level, props, sfx);
 player.enemies = (() => [
   ...enemies.targets(),
   ...trees.targets(),

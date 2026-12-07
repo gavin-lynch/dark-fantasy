@@ -18,8 +18,8 @@ imports are the API.
 - **Look:** `Frame(canvas, look)` — default is `LOOKS.period`; pass any
   named Look (or your own) for title-specific CRT/fog dressing.
 - **lopoly door:** only this package’s `ps1.ts` may import `lopoly`.
-- **Physics:** world colliders + step/sync live in `physics.ts`; prop
-  factories (`crate`/`barrel`/`boat`/…) are methods on the same class —
-  extract to a sibling module only when a second consumer wants Rapier
-  without the prop kit.
+- **Physics:** the Rapier world, static colliders, buoyancy, shatter and
+  step/sync live in `@df/sim` (`physics.ts`, `static.ts`, `water.ts`,
+  `shatter.ts`) and draw nothing; the prop factories (`crate`/`barrel`/
+  `boat`/…) and their meshes are `@df/kit`'s `Props`, which a game extends.
 - **WorldSpec / levelFiles:** parameterized; no hardcoded app asset paths.

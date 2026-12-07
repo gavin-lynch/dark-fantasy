@@ -18,7 +18,7 @@ import type {
   RigidBody,
 } from "@dimforge/rapier3d-compat";
 import { damp, wrapA } from "@df/core/math/scalar.ts";
-import type { Physics } from "@df/engine/physics.ts";
+import type { Physics } from "@df/sim/physics.ts";
 import { flags, GRAVITY, GROUP, groups, RAPIER } from "@df/sim/rapier.ts";
 import type { Mat } from "@df/render/material/material.ts";
 import { mat } from "@df/render/material/material.ts";

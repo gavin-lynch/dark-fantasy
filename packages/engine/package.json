@@ -8,7 +8,6 @@
     "./cloth.ts": "./src/cloth.ts",
     "./input.ts": "./src/input.ts",
     "./load-world.ts": "./src/load-world.ts",
-    "./physics.ts": "./src/physics.ts",
     "./song.ts": "./src/song.ts",
     "./touch.ts": "./src/touch.ts",
     "./world-spec.ts": "./src/world-spec.ts"

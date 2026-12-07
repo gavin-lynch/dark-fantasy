@@ -8,7 +8,7 @@ import type { LevelContent } from "@df/core/world/data.ts";
 import { loadCompiledMeshes } from "@df/render/load/load-compiled.ts";
 import { parseWorldState } from "@df/sim/load-level.ts";
 import { loadWorld } from "@df/engine/load-world.ts";
-import type { MooringLine } from "@df/engine/physics.ts";
+import type { MooringLine } from "@df/kit/props.ts";
 import type { MatMesh } from "@df/render/material/material.ts";
 import { mat } from "@df/render/material/material.ts";
 import { rng } from "@df/render/material/psx.ts";
