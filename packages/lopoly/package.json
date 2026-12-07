@@ -1,6 +1,6 @@
 {
   "name": "lopoly",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "lo-fi + low-poly: a PS1-style three.js renderer — hardware-faithful feature model over an instance-based pipeline. Architecture: dark-fantasy docs/psx-engine-design.md.",
   "type": "module",
   "license": "MIT",

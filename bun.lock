@@ -31,10 +31,17 @@
     },
     "packages/engine": {
       "name": "@df/engine",
-      "version": "0.1.0",
+      "version": "0.2.0",
+      "dependencies": {
+        "lopoly": "workspace:^",
+      },
       "peerDependencies": {
+        "@dimforge/rapier3d-compat": "^0.21.0",
         "three": ">=0.150.0",
       },
+      "optionalPeers": [
+        "@dimforge/rapier3d-compat",
+      ],
     },
     "packages/harness": {
       "name": "@df/harness",
@@ -42,18 +49,24 @@
     },
     "packages/kit": {
       "name": "@df/kit",
-      "version": "0.1.0",
+      "version": "0.2.0",
+      "dependencies": {
+        "@df/engine": "workspace:^",
+      },
       "peerDependencies": {
-        "@df/engine": "workspace:*",
         "three": ">=0.150.0",
       },
     },
     "packages/lopoly": {
       "name": "lopoly",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "peerDependencies": {
+        "lil-gui": ">=0.19.0",
         "three": ">=0.150.0",
       },
+      "optionalPeers": [
+        "lil-gui",
+      ],
     },
   },
   "packages": {

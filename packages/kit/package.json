@@ -1,14 +1,33 @@
 {
   "name": "@df/kit",
-  "private": true,
-  "version": "0.1.0",
-  "description": "dark-fantasy gameplay kit: hero rig, follow-cam, HUD, feedback, rooms, fx, sword \u2014 generic mechanics, no content.",
+  "version": "0.2.0",
+  "description": "dark-fantasy gameplay kit: generic runners (camera, kinematic mover, biped rig, rooms, feedback, fx, HUD, sword) that titles drive with their own policies; no content.",
   "type": "module",
   "exports": {
-    "./*": "./src/*"
+    "./camera.ts": "./src/camera.ts",
+    "./env.ts": "./src/env.ts",
+    "./feedback.ts": "./src/feedback.ts",
+    "./fx.ts": "./src/fx.ts",
+    "./hero.ts": "./src/hero.ts",
+    "./hud.ts": "./src/hud.ts",
+    "./mover.ts": "./src/mover.ts",
+    "./rooms.ts": "./src/rooms.ts",
+    "./shadow.ts": "./src/shadow.ts",
+    "./sword.ts": "./src/sword.ts"
+  },
+  "files": [
+    "src",
+    "README.md"
+  ],
+  "dependencies": {
+    "@df/engine": "workspace:^"
   },
   "peerDependencies": {
-    "three": ">=0.150.0",
-    "@df/engine": "workspace:*"
+    "three": ">=0.150.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gavin-lynch/dark-fantasy.git",
+    "directory": "packages/kit"
   }
 }
