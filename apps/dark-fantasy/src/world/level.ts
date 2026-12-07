@@ -617,8 +617,8 @@ export async function buildLevel(
         for (const prop of allProps().slice(propCount)) {
           prop.x = turn.X(prop.x);
           prop.z = turn.Z(prop.z);
-          if (prop.rot !== null) {
-            prop.rot = (prop.rot ?? Number.NaN) + Math.PI;
+          if (typeof prop.rot === "number") {
+            prop.rot += Math.PI;
           }
         }
         for (const light of bakery.lights.slice(lightCount)) {
