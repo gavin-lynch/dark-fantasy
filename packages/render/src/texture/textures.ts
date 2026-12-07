@@ -1,7 +1,7 @@
 // The atlas machinery: tiny painted tiles laid out on one 512x576 canvas and
 // cut to 16 colours each (a 4-bit CLUT) with ps1Texture, so the whole level is
 // one material and one draw call. WHAT the tiles paint is content — it comes
-// in as a spec (from game/texture-painters.ts); this file only knows how to
+// in as a spec (from the game's presentation/painters/atlas.ts); this file only knows how to
 // lay out, paint and quantize a grid of tiles.
 import * as THREE from "three";
 import { texFromCanvas } from "./canvas.ts";

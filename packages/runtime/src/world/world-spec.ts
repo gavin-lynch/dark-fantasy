@@ -18,7 +18,7 @@ export interface WorldSpec {
   /** where the player starts, and which way they face (radians) */
   spawn: [number, number, number];
   spawnYaw: number;
-  /** the painted tiles: the atlas to build (the game's texture-painters) */
+  /** the painted tiles: the atlas to build (the game's presentation/painters) */
   atlas: () => AtlasSpec;
   /** the baked atlas file, if the game has one (tools/bake-textures.ts);
    * loadWorld prefers it and falls back to painting when it is not there */

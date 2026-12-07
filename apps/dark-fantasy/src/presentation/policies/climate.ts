@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { mixEnv } from "@df/core/env/env.ts";
 import type { Climate, EnvState } from "@df/core/env/env.ts";
 import { DAWN, DAWN_SUN, LIGHT, SUN } from "../../content/lights.ts";
-import { DAWN_FOG, FOG_COLOR } from "../texture-painters.ts";
+import { DAWN_FOG, FOG_COLOR } from "../painters/sky.ts";
 
 export const DUSK_ENV: EnvState = {
   sunDir: SUN,

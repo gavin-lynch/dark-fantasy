@@ -1,66 +1,62 @@
 // Hollowmere: a small dark-fantasy PS1-style game. A knight in a village stuck in endless dusk under Blackspire
 // Keep: run, jump, climb, swim, and gather the fifteen soul shards.
-
-import { setFog } from "@df/render/material/context.ts";
-import { setLight } from "@df/render/material/context.ts";
-import { applyEnv } from "@df/runtime/env/env.ts";
 import * as THREE from "three";
-import { HollowmereHud } from "../presentation/hud-screens.ts";
-import { buildLevel, WATER_Y } from "../world/level.ts";
-import { pickLook } from "../presentation/look.ts";
-import { Player } from "../actors/player/player.ts";
-import { createFollowCam } from "../presentation/policies/camera.ts";
-import { DUSK_ENV } from "../presentation/policies/climate.ts";
-import { HOLLOWMERE_FEEL } from "../presentation/policies/feel.ts";
-import { hollowmereFx } from "../presentation/policies/fx.ts";
-import { HOLLOWMERE_INPUT } from "../presentation/policies/input.ts";
-import { Sfx } from "../presentation/sfx.ts";
-import { FOG_COLOR } from "../presentation/texture-painters.ts";
-
+import { setFog, setLight } from "@df/render/material/context.ts";
+import { applyEnv } from "@df/runtime/env/env.ts";
 import { Physics } from "@df/sim/physics.ts";
-
-import { createInput } from "./menus.ts";
 import { Feedback } from "@df/runtime/fx/feedback.ts";
 import { createFx } from "@df/runtime/fx/particles.ts";
 import { createRooms } from "@df/runtime/rooms/rooms.ts";
-import { createSword } from "../actors/player/sword.ts";
-import { createAmbient } from "../world/hollowmere/ambient.ts";
-import { createBloom } from "../world/hollowmere/crystal.ts";
-import { SWORD_OUCH, SWORD_OUCH_DAWN } from "../content/dialogue.ts";
-import { readFlags } from "./flags.ts";
-import { newGameState } from "./state.ts";
+import { Clock } from "@df/core/time/clock.ts";
+import { boot } from "@df/runtime/shell/boot.ts";
+import { startLoop } from "@df/runtime/shell/loop.ts";
+import { ModeStack } from "@df/runtime/shell/modes.ts";
+import { Fish } from "../actors/fauna/fish.ts";
+import { gemGeometry } from "../actors/fauna/gem.ts";
+import { createSkulls } from "../actors/fauna/skulls.ts";
 import { createFoes } from "../actors/foes.ts";
-import type { FogArgs } from "./render.ts";
-import { createRender } from "./render.ts";
-import { createFrameSystems } from "./systems.ts";
-import { createGameStep, NONE } from "./step.ts";
-import { exposeDebug } from "./debug.ts";
-import { populate } from "../world/populate.ts";
-import { createBanners } from "../world/hollowmere/banners.ts";
-import { createEmbers } from "../presentation/embers.ts";
-import { createRipples } from "../presentation/ripples.ts";
-import { createEventFx } from "../presentation/event-fx.ts";
+import { ATTACKS } from "../actors/player/knight-clips.ts";
+import { KNIGHT } from "../actors/player/knight.ts";
+import { Player } from "../actors/player/player.ts";
+import { createSword } from "../actors/player/sword.ts";
 import {
   createVillagerAI,
   giveWalks,
   stageVillagers,
 } from "../actors/villagers.ts";
-import { createMagic, createWizard } from "../world/tower/magic.ts";
-import { buildFar } from "../world/far/far.ts";
-import { createFinale } from "./finale.ts";
-import { Fish } from "../actors/fauna/fish.ts";
-import { gemGeometry } from "../actors/fauna/gem.ts";
-import { createKeep } from "../world/keep/keep.ts";
-import { KNIGHT } from "../actors/player/knight.ts";
-import { ATTACKS } from "../actors/player/knight-clips.ts";
+import { SWORD_OUCH, SWORD_OUCH_DAWN } from "../content/dialogue.ts";
 import { HOLLOWMERE } from "../content/level-spec.ts";
-import { createSkulls } from "../actors/fauna/skulls.ts";
+import { createEmbers } from "../presentation/embers.ts";
+import { createEventFx } from "../presentation/event-fx.ts";
+import { HollowmereHud } from "../presentation/hud-screens.ts";
+import { pickLook } from "../presentation/look.ts";
+import { FOG_COLOR } from "../presentation/painters/sky.ts";
+import { createFollowCam } from "../presentation/policies/camera.ts";
+import { DUSK_ENV } from "../presentation/policies/climate.ts";
+import { HOLLOWMERE_FEEL } from "../presentation/policies/feel.ts";
+import { hollowmereFx } from "../presentation/policies/fx.ts";
+import { HOLLOWMERE_INPUT } from "../presentation/policies/input.ts";
+import { createRipples } from "../presentation/ripples.ts";
+import { Sfx } from "../presentation/sfx.ts";
+import { buildFar } from "../world/far/far.ts";
+import { createAmbient } from "../world/hollowmere/ambient.ts";
+import { createBanners } from "../world/hollowmere/banners.ts";
+import { createBloom } from "../world/hollowmere/crystal.ts";
+import { createKeep } from "../world/keep/keep.ts";
+import { buildLevel, WATER_Y } from "../world/level.ts";
+import { populate } from "../world/populate.ts";
 import { HollowmereProps } from "../world/shared/props.ts";
+import { createMagic, createWizard } from "../world/tower/magic.ts";
+import { exposeDebug } from "./debug.ts";
+import { createFinale } from "./finale.ts";
+import { readFlags } from "./flags.ts";
+import { createInput } from "./menus.ts";
+import type { FogArgs } from "./render.ts";
+import { createRender } from "./render.ts";
+import { newGameState } from "./state.ts";
+import { createGameStep, NONE } from "./step.ts";
+import { createFrameSystems } from "./systems.ts";
 import type { GameMode } from "./types.ts";
-import { Clock } from "@df/core/time/clock.ts";
-import { boot } from "@df/runtime/shell/boot.ts";
-import { startLoop } from "@df/runtime/shell/loop.ts";
-import { ModeStack } from "@df/runtime/shell/modes.ts";
 
 const flags = readFlags(location.search);
 const look = pickLook(flags.look);

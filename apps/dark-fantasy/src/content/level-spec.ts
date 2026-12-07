@@ -3,7 +3,7 @@
 // knight wakes. The assembled structures live in buildLevel(); this is what
 // the engine needs before any of that runs.
 import { SUN } from "./lights.ts";
-import { atlasSpec } from "../presentation/texture-painters.ts";
+import { atlasSpec } from "../presentation/painters/atlas.ts";
 import type { WorldSpec } from "@df/runtime/world/world-spec.ts";
 
 export const HOLLOWMERE: WorldSpec = {

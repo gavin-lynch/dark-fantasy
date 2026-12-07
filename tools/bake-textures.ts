@@ -56,7 +56,7 @@ ${importMapJson("local")}
 writeFileSync(
   join(bake, "page-paint.ts"),
   `
-import { atlasSpec } from "/apps/dark-fantasy/src/presentation/texture-painters.ts";
+import { atlasSpec } from "/apps/dark-fantasy/src/presentation/painters/atlas.ts";
 import { makeAtlas } from "/packages/render/src/texture/textures.ts";
 
 const tex = makeAtlas(atlasSpec());
@@ -90,7 +90,7 @@ window.addEventListener("unhandledrejection", (e) =>
   })
 );
 import { paintSprite, spriteNames, spriteEntry } from "/packages/render/src/texture/textures.ts";
-import "/apps/dark-fantasy/src/presentation/texture-painters.ts";
+import "/apps/dark-fantasy/src/presentation/painters/atlas.ts";
 import "/apps/dark-fantasy/src/actors/enemies/enemies.ts";
 import "/apps/dark-fantasy/src/actors/fauna/fish.ts";
 import "/apps/dark-fantasy/src/presentation/banner-art.ts";

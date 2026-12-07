@@ -1175,7 +1175,7 @@ writeFileSync(
   join(golden, "page-atlascode.ts"),
   atlasPair(
     "atlascode",
-    `import { atlasSpec } from "/apps/dark-fantasy/src/presentation/texture-painters.ts";
+    `import { atlasSpec } from "/apps/dark-fantasy/src/presentation/painters/atlas.ts";
 import { makeAtlas } from "/packages/render/src/texture/textures.ts";
 const atlas = makeAtlas(atlasSpec());`
   )
@@ -1282,7 +1282,7 @@ import { HOLLOWMERE_LOOK } from "/apps/dark-fantasy/src/presentation/look.ts";
 import { buildLevel } from "/apps/dark-fantasy/src/world/level.ts";
 import { LIGHT, SUN } from "/apps/dark-fantasy/src/content/lights.ts";
 import { HOLLOWMERE } from "/apps/dark-fantasy/src/content/level-spec.ts";
-import { FOG_COLOR } from "/apps/dark-fantasy/src/presentation/texture-painters.ts";
+import { FOG_COLOR } from "/apps/dark-fantasy/src/presentation/painters/sky.ts";
 
 const canvas = document.createElement("canvas");
 document.body.appendChild(canvas);
@@ -1374,7 +1374,7 @@ import {
   spriteIsBaked,
   spriteTex,
 } from "/packages/render/src/texture/textures.ts";
-import "/apps/dark-fantasy/src/presentation/texture-painters.ts";
+import "/apps/dark-fantasy/src/presentation/painters/atlas.ts";
 import "/apps/dark-fantasy/src/actors/enemies/enemies.ts";
 import "/apps/dark-fantasy/src/actors/fauna/fish.ts";
 import "/apps/dark-fantasy/src/presentation/banner-art.ts";

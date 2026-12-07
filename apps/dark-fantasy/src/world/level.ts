@@ -1,7 +1,7 @@
 // Hollowmere and Blackspire Keep: the playing area. Built the way PS1 levels were: quads that each pick one tile
 // of a shared texture page, light baked into the vertex colours (moon, night sky, shadows, lantern and fire
 // light, a little ambient occlusion), and a collision world of boxes, cylinders and a height field.
-
+import * as THREE from "three";
 import { bake } from "@df/render/bake/bake.ts";
 import { Builder } from "@df/render/mesh/builder.ts";
 import type { LevelContent } from "@df/core/world/data.ts";
@@ -14,49 +14,48 @@ import { mat } from "@df/render/material/material.ts";
 import { rng } from "@df/render/material/psx.ts";
 import { World } from "@df/sim/world.ts";
 import type { WorldSpec } from "@df/runtime/world/world-spec.ts";
-import * as THREE from "three";
-import { bridge } from "./keep/bridge.ts";
-import { castle } from "./keep/castle.ts";
+import { add, mul, norm } from "@df/core/math/vec3.ts";
+import { DAWN_SUN, LIGHT, SUN } from "../content/lights.ts";
+import { makeSky, SKY_EL0, SKY_EL1 } from "../presentation/painters/sky.ts";
 import { gibbet, graveyard } from "./hollowmere/graveyard.ts";
-import { HALL, keepHall } from "./keep/hall.ts";
 import {
   enterable,
   furnishBakery,
   furnishCottage,
 } from "./hollowmere/houses.ts";
-import { DAWN_SUN, LIGHT, SUN } from "../content/lights.ts";
 import { grandStair } from "./hollowmere/stair.ts";
-import type { FireSpot } from "./shared/structures.ts";
-import { cart, mushrooms, netRack } from "./shared/structures.ts";
 import {
   buildTerrain,
   FLIGHTS,
   KEEP_Y,
   STAIR_TOP,
 } from "./hollowmere/terrain.ts";
-import { makeSky, SKY_EL0, SKY_EL1 } from "../presentation/texture-painters.ts";
-import { wizardTower } from "./tower/tower.ts";
-
+import { bridge } from "./keep/bridge.ts";
+import { castle } from "./keep/castle.ts";
+import { HALL, keepHall } from "./keep/hall.ts";
+import type { FireSpot } from "./shared/structures.ts";
 import {
-  CHIMNEYS,
-  GLOW,
   addProp,
   allProps,
   barrel,
   bush,
+  cart,
+  CHIMNEYS,
   crate,
   decal,
+  GLOW,
   halfTurn,
   house,
   lamp,
+  mushrooms,
+  netRack,
   noticeRoof,
-  resetProps,
-  reeds,
   rbox,
+  reeds,
+  resetProps,
   rock,
 } from "./shared/structures.ts";
-
-import { add, mul, norm } from "@df/core/math/vec3.ts";
+import { wizardTower } from "./tower/tower.ts";
 
 type Vec3 = number[];
 // the code path's fires: every build pass gives its flame a facing vector
