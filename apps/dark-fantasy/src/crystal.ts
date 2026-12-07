@@ -87,10 +87,11 @@ export function createBloom(deps: CrystalDeps) {
         a1 = ((i + 1) / n) * Math.PI * 2;
       const A = [Math.cos(a0) * r, ry, Math.sin(a0) * r],
         B = [Math.cos(a1) * r, ry, Math.sin(a1) * r];
-      for (const [tri, col] of [
+      const faces: [number[][], THREE.Color][] = [
         [[[0, top, 0], B, A], up[i % 2]],
         [[[0, bot, 0], A, B], dn[i % 2]],
-      ]) {
+      ];
+      for (const [tri, col] of faces) {
         for (const v of tri) {
           p.push(...v);
           c.push(col.r, col.g, col.b);

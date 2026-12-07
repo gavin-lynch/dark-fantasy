@@ -2,6 +2,7 @@
 // Keep: run, jump, climb, swim, and gather the fifteen soul shards.
 import * as THREE from "three";
 import { Frame, U, features, mat, setLight, setFog } from "@df/engine/ps1.ts";
+import type { MatMesh } from "@df/engine/ps1.ts";
 import { spriteTex } from "@df/engine/textures.ts";
 import { buildLevel, WATER_Y, CY } from "./level.ts";
 import { FOG_COLOR } from "./texture-painters.ts";
@@ -1290,7 +1291,7 @@ const readInput = () => knightInput(input.readIntents());
 let moveYaw = 0,
   moveSig = "";
 // ripples: rings that spread on the water and fade (B + F, the colour going to black)
-const rings: { m: THREE.Mesh; t: number; size: number }[] = [];
+const rings: { m: MatMesh; t: number; size: number }[] = [];
 let rippleT = 0;
 const RING_GEO = (() => {
   const p: number[] = [],

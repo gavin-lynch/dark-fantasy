@@ -96,7 +96,7 @@ export function sampleClip(c: Clip, f: number): PoseMap {
     [f1, p1] = c.keys[i + 1],
     u = ease(clamp((f - f0) / Math.max(1e-4, f1 - f0), 0, 1)),
     o: PoseMap = {};
-  for (const ch of c.chans) {
+  for (const ch of c.chans ?? []) {
     o[ch] = p0[ch] + (p1[ch] - p0[ch]) * u;
   }
   return o;

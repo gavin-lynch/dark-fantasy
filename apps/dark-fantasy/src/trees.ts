@@ -5,6 +5,7 @@
 // A stump stays.
 import * as THREE from "three";
 import { mat } from "@df/engine/ps1.ts";
+import type { Mat } from "@df/engine/ps1.ts";
 import { Builder, bake } from "./level.ts";
 import { LIGHT, SUN } from "./lights.ts";
 import { RAPIER } from "@df/engine/physics.ts";
@@ -56,13 +57,13 @@ export interface TreeItem {
 }
 
 export class Trees {
-  cardMat: THREE.ShaderMaterial;
+  cardMat: Mat;
   events: TreeEvent[];
   list: TreeItem[];
   phys: Physics;
   scene: THREE.Scene;
   sfx: Sfx | null;
-  trunkMat: THREE.ShaderMaterial;
+  trunkMat: Mat;
 
   constructor(scene, level, phys, sfx) {
     this.scene = scene;
@@ -113,7 +114,7 @@ export class Trees {
       for (const [b, m] of [
         [B, this.trunkMat],
         [BD, this.cardMat],
-      ]) {
+      ] as const) {
         if (!b.positions.length) {
           continue;
         }

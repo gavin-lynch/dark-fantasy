@@ -79,5 +79,5 @@ export function sampleEnv(keys: readonly [number, EnvState][], t: number) {
       return mixEnv(a, b, (t - t0) / (t1 - t0));
     }
   }
-  return keys.at(-1)[1];
+  return keys[keys.length - 1][1];
 }

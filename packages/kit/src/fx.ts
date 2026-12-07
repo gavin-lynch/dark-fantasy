@@ -4,6 +4,7 @@
 // landing) is its own policy.
 import * as THREE from "three";
 import { mat } from "@df/engine/ps1.ts";
+import type { MatMesh } from "@df/engine/ps1.ts";
 import {
   particleScale,
   ringVelocity,
@@ -11,7 +12,7 @@ import {
 } from "@df/engine/particles.ts";
 import type { Particle, Spray } from "@df/engine/particles.ts";
 
-export type BitMesh = THREE.Mesh & { userData: Particle };
+export type BitMesh = MatMesh & { userData: Particle };
 
 export interface FxDeps {
   scene: THREE.Scene;

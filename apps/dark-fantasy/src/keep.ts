@@ -4,6 +4,7 @@
 // at dawn, and Lord Corvane's ghost waiting on his throne in the great hall.
 import * as THREE from "three";
 import { mat } from "@df/engine/ps1.ts";
+import type { MatMesh } from "@df/engine/ps1.ts";
 import { Builder } from "./level.ts";
 import { CY, HALL } from "./level.ts";
 import { RAPIER } from "@df/engine/physics.ts";
@@ -150,7 +151,8 @@ export function createKeep(deps: KeepDeps) {
     seat(p, { legs: -1.45, knees: 1.45, arms: [-0.5, -0.9] });
     p.root.position.set(g.pos.x, CY + 1.25 - 0.94 * p.scale, g.pos.z);
     p.root.rotation.y = g.yaw;
-    p.root.traverse((o) => {
+    p.root.traverse((obj) => {
+      const o = obj as MatMesh;
       if (o.isMesh) {
         const map = o.material.uniforms?.map?.value;
         o.material = mat({

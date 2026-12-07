@@ -5,6 +5,7 @@
 // throne in the great hall.
 import * as THREE from "three";
 import { mat, setFog } from "@df/engine/ps1.ts";
+import type { MatMesh } from "@df/engine/ps1.ts";
 import { applyEnv, fogHex } from "@df/kit/env.ts";
 import type { buildLevel } from "./level.ts";
 import { CY } from "./level.ts";
@@ -75,7 +76,7 @@ export interface FinaleDeps {
   fog: [string, number, number, unknown];
   under: () => boolean;
   burst: (pos: THREE.Vector3, color: string) => void;
-  beam: THREE.Mesh;
+  beam: MatMesh;
   crows: { ph: number; flee?: THREE.Vector3 }[];
   /** the great doors swinging, 0 to 1 (their collider goes too) */
   openDoors: (k: number) => void;

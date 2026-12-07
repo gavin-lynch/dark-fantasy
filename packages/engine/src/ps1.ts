@@ -196,7 +196,7 @@ export function mat(o: MatOpts = {}) {
   const k = o.intensity ?? 1;
   // the game's own model: affineLight + the uniform cutout (the game has
   // no fixed 0.3 path); its textures arrive pre-authored, so no filtering
-  const m = core().material({
+  const base = core().material({
     map: o.map ?? null,
     filter: false,
     color: new THREE.Color(col.r * k, col.g * k, col.b * k),
@@ -218,6 +218,12 @@ export function mat(o: MatOpts = {}) {
     depthWrite: o.depthWrite,
     features: { affineLight: true },
   });
+  const m = Object.assign(base, {
+    setColor(c: THREE.ColorRepresentation, kk = 1) {
+      const q = new THREE.Color(c);
+      base.uniforms.uColor.value.set(q.r * kk, q.g * kk, q.b * kk);
+    },
+  });
   m.side = o.side ?? THREE.FrontSide;
   // keep the options the material was minted with: the level export
   // (tools/bake-level.ts) files them in the glb's material extras, and
@@ -225,12 +231,12 @@ export function mat(o: MatOpts = {}) {
   // channel for the game's own authored content (name flags stay the
   // convention for DCC files, see lopoly's applyToGLTF)
   m.userData.psx = { ...o, map: undefined };
-  m.setColor = (c: THREE.ColorRepresentation, kk = 1) => {
-    const q = new THREE.Color(c);
-    m.uniforms.uColor.value.set(q.r * kk, q.g * kk, q.b * kk);
-  };
   return m;
 }
+/** the game's material, as mat() mints it */
+export type Mat = ReturnType<typeof mat>;
+/** a mesh wearing one */
+export type MatMesh = THREE.Mesh<THREE.BufferGeometry, Mat>;
 
 // ---------- textures ----------
 export function canvasTex(
@@ -243,6 +249,9 @@ export function canvasTex(
   c.width = w;
   c.height = h;
   const g = c.getContext("2d", { willReadFrequently: true });
+  if (!g) {
+    throw new Error("canvasTex: no 2d canvas context");
+  }
   draw(g, w, h);
   return texFromCanvas(c, repeat);
 }

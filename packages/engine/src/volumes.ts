@@ -27,10 +27,17 @@ export interface Volume {
 }
 
 export function contains(v: Volume, p: Pt) {
+  // an unset side compares false, as undefined does: it contains nothing
+  const {
+    x0 = Number.NaN,
+    x1 = Number.NaN,
+    z0 = Number.NaN,
+    z1 = Number.NaN,
+  } = v;
   return (
     (v.round
       ? Math.hypot(p.x - v.round.x, p.z - v.round.z) < v.round.r
-      : p.x > v.x0 && p.x < v.x1 && p.z > v.z0 && p.z < v.z1) &&
+      : p.x > x0 && p.x < x1 && p.z > z0 && p.z < z1) &&
     (v.y0 === undefined || p.y > v.y0) &&
     (v.y1 === undefined || p.y < v.y1)
   );

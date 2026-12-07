@@ -12,6 +12,7 @@
 // first ring tucks just under the valley's edge, then it blends out into the far landscape over 70 m.
 import * as THREE from "three";
 import { mat, rng } from "@df/engine/ps1.ts";
+import type { MatMesh } from "@df/engine/ps1.ts";
 import { Builder, bake, rbox, bedK } from "./level.ts";
 import { LIGHT, SUN } from "./lights.ts";
 import { clamp, sm } from "@df/engine/v3.ts";
@@ -393,7 +394,7 @@ function halo(group, p, col, size, k = 0.5) {
       depthWrite: false,
     })
   );
-  m.position.set(...p);
+  m.position.fromArray(p);
   m.scale.setScalar(size);
   m.renderOrder = 3;
   group.add(m);
@@ -1306,12 +1307,12 @@ export function buildFar(scene, level) {
     for (const [b, m] of [
       [FB, fallsMat],
       [SB, sprayMat],
-    ]) {
+    ] as const) {
       const mesh = new THREE.Mesh(b.geometry(), m);
       mesh.renderOrder = 2;
       group.add(mesh);
     }
-    const mists: { m: THREE.Mesh; ph: number }[] = [];
+    const mists: { m: MatMesh; ph: number }[] = [];
     for (let i = 0; i < 5; i += 1) {
       const MB = new Builder();
       MB.cards(0, 0, 0, 10, 8, "smoke", { n: 2, hint: {} });
@@ -1359,7 +1360,7 @@ export function buildFar(scene, level) {
     for (const [b, m] of [
       [B, farMat],
       [BD, cardMat],
-    ]) {
+    ] as const) {
       const mesh = new THREE.Mesh(
         b.geometry({ colors: bake(b, stub, LIGHT, SUN) }),
         m
@@ -1466,7 +1467,7 @@ export function buildFar(scene, level) {
     });
     const sails = mills.map((p, i) => {
       const m = new THREE.Mesh(sailGeo, sailMat);
-      m.position.set(...p);
+      m.position.fromArray(p);
       m.rotation.x = i;
       group.add(m);
       return m;

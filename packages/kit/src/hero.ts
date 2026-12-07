@@ -153,6 +153,26 @@ interface Hero {
   rootInv: THREE.Matrix4;
   anim?: HeroAnim;
 }
+type HeroBones = Pick<
+  Hero,
+  | "hips"
+  | "torso"
+  | "head"
+  | "hair"
+  | "pack"
+  | "shL"
+  | "elL"
+  | "wrL"
+  | "shR"
+  | "elR"
+  | "wrR"
+  | "thL"
+  | "knL"
+  | "ankL"
+  | "thR"
+  | "knR"
+  | "ankR"
+>;
 interface AnimState {
   t: number;
   speed: number;
@@ -465,7 +485,9 @@ export function makeHero(
   for (const p of parts) {
     root.add(p.mesh);
   }
-  const B = Object.fromEntries(shape.bones.map((b, i) => [b[0], bones[i]]));
+  const B = Object.fromEntries(
+    shape.bones.map((b, i) => [b[0], bones[i]])
+  ) as HeroBones;
   const scarfMat = mat({ map: SHARED.body, amb, sunK, side: THREE.DoubleSide }),
     plumeMat = mat({
       map: SHARED.headTex,

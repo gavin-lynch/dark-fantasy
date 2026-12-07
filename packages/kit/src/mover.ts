@@ -263,7 +263,7 @@ export class KinematicMover<
       const o = { x: s.pos.x + ox, y: s.pos.y + 0.25, z: s.pos.z + oz };
       const hit = this.ray(o, { x: 0, y: -1, z: 0 }, 0.6);
       const b = hit?.collider.parent();
-      if (b?.isDynamic()) {
+      if (hit && b?.isDynamic()) {
         s.groundBody = b;
         f.groundPt = { x: o.x, y: o.y - hit.timeOfImpact, z: o.z };
         return;

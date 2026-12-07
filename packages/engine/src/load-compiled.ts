@@ -9,7 +9,7 @@
 import type * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { mat, renameAuthoredSlots } from "./ps1.ts";
-import type { MatOpts } from "./ps1.ts";
+import type { Mat, MatMesh, MatOpts } from "./ps1.ts";
 import { World } from "./world.ts";
 
 /** Where the game's compiled level files are served (tools/bake-level.ts
@@ -27,7 +27,7 @@ export interface LevelFiles {
 export async function loadCompiledMeshes(
   atlas: THREE.Texture,
   files?: LevelFiles
-): Promise<Record<string, THREE.Mesh> | null> {
+): Promise<Record<string, MatMesh> | null> {
   if (!files) {
     return null;
   }
@@ -40,8 +40,8 @@ export async function loadCompiledMeshes(
       await resp.arrayBuffer(),
       ""
     );
-    const meshes: Record<string, THREE.Mesh> = {};
-    const rebuilt = new Map<THREE.Material, THREE.ShaderMaterial>();
+    const meshes: Record<string, MatMesh> = {};
+    const rebuilt = new Map<THREE.Material, Mat>();
     gltf.scene.traverse((child) => {
       if (!(child as THREE.Mesh).isMesh) {
         return;
@@ -61,7 +61,7 @@ export async function loadCompiledMeshes(
       renameAuthoredSlots(mesh.geometry);
       const ro = mesh.userData.renderOrder as number | undefined;
       mesh.renderOrder = ro ?? 0;
-      meshes[mesh.name] = mesh;
+      meshes[mesh.name] = mesh as MatMesh;
     });
     return meshes;
   } catch {

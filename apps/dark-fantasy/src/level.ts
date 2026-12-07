@@ -3,6 +3,7 @@
 // light, a little ambient occlusion), and a collision world of boxes, cylinders and a height field.
 import * as THREE from "three";
 import { mat, rng } from "@df/engine/ps1.ts";
+import type { MatMesh } from "@df/engine/ps1.ts";
 import { loadWorld } from "@df/engine/load-world.ts";
 import {
   loadCompiledMeshes,
@@ -359,7 +360,7 @@ export async function buildLevel(
         hint: {},
       });
       const m = new THREE.Mesh(FB.geometry(), fireMat);
-      m.position.set(...f.p);
+      m.position.fromArray(f.p);
       m.renderOrder = 2;
       scene.add(m);
       return m;
@@ -1241,7 +1242,7 @@ export async function buildLevel(
         wave: 0.06,
         side: THREE.DoubleSide,
       });
-      const meshes: Record<string, THREE.Mesh> = {};
+      const meshes: Record<string, MatMesh> = {};
       return { levelMat, dsMat, decalMat, waterMat, meshes };
     };
     const { levelMat, dsMat, decalMat, waterMat, meshes } = mats();
@@ -1288,7 +1289,7 @@ export async function buildLevel(
         ["foliage", BD, dsMat],
         ["decals", BDec, decalMat],
         ["water", BW, waterMat],
-      ]) {
+      ] as const) {
         const colors =
           name === "water"
             ? new Float32Array(b.positions.length).fill(0.95)
@@ -1604,9 +1605,9 @@ export async function buildLevel(
     if (fileRoom) {
       tower.room = fileRoom as typeof tower.room;
     }
-    const meshes: Record<string, THREE.Mesh> = {};
+    const meshes: Record<string, MatMesh> = {};
     for (const [name, mesh] of Object.entries(
-      files as Record<string, THREE.Mesh>
+      files as Record<string, MatMesh>
     )) {
       scene.add(mesh);
       meshes[name] = mesh;
