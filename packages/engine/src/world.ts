@@ -175,7 +175,7 @@ export class World {
     w?: number;
     inside?: unknown;
     name?: string;
-    outer?: { x0: number; x1: number; z0: number; z1: number };
+    outer?: { x0: number; x1: number; z0: number; z1: number; top?: number };
     planes?: Array<{
       n: number[];
       d: number;

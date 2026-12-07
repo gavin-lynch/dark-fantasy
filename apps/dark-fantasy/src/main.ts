@@ -26,6 +26,7 @@ import {
 } from "./people.ts";
 import { HollowmereHud } from "./hud-screens.ts";
 import { talkStep } from "./dialog-runtime.ts";
+import { nearest } from "@df/engine/volumes.ts";
 import { Sfx } from "./sfx.ts";
 import {
   initPhysics,
@@ -1480,23 +1481,14 @@ function modeInput(inp) {
   }
 }
 // the villager the knight is nearest to (within talking distance)
-function nearestNpc() {
-  let near: Npc | null = null,
-    nd = 2.6;
-  for (const n of npcs) {
-    if (n.hidden) {
-      continue;
-    }
-    const d = Math.hypot(
-      n.p.root.position.x - player.pos.x,
-      n.p.root.position.z - player.pos.z
-    );
-    if (d < nd && Math.abs(n.p.root.position.y - player.pos.y) < 2) {
-      near = n;
-      nd = d;
-    }
-  }
-  return near;
+function nearestNpc(): Npc | null {
+  return nearest(
+    player.pos,
+    npcs,
+    2.6,
+    (n) => n.p.root.position,
+    (n) => !n.hidden && Math.abs(n.p.root.position.y - player.pos.y) < 2
+  );
 }
 // paused: the knight keeps breathing on the condition screen (standing, whatever he was doing)
 function pausedPose(dt) {

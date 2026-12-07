@@ -1,16 +1,17 @@
 // Rooms: the camera's way in, walls and roofs that fade, a name card. Each room
-// of the village swells a weight as you walk in through the door (its doors
-// still glow through when you stand near them outside); the walls and roof fade
-// out when the camera is behind them (or something blocks the view in), the
-// knight's colours lift out of the gloom, and the room's or valley-place's name
-// shows on a card.
+// is a volume in one VolumeField: its weight swells as you walk in through the
+// door (its doors still glow through when you stand near them outside); the
+// walls and roof fade out when the camera is behind them (or the sight line
+// crosses the house), the knight's colours lift out of the gloom, and the
+// room's or valley-place's name shows on a card off the enter edge.
 import * as THREE from "three";
 import { U } from "@df/engine/ps1.ts";
 import type { World } from "@df/engine/world.ts";
 import { tintHero } from "./hero.ts";
 import type { makeHero } from "./hero.ts";
 import { sm as smooth } from "@df/engine/v3.ts";
-import { VolumeTracker } from "@df/engine/volumes.ts";
+import type { Volume } from "@df/engine/volumes.ts";
+import { VolumeField, crosses } from "@df/engine/volumes.ts";
 import { damp } from "@df/engine/motion.ts";
 
 // the slice of the level rooms reads, typed structurally (the game's buildLevel
@@ -48,8 +49,35 @@ export interface RoomsDeps {
   focus: RoomFocus;
 }
 
+type Room = RoomsLevel["rooms"][number];
+/** a room as a volume: its floor plan (a little below the floor, so a step
+ * down still counts), the room itself, and the house's bulk for sight lines */
+interface RoomVolume extends Volume {
+  room: Room;
+  bulk: Volume;
+}
+
 export function createRooms(deps: RoomsDeps) {
   const { state, level, player, camera, focus } = deps;
+  const roomVolumes: RoomVolume[] = level.rooms.map((r) => ({
+    x0: r.x0,
+    x1: r.x1,
+    z0: r.z0,
+    z1: r.z1,
+    round: r.round,
+    y0: r.y0 - 0.6,
+    y1: r.y1,
+    room: r,
+    bulk: {
+      x0: r.outer.x0,
+      x1: r.outer.x1,
+      z0: r.outer.z0,
+      z1: r.outer.z1,
+      y0: 1,
+      y1: r.outer.top,
+    },
+  }));
+  const roomField = new VolumeField(roomVolumes, (v, p) => doorGlow(v.room, p));
 
   function fadeTo(id, target, dt) {
     const v = U.uFade.value,
@@ -58,30 +86,6 @@ export function createRooms(deps: RoomsDeps) {
     if (v[id] < 0.01) {
       v[id] = 0;
     }
-  }
-
-  function blocks(a, b, O) {
-    // does the line from the camera to the knight pass through this house?
-    for (let i = 1; i < 14; i += 1) {
-      const t = i / 14,
-        x = a.x + (b.x - a.x) * t,
-        y = a.y + (b.y - a.y) * t,
-        z = a.z + (b.z - a.z) * t;
-      if (x > O.x0 && x < O.x1 && z > O.z0 && z < O.z1 && y > 1 && y < O.top) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  function insideRoom(r, p) {
-    return (
-      (r.round
-        ? Math.hypot(p.x - r.round.x, p.z - r.round.z) < r.round.r
-        : p.x > r.x0 && p.x < r.x1 && p.z > r.z0 && p.z < r.z1) &&
-      p.y > r.y0 - 0.6 &&
-      p.y < r.y1
-    );
   }
 
   // outside a room, its doors still glow through when you stand near them
@@ -118,12 +122,12 @@ export function createRooms(deps: RoomsDeps) {
   }
 
   // fade a room's walls and roof out when the camera is behind them (or something blocks the view in)
-  function fadeRoom(r, c, head, dt) {
-    const O = r.outer,
-      fr = smooth(0.08, 0.6, r.w),
-      fw = smooth(0.55, 0.92, r.w),
-      occl = r.w < 0.3 && blocks(c, head, O),
-      beyond = beyondFaces(r, c, O);
+  function fadeRoom(v: RoomVolume, w: number, c, head, dt) {
+    const r = v.room,
+      fr = smooth(0.08, 0.6, w),
+      fw = smooth(0.55, 0.92, w),
+      occl = w < 0.3 && crosses(v.bulk, c, head),
+      beyond = beyondFaces(r, c, r.outer);
     for (const f of ["s", "n", "e", "w"]) {
       fadeTo(r.ids[f], beyond[f] ? Math.max(fw, occl ? 0.7 : 0) : 0, dt);
     }
@@ -134,10 +138,10 @@ export function createRooms(deps: RoomsDeps) {
   // volumes, and the card rides the enter edge. y0 is a floor line where
   // one matters (the bridge reads only from on top of it); a region with-
   // out one is a ground footprint, which is exactly what a valley place is
-  const regionTracker = new VolumeTracker(level.regions);
+  const regionField = new VolumeField(level.regions);
 
   function regionCard(p) {
-    const { entered } = regionTracker.update(p);
+    const { entered } = regionField.update(p);
     const reg = entered[0] ?? null;
     if (reg && state.mode === "play" && !state.area) {
       state.area = { text: reg.name, t: 2.8 };
@@ -146,29 +150,18 @@ export function createRooms(deps: RoomsDeps) {
 
   function updateRooms(dt) {
     const p = player.pos,
-      k = damp(3.5, dt),
       head = p.clone().add(new THREE.Vector3(0, 1.1, 0)),
       c = camera.position;
-    let best: (typeof level.rooms)[number] | null = null,
-      bw = 0;
-    for (const r of level.rooms) {
-      const inside = insideRoom(r, p);
-      let w = inside ? 1 : 0;
-      if (!inside) {
-        w = doorGlow(r, p);
+    const { entered, best, bestW: bw } = roomField.update(p, dt);
+    for (const v of entered) {
+      if (state.mode === "play") {
+        state.area = { text: v.room.name, t: 2.8 };
       }
-      r.w += (w - r.w) * k;
-      if (r.w > bw) {
-        bw = r.w;
-        best = r;
-      }
-      if (inside && !r.inside && state.mode === "play") {
-        state.area = { text: r.name, t: 2.8 };
-      }
-      r.inside = inside;
-      fadeRoom(r, c, head, dt);
     }
-    focus.room = best as RoomFocus["room"];
+    roomVolumes.forEach((v, i) => {
+      fadeRoom(v, roomField.w[i], c, head, dt);
+    });
+    focus.room = (best?.room ?? null) as RoomFocus["room"];
     focus.roomW = bw;
     if (!best || bw < 0.5) {
       regionCard(p);
