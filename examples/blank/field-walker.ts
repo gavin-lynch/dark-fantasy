@@ -33,6 +33,7 @@ export interface WalkerInput {
   jog: boolean;
   hop: boolean;
   carry: boolean;
+  use: boolean;
 }
 
 export function walkerInput(f: IntentFrame): WalkerInput {
@@ -42,6 +43,7 @@ export function walkerInput(f: IntentFrame): WalkerInput {
     jog: held(f, "jog"),
     hop: hit(f, "hop"),
     carry: hit(f, "carry"),
+    use: hit(f, "use"),
   };
 }
 

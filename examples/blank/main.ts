@@ -28,6 +28,7 @@ import { composeIntents } from "@df/engine/intents.ts";
 import { FIELD_INPUT, fieldInput } from "./field-input.ts";
 import type { FieldInput, FieldSubject } from "./field-camera.ts";
 import { FieldFraming } from "./field-camera.ts";
+import { createPlaces } from "./field-places.ts";
 import type { Walker, WalkerInput } from "./field-walker.ts";
 import {
   FIELD_LOCOMOTION,
@@ -137,6 +138,7 @@ const mover = new KinematicMover<Walker, WalkerInput>(
   FIELD_LOCOMOTION
 );
 hero.root.position.set(walker.pos.x, walker.pos.y, walker.pos.z);
+const places = createPlaces();
 
 // the camera: the same runner the knight's chase camera uses, with a squad-
 // command field policy instead, read through the engine's intent path with
@@ -193,7 +195,9 @@ function loop(now) {
   t += dt;
 
   const f = readIntents();
-  mover.update(walker, dt, walkerInput(f), camRunner.state.yaw);
+  const wi = walkerInput(f);
+  mover.update(walker, dt, wi, camRunner.state.yaw);
+  places.update(dt, walker.pos, wi.use);
   solids.timestep = Math.max(dt, 1e-3);
   solids.step();
   const speed = Math.hypot(walker.vel.x, walker.vel.z);
