@@ -4,6 +4,7 @@
 // to the knight. Afterwards it stays dawn, the beam stands over the keep, and Lord Corvane's ghost waits on his
 // throne in the great hall.
 
+import type { Level } from "../world/level.ts";
 import type { MatMesh } from "@df/render/material/material.ts";
 import { mat } from "@df/render/material/material.ts";
 import { setFog } from "@df/render/material/context.ts";
@@ -11,7 +12,6 @@ import { Timeline } from "@df/core/time/timeline.ts";
 import { applyEnv, fogHex } from "@df/runtime/env/env.ts";
 import * as THREE from "three";
 import type { Enemies } from "../actors/enemies/enemies.ts";
-import type { buildLevel } from "../world/level.ts";
 import { KEEP_Y } from "../world/hollowmere/terrain.ts";
 import type { Player } from "../actors/player/player.ts";
 import type { ChaseInput, FollowCam } from "../presentation/policies/camera.ts";
@@ -19,8 +19,6 @@ import { HOLLOWMERE_CLIMATE } from "../presentation/policies/climate.ts";
 import type { Sfx } from "../presentation/sfx.ts";
 import type { GameMode, GameState } from "./types.ts";
 import type { ModeStack } from "@df/runtime/shell/modes.ts";
-
-type Level = Awaited<ReturnType<typeof buildLevel>>;
 
 /** The slice of game state the finale reads and writes. */
 export type FinaleGameStatus = Pick<

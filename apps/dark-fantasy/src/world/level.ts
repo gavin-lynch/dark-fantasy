@@ -288,6 +288,8 @@ function boatGeometry() {
 }
 
 // ---------- the whole place ----------
+export type Level = Awaited<ReturnType<typeof buildLevel>>;
+
 export async function buildLevel(
   scene: THREE.Scene,
   spec: WorldSpec,
