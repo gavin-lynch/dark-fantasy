@@ -291,7 +291,7 @@ this file is only _what, in what order, and how we'll know it's done_.
   `passes/` / `authoring/` / `presets/` / `adapters/` with named exports
   (`lopoly`, `./gui`, `./png`, `./backends/tsl`) and no wide `./*`. Package
   count stays four. Gate: `deps` + `verify` + golden GREEN ×2. Commits
-  `78f23c4` / `085d8bf` / `10a52c6`. Still wait: enemy FSM, registries,
+  `e618ff6` / `cb18f95` / `973fd17`. Still wait: enemy FSM, registries,
   SkySpec, physics megafile split, hon-meo adopt, hypervizier Phase 3.
 
 ## The queue
