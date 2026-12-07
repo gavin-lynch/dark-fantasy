@@ -18,9 +18,10 @@ imports are the API.
 
 - **Hero:** inject a `HeroShape` (see `apps/dark-fantasy/src/knight.ts`);
   the kit never owns a built-in character mesh.
-- **HUD:** `@df/kit/hud` is draw primitives + soul/life meters. Title,
-  pause, and victory chrome belong in the host (Hollowmere: subclass
-  `HollowmereHud` in `apps/dark-fantasy/src/hud-screens.ts`).
+- **HUD:** `@df/kit/hud` is draw primitives + life/boss bars. Title,
+  pause, victory, and collectable chrome (soul meter) belong in the host
+  (Hollowmere: subclass `HollowmereHud` in
+  `apps/dark-fantasy/src/hud-screens.ts`).
 - **Poses:** default biped tables ship as genre defaults (mannequin
   precedent); override per character when a registry appears.
 - **Sword / ouch:** structural typing — the game supplies hit feedback.

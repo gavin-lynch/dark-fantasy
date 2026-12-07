@@ -12,7 +12,7 @@
 // to what this file used to contain (lopoly/test: parity, clut, golden).
 import * as THREE from "three";
 import { PSXContext, PSXFrame, RES, LOOKS } from "lopoly";
-import type { Look } from "lopoly";
+import type { ContextFeatureName, ContextFeatures, Look } from "lopoly";
 
 THREE.ColorManagement.enabled = false; // work in plain 0..1 display values, like the hardware
 
@@ -23,7 +23,7 @@ export {
   ps1Texture,
   rng,
 } from "lopoly";
-export type { Look } from "lopoly";
+export type { ContextFeatureName, ContextFeatures, Look } from "lopoly";
 // lopoly's glTF-slot renamer, bridged for the level loader (the one auditable
 // src→lopoly door stays this file)
 export { renameAuthoredSlots } from "lopoly";
@@ -132,6 +132,14 @@ export function setFog(
   tail: { a: number; near: number; far: number } | null = null
 ) {
   core().setFog(color, near, far, tail);
+}
+
+/** D6: game UI maps onto context switches; do not poke U.uSnap / U.uAffine. */
+export function setFeature(name: ContextFeatureName, value: boolean) {
+  return core().setFeature(name, value);
+}
+export function features(): ContextFeatures {
+  return core().features();
 }
 
 // One material for every surface.

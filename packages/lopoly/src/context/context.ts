@@ -77,6 +77,10 @@ export type PSXMaterial =
   | THREE.ShaderMaterial
   | (MeshBasicNodeMaterial & { uniforms: Record<string, TslNode> });
 
+/** Live picture switches the context owns (docs D6); frame owns the rest. */
+export type ContextFeatureName = "snap" | "affine";
+export type ContextFeatures = Record<ContextFeatureName, boolean>;
+
 export class PSXContext {
   readonly renderer: THREE.WebGLRenderer;
   /** True if this instance created (and should dispose) the renderer. */
@@ -379,6 +383,7 @@ export class PSXContext {
    * every material minted from this context. The look's fog SHAPE is boot
    * data for the consumer (it owns the fog colour and calls setFog); the
    * frame's CRT/quantise/low-res half is applied by PSXFrame.setLook.
+   * Live per-switch flips (debug keys, menus) go through setFeature.
    */
   setLook(look: Look): this {
     this.shared.jitter.value = look.snap ? 1 : 0;
@@ -386,6 +391,27 @@ export class PSXContext {
     this.shared.wobbleAmp.value.set(...look.wobble.amp);
     this.wobbleHoldFps = look.wobble.holdFps;
     return this;
+  }
+
+  /**
+   * Flip one runtime picture switch (D6): the game owns keys/menus/URL;
+   * the context owns the uniforms. Unknown names are a type error.
+   */
+  setFeature(name: ContextFeatureName, value: boolean): this {
+    if (name === "snap") {
+      this.shared.jitter.value = value ? 1 : 0;
+    } else {
+      this.shared.affine.value = value ? 1 : 0;
+    }
+    return this;
+  }
+
+  /** Readable snapshot of the context's live picture switches (D6). */
+  features(): ContextFeatures {
+    return {
+      snap: this.shared.jitter.value > 0.5,
+      affine: this.shared.affine.value > 0.5,
+    };
   }
 
   /** the context-wide uniforms, handed out by reference: one context update

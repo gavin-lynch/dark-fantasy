@@ -6,6 +6,8 @@ export {
   PSXContext,
   applyDrawFlags,
   renameAuthoredSlots,
+  type ContextFeatureName,
+  type ContextFeatures,
   type PSXMaterial,
   type PSXMaterialOptions,
   type PSXOptions,
@@ -15,6 +17,8 @@ export { rng, ps1Texture, type Ps1TextureOptions } from "./authoring/clut.ts";
 export {
   PSXFrame,
   RES,
+  type FrameFeatureName,
+  type FrameFeatures,
   type FrameOptions,
   type FrameView,
 } from "./passes/graph.ts";

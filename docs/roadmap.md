@@ -533,13 +533,25 @@ in On hold below. See Done above for the close-out.
    explicitly.
 2. ~~**HUD content inversion**~~ **done (2026-12-07)** — kit primitives +
    overridable hooks; `apps/dark-fantasy/src/hud-screens.ts`
-   (`HollowmereHud`).
+   (`HollowmereHud`). Soul meter / pause chrome finished moving into the
+   host subclass (kit `drawPlayChrome` hook only).
 3. ~~**lopoly layers**~~ **done (2026-12-07)** — layered `src/` + named
    exports per [psx-engine-design.md](./psx-engine-design.md); compat
    shims at old paths.
 4. ~~**Macro clarity**~~ **done (2026-12-07)** — dialog runtime extracted;
    engine/kit README seams; physics megafile split deferred (second
    consumer); enemy FSM / registries / SkySpec still wait.
+
+## Residual coupling (post Phase 3)
+
+1. ~~**D6 `setFeature`**~~ **done (2026-12-07)** —
+   `PSXContext`/`PSXFrame` `setFeature` + `features()`; engine keys 1–6
+   and pause toggle list no longer poke uniforms / frame fields.
+2. **Shim retirement** — drop old lopoly path re-exports once callers
+   import named subpaths / layered folders only.
+3. **Look-policy scrub** — Hollowmere-as-default comments / leftover
+   title-specific knobs in engine/kit docs and code.
+4. **App splits** — only when a second consumer needs them (stop rule).
 
 ## On hold — do not start without an explicit go
 

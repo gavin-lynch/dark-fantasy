@@ -103,9 +103,10 @@ just pass consumers). `readFrame()` survives (golden images, stills).
 ### D6 — Toggles belong to the game, switches to the context
 
 ps1.ts's 1–6 keys are dark-fantasy's UI, not renderer policy. The context
-exposes `setFeature(name, value)` and a readable snapshot; the game maps
-keys, menus, or a URL query string onto it. (The bindings table built here
-is the pattern.)
+exposes `setFeature(name, value)` / `features()` for snap and affine; the
+frame exposes the same pair for quantize, lowRes, and crt. The game maps
+keys, menus, or a URL query string onto them — never mutates uniforms or
+frame fields directly. (The bindings table built here is the pattern.)
 
 ## Package shape
 

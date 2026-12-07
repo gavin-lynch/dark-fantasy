@@ -1,8 +1,7 @@
 // The 2D layer, drawn at the same 320x240 as the 3D picture so its pixels line up. Styled after the late-90s
 // PlayStation RPG and action menus: framed panels with a bone-white bevelled border over a dark half-clear fill,
-// tabs that sit on top of a panel, PlayStation button glyphs in the prompts, and a MediEvil-like soul meter
-// (skull + ornate bar + count). Title / pause / victory chrome is host content — subclass Hud (see
-// apps/dark-fantasy/src/hud-screens.ts) the same way HeroShape injects the knight.
+// tabs, glyphs, prompts, life/boss bars. Title / pause / victory / collectable chrome is host content —
+// subclass Hud (see apps/dark-fantasy/src/hud-screens.ts) the same way HeroShape injects the knight.
 import { texFromCanvas } from "@df/engine/ps1.ts";
 
 const W = 320,
@@ -267,124 +266,6 @@ export class Hud {
     this.px(x, y + 10, 22, 1, "#55535f");
     this.put(label, x + 3, y + 1, { color: "#1a1622", shadow: null });
   }
-  // the bone skull at the head of the soul meter
-  skull(x, y) {
-    const rows = [
-      "..XXXXXX..",
-      ".XXXXXXXX.",
-      "XXXXXXXXXX",
-      "XX..XX..XX",
-      "XX..XX..XX",
-      "XXXXXXXXXX",
-      ".XXX..XXX.",
-      "..XXXXXX..",
-      "..X.XX.X..",
-      "..XXXXXX..",
-    ];
-    for (let j = 0; j < rows.length; j += 1) {
-      const row = rows[j];
-      for (let i = 0; i < row.length; i += 1) {
-        if (row[i] !== "X") {
-          continue;
-        }
-        let col = BONE;
-        if (i < 3 && j < 4) {
-          col = "#ffffff";
-        } else if (j > 6) {
-          col = "#b8ac90";
-        }
-        this.px(x + i, y + j, 1, 1, col);
-      }
-    }
-    for (const [i, j] of [
-      [3, 3],
-      [3, 4],
-      [6, 3],
-      [6, 4],
-    ]) {
-      this.px(x + i, y + j, 2, 1, "#2a0c12");
-    }
-    this.px(x + 3, y + 4, 1, 1, BLOOD);
-    this.px(x + 7, y + 4, 1, 1, BLOOD);
-  }
-  // a spinning soul shard
-  shard(x, y, t) {
-    const { ctx: g } = this;
-    const f = Math.floor(t * 8) % 8,
-      wd = [4, 3, 2, 1, 1, 2, 3, 4][f];
-    for (let j = -6; j <= 6; j += 1) {
-      const half = Math.round(wd * (1 - Math.abs(j) / 7));
-      for (let i = -half; i <= half; i += 1) {
-        let fillCol = SOUL;
-        if (j < -2 && i <= 0) {
-          fillCol = "#ffffff";
-        } else if (i < 0) {
-          fillCol = "#c8f4ff";
-        } else if (i > half - 2 && half > 1) {
-          fillCol = "#3a8ad0";
-        }
-        g.fillStyle = fillCol;
-        g.fillRect(x + i, y + j, 1, 1);
-      }
-      g.fillStyle = "#0a1830";
-      g.fillRect(x - half - 1, y + j, 1, 1);
-      g.fillRect(x + half + 1, y + j, 1, 1);
-    }
-    g.fillStyle = "#0a1830";
-    g.fillRect(x, y - 7, 1, 1);
-    g.fillRect(x, y + 7, 1, 1);
-  }
-  // a little skull with glowing eyes (the counter's icon), turning its head
-  skullIcon(x, y, t) {
-    this.skull(x, y);
-    const k = Math.floor(t * 2) % 4 === 3 ? 1 : 0;
-    this.px(x + 3 + k, y + 3, 2, 2, SOUL);
-    this.px(x + 6 + k, y + 3, 2, 2, SOUL);
-  }
-  // the soul meter: skull, an iron-and-gold frame, cold light that fills it as skulls come in, the count
-  soulMeter(x, y, n, total, t, flash) {
-    const bw = 112,
-      k = n / total;
-    this.px(x - 2, y - 2, bw + 66, 18, "rgba(10,6,14,0.55)");
-    this.skull(x, y + 1);
-    const bx = x + 13;
-    this.px(bx, y + 2, bw + 4, 9, "#2a1e18");
-    this.px(bx, y + 2, bw + 4, 1, GOLD);
-    this.px(bx, y + 10, bw + 4, 1, "#8a5a20");
-    this.px(bx + bw + 3, y + 2, 1, 9, "#8a5a20");
-    this.px(bx, y + 2, 1, 9, GOLD);
-    this.px(bx + 2, y + 4, bw, 5, "#0a0812");
-    const fw = Math.round(bw * k);
-    for (let i = 0; i < fw; i += 1) {
-      const s = 0.5 + 0.5 * Math.sin(i * 0.35 - t * 6);
-      this.px(bx + 2 + i, y + 4, 1, 1, "#e8fcff");
-      this.px(bx + 2 + i, y + 5, 1, 2, s > 0.7 ? "#c8f4ff" : SOUL);
-      this.px(bx + 2 + i, y + 7, 1, 2, "#2a8ad0");
-    }
-    for (let i = 1; i < total; i += 1) {
-      this.px(
-        bx + 2 + Math.round((bw * i) / total),
-        y + 4,
-        1,
-        5,
-        "rgba(0,0,0,0.45)"
-      );
-    }
-    if (flash > 0) {
-      this.px(
-        bx + 2,
-        y + 4,
-        fw,
-        5,
-        `rgba(255,255,255,${Math.min(0.8, flash)})`
-      );
-    }
-    this.put(`${String(n).padStart(2, "0")}/${total}`, bx + bw + 8, y + 1, {
-      color: n === total ? GOLD : BONE,
-      outline: INK,
-    });
-  }
-
   // the knight's life: a red gem heart, then a row of iron-framed embers, one per point of health
   lifeBar(x, y, hp, max, t, hurt, heal = 0) {
     this.px(x - 2, y - 2, 13 + max * 9 + 4, 14, "rgba(10,6,14,0.55)");
@@ -513,7 +394,7 @@ export class Hud {
       return;
     }
     this.drawFades(s, cy, fb);
-    this.soulMeter(8, 8, s.gems, s.total, t, fb.pickup);
+    this.drawPlayChrome(s, fb, t);
     if (s.hp !== null) {
       this.lifeBar(8, 27, s.hp, s.maxHp, t, fb.hurt, fb.heal);
     }
@@ -587,6 +468,14 @@ export class Hud {
     void _cy;
   }
 
+  /** Host override: title-specific play chrome (soul meter, collectable count). */
+  drawPlayChrome(_s, _fb, _t) {
+    void this;
+    void _s;
+    void _fb;
+    void _t;
+  }
+
   drawPrompt(s) {
     const kind = { SPACE: "x", E: "s" }[s.promptKey] || "x",
       key = s.touch ? "" : s.promptKey || "E"; // on a touch screen: just the button's glyph
@@ -658,58 +547,10 @@ export class Hud {
     void _s;
   }
 
-  /** Host override: pause screens. Kit still exposes pauseControls / pauseParts. */
+  /** Host override: pause screens. Kit draws none. */
   pause(_s) {
     void this;
     void _s;
-  }
-
-  // the controls list
-  pauseControls(s) {
-    this.panel(10, 22, 300, 96, { alpha: 0.82 });
-    this.tab(16, 22, "Controls");
-    const rows = s.touch
-      ? [
-          ["x", "TAP", "JUMP / CLIMB"],
-          ["t", "TAP", "SWORD (TAP x3)"],
-          ["o", "TAP", "ROLL / HOLD: DIVE"],
-          ["s", "TAP", "TALK"],
-          [null, "LEFT", "STICK: MOVE"],
-          [null, "RIGHT", "DRAG: CAMERA"],
-          [null, "TAP", "PICTURE: TALK / NEXT"],
-        ]
-      : [
-          ["x", "SPACE", "JUMP / CLIMB"],
-          ["t", "CLICK", "SWORD (CLICK x3)"],
-          ["o", "SHIFT", "ROLL (DODGES) / DIVE"],
-          ["s", "E", "TALK"],
-          [null, "WASD", "MOVE"],
-          [null, "MOUSE", "CAMERA"],
-          [null, "M", `MUSIC ${s.music ? "ON" : "OFF"}`],
-        ];
-    rows.forEach(([gk, key, what], i) => {
-      const y = 28 + i * 12.5;
-      if (gk) {
-        this.glyph(gk, 24, y + 5);
-      }
-      this.keycap(key, 36, y);
-      this.put(what, 132, y + 1, { color: BONE });
-    });
-  }
-
-  // the PS1 parts toggles
-  pauseParts(s) {
-    this.panel(10, 132, 300, 80, { alpha: 0.82 });
-    this.tab(16, 132, "PS1 Parts");
-    s.toggles.forEach(([k, name, on], i) => {
-      const y = 140 + i * 11;
-      this.put(k, 22, y, { color: GOLD });
-      this.put(name, 40, y, { color: BONE });
-      this.put(on ? "ON" : "OFF", 280, y, {
-        color: on ? "#7aff9a" : "#ff6a6a",
-        right: true,
-      });
-    });
   }
 }
 

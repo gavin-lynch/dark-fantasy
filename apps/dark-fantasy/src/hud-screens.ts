@@ -1,10 +1,98 @@
-// Hollowmere title / pause / victory chrome — content that used to live in
-// @df/kit/hud. Kit keeps draw primitives; this subclass paints the game.
+// Hollowmere HUD chrome — title / pause / victory / soul meter / pause
+// system pages. Kit keeps draw primitives + life/boss bars; this subclass
+// paints the game.
 import { BLOOD, BONE, BONE_D, GOLD, Hud, INK, SOUL } from "@df/kit/hud.ts";
 
 const W = 320;
 
 export class HollowmereHud extends Hud {
+  drawPlayChrome(s, fb, t) {
+    this.soulMeter(8, 8, s.gems, s.total, t, fb.pickup);
+  }
+
+  skull(x, y) {
+    const rows = [
+      "..XXXXXX..",
+      ".XXXXXXXX.",
+      "XXXXXXXXXX",
+      "XX..XX..XX",
+      "XX..XX..XX",
+      "XXXXXXXXXX",
+      ".XXX..XXX.",
+      "..XXXXXX..",
+      "..X.XX.X..",
+      "..XXXXXX..",
+    ];
+    for (let j = 0; j < rows.length; j += 1) {
+      const row = rows[j];
+      for (let i = 0; i < row.length; i += 1) {
+        if (row[i] !== "X") {
+          continue;
+        }
+        let col = BONE;
+        if (i < 3 && j < 4) {
+          col = "#ffffff";
+        } else if (j > 6) {
+          col = "#b8ac90";
+        }
+        this.px(x + i, y + j, 1, 1, col);
+      }
+    }
+    for (const [i, j] of [
+      [3, 3],
+      [3, 4],
+      [6, 3],
+      [6, 4],
+    ]) {
+      this.px(x + i, y + j, 2, 1, "#2a0c12");
+    }
+    this.px(x + 3, y + 4, 1, 1, BLOOD);
+    this.px(x + 7, y + 4, 1, 1, BLOOD);
+  }
+
+  soulMeter(x, y, n, total, t, flash) {
+    const bw = 112,
+      k = n / total;
+    this.px(x - 2, y - 2, bw + 66, 18, "rgba(10,6,14,0.55)");
+    this.skull(x, y + 1);
+    const bx = x + 13;
+    this.px(bx, y + 2, bw + 4, 9, "#2a1e18");
+    this.px(bx, y + 2, bw + 4, 1, GOLD);
+    this.px(bx, y + 10, bw + 4, 1, "#8a5a20");
+    this.px(bx + bw + 3, y + 2, 1, 9, "#8a5a20");
+    this.px(bx, y + 2, 1, 9, GOLD);
+    this.px(bx + 2, y + 4, bw, 5, "#0a0812");
+    const fw = Math.round(bw * k);
+    for (let i = 0; i < fw; i += 1) {
+      const s = 0.5 + 0.5 * Math.sin(i * 0.35 - t * 6);
+      this.px(bx + 2 + i, y + 4, 1, 1, "#e8fcff");
+      this.px(bx + 2 + i, y + 5, 1, 2, s > 0.7 ? "#c8f4ff" : SOUL);
+      this.px(bx + 2 + i, y + 7, 1, 2, "#2a8ad0");
+    }
+    for (let i = 1; i < total; i += 1) {
+      this.px(
+        bx + 2 + Math.round((bw * i) / total),
+        y + 4,
+        1,
+        5,
+        "rgba(0,0,0,0.45)"
+      );
+    }
+    if (flash > 0) {
+      this.px(
+        bx + 2,
+        y + 4,
+        fw,
+        5,
+        `rgba(255,255,255,${Math.min(0.8, flash)})`
+      );
+    }
+    this.put(`${String(n).padStart(2, "0")}/${total}`, bx + bw + 8, y + 1, {
+      color: n === total ? GOLD : BONE,
+      outline: INK,
+    });
+  }
+
   drawFallen(y) {
     this.put("YOU HAVE FALLEN", 160, y, {
       center: true,
@@ -165,5 +253,51 @@ export class HollowmereHud extends Hud {
         color: i === 0 ? GOLD : BONE,
       });
     }
+  }
+
+  pauseControls(s) {
+    this.panel(10, 22, 300, 96, { alpha: 0.82 });
+    this.tab(16, 22, "Controls");
+    const rows = s.touch
+      ? [
+          ["x", "TAP", "JUMP / CLIMB"],
+          ["t", "TAP", "SWORD (TAP x3)"],
+          ["o", "TAP", "ROLL / HOLD: DIVE"],
+          ["s", "TAP", "TALK"],
+          [null, "LEFT", "STICK: MOVE"],
+          [null, "RIGHT", "DRAG: CAMERA"],
+          [null, "TAP", "PICTURE: TALK / NEXT"],
+        ]
+      : [
+          ["x", "SPACE", "JUMP / CLIMB"],
+          ["t", "CLICK", "SWORD (CLICK x3)"],
+          ["o", "SHIFT", "ROLL (DODGES) / DIVE"],
+          ["s", "E", "TALK"],
+          [null, "WASD", "MOVE"],
+          [null, "MOUSE", "CAMERA"],
+          [null, "M", `MUSIC ${s.music ? "ON" : "OFF"}`],
+        ];
+    rows.forEach(([gk, key, what], i) => {
+      const y = 28 + i * 12.5;
+      if (gk) {
+        this.glyph(gk, 24, y + 5);
+      }
+      this.keycap(key, 36, y);
+      this.put(what, 132, y + 1, { color: BONE });
+    });
+  }
+
+  pauseParts(s) {
+    this.panel(10, 132, 300, 80, { alpha: 0.82 });
+    this.tab(16, 132, "PS1 Parts");
+    s.toggles.forEach(([k, name, on], i) => {
+      const y = 140 + i * 11;
+      this.put(k, 22, y, { color: GOLD });
+      this.put(name, 40, y, { color: BONE });
+      this.put(on ? "ON" : "OFF", 280, y, {
+        color: on ? "#7aff9a" : "#ff6a6a",
+        right: true,
+      });
+    });
   }
 }

@@ -5,6 +5,7 @@ import {
   Frame,
   LOOKS,
   U,
+  features,
   mat,
   setLight,
   setAmbient,
@@ -1178,14 +1179,18 @@ const state: GameState = {
   boss: null,
 };
 let fps30 = params.get("fps") !== "60";
-const toggleList = () => [
-  ["1", "VERTEX SNAP", U.uSnap.value > 0.5],
-  ["2", "AFFINE TEXTURES", U.uAffine.value > 0.5],
-  ["3", "15-BIT + DITHER", frame.quantize],
-  ["4", "320 X 240", frame.lowRes],
-  ["5", "30 FPS", fps30],
-  ["6", "CRT", frame.crt],
-];
+const toggleList = () => {
+  const c = features();
+  const f = frame.features();
+  return [
+    ["1", "VERTEX SNAP", c.snap],
+    ["2", "AFFINE TEXTURES", c.affine],
+    ["3", "15-BIT + DITHER", f.quantize],
+    ["4", "320 X 240", f.lowRes],
+    ["5", "30 FPS", fps30],
+    ["6", "CRT", f.crt],
+  ];
+};
 function toast(msg) {
   state.toast = msg;
   state.toastT = 2.2;

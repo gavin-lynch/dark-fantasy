@@ -157,6 +157,10 @@ export interface FrameView {
   h: number;
 }
 
+/** Live picture switches the frame owns (docs D6); context owns snap/affine. */
+export type FrameFeatureName = "quantize" | "lowRes" | "crt";
+export type FrameFeatures = Record<FrameFeatureName, boolean>;
+
 /** The pair-eleven v-flip law, per DAWN BACKEND DIALECT — measured, then
  * corrected, by two machines: attachments store TOP-DOWN on Metal
  * (40 px when flipped, 140,826 mirror-class when not), and the first
@@ -663,6 +667,30 @@ export class PSXFrame {
       this.context.shared.resolution.value.set(w, h);
     }
     return this;
+  }
+
+  /**
+   * Flip one frame picture switch (D6 companion to PSXContext.setFeature):
+   * quantise / CRT / low-res. The game maps keys; this owns the pass state.
+   */
+  setFeature(name: FrameFeatureName, value: boolean): this {
+    if (name === "quantize") {
+      this.quantize = value;
+    } else if (name === "crt") {
+      this.crt = value;
+    } else {
+      this.setLow(value);
+    }
+    return this;
+  }
+
+  /** Readable snapshot of the frame's live picture switches (D6). */
+  features(): FrameFeatures {
+    return {
+      quantize: this.quantize,
+      lowRes: this.lowRes,
+      crt: this.crt,
+    };
   }
 
   /** One frame: scene -> quantise -> glow -> CRT -> the view's box. */

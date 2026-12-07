@@ -2,7 +2,7 @@
 // gamepad and the touch controls, all merged into one readInput() the game step
 // calls each frame. Also the title/pause flow (start, pause, the pause pages)
 // and the PS1 feature toggles (1-6).
-import { U } from "./ps1.ts";
+import { features, setFeature } from "./ps1.ts";
 import type { Frame } from "./ps1.ts";
 import { Touch } from "./touch.ts";
 import { DEFAULT_KEYS, KeyActions } from "./bindings.ts";
@@ -165,39 +165,31 @@ export function createInput(deps: InputDeps) {
     );
   }
 
-  // the PS1 feature toggles (keys 1-6), as a table so each entry stays small
+  // the PS1 feature toggles (keys 1-6): UI here, switches via setFeature (D6)
   const toggles: Record<number, { flip: () => void; label: () => string }> = {
     1: {
-      flip: () => {
-        U.uSnap.value = 1 - U.uSnap.value;
-      },
-      label: () => `VERTEX SNAP ${U.uSnap.value > 0.5 ? "ON" : "OFF"}`,
+      flip: () => setFeature("snap", !features().snap),
+      label: () => `VERTEX SNAP ${features().snap ? "ON" : "OFF"}`,
     },
     2: {
-      flip: () => {
-        U.uAffine.value = 1 - U.uAffine.value;
-      },
-      label: () => `AFFINE TEXTURES ${U.uAffine.value > 0.5 ? "ON" : "OFF"}`,
+      flip: () => setFeature("affine", !features().affine),
+      label: () => `AFFINE TEXTURES ${features().affine ? "ON" : "OFF"}`,
     },
     3: {
-      flip: () => {
-        frame.quantize = !frame.quantize;
-      },
-      label: () => `15-BIT DITHER ${frame.quantize ? "ON" : "OFF"}`,
+      flip: () => frame.setFeature("quantize", !frame.features().quantize),
+      label: () => `15-BIT DITHER ${frame.features().quantize ? "ON" : "OFF"}`,
     },
     4: {
-      flip: () => frame.setLow(!frame.lowRes),
-      label: () => (frame.lowRes ? "320 X 240" : "FULL RES"),
+      flip: () => frame.setFeature("lowRes", !frame.features().lowRes),
+      label: () => (frame.features().lowRes ? "320 X 240" : "FULL RES"),
     },
     5: {
       flip: () => deps.fps30.set(!deps.fps30.get()),
       label: () => (deps.fps30.get() ? "30 FPS" : "60 FPS"),
     },
     6: {
-      flip: () => {
-        frame.crt = !frame.crt;
-      },
-      label: () => `CRT ${frame.crt ? "ON" : "OFF"}`,
+      flip: () => frame.setFeature("crt", !frame.features().crt),
+      label: () => `CRT ${frame.features().crt ? "ON" : "OFF"}`,
     },
   };
   function toggle(n) {
