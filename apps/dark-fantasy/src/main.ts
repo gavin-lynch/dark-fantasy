@@ -16,7 +16,7 @@ import { buildLevel, SUN, LIGHT, WATER_Y, CY } from "./level.ts";
 import { FOG_COLOR } from "./texture-painters.ts";
 import type { PlayerEvent } from "@df/kit/player.ts";
 import { Player } from "@df/kit/player.ts";
-import { FollowCam } from "@df/kit/follow-cam.ts";
+import { createFollowCam } from "./policies/camera.ts";
 import {
   makePerson,
   seat,
@@ -939,7 +939,7 @@ const player = new Player(
   sfx,
   KNIGHT
 );
-const cam = new FollowCam(camera, world);
+const cam = createFollowCam(camera, world);
 
 // ---------- villagers stroll a little ----------
 // Between a few spots each, pausing a while (some turning to face their stall or the stair); they stop and turn
@@ -1343,7 +1343,13 @@ function ripple(pos, size = 1.2, delay = 0) {
 }
 // ---------- rooms: the camera's way in, walls and roofs that fade, a name card ----------
 // the rooms system now lives in rooms.ts
-const { updateRooms } = createRooms({ state, level, player, camera, cam });
+const { updateRooms } = createRooms({
+  state,
+  level,
+  player,
+  camera,
+  focus: cam.policy,
+});
 
 // what the knight glances at: the nearest gem or villager close by
 function lookTarget() {
@@ -1542,7 +1548,7 @@ function steadyMoveYaw(ctl) {
     sig !== moveSig ||
     Math.abs(ctl.camX) + Math.abs(ctl.mouseX) > 0.01
   ) {
-    moveYaw = cam.yaw;
+    moveYaw = cam.state.yaw;
   }
   moveSig = sig;
 }

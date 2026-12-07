@@ -11,8 +11,8 @@ import type { Audio } from "./audio.ts";
 
 // what input needs of the camera, the HUD and the player, typed structurally so
 // the engine doesn't reach into the std tier
-export interface InputCam {
-  snap: (player: unknown) => void;
+export interface InputCam<P = unknown> {
+  snap: (player: P) => void;
 }
 export interface InputHud {
   resize: (width: number) => void;
@@ -43,11 +43,11 @@ export interface RawInput {
 }
 
 /** Everything in main.ts the input system needs, passed in explicitly. */
-export interface InputDeps {
+export interface InputDeps<P = unknown> {
   state: InputGameStatus;
   sfx: Audio;
-  cam: InputCam;
-  player: unknown;
+  cam: InputCam<P>;
+  player: P;
   frame: Frame;
   hud: InputHud;
   canvas: HTMLCanvasElement;
@@ -61,7 +61,7 @@ export interface InputDeps {
   bindings?: Bindings;
 }
 
-export function createInput(deps: InputDeps) {
+export function createInput<P>(deps: InputDeps<P>) {
   const { state, sfx, cam, player, frame, hud, canvas } = deps;
   const keys = new KeyActions(deps.bindings ?? DEFAULT_KEYS);
   let mdx = 0,

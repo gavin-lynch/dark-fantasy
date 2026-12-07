@@ -8,7 +8,6 @@ import * as THREE from "three";
 import { U } from "@df/engine/ps1.ts";
 import type { World } from "@df/engine/world.ts";
 import { tintHero } from "./hero.ts";
-import type { FollowCam } from "./follow-cam.ts";
 import type { Player } from "./player.ts";
 import { sm as smooth } from "@df/engine/v3.ts";
 import { VolumeTracker } from "@df/engine/volumes.ts";
@@ -27,6 +26,12 @@ interface RoomsLevel {
   rooms: World["rooms"];
 }
 
+/** Where rooms reports the room the subject is in and how far in (0 to 1); a camera policy reads it. */
+export interface RoomFocus {
+  room: { yaw?: number; hi?: number } | null;
+  roomW: number;
+}
+
 /** The slice of game state rooms reads and writes. */
 export interface RoomsGameStatus {
   mode: string;
@@ -39,11 +44,11 @@ export interface RoomsDeps {
   level: RoomsLevel;
   player: Player;
   camera: THREE.PerspectiveCamera;
-  cam: FollowCam;
+  focus: RoomFocus;
 }
 
 export function createRooms(deps: RoomsDeps) {
-  const { state, level, player, camera, cam } = deps;
+  const { state, level, player, camera, focus } = deps;
 
   function fadeTo(id, target, dt) {
     const v = U.uFade.value,
@@ -162,8 +167,8 @@ export function createRooms(deps: RoomsDeps) {
       r.inside = inside;
       fadeRoom(r, c, head, dt);
     }
-    cam.room = best as typeof cam.room;
-    cam.roomW = bw;
+    focus.room = best as RoomFocus["room"];
+    focus.roomW = bw;
     if (!best || bw < 0.5) {
       regionCard(p);
     }

@@ -8,7 +8,7 @@ import { mat, setFog, setLight, setAmbient } from "@df/engine/ps1.ts";
 import type { buildLevel } from "./level.ts";
 import { SUN, LIGHT, DAWN_SUN, DAWN, CY } from "./level.ts";
 import { FOG_COLOR, DAWN_FOG } from "./texture-painters.ts";
-import type { FollowCam } from "@df/kit/follow-cam.ts";
+import type { ChaseInput, FollowCam } from "./policies/camera.ts";
 import type { Player } from "@df/kit/player.ts";
 import type { Sfx } from "./sfx.ts";
 import type { Enemies } from "./enemies.ts";
@@ -71,7 +71,7 @@ export interface FinaleDeps {
   openDoors: (k: number) => void;
   ringBell: () => void;
   onFinaleEnd: () => void;
-  camNone: Record<string, number | boolean>;
+  camNone: ChaseInput;
 }
 
 export function createFinale(deps: FinaleDeps) {
