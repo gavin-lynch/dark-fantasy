@@ -33,6 +33,7 @@ import { join } from "node:path";
 import { runPage } from "@df/harness/chrome.ts";
 import { startCollector } from "@df/harness/collector.ts";
 import { startRepoServer } from "@df/harness/serve.ts";
+import { importMapJson } from "@df/harness/importmap.ts";
 
 const repo = join(import.meta.dir, "..");
 const bake = join(import.meta.dir, ".bake");
@@ -180,17 +181,7 @@ writeFileSync(
     <meta charset="utf-8" />
     <title>bake level</title>
     <script type="importmap">
-      {
-        "imports": {
-          "@df/core/": "/packages/core/src/",
-          "@df/engine/": "/packages/engine/src/",
-        "lopoly": "/packages/lopoly/src/index.ts",
-          "three": "/node_modules/three/build/three.module.js",
-          "three/webgpu": "/node_modules/three/build/three.webgpu.js",
-          "three/tsl": "/node_modules/three/build/three.tsl.js",
-          "three/addons/": "/node_modules/three/examples/jsm/"
-        }
-      }
+${importMapJson("local")}
     </script>
   </head>
   <body>

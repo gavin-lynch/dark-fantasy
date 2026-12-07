@@ -20,6 +20,7 @@ import { join } from "node:path";
 import { runPage } from "@df/harness/chrome.ts";
 import { startCollector } from "@df/harness/collector.ts";
 import { startRepoServer } from "@df/harness/serve.ts";
+import { importMapJson } from "@df/harness/importmap.ts";
 import { encodePng } from "lopoly/png";
 
 const repo = join(import.meta.dir, "..");
@@ -40,19 +41,7 @@ const html = (key: string) => `<!doctype html>
     <meta charset="utf-8" />
     <title>bake — ${key}</title>
     <script type="importmap">
-      {
-        "imports": {
-          "@df/core/": "/packages/core/src/",
-          "@df/engine/": "/packages/engine/src/",
-          "lopoly": "/packages/lopoly/src/index.ts",
-          "@df/kit/": "/packages/kit/src/",
-          "three": "/node_modules/three/build/three.module.js",
-          "three/webgpu": "/node_modules/three/build/three.webgpu.js",
-          "three/tsl": "/node_modules/three/build/three.tsl.js",
-          "three/addons/": "/node_modules/three/examples/jsm/",
-          "@dimforge/rapier3d-compat": "/node_modules/@dimforge/rapier3d-compat/dist/rapier.mjs"
-        }
-      }
+${importMapJson("local")}
     </script>
   </head>
   <body>

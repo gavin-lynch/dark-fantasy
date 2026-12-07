@@ -11,9 +11,10 @@
 //   harness  nothing; and nothing imports it           (tooling only)
 //
 // Core's no-DOM rule is the compiler's: packages/core/tsconfig.json has no
-// DOM lib. Run with `bun run deps` (part of `bun run verify`).
+// DOM lib. The served pages' import maps must equal importmap.json. Run with `bun run deps` (part of `bun run verify`).
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
+import { cdnPackage, readImportMap } from "@df/harness/importmap.ts";
 
 const HERE = resolve(import.meta.dir, "..");
 
@@ -153,6 +154,45 @@ function verdict(
     return `only ${relative(HERE, door.file)} may import ${target}`;
   }
   return null;
+}
+
+// the import map: the served pages embed importmap.json exactly, and each
+// CDN pin is the version bun installed (what typecheck and the bakes saw)
+const PAGES = [
+  pkg("apps", "dark-fantasy", "index.html"),
+  pkg("examples", "blank", "index.html"),
+];
+const canonical = readImportMap();
+for (const page of PAGES) {
+  const embedded = /<script type="importmap">(?<map>[\s\S]*?)<\/script>/.exec(
+    readFileSync(page, "utf8")
+  )?.groups?.map;
+  const same =
+    embedded !== undefined &&
+    JSON.stringify(JSON.parse(embedded)) === JSON.stringify(canonical);
+  if (!same) {
+    console.log(
+      `${relative(HERE, page)}: its import map is not importmap.json's (copy it in)`
+    );
+    bad += 1;
+  }
+}
+for (const url of Object.values(canonical.imports)) {
+  const cdn = cdnPackage(url);
+  if (!cdn) {
+    continue;
+  }
+  const installed = (
+    JSON.parse(
+      readFileSync(pkg("node_modules", cdn.name, "package.json"), "utf8")
+    ) as { version: string }
+  ).version;
+  if (installed !== cdn.version) {
+    console.log(
+      `importmap.json: ${cdn.name}@${cdn.version} on the CDN, ${installed} installed`
+    );
+    bad += 1;
+  }
 }
 
 if (bad) {

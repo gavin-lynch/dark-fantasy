@@ -16,6 +16,7 @@ import {
 } from "@df/harness/chrome.ts";
 import { startCollector } from "@df/harness/collector.ts";
 import { startRepoServer } from "@df/harness/serve.ts";
+import { importMapJson } from "@df/harness/importmap.ts";
 
 const upstream = join(
   import.meta.dir,
@@ -155,19 +156,7 @@ const html = (key: string) => `<!doctype html>
       }
     </style>
     <script type="importmap">
-      {
-        "imports": {
-          "@df/core/": "/packages/core/src/",
-          "@df/engine/": "/packages/engine/src/",
-          "lopoly": "/packages/lopoly/src/index.ts",
-          "@df/kit/": "/packages/kit/src/",
-          "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
-          "three/webgpu": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.webgpu.js",
-          "three/tsl": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.tsl.js",
-          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/",
-          "@dimforge/rapier3d-compat": "https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.21.0/dist/rapier.mjs"
-        }
-      }
+${importMapJson("cdn")}
     </script>
   </head>
   <body>
