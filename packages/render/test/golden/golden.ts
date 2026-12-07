@@ -481,7 +481,7 @@ function windowBox(): [number, number] {
 writeFileSync(
   join(golden, "page-fpsx.ts"),
   `${frameScene}
-import { Frame } from "/packages/render/src/material/ps1.ts";
+import { Frame } from "/packages/render/src/material/frame.ts";
 import { HOLLOWMERE_LOOK } from "/apps/dark-fantasy/src/look.ts";
 const frame = new Frame(document.createElement("canvas"), HOLLOWMERE_LOOK);
 // the game's Frame exposes its renderer directly (no domElement getter)
@@ -903,7 +903,7 @@ if (!adapter) {
   let oh = canvas.height;
   if (!out) {
     try {
-      const m2 = await import("/packages/render/src/material/ps1.ts");
+      const m2 = await import("/packages/render/src/material/frame.ts");
       const f = m2.lastFrame as unknown as {
         renderer: {
           readRenderTargetPixelsAsync: (
@@ -953,9 +953,13 @@ if (!adapter) {
 // game's pre-adapter engine (vendored from git) and through the adapter.
 // readFrame() compares the internal 320x240 picture, so window, letterbox
 // and dpr cannot wiggle the verdict.
-const pair3Page = (key: string, imp: string, withLook: boolean) => /* ts */ `
+const pair3Page = (
+  key: string,
+  imports: string,
+  withLook: boolean
+) => /* ts */ `
 import * as THREE from "three";
-import { canvasTex, Frame, mat, ps1Texture, setAmbient, setFog, setLight, U } from "${imp}";
+${imports}
 ${withLook ? 'import { HOLLOWMERE_LOOK } from "/apps/dark-fantasy/src/look.ts";' : ""}
 
 const canvas = document.createElement("canvas");
@@ -967,8 +971,8 @@ setLight(0, new THREE.Vector3(-0.5, -1, -0.3).normalize(), "#fff0d0", 1);
 setLight(1, new THREE.Vector3(1, 0.2, 0).normalize(), "#304060");
 setLight(2, new THREE.Vector3(0, 0.6, 1).normalize(), "#201520");
 setFog("#cfe6f2", 24, 64, { a: 0.6, near: 50, far: 120 });
-U.uTime.value = 4.2;
-U.uFade.value[1] = 0.5;
+uniforms.uTime.value = 4.2;
+uniforms.uFade.value[1] = 0.5;
 
 const page = canvasTex(64, 64, (g) => {
   for (let y = 0; y < 8; y += 1)
@@ -1022,7 +1026,7 @@ water.rotation.x = -Math.PI / 2;
 water.position.set(-9, 0.05, 3);
 scene.add(water);
 
-// the fade group: whole faces stipple at U.uFade[1]
+// the fade group: whole faces stipple at uniforms.uFade[1]
 const fadeGeo = new THREE.BoxGeometry(3, 3, 3);
 {
   const n = fadeGeo.attributes.position.count;
@@ -1099,11 +1103,26 @@ if (haveLegacy) {
   writeFileSync(
     join(golden, "page-p3old.ts"),
     // legacy Frame had no look arg (Hollowmere was the only picture)
-    pair3Page("p3old", "./legacy/ps1.ts", false)
+    pair3Page(
+      "p3old",
+      'import { canvasTex, Frame, mat, ps1Texture, setAmbient, setFog, setLight, U as uniforms } from "./legacy/ps1.ts";',
+      false
+    )
   );
   writeFileSync(
     join(golden, "page-p3new.ts"),
-    pair3Page("p3new", "/packages/render/src/material/ps1.ts", true)
+    pair3Page(
+      "p3new",
+      [
+        'import { Frame } from "/packages/render/src/material/frame.ts";',
+        'import { mat } from "/packages/render/src/material/material.ts";',
+        'import { ps1Texture } from "/packages/render/src/material/psx.ts";',
+        'import { setAmbient, setFog, setLight } from "/packages/render/src/material/context.ts";',
+        'import { uniforms } from "/packages/render/src/material/uniforms.ts";',
+        'import { canvasTex } from "/packages/render/src/texture/canvas.ts";',
+      ].join("\n"),
+      true
+    )
   );
 }
 
@@ -1115,7 +1134,8 @@ if (haveLegacy) {
 // all the way through upload and sampling.
 const atlasPair = (key: string, tex: string) => /* ts */ `
 import * as THREE from "three";
-import { Frame, mat } from "/packages/render/src/material/ps1.ts";
+import { Frame } from "/packages/render/src/material/frame.ts";
+import { mat } from "/packages/render/src/material/material.ts";
 import { HOLLOWMERE_LOOK } from "/apps/dark-fantasy/src/look.ts";
 ${tex}
 
@@ -1255,7 +1275,9 @@ scene.add(gltf.scene);`
 // of it, materials shared by identity as the code shares them.
 const lvlPair = (key: string, mode: string) => /* ts */ `
 import * as THREE from "three";
-import { Frame, setAmbient, setFog, setLight, U } from "/packages/render/src/material/ps1.ts";
+import { Frame } from "/packages/render/src/material/frame.ts";
+import { setAmbient, setFog, setLight } from "/packages/render/src/material/context.ts";
+import { uniforms } from "/packages/render/src/material/uniforms.ts";
 import { HOLLOWMERE_LOOK } from "/apps/dark-fantasy/src/look.ts";
 import { buildLevel, LIGHT, SUN } from "/apps/dark-fantasy/src/level.ts";
 import { HOLLOWMERE } from "/apps/dark-fantasy/src/level-spec.ts";
@@ -1277,7 +1299,7 @@ const scene = new THREE.Scene();
 const t0 = performance.now();
 const level = await buildLevel(scene, HOLLOWMERE, ${mode});
 const ms = Math.round(performance.now() - t0);
-U.uTime.value = 4.2;
+uniforms.uTime.value = 4.2;
 frame.time = 4.2;
 const camera = new THREE.PerspectiveCamera(56, 4 / 3, 0.15, 1600);
 camera.position.set(10, 12, 20);
@@ -1343,7 +1365,8 @@ window.addEventListener("unhandledrejection", (e) =>
   report("rejected: " + e.reason)
 );
 import * as THREE from "three";
-import { Frame, mat } from "/packages/render/src/material/ps1.ts";
+import { Frame } from "/packages/render/src/material/frame.ts";
+import { mat } from "/packages/render/src/material/material.ts";
 import { HOLLOWMERE_LOOK } from "/apps/dark-fantasy/src/look.ts";
 import {
   loadBakedSprites,

@@ -6,7 +6,7 @@
 // room's or valley-place's name shows on a card off the enter edge.
 
 import { damp } from "@df/core/math/scalar.ts";
-import { U } from "@df/render/material/ps1.ts";
+import { uniforms } from "@df/render/material/uniforms.ts";
 import { smoothstep as smooth } from "@df/core/math/scalar.ts";
 import type { Volume } from "@df/core/volumes/volumes.ts";
 import { crosses, VolumeField } from "@df/core/volumes/volumes.ts";
@@ -149,7 +149,7 @@ export function createRooms(deps: RoomsDeps) {
   );
 
   function fadeTo(id: number, target: number, dt: number) {
-    const v = U.uFade.value,
+    const v = uniforms.uFade.value,
       rate = damp(target > v[id] ? 7 : 4, dt);
     v[id] += (target - v[id]) * rate;
     if (v[id] < 0.01) {

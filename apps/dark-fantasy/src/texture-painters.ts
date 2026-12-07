@@ -4,7 +4,9 @@
 // with stars, torn clouds, the pale moon and jagged mountains in the haze.
 // The machinery that lays these out and cuts them lives in render/texture/textures.ts.
 
-import { ps1Texture, rng, texFromCanvas } from "@df/render/material/ps1.ts";
+import { texFromCanvas } from "@df/render/texture/canvas.ts";
+import { rng } from "@df/render/material/psx.ts";
+import { ps1Texture } from "@df/render/material/psx.ts";
 import type { AtlasSpec } from "@df/render/texture/textures.ts";
 import { defineSprite } from "@df/render/texture/textures.ts";
 import * as THREE from "three";

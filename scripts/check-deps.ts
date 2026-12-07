@@ -10,8 +10,8 @@
 //   game     core, engine, kit, render                 (the content)
 //   harness  nothing; and nothing imports it           (tooling only)
 //
-// Inside render, the psx renderer is walled: only material/ (and psx's own
-// demos) enter it, so every other drawer goes through the one material door.
+// Inside render, the psx renderer is walled: only material/psx.ts (and
+// psx's own demos) enter it — the one auditable door.
 //
 // Core's no-DOM rule is the compiler's: packages/core/tsconfig.json has no
 // DOM lib. The served pages' import maps must equal importmap.json. Run with `bun run deps` (part of `bun run verify`).
@@ -78,12 +78,12 @@ const RULES: Record<string, Rule> = {
   },
 };
 
-/** a folder only its gate folders (and itself) may import from, whoever is asking */
+/** a folder only its gates (files or folders, and itself) may import from, whoever is asking */
 const WALLS: { dir: string; gates: string[] }[] = [
   {
     dir: pkg("packages", "render", "src", "psx"),
     gates: [
-      pkg("packages", "render", "src", "material"),
+      pkg("packages", "render", "src", "material", "psx.ts"),
       pkg("packages", "render", "example"),
     ],
   },

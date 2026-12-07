@@ -7,8 +7,8 @@
 import * as RapierNS from "@dimforge/rapier3d-compat";
 import * as THREE from "three";
 import { Builder } from "@df/render/mesh/builder.ts";
-import type { MatOpts } from "@df/render/material/ps1.ts";
-import { mat } from "@df/render/material/ps1.ts";
+import type { MatOpts } from "@df/render/material/material.ts";
+import { mat } from "@df/render/material/material.ts";
 import type { World } from "./world.ts";
 
 export const RAPIER = RapierNS;

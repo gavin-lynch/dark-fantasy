@@ -3,7 +3,7 @@
 // wisps drifting over the graveyard, the gorge and the shore (they fade as dawn
 // comes).
 
-import { mat } from "@df/render/material/ps1.ts";
+import { mat } from "@df/render/material/material.ts";
 import * as THREE from "three";
 import type { World } from "./level.ts";
 import { Builder, WATER_Y } from "./level.ts";

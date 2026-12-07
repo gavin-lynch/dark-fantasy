@@ -6,7 +6,7 @@
 import { expect, test } from "bun:test";
 import { ps1Texture as mine } from "../../src/psx/authoring/clut.ts";
 
-const game = (await import("../../src/material/ps1.ts")) as unknown as {
+const game = (await import("../../src/material/psx.ts")) as unknown as {
   ps1Texture: (
     g: CanvasRenderingContext2D,
     w: number,

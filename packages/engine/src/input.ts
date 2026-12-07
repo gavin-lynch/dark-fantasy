@@ -11,8 +11,9 @@ import type {
   PadState,
 } from "@df/core/input/intents.ts";
 import { composeIntents } from "@df/core/input/intents.ts";
-import type { Frame } from "@df/render/material/ps1.ts";
-import { features, setFeature } from "@df/render/material/ps1.ts";
+import type { Frame } from "@df/render/material/frame.ts";
+import { features } from "@df/render/material/context.ts";
+import { setFeature } from "@df/render/material/context.ts";
 import { Touch } from "./touch.ts";
 
 // what input needs of the camera, the HUD and the player, typed structurally so

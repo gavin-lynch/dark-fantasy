@@ -20,8 +20,10 @@ import type {
 import { damp, wrapA } from "@df/core/math/scalar.ts";
 import type { Physics } from "@df/engine/physics.ts";
 import { flags, GRAVITY, GROUP, groups, RAPIER } from "@df/engine/physics.ts";
-import type { Mat } from "@df/render/material/ps1.ts";
-import { mat, ps1Texture, rng } from "@df/render/material/ps1.ts";
+import type { Mat } from "@df/render/material/material.ts";
+import { mat } from "@df/render/material/material.ts";
+import { rng } from "@df/render/material/psx.ts";
+import { ps1Texture } from "@df/render/material/psx.ts";
 import { defineSprite, spriteTex } from "@df/render/texture/textures.ts";
 import { clamp } from "@df/core/math/scalar.ts";
 import type { World } from "@df/engine/world.ts";

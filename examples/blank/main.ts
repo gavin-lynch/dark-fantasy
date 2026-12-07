@@ -8,14 +8,12 @@
 
 import { bake } from "@df/render/bake/bake.ts";
 import { Builder } from "@df/render/mesh/builder.ts";
-import {
-  Frame,
-  LOOKS,
-  mat,
-  setAmbient,
-  setFog,
-  setLight,
-} from "@df/render/material/ps1.ts";
+import { Frame } from "@df/render/material/frame.ts";
+import { mat } from "@df/render/material/material.ts";
+import { LOOKS } from "@df/render/material/psx.ts";
+import { setFog } from "@df/render/material/context.ts";
+import { setAmbient } from "@df/render/material/context.ts";
+import { setLight } from "@df/render/material/context.ts";
 import type { AtlasSpec } from "@df/render/texture/textures.ts";
 import { makeAtlas } from "@df/render/texture/textures.ts";
 import { World } from "@df/engine/world.ts";

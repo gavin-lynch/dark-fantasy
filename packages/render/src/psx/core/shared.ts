@@ -27,7 +27,7 @@ export interface PSXSharedUniforms {
   gteDirs: { value: THREE.Vector3[] };
   gteCols: { value: THREE.Vector3[] };
   sunK: { value: number };
-  /** the game's runtime affine switch (U.uAffine): 1 = the GTE's warped
+  /** the game's runtime affine switch (uniforms.uAffine): 1 = the GTE's warped
    * uv, 0 = perspective-correct — both live in the compiled shader */
   affine: { value: number };
   /** one level per fade group (0..23): 0 solid .. 1 fully dissolved */

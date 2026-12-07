@@ -5,7 +5,7 @@
 // road climbs gently from the village past the graveyard and up the bluff beyond the gorge, then crosses
 // the great bridge straight into the keep's west gate. This module shapes that valley into the height
 // field (W.heights, which world.ts's queries read) and lays down its ground tiles.
-import { rng } from "@df/render/material/ps1.ts";
+import { rng } from "@df/render/material/psx.ts";
 import { cross, norm, sub } from "@df/core/math/vec3.ts";
 import { smoothstep } from "@df/core/math/scalar.ts";
 import { clamp } from "@df/core/math/scalar.ts";

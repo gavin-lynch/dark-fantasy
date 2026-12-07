@@ -13,8 +13,9 @@
 
 import { bake } from "@df/render/bake/bake.ts";
 import { Builder } from "@df/render/mesh/builder.ts";
-import type { MatMesh } from "@df/render/material/ps1.ts";
-import { mat, rng } from "@df/render/material/ps1.ts";
+import type { MatMesh } from "@df/render/material/material.ts";
+import { mat } from "@df/render/material/material.ts";
+import { rng } from "@df/render/material/psx.ts";
 import { smoothstep } from "@df/core/math/scalar.ts";
 import { clamp } from "@df/core/math/scalar.ts";
 import type { World } from "@df/engine/world.ts";

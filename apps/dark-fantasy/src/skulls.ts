@@ -3,7 +3,7 @@
 // the finale begins; lose the knight and the freed skulls return to their resting places.
 
 import type { RigidBody } from "@dimforge/rapier3d-compat";
-import { mat } from "@df/render/material/ps1.ts";
+import { mat } from "@df/render/material/material.ts";
 import type { World } from "@df/engine/world.ts";
 import type { Feedback } from "@df/kit/feedback.ts";
 import { blobShadow } from "@df/kit/shadow.ts";

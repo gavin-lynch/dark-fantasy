@@ -335,7 +335,7 @@ if (vFade > 0.0) {
     stmt: "vec2 uv = vAffineUv.xy / vAffineUv.z;",
   },
   {
-    // the game's divide, at runtime: uAffine is a uniform (U.uAffine is
+    // the game's divide, at runtime: uAffine is a uniform (uniforms.uAffine is
     // switched globally), so both sampling paths live in one shader
     when: "affine",
     also: "affineLight",

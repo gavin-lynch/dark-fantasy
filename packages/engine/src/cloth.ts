@@ -9,7 +9,7 @@
 import * as THREE from "three";
 import type { Physics } from "./physics.ts";
 import { RAPIER } from "./physics.ts";
-import { mat } from "@df/render/material/ps1.ts";
+import { mat } from "@df/render/material/material.ts";
 
 const COLS = 11,
   ROWS = 18,

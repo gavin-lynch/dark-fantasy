@@ -735,7 +735,7 @@ const FRAGMENT_CHUNKS: TslChunk[] = [
  * The shared context state, bound live where three reads the value object
  * every frame (colors, vectors, arrays). Plain numbers: a "tsl" context
  * makes its shared numeric entries UNIFORM NODES (UniformNode is
- * { value }-shaped, so the game's per-frame writes — U.uTime.value = t,
+ * { value }-shaped, so the game's per-frame writes — uniforms.uTime.value = t,
  * the input debug toggles — land on the node the graph reads); a plain
  * { value } box still freezes at mint, which is what the static golden
  * pages hand in. `live` bridges per-material boxes the same way (the

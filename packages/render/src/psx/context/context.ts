@@ -176,7 +176,7 @@ export class PSXContext {
     if (backend === "tsl") {
       // live numeric shared state: a UniformNode IS a { value } box, so
       // handing out nodes for the number entries lets the game's
-      // per-frame writes (U.uTime.value = t, the input snap/affine
+      // per-frame writes (uniforms.uTime.value = t, the input snap/affine
       // toggles) land on the node the material graph reads. Object and
       // array entries need nothing: the bindings hold the same objects
       // and the game mutates them in place.
