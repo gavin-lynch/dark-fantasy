@@ -4,6 +4,7 @@
 // from <= t < to, handed k = (t - from) / dur, capped at 1. What the tracks
 // do (a camera shot, a light ramp, a door, a caption) is the title's; this is
 // the clock and the order. Three.js-free.
+import { smoothstep } from "../math/scalar.ts";
 
 export interface Cue {
   at: number;
@@ -71,11 +72,6 @@ export class Timeline {
   }
 }
 
-const smooth = (x: number) => {
-  const t = Math.max(0, Math.min(1, x));
-  return t * t * (3 - 2 * t);
-};
-
 /** a there-and-back weight at `t` seconds: eases up over `rise`, holds for
  * `hold`, eases back over `fall`; 0 outside (a glance, a flash, a duck) */
 export function envelope(t: number, rise: number, hold: number, fall: number) {
@@ -84,5 +80,8 @@ export function envelope(t: number, rise: number, hold: number, fall: number) {
     return 0;
   }
   const back = rise + hold;
-  return smooth(t / rise) * (1 - smooth((t - back) / (total - back)));
+  return (
+    smoothstep(0, 1, t / rise) *
+    (1 - smoothstep(0, 1, (t - back) / (total - back)))
+  );
 }

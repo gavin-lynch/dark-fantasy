@@ -7,12 +7,7 @@
 // owns the state lives in @df/kit/camera.ts. Nothing here touches three.js, so
 // a headless sim or a different renderer can share it.
 import { damp, wrapA } from "../math/scalar.ts";
-
-export interface Vec3 {
-  x: number;
-  y: number;
-  z: number;
-}
+import type { Vec3 } from "../math/vec3.ts";
 
 /** The shape of a shot: what the springs ease toward. */
 export interface Framing {

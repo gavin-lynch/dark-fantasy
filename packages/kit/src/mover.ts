@@ -5,7 +5,7 @@
 // jumps, modes, what a push does — to the title's LocomotionPolicy.
 import type * as R from "@dimforge/rapier3d-compat";
 import { RAPIER } from "@df/engine/physics.ts";
-import type { Vec3 } from "@df/core/camera/framing.ts";
+import type { Vec3 } from "@df/core/math/vec3.ts";
 import type {
   Contact,
   LocomotionPolicy,

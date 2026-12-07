@@ -10,7 +10,7 @@
 // magic (the rune circle, orbiting orbs, floating books, the orrery, the cauldron's glow) is main.js's.
 
 import type { Builder } from "@df/engine/builder.ts";
-import { lerpV } from "@df/core/math/scalar.ts";
+import { lerp3 } from "@df/core/math/vec3.ts";
 import type { World } from "@df/engine/world.ts";
 import * as THREE from "three";
 import type * as Structures from "./structures.ts";
@@ -164,12 +164,12 @@ export function wizardTower({
     tile: string,
     inward = false
   ) => {
-    const bottomA = lerpV(
+    const bottomA = lerp3(
         cornerAt(face, radius, yLo),
         cornerAt(face + 1, radius, yLo),
         spanFrom
       ),
-      bottomB = lerpV(
+      bottomB = lerp3(
         cornerAt(face, radius, yLo),
         cornerAt(face + 1, radius, yLo),
         spanTo
@@ -265,7 +265,7 @@ export function wizardTower({
   const crystals: [number, number, number, number][] = [];
   // furniture against the walls: face i's inward-facing spot at depth d from the wall
   const wallSpot = (face: number, depth: number, along = 0.5) => {
-    const spot = lerpV(
+    const spot = lerp3(
       cornerAt(face, innerR - depth, 0),
       cornerAt(face + 1, innerR - depth, 0),
       along
@@ -292,12 +292,12 @@ export function wizardTower({
     yHi: number
   ) => {
     const midR = (outerR + innerR) / 2,
-      endA = lerpV(
+      endA = lerp3(
         cornerAt(face, midR, 0),
         cornerAt(face + 1, midR, 0),
         spanFrom
       ),
-      endB = lerpV(
+      endB = lerp3(
         cornerAt(face, midR, 0),
         cornerAt(face + 1, midR, 0),
         spanTo
@@ -675,22 +675,22 @@ export function wizardTower({
     {
       const [outFrom, outTo] = doorS(outerR),
         [inFrom, inTo] = doorS(innerR),
-        outL = lerpV(
+        outL = lerp3(
           cornerAt(DOOR, outerR, floorY),
           cornerAt(DOOR + 1, outerR, floorY),
           outFrom
         ),
-        outR = lerpV(
+        outR = lerp3(
           cornerAt(DOOR, outerR, floorY),
           cornerAt(DOOR + 1, outerR, floorY),
           outTo
         );
-      const inL = lerpV(
+      const inL = lerp3(
           cornerAt(DOOR, innerR, floorY),
           cornerAt(DOOR + 1, innerR, floorY),
           inFrom
         ),
-        inR = lerpV(
+        inR = lerp3(
           cornerAt(DOOR, innerR, floorY),
           cornerAt(DOOR + 1, innerR, floorY),
           inTo
@@ -757,7 +757,7 @@ export function wizardTower({
           innerA = arc(inL, (k / 8) * Math.PI),
           innerB = arc(inL, ((k + 1) / 8) * Math.PI),
           cen = [(outL[0] + outR[0]) / 2, springY, (outL[2] + outR[2]) / 2],
-          mid = lerpV(arcA, arcB, 0.5);
+          mid = lerp3(arcA, arcB, 0.5);
         outside.patch(arcA, arcB, innerB, innerA, {
           tile: "stone",
           nu: 1,
@@ -770,8 +770,8 @@ export function wizardTower({
       const sillT = 0.05 / (outerR - innerR);
       outside.fadeId = 0; // the sill: from the ledge's edge to the floor inside
       outside.patch(
-        lerpV(outL, inL, sillT),
-        lerpV(outR, inR, sillT),
+        lerp3(outL, inL, sillT),
+        lerp3(outR, inR, sillT),
         inR,
         inL,
         {
@@ -784,7 +784,7 @@ export function wizardTower({
         }
       );
       room.doors.push({
-        center: lerpV(lerpV(outL, outR, 0.5), lerpV(inL, inR, 0.5), 0.5),
+        center: lerp3(lerp3(outL, outR, 0.5), lerp3(inL, inR, 0.5), 0.5),
         w: doorW,
         h: doorH,
         u: doorDir,
@@ -797,7 +797,7 @@ export function wizardTower({
   const lancets = () => {
     // tall lancets, lit, on the east, south and north faces
     for (const i of [0, 2, 4]) {
-      const outMid = lerpV(
+      const outMid = lerp3(
         cornerAt(i, outerR, 0),
         cornerAt(i + 1, outerR, 0),
         0.5
@@ -821,7 +821,7 @@ export function wizardTower({
         "castleWin",
         GLOW
       );
-      const inMid = lerpV(
+      const inMid = lerp3(
         cornerAt(i, innerR, 0),
         cornerAt(i + 1, innerR, 0),
         0.5
@@ -1537,7 +1537,7 @@ export function wizardTower({
     Y1: ceilY,
     osric,
     doorStar: (() => {
-      const doorMid = lerpV(
+      const doorMid = lerp3(
         cornerAt(DOOR, outerR, floorY),
         cornerAt(DOOR + 1, outerR, floorY),
         0.5

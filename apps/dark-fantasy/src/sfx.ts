@@ -4,7 +4,7 @@
 // the fanfare is a note list. The effects — steps, shards, sword, bones,
 // spells — compose the engine's primitives (see engine/audio.ts).
 import { Audio } from "@df/engine/audio.ts";
-import { Timer } from "@df/core/math/scalar.ts";
+import { Timer } from "@df/core/time/timer.ts";
 import type { BellPartial, BellVoice, Song } from "@df/engine/song.ts";
 import { SongPlayer, startDrone, strikeBell } from "@df/engine/song.ts";
 

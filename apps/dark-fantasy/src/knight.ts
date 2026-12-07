@@ -11,17 +11,17 @@
 // the hero LOOKS like. Pass KNIGHT to the kit's makeHero and the rig assembles
 // any such HeroShape definition.
 
-import { lerpV } from "@df/core/math/scalar.ts";
+import { lerp3 } from "@df/core/math/vec3.ts";
 import { ps1Texture, texFromCanvas } from "@df/engine/ps1.ts";
 import {
   add,
-  clamp,
   cross as crs,
   dot,
   mul,
   norm as nrm,
   sub,
 } from "@df/core/math/vec3.ts";
+import { clamp } from "@df/core/math/scalar.ts";
 import type { BoneDef, HeroMesh, Vec3 } from "@df/kit/hero.ts";
 import * as THREE from "three";
 import { KNIGHT_CLIPS } from "./knight-clips.ts";
@@ -296,7 +296,7 @@ function loft(
   for (let r = 0; r < rings.length - 1; r += 1) {
     const lower = rings[r],
       upper = rings[r + 1],
-      inside = insideAt || lerpV(centroid(lower.pts), centroid(upper.pts), 0.5);
+      inside = insideAt || lerp3(centroid(lower.pts), centroid(upper.pts), 0.5);
     for (let k = 0; k < n; k += 1) {
       const kNext = (k + 1) % n,
         a = lower.pts[k],
@@ -393,10 +393,10 @@ function fin(
     add(base, mul(thick, depth)),
   ];
   const mid = basePts.map((p) =>
-    add(lerpV(p, base, 0.2), add(mul(axis, len * 0.5), mul(bend, 0.5)))
+    add(lerp3(p, base, 0.2), add(mul(axis, len * 0.5), mul(bend, 0.5)))
   );
   const tip = add(base, add(mul(axis, len), bend)),
-    inside = lerpV(base, tip, 0.3);
+    inside = lerp3(base, tip, 0.3);
   for (let k = 0; k < 3; k += 1) {
     const kNext = (k + 1) % 3,
       u0 = k / 3,
@@ -972,9 +972,9 @@ function buildModel() {
     const below = helmRing(rows[i]),
       above = helmRing(rows[i + 1]),
       frac = (rel - rows[i]) / (rows[i + 1] - rows[i]);
-    return lerpV(
-      lerpV(below[0], below[facet], t),
-      lerpV(above[0], above[facet], t),
+    return lerp3(
+      lerp3(below[0], below[facet], t),
+      lerp3(above[0], above[facet], t),
       frac
     );
   };

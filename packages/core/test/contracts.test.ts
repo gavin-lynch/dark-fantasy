@@ -16,29 +16,26 @@ import {
   stickWish,
   turnToward,
 } from "../src/motion/locomotion.ts";
-import { damp, lerp, lerpV, Timer, wrapA } from "../src/math/scalar.ts";
+import { damp, lerp, wrapA } from "../src/math/scalar.ts";
+import { Timer } from "../src/time/timer.ts";
 import { Waypath } from "../src/motion/paths.ts";
-import {
-  cycle,
-  ease,
-  mixPose,
-  prepareClip,
-  sampleClip,
-} from "../src/anim/pose.ts";
+import { cycle, mixPose, prepareClip, sampleClip } from "../src/anim/pose.ts";
+import { ease } from "../src/math/scalar.ts";
+import { Clock } from "../src/time/clock.ts";
 import { Scheduler } from "../src/time/scheduler.ts";
 import { envelope, Timeline } from "../src/time/timeline.ts";
 import {
   add,
-  clamp,
   cross,
   dot,
   len,
   lerp3,
   mul,
   norm,
-  smoothstep,
   sub,
 } from "../src/math/vec3.ts";
+import { smoothstep } from "../src/math/scalar.ts";
+import { clamp } from "../src/math/scalar.ts";
 import {
   contains,
   crosses,
@@ -57,7 +54,6 @@ describe("v3 and motion maths", () => {
     expect(norm([0, 0, 0])).toEqual([0, 0, 0]);
     expect(norm([0, 2, 0])).toEqual([0, 1, 0]);
     expect(lerp3([0, 0, 0], [2, 4, 6], 0.5)).toEqual([1, 2, 3]);
-    expect(lerpV([0, 0, 0], [2, 4, 6], 0.5)).toEqual([1, 2, 3]);
   });
 
   test("scalars", () => {
@@ -76,6 +72,71 @@ describe("v3 and motion maths", () => {
     expect(timer.tick(0.25)).toBe(false);
     expect(timer.tick(0.25)).toBe(true);
     expect(timer.t).toBe(1);
+  });
+});
+
+describe("clock", () => {
+  // the frame loop main.ts ran before the clock existed, verbatim
+  function legacyLoop(start: number) {
+    const DT = 1 / 60;
+    let last = start,
+      acc = DT,
+      racc = 1;
+    return (now: number, fps30: boolean) => {
+      const dt = Math.max(0, Math.min(0.1, (now - last) / 1000));
+      last = now;
+      acc += dt;
+      racc += dt;
+      let steps = 0;
+      while (acc >= DT && steps < 6) {
+        acc -= DT;
+        steps += 1;
+      }
+      if (steps === 6) {
+        acc = 0;
+      }
+      const every = fps30 ? 1 / 30 - 0.004 : 0;
+      let render = false;
+      if (racc >= every) {
+        racc = fps30 ? Math.min(racc - 1 / 30, 1 / 30) : 0;
+        if (racc < 0) {
+          racc = 0;
+        }
+        render = true;
+      }
+      return { steps, render };
+    };
+  }
+
+  test("matches the legacy loop frame for frame, 30 and 60 fps, through a stall", () => {
+    const legacy = legacyLoop(1000);
+    const clock = new Clock(1000);
+    let now = 1000;
+    let seed = 7;
+    const jitter = () => {
+      seed = (seed * 16_807) % 2_147_483_647;
+      return seed / 2_147_483_647;
+    };
+    for (let frame = 0; frame < 2000; frame += 1) {
+      now += frame === 900 ? 750 : 12 + jitter() * 10;
+      const fps30 = frame % 600 < 300;
+      clock.renderEvery = fps30 ? 1 / 30 : 0;
+      expect(clock.advance(now)).toEqual(legacy(now, fps30));
+    }
+  });
+
+  test("the first frame always updates and draws", () => {
+    expect(new Clock(0, { renderEvery: 1 / 30 }).advance(0)).toEqual({
+      steps: 1,
+      render: true,
+    });
+  });
+
+  test("a stall is capped and its debt forgiven", () => {
+    const clock = new Clock(0);
+    clock.advance(0);
+    expect(clock.advance(5000).steps).toBe(6);
+    expect(clock.advance(5001).steps).toBe(0);
   });
 });
 

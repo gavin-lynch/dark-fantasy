@@ -4,24 +4,21 @@
 // day's sun path, a squall rolling in. A Climate is the title's policy that
 // says which state holds now; the renderer reads the result. Colours are in
 // the renderer's working space (a three.js Color fits RGB, a Vector3 fits
-// Dir). Three.js-free.
+// Vec3). Three.js-free.
+import type { Vec3 } from "../math/vec3.ts";
 
+/** a colour as plain r, g, b (a THREE.Color is one; so is a light read back from level.json) */
 export interface RGB {
   r: number;
   g: number;
   b: number;
 }
-export interface Dir {
-  x: number;
-  y: number;
-  z: number;
-}
 export interface EnvState {
   /** toward the key light (the sun, or the moon) */
-  sunDir: Dir;
+  sunDir: Vec3;
   sun: RGB;
   sunK: number;
-  fillDir: Dir;
+  fillDir: Vec3;
   fill: RGB;
   fillK: number;
   /** the sky's ambient */
@@ -40,7 +37,7 @@ const mixRGB = (a: RGB, b: RGB, k: number): RGB => ({
 });
 const mixNum = (a: number, b: number, k: number) => a + (b - a) * k;
 /** a direction between two, renormalized (one shared direction passes through untouched) */
-function mixDir(a: Dir, b: Dir, k: number): Dir {
+function mixDir(a: Vec3, b: Vec3, k: number): Vec3 {
   if (a.x === b.x && a.y === b.y && a.z === b.z) {
     return { x: a.x, y: a.y, z: a.z };
   }

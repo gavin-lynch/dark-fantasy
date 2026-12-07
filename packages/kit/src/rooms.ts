@@ -7,7 +7,7 @@
 
 import { damp } from "@df/core/math/scalar.ts";
 import { U } from "@df/engine/ps1.ts";
-import { smoothstep as smooth } from "@df/core/math/vec3.ts";
+import { smoothstep as smooth } from "@df/core/math/scalar.ts";
 import type { Volume } from "@df/core/volumes/volumes.ts";
 import { crosses, VolumeField } from "@df/core/volumes/volumes.ts";
 import type { World } from "@df/engine/world.ts";

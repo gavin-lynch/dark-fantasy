@@ -3,7 +3,7 @@
 // toward the stick, hops a little (not while carrying), and slows under a
 // load. No roll, no sword, no water: the same mover, a different policy.
 import { GROUP, GRAVITY, groups } from "@df/engine/physics.ts";
-import type { Vec3 } from "@df/core/camera/framing.ts";
+import type { Vec3 } from "@df/core/math/vec3.ts";
 import type {
   JumpGate,
   LocomotionPolicy,

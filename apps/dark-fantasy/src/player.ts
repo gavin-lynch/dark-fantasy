@@ -2,12 +2,12 @@
 // pushes and swims is the knight's LocomotionPolicy (policies/locomotion.ts). This file is the rest of him:
 // health and getting hurt, the sword, and the picture (pose, skin, scarf, shade, blob shadow).
 
-import type { Vec3 } from "@df/core/camera/framing.ts";
+import type { Vec3 } from "@df/core/math/vec3.ts";
 import type { JumpGate } from "@df/core/motion/locomotion.ts";
 import { damp, wrapA } from "@df/core/math/scalar.ts";
 import type { Physics } from "@df/engine/physics.ts";
 import { waveY } from "@df/engine/physics.ts";
-import { clamp } from "@df/core/math/vec3.ts";
+import { clamp } from "@df/core/math/scalar.ts";
 import type { World } from "@df/engine/world.ts";
 import type { HeroShape } from "@df/kit/hero.ts";
 import { makeHero, skinHero, updateScarf } from "@df/kit/hero.ts";

@@ -6,29 +6,23 @@
 
 import type { Vector3, Vector3Like } from "three";
 import type { Builder } from "./builder.ts";
-import {
-  add,
-  clamp,
-  dot,
-  len,
-  mul,
-  norm,
-  smoothstep,
-  sub,
-} from "@df/core/math/vec3.ts";
-import type { Rgb, Room, World } from "./world.ts";
+import { add, dot, len, mul, norm, sub } from "@df/core/math/vec3.ts";
+import { smoothstep } from "@df/core/math/scalar.ts";
+import { clamp } from "@df/core/math/scalar.ts";
+import type { Room, World } from "./world.ts";
+import type { RGB } from "@df/core/env/env.ts";
 
 type Vec = readonly number[];
 /** the dusk the bake lights by: moon (sun), sky, the violet fill and the ground bounce */
 export interface BakeLight {
-  sun: Rgb;
+  sun: RGB;
   sunK: number;
-  sky: Rgb;
+  sky: RGB;
   skyK: number;
   fillDir: Vector3Like;
-  fill: Rgb;
+  fill: RGB;
   fillK: number;
-  bounce: Rgb;
+  bounce: RGB;
   bounceK: number;
 }
 

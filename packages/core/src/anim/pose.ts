@@ -5,13 +5,11 @@
 // mix one pose over another by weight. The rig that reads the channels and
 // the clips themselves are the title's; this is the maths both share.
 // Three.js-free.
-import { clamp } from "../math/vec3.ts";
+import { clamp, ease } from "../math/scalar.ts";
 
 export type PoseMap = Record<string, number>;
 /** a looping channel: [phase 0..1, value] keys */
 export type CycleKeys = [number, number][];
-
-export const ease = (x: number) => x * x * (3 - 2 * x);
 
 /** a looping channel at phase `ph` (any real; wrapped), through its keys on a
  * closed Catmull-Rom spline */

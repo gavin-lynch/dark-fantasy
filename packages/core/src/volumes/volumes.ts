@@ -6,12 +6,7 @@
 // passes through one (walls that fade), and which target is nearest within
 // reach (talk, examine, a door prompt). Three.js-free.
 import { damp } from "../math/scalar.ts";
-
-interface Point {
-  x: number;
-  y: number;
-  z: number;
-}
+import type { Vec3 } from "../math/vec3.ts";
 
 /** a box footprint, or a disc when `round` is set; y0/y1 bound the height
  * band (open when absent) */
@@ -26,7 +21,7 @@ export interface Volume {
   y1?: number;
 }
 
-export function contains(volume: Volume, point: Point) {
+export function contains(volume: Volume, point: Vec3) {
   // an unset side compares false, as undefined does: it contains nothing
   const {
     x0 = Number.NaN,
@@ -47,7 +42,7 @@ export function contains(volume: Volume, point: Point) {
 const _sample = { x: 0, y: 0, z: 0 };
 /** does the segment a→b pass through the volume? sampled at `steps`
  * interior points (the ends are left out: the eye and the subject) */
-export function crosses(volume: Volume, a: Point, b: Point, steps = 14) {
+export function crosses(volume: Volume, a: Vec3, b: Vec3, steps = 14) {
   for (let i = 1; i < steps; i += 1) {
     const t = i / steps;
     _sample.x = a.x + (b.x - a.x) * t;
@@ -77,12 +72,12 @@ export class VolumeField<V extends Volume> {
   readonly volumes: V[];
   readonly w: number[];
   private readonly inside: boolean[];
-  private readonly near: ((v: V, point: Point) => number) | null;
+  private readonly near: ((v: V, point: Vec3) => number) | null;
   private readonly rate: number;
 
   constructor(
     volumes: V[],
-    near: ((v: V, point: Point) => number) | null = null,
+    near: ((v: V, point: Vec3) => number) | null = null,
     rate = 3.5
   ) {
     this.volumes = volumes;
@@ -92,7 +87,7 @@ export class VolumeField<V extends Volume> {
     this.inside = volumes.map(() => false);
   }
 
-  update(point: Point, dt = 0): FieldStep<V> {
+  update(point: Vec3, dt = 0): FieldStep<V> {
     const ease = damp(this.rate, dt);
     const out: FieldStep<V> = {
       entered: [],

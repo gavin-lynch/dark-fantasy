@@ -2,26 +2,16 @@
 // queries everything else uses — ground underfoot, pushing out of walls, ceilings, sun/shadow rays,
 // camera clearance — plus STEP, the highest ledge you walk up without jumping.
 import * as THREE from "three";
-import { clamp } from "@df/core/math/vec3.ts";
+import { clamp } from "@df/core/math/scalar.ts";
+import type { RGB } from "@df/core/env/env.ts";
+import type { Vec3 } from "@df/core/math/vec3.ts";
 
 export const STEP = 0.48;
 
-/** a direction or point as plain x, y, z (a THREE.Vector3 is one) */
-export interface Xyz {
-  x: number;
-  y: number;
-  z: number;
-}
-/** a colour as plain r, g, b (a THREE.Color is one; so is a light read back from level.json) */
-export interface Rgb {
-  r: number;
-  g: number;
-  b: number;
-}
 /** a baked point light: a lantern, brazier, torch or candle */
 export interface PointLight {
   p: number[];
-  col: Rgb;
+  col: RGB;
   k: number;
   r: number;
 }
@@ -65,7 +55,7 @@ export interface Room {
   windows: RoomWindow[];
   doors: RoomDoor[];
   lights: PointLight[];
-  amb: Rgb;
+  amb: RGB;
   outer: { x0: number; z0: number; x1: number; z1: number; top: number };
   w: number;
 }
@@ -277,11 +267,11 @@ export class World {
   originX: number;
   originZ: number;
   /** the sun's direction, for shadow queries (the game's sky decides it) */
-  sunDir: Xyz;
+  sunDir: Vec3;
   /** the water's rest height (the game's WATER_Y); the wave functions take it */
   waterY: number;
 
-  constructor(sunDir: Xyz) {
+  constructor(sunDir: Vec3) {
     this.sunDir = sunDir;
     this.waterY = 0;
     this.boxes = [];
@@ -467,7 +457,7 @@ export class World {
     return lowest;
   }
   // is the sun visible from p? (boxes, tree crowns, and the height field)
-  sunlit(point: readonly number[], dir: Xyz = this.sunDir): boolean {
+  sunlit(point: readonly number[], dir: Vec3 = this.sunDir): boolean {
     const [px, py, pz] = point,
       [dx, dy, dz] = [dir.x, dir.y, dir.z];
     for (const b of this.casters) {

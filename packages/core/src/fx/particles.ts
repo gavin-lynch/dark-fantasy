@@ -3,14 +3,10 @@
 // along), and a Spray, the spec an emitter fires bits by. How a bit is drawn
 // (a mesh, a sprite), what colour, and what it shrinks or swells by over its
 // life is the title's. Three.js-free.
+import type { Vec3 } from "../math/vec3.ts";
 
-export interface V3 {
-  x: number;
-  y: number;
-  z: number;
-}
 export interface Particle {
-  v: V3;
+  v: Vec3;
   life: number;
   life0: number;
   /** the fall, per second squared (negative floats up) */
@@ -32,7 +28,7 @@ export interface Spray {
 }
 
 /** one tick: age the bit, pull it down, carry `p` along; true while it lives */
-export function stepParticle(particle: Particle, pos: V3, dt: number) {
+export function stepParticle(particle: Particle, pos: Vec3, dt: number) {
   particle.life -= dt;
   particle.v.y -= particle.grav * dt;
   pos.x += particle.v.x * dt;
@@ -60,7 +56,7 @@ export function ringVelocity(
   speed: number,
   up: number,
   rnd: () => number = Math.random
-): V3 {
+): Vec3 {
   const angle = (index / count) * Math.PI * 2 + rnd() * 0.5,
     throwSpeed = speed * (0.6 + rnd() * 0.6);
   return {

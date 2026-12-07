@@ -3,7 +3,7 @@
 // writes to turn intent into velocity (LocomotionPolicy). The solver itself is
 // kit's (a Rapier character controller); the rules — a knight's roll and swim,
 // a captain's carry pace — are the title's. Everything here is three.js-free.
-import type { Vec3 } from "../camera/framing.ts";
+import type { Vec3 } from "../math/vec3.ts";
 import { damp, wrapA } from "../math/scalar.ts";
 
 /** where on the body a contact sits: under the feet, on the crown, or beside */

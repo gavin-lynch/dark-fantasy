@@ -11,11 +11,11 @@ import type {
   Framing,
   FramingPolicy,
   OrbitInput,
-  Vec3,
   YawPull,
 } from "@df/core/camera/framing.ts";
+import type { Vec3 } from "@df/core/math/vec3.ts";
 import { damp, lerp, wrapA } from "@df/core/math/scalar.ts";
-import { clamp } from "@df/core/math/vec3.ts";
+import { clamp } from "@df/core/math/scalar.ts";
 
 export const ZOOM_PRESETS = [
   { name: "Close", t: 0 },

@@ -23,7 +23,7 @@ import { flags, GRAVITY, GROUP, groups, RAPIER } from "@df/engine/physics.ts";
 import type { Mat } from "@df/engine/ps1.ts";
 import { mat, ps1Texture, rng } from "@df/engine/ps1.ts";
 import { defineSprite, spriteTex } from "@df/engine/textures.ts";
-import { clamp } from "@df/core/math/vec3.ts";
+import { clamp } from "@df/core/math/scalar.ts";
 import type { World } from "@df/engine/world.ts";
 import { blobShadow } from "@df/kit/shadow.ts";
 import * as THREE from "three";
