@@ -15,8 +15,8 @@ imports are the API.
 
 ## Seams for a second game
 
-- **Look:** `Frame(canvas, look)` — default is `LOOKS.period`; pass
-  `LOOKS.hollowmere` (or your own Look) for a title’s CRT/fog dressing.
+- **Look:** `Frame(canvas, look)` — default is `LOOKS.period`; pass any
+  named Look (or your own) for title-specific CRT/fog dressing.
 - **lopoly door:** only this package’s `ps1.ts` may import `lopoly`.
 - **Physics:** world colliders + step/sync live in `physics.ts`; prop
   factories (`crate`/`barrel`/`boat`/…) are methods on the same class —

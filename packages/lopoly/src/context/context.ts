@@ -51,8 +51,8 @@ export interface PSXOptions {
   scaleMode?: ScaleMode;
   /** The look to boot with (default LOOKS.period): composes the snap,
    * affine-uv and wobble settings below into one data record. Explicit
-   * `wobbleHoldFps` still wins over the look's. Hosts pass a named look
-   * (e.g. LOOKS.hollowmere) when they want a title's CRT/fog dressing. */
+   * `wobbleHoldFps` still wins over the look's. Hosts pass any named
+   * Look when they want title-specific CRT/fog dressing. */
   look?: Look;
   /** Vertex-wobble update rate ("hold frames"); the look's is 15. */
   wobbleHoldFps?: number;

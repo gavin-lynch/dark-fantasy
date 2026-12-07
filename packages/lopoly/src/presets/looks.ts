@@ -39,10 +39,10 @@ export const SCALE_MODES: ScaleMode[] = ["fit", "integer", "stretch"];
 
 // ---------- look presets (docs/psx-engine-design.md D5) ----------
 
-/** The CRT blit knobs (the game's key 6): a bright row swelling over each
- * scanline gap, colour smearing sideways more than brightness and a hair
- * right, glow off the lights, darker corners, a gently curved tube, whites
- * easing off at the knee. */
+/** The CRT blit knobs: a bright row swelling over each scanline gap,
+ * colour smearing sideways more than brightness and a hair right, glow
+ * off the lights, darker corners, a gently curved tube, whites easing
+ * off at the knee. Hosts flip the CRT pass on/off. */
 export interface CrtLook {
   lines: number;
   glow: number;
@@ -55,8 +55,8 @@ export interface CrtLook {
   white: number;
 }
 
-/** The CRT look as the demo video's final cut tuned it — hollowmere's
- * dressing, and the library's default. */
+/** CRT constants tuned for the `hollowmere` named look (not the library
+ * default — `LOOKS.period` boots with `crt: null`). */
 export const CRT: CrtLook = {
   lines: 0.46,
   glow: 0.34,
@@ -102,13 +102,13 @@ export interface Look {
 }
 
 /**
- * The named looks. `hollowmere` is the game's shipped picture — every
- * value here is exactly what the code hardcoded before the table existed
- * (the golden pairs prove the move changed no pixels).
+ * The named looks. Library constructors default to `period`. Title looks
+ * (e.g. `hollowmere`) are data hosts pass by name; `hollowmere`'s numbers
+ * match the pre-table hardcoded picture (golden pairs prove the move).
  */
 export const LOOKS: Record<string, Look> = {
-  /** the hardware faithful: what a PS1 dev kit showed — 320x240, 15-bit
-   * dither, snap, affine uv, plain linear fog, no CRT dressing */
+  /** library default — hardware faithful: 320x240, 15-bit dither, snap,
+   * affine uv, plain linear fog, no CRT dressing */
   period: {
     crt: null,
     lowRes: [320, 240],
@@ -118,8 +118,7 @@ export const LOOKS: Record<string, Look> = {
     wobble: { amp: [0, 0, 0], holdFps: 15 },
     fog: { near: 4, far: 30, tail: null },
   },
-  /** the game's tuned picture: the hardware kit plus the CRT dressing of
-   * the demo video's final cut, and the layered valley fog */
+  /** Hollowmere's title look: period kit + CRT dressing + layered fog */
   hollowmere: {
     crt: CRT,
     lowRes: [320, 240],

@@ -139,7 +139,7 @@ export interface FrameOptions {
   };
   /** The look to boot with: the switches (low-res, quantise, CRT) and the
    * blit constants read from this data record (default LOOKS.period —
-   * hardware-faithful; hosts pass LOOKS.hollowmere for the shipped game). */
+   * hardware-faithful; hosts pass a named title look when they want one). */
   look?: Look;
   /** The material backend for the frame passes (item 10): "tsl" emits
    * node graphs through @psx/tsl-frame and demands renderAsync() (the

@@ -22,8 +22,8 @@ Every feature is assembled once and emitted twice:
 
 Select at construction or boot: `new PSXFrame({ canvas, context, look,
 backend: "tsl" })`, or `?gpu=tsl` in a host URL. Default look is
-`LOOKS.period` (hardware-faithful); hosts pass `LOOKS.hollowmere` (or
-another named look) explicitly. `?look=` switches live.
+`LOOKS.period` (hardware-faithful); hosts pass a named title look
+explicitly when they want one. `?look=` switches live.
 
 ## Layout
 

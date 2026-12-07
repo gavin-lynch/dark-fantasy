@@ -549,8 +549,9 @@ in On hold below. See Done above for the close-out.
    and pause toggle list no longer poke uniforms / frame fields.
 2. ~~**Shim retirement**~~ **done (2026-12-07)** — tests import layered
    folders; top-level `src/*.ts` and `src/backends/*` re-exports removed.
-3. **Look-policy scrub** — Hollowmere-as-default comments / leftover
-   title-specific knobs in engine/kit docs and code.
+3. ~~**Look-policy scrub**~~ **done (2026-12-07)** — CRT/`LOOKS` comments
+   and engine/kit/lopoly docs no longer treat hollowmere as the library
+   default; constructors stay on `period`, titles pass named looks.
 4. **App splits** — only when a second consumer needs them (stop rule).
 
 ## On hold — do not start without an explicit go

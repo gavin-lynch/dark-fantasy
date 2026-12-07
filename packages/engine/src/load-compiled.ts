@@ -94,7 +94,7 @@ export interface LevelContent {
 /** The world's data half from its own files — collision primitives, rooms
  * with doors, lights, the height grid, and the content graph. Game boot
  * takes it up (roadmap 3c's data path); it is also what makes the format a
- * level format: anything can boot Hollowmere's ground without the code
+ * level format: anything can boot a compiled ground without the code
  * that authored it. */
 export async function parseWorldState(files?: LevelFiles): Promise<{
   W: World;

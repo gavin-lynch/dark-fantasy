@@ -261,10 +261,9 @@ export function texFromCanvas(c: HTMLCanvasElement, repeat = false) {
 
 // ---------- the frame: 320x240 scene -> 15-bit dither + HUD -> scaled to the window ----------
 // the pass graph lives in lopoly (proven byte-identical by the golden
-// harness); this keeps the game's lifecycle: a canvas in, window-driven
-// resize, the same field names the debug keys flip. The look (LOOKS) is
-// data: the frame switches, the blit constants, and the context's snap/
-// affine/wobble all move together — `?look=` in main.ts picks the name.
+// harness); this keeps the host lifecycle: a canvas in, window-driven
+// resize, setFeature toggles. The look (LOOKS) is data — default
+// LOOKS.period; the host picks a named look at construction.
 /** the live Frame (the game makes exactly one; pages without a DOM query
  * — the golden door — read the rtOut census through this handle) */
 export let lastFrame: Frame | null = null;
