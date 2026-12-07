@@ -52,6 +52,7 @@ export function createInput<P>(deps: InputDeps<P>) {
   const keys = new KeyActions(map.keys);
   let mdx = 0,
     mdy = 0,
+    wheel = 0,
     dragging = false;
   const padPrev: boolean[] = [];
 
@@ -269,6 +270,16 @@ export function createInput<P>(deps: InputDeps<P>) {
       }
     }
   });
+  if (map.wheel) {
+    canvas.addEventListener(
+      "wheel",
+      (e) => {
+        wheel += Math.sign(e.deltaY);
+        e.preventDefault();
+      },
+      { passive: false }
+    );
+  }
   addEventListener("mouseup", () => {
     dragging = false;
   });
@@ -307,7 +318,9 @@ export function createInput<P>(deps: InputDeps<P>) {
       touch: touch.on ? touch.read() : null,
       mouseX: mdx,
       mouseY: mdy,
+      wheel,
     });
+    wheel = 0;
     state.touch = touch.on;
     touch.sync(state);
     sfx.ambientGain = touch.on ? 0.45 : 1; // the sea and wind, softer on a phone's speaker

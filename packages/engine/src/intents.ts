@@ -43,6 +43,8 @@ export interface InputMap {
   touch: TouchMap;
   /** a left click fires this press */
   click?: string;
+  /** the mouse wheel (notches, down positive) pushes this axis */
+  wheel?: string;
   /** presses a pause or resume swallows mid-frame (default: all) */
   pauseDrops?: string[];
   /** axis pairs held to unit length (a move stick plus keys never exceeds 1) */
@@ -89,6 +91,8 @@ export interface IntentSources {
   touch: TouchRead | null;
   mouseX: number;
   mouseY: number;
+  /** wheel notches since last frame */
+  wheel?: number;
 }
 
 function applyBind(f: IntentFrame, b: KeyBind, down: boolean, edge: boolean) {
@@ -140,8 +144,8 @@ function addTouch(f: IntentFrame, t: TouchMap, r: TouchRead) {
   f.axes[t.stick[0]] = (f.axes[t.stick[0]] ?? 0) + r.x;
   f.axes[t.stick[1]] = (f.axes[t.stick[1]] ?? 0) + r.y;
   for (const [g, b] of Object.entries(t.buttons) as [TouchButton, KeyBind][]) {
-    if (b.hold && r.held[g]) {
-      f.holds[b.hold] = true;
+    if (r.held[g]) {
+      applyBind(f, { axis: b.axis, hold: b.hold }, true, false);
     }
     if (b.press && r.press[g]) {
       f.presses[b.press] = true;
@@ -168,6 +172,9 @@ export function composeIntents(map: InputMap, src: IntentSources): IntentFrame {
     addTouch(f, map.touch, src.touch);
     lx += src.touch.lookDX * map.touch.lookScale;
     ly += src.touch.lookDY * map.touch.lookScale;
+  }
+  if (map.wheel && src.wheel) {
+    f.axes[map.wheel] = (f.axes[map.wheel] ?? 0) + src.wheel;
   }
   for (const [a, b] of map.unit ?? []) {
     const x = f.axes[a] ?? 0,

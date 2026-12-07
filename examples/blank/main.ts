@@ -20,6 +20,9 @@ import type { AtlasSpec } from "@df/engine/textures.ts";
 import { bake } from "@df/engine/bake.ts";
 import { makeHero, skinHero } from "@df/kit/hero.ts";
 import { CameraRunner, worldCameraEnv } from "@df/kit/camera.ts";
+import { KeyActions } from "@df/engine/bindings.ts";
+import { composeIntents } from "@df/engine/intents.ts";
+import { FIELD_INPUT, fieldInput } from "./field-input.ts";
 import type { FieldInput, FieldSubject } from "./field-camera.ts";
 import { FieldFraming } from "./field-camera.ts";
 import { KNIGHT } from "../../apps/dark-fantasy/src/knight.ts";
@@ -103,7 +106,8 @@ const hero = makeHero(scene, KNIGHT, { sunK: sunUniform });
 hero.root.position.set(0, 0, 0);
 
 // the camera: the same runner the knight's chase camera uses, with a squad-
-// command field policy instead (Q/E turn, Z cycles zoom, wheel zooms, R recentres)
+// command field policy instead, read through the engine's intent path with
+// this example's own map (field-input.ts)
 const subject: FieldSubject = {
   pos: hero.root.position,
   facing: 0,
@@ -115,28 +119,37 @@ const camRunner = new CameraRunner<FieldSubject, FieldInput, FieldFraming>(
   worldCameraEnv(world),
   new FieldFraming()
 );
-const held = new Set<string>();
-const fieldInput: FieldInput = {
-  rotate: 0,
-  recenter: false,
-  cycleZoom: false,
-  wheel: 0,
-  dragX: 0,
-  dragY: 0,
-};
+const keys = new KeyActions(FIELD_INPUT.keys);
+const padPrev: boolean[] = [];
+let wheel = 0;
 addEventListener("keydown", (e) => {
-  held.add(e.code);
-  if (e.code === "KeyZ") {
-    fieldInput.cycleZoom = true;
-  }
-  if (e.code === "KeyR") {
-    fieldInput.recenter = true;
+  const b = e.repeat ? undefined : keys.down(e.code);
+  if (b?.press) {
+    keys.tap(b.press);
   }
 });
-addEventListener("keyup", (e) => held.delete(e.code));
+addEventListener("keyup", (e) => keys.release(e.code));
+addEventListener("blur", () => keys.clear());
 addEventListener("wheel", (e) => {
-  fieldInput.wheel += Math.sign(e.deltaY);
+  wheel += Math.sign(e.deltaY);
 });
+function readField() {
+  const pad = [...(navigator.getGamepads?.() ?? [])].find((p) => p);
+  const f = composeIntents(FIELD_INPUT, {
+    keys,
+    pad: pad
+      ? { axes: pad.axes, pressed: pad.buttons.map((b) => b.pressed) }
+      : null,
+    padPrev,
+    touch: null,
+    mouseX: 0,
+    mouseY: 0,
+    wheel,
+  });
+  keys.clearHits();
+  wheel = 0;
+  return fieldInput(f);
+}
 
 let t = 0;
 let last = 0;
@@ -180,12 +193,7 @@ function loop(now) {
   subject.facing = Math.atan2(-Math.sin(t * 0.5), Math.cos(t * 0.5));
   subject.speed = R * 0.5;
   if (snapped) {
-    fieldInput.rotate = ((held.has("KeyE") ? 1 : 0) -
-      (held.has("KeyQ") ? 1 : 0)) as -1 | 0 | 1;
-    camRunner.update(dt, subject, fieldInput);
-    fieldInput.cycleZoom = false;
-    fieldInput.recenter = false;
-    fieldInput.wheel = 0;
+    camRunner.update(dt, subject, readField());
   } else {
     camRunner.snap(subject);
     snapped = true;
