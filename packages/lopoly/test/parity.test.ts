@@ -10,7 +10,7 @@ import {
   composeBlitVertex,
   composeFragment,
   composeVertex,
-} from "../src/shaders.ts";
+} from "../src/compose/glsl/compose.ts";
 
 // the sibling checkout of the upstream library (~/projects/games/three-psx)
 const upstream = `${import.meta.dir}/../../../three-psx/src/shaders.ts`;

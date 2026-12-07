@@ -448,7 +448,7 @@ export class PSXContext {
   material(o: PSXMaterialOptions = {}): PSXMaterial {
     if (this.backend === "tsl") {
       // the same option sugar, feature derivation and assembly order,
-      // emitted as node graphs (backends/tsl.ts); the draw flags are
+      // emitted as node graphs (compose/tsl/material.ts); the draw flags are
       // base-Material state, the blend block rides inside the emitter
       const m = psxTslMaterial(this.shared, o, this.live);
       applyDrawFlags(m, o);

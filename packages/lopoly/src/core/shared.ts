@@ -1,7 +1,7 @@
 // The material contract both backends assemble from: the shared-state
 // record (one per PSXContext) and the per-material options, plus the
 // sugar→features derivation. A leaf module (no cycle: context.ts and
-// backends/tsl.ts both stand on it, neither on the other's types).
+// compose/tsl/material.ts both stand on it, neither on the other's types).
 import type * as THREE from "three";
 import type { Features } from "./features.ts";
 
@@ -102,7 +102,7 @@ export interface PSXMaterialOptions {
 
 /** Which gated chunks the sugar options switch on. An explicit `features`
  * entry is merged last, so callers can always turn a chunk on or off.
- * Exported for the TSL backend (backends/tsl.ts): the same sugar must
+ * Exported for the TSL backend (compose/tsl/material.ts): the same sugar must
  * derive the same feature set both backends assemble from. */
 export function deriveFeatures({
   blend,

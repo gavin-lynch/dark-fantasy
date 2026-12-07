@@ -123,7 +123,7 @@ export interface FrameOptions {
   /** Borrow a renderer (the game's, an R3F one); PSXFrame then never owns
    * it. A "tsl" frame runs on either renderer species: native WebGPU, or
    * the WebGL2 fallback (the golden pair-ten bar) — the pass graph is
-   * written once for both (see the binding laws in backends/tsl-frame). */
+   * written once for both (see the binding laws in passes/tsl/frame). */
   renderer?: THREE.WebGLRenderer | WebGPURenderer;
   /** Internal picture width when low-res is on (default: the look's). */
   width?: number;

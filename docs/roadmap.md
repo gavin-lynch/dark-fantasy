@@ -155,7 +155,7 @@ this file is only _what, in what order, and how we'll know it's done_.
   is identical on both builders.
 - **Roadmap item 5 — look presets as data (D5) (2026-12-03):** the
   picture's knobs left the code they were hardcoded in and became the
-  `LOOKS` table (`lopoly/src/presets.ts`): a `Look` record composes the
+  `LOOKS` table (`lopoly/src/presets/looks.ts`): a `Look` record composes the
   CRT blit constants (the 9-value `CRT` object moved here from frame.ts,
   re-exported where it always was), the switches (low-res size, quantise,
   CRT on/off), the context's snap/affine/wobble settings, and the fog's
@@ -180,7 +180,7 @@ this file is only _what, in what order, and how we'll know it's done_.
 - **Roadmap item 6 — retire `src/engine/bits.ts` (2026-12-03):** the old
   engine's integer bit-helper module (a workaround for the lint's bitwise
   ban). Its CLUT maths (`u32/and32/or32/xor32/shl32/shr32`) had already
-  moved into lopoly (`lopoly/src/bits.ts`, imported only by `clut.ts`), so
+  moved into lopoly (`lopoly/src/authoring/bits.ts`, used by `clut.ts`), so
   the game-side copy's only live export was `flags` — a collision-group
   helper (plain sum of power-of-two flags, no bitwise op) used by
   `physics.ts`, `player.ts` and `enemies.ts`. `flags` moved to
@@ -209,8 +209,8 @@ this file is only _what, in what order, and how we'll know it's done_.
   byte-identical across all 7 pairs.
 - **Roadmap item 8 — `@psx/tsl` game-model backend (2026-12-04):** the
   spike's hand-ported material is now the assembled emitter
-  (`lopoly/src/backends/tsl.ts`): a TSL chunk table mirroring
-  `shaders.ts`'s gating (`when`/`unless`/`also` through the shared
+  (`lopoly/src/compose/tsl/material.ts`): a TSL chunk table mirroring
+  the GLSL composer's gating (`when`/`unless`/`also` through the shared
   `gateOn`/`effectiveFeatures`), covering the full game-model feature
   set — affineLight, snap, FADE, uvOff/scroll/alphaTest/blend, tile,
   prelit, wobble, wave, and the instancing alias. Golden pair eight grew
@@ -233,7 +233,7 @@ this file is only _what, in what order, and how we'll know it's done_.
   throws remain inside the two feature paths; the frame-pass graph
   (item 10) is the last un-ported surface.
 - **Roadmap item 10 \u2014 TSL frame passes (2026-12-04):** the whole pass
-  graph runs on node materials (`lopoly/src/backends/tsl-frame.ts`):
+  graph runs on node materials (`lopoly/src/passes/tsl/frame.ts`):
   quantise (DM[16] dither, sway, HUD composite), bright, the two blurs,
   and the CRT blit (sharp-bilinear, curvature, smear, glow, scanlines,
   vignette, tanh knee as a native `glslFn`/`wgslFn` call — three ships
@@ -547,8 +547,8 @@ in On hold below. See Done above for the close-out.
 1. ~~**D6 `setFeature`**~~ **done (2026-12-07)** —
    `PSXContext`/`PSXFrame` `setFeature` + `features()`; engine keys 1–6
    and pause toggle list no longer poke uniforms / frame fields.
-2. **Shim retirement** — drop old lopoly path re-exports once callers
-   import named subpaths / layered folders only.
+2. ~~**Shim retirement**~~ **done (2026-12-07)** — tests import layered
+   folders; top-level `src/*.ts` and `src/backends/*` re-exports removed.
 3. **Look-policy scrub** — Hollowmere-as-default comments / leftover
    title-specific knobs in engine/kit docs and code.
 4. **App splits** — only when a second consumer needs them (stop rule).

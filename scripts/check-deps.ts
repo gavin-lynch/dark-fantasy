@@ -1,6 +1,6 @@
 // Dependency-direction guard for the Phase-2 layout (docs/roadmap.md).
 // Four packages, one matrix, and RESOLVED paths — not pattern guesses:
-// "../src/index.ts" from lopoly/src/backends is internal, the same words
+// "../src/index.ts" from a nested lopoly folder is internal, the same words
 // elsewhere are an escape; only the resolved target knows the difference.
 //
 //   packages/lopoly  nothing outside itself          (the publishable package)

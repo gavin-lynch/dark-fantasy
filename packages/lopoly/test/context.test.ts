@@ -2,7 +2,7 @@
 // them, so this needs no renderer, no canvas, no browser.
 import { expect, test } from "bun:test";
 import * as THREE from "three";
-import { applyDrawFlags } from "../src/context.ts";
+import { applyDrawFlags } from "../src/context/context.ts";
 
 const flags = (opts: Parameters<typeof applyDrawFlags>[1]) => {
   const m = new THREE.ShaderMaterial();

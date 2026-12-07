@@ -93,7 +93,7 @@ just pass consumers). `readFrame()` survives (golden images, stills).
   defaults, the wobble settings compose into named looks ("period",
   "hollowmere", "clean-hd"); tuning a look is editing data, which is how
   every construct in this repo has worked.
-  _(Landed 2026-12-03: the `LOOKS` table in `lopoly/src/presets.ts`,
+  _(Landed 2026-12-03: the `LOOKS` table in `lopoly/src/presets/looks.ts`,
   applied by `PSXFrame.setLook`/`PSXContext.setLook`, picked by the game
   via `?look=`; hollowmere's numbers are the former hardcoded values and
   the golden pairs stayed byte-identical across the move.)_

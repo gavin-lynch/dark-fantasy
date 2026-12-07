@@ -5,7 +5,7 @@
 // context is enough) and demands the same bytes back.
 import { expect, test } from "bun:test";
 import type * as THREE from "three";
-import { ps1Texture as mine } from "../src/clut.ts";
+import { ps1Texture as mine } from "../src/authoring/clut.ts";
 
 const game = (await import("@df/engine/ps1.ts")) as unknown as {
   ps1Texture: (
