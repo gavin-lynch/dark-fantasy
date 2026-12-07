@@ -23,7 +23,7 @@ import {
   sub,
 } from "@df/core/math/vec3.ts";
 import { clamp } from "@df/core/math/scalar.ts";
-import type { BoneDef, HeroMesh, Vec3 } from "@df/runtime/hero/hero.ts";
+import type { BoneDef, HeroMesh, Vec3 } from "@df/runtime/hero/rig.ts";
 import * as THREE from "three";
 import { KNIGHT_CLIPS } from "./knight-clips.ts";
 

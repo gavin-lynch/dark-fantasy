@@ -27,7 +27,7 @@ import type { Spray } from "@df/core/fx/particles.ts";
 import { CameraRunner, worldCameraEnv } from "@df/runtime/camera/camera.ts";
 import { applyEnv, fogHex } from "@df/runtime/env/env.ts";
 import { createFx } from "@df/runtime/fx/particles.ts";
-import { makeHero, skinHero } from "@df/runtime/hero/hero.ts";
+import { makeHero, skinHero } from "@df/runtime/hero/rig.ts";
 import { KinematicMover } from "@df/sim/mover.ts";
 import type { FieldInput, FieldSubject } from "./field-camera.ts";
 import { FieldFraming } from "./field-camera.ts";
