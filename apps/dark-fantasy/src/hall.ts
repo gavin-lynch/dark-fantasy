@@ -1,11 +1,20 @@
 // The keep's ground floor is the great hall: a long vaulted room, trestle tables and a dais with the
 // throne at its far end, a hearth at each side, banners and shields on the walls, and the rose window
 // over the doors. HALL's coordinates are the room's footprint (keep.ts's great doors read them too).
+import type { Builder } from "@df/engine/builder.ts";
+import type { World } from "@df/engine/world.ts";
 import * as THREE from "three";
-import { GLOW, brazier, decal } from "./structures.ts";
+import type { FireSpot, Vec3 } from "./structures.ts";
+import { brazier, decal, GLOW } from "./structures.ts";
 import { KEEP_Y } from "./terrain.ts";
 
-type Vec3 = number[];
+// a point light baked into the hall's room
+interface RoomLight {
+  p: Vec3;
+  col: THREE.Color;
+  k: number;
+  r: number;
+}
 
 // ---------- the keep, and the great hall inside it ----------
 // Thick walls round a hall of pillars, a carpet up to a dais and an empty throne, braziers, a chandelier and
@@ -23,11 +32,25 @@ export const HALL = {
   door: 2.4,
   doorH: KEEP_Y + 6,
 };
-export function keepHall(builder, twoSided, decals, world, fires) {
+export function keepHall(
+  builder: Builder,
+  twoSided: Builder,
+  decals: Builder,
+  world: World,
+  fires: FireSpot[]
+) {
   const { x0, x1, z0, z1, wall, ceil, KT: keepTop, door, doorH } = HALL,
     houseId = 2,
     ids = { s: 11, n: 12, e: 13, w: 14, roof: 15 };
-  const cast = (a0, y0, b0, a1, y1, b1, under = false) => {
+  const cast = (
+    a0: number,
+    y0: number,
+    b0: number,
+    a1: number,
+    y1: number,
+    b1: number,
+    under = false
+  ) => {
     builder.box(a0, y0, b0, a1, y1, b1, {
       tiles: { side: "castle", top: "castleTop", bottom: "planks" },
       scale: 3,
@@ -35,12 +58,19 @@ export function keepHall(builder, twoSided, decals, world, fires) {
     });
     world.box(a0, y0, b0, a1, y1, b1, { house: houseId });
   };
-  const deco = (a0, y0, b0, a1, y1, b1) =>
+  const deco = (
+    a0: number,
+    y0: number,
+    b0: number,
+    a1: number,
+    y1: number,
+    b1: number
+  ) =>
     builder.box(a0, y0, b0, a1, y1, b1, {
       tiles: { side: "castle", top: "castleTop", bottom: "castle" },
       scale: 2,
     });
-  const fadeAll = (id) => {
+  const fadeAll = (id: number) => {
     builder.fadeId = id;
     twoSided.fadeId = id;
     decals.fadeId = id;
@@ -496,7 +526,7 @@ export function keepHall(builder, twoSided, decals, world, fires) {
       yaw: 0.0,
       ids,
       windows: [],
-      lights: [],
+      lights: [] as RoomLight[],
       amb: new THREE.Color("#5a5068"),
       outer: { x0, z0, x1, z1, top: keepTop },
       w: 0,

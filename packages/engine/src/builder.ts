@@ -2,18 +2,23 @@
 import * as THREE from "three";
 import { tileUV } from "./textures.ts";
 
-type Vec3 = number[];
-type TileUV = number[];
-interface Hint {
+type Vec3 = readonly number[];
+type Vec2 = readonly number[];
+type TileUV = readonly number[];
+/** a patch's tile: one name, or one per cell (null or undefined leaves the cell out) */
+type CellTile = (i: number, j: number) => string | null | undefined;
+/** a prism's tile: one name, or one per side (null or undefined leaves the side out) */
+type SideTile = (k: number) => string | null | undefined;
+export interface Hint {
   mode?: number;
   k?: number;
 }
-interface TriOpts {
+export interface TriOpts {
   want?: Vec3;
   hint?: Hint;
   ns?: Vec3[];
 }
-interface PatchOpts {
+export interface PatchOpts {
   cell?: number;
   scale?: number;
   nu?: number;
@@ -26,10 +31,10 @@ interface PatchOpts {
   uOff?: number;
   vOff?: number;
   uv?: string;
-  tile?: string | ((i: number, j: number) => string | null | undefined);
+  tile?: string | CellTile;
   hint?: Hint;
 }
-interface BoxOpts {
+export interface BoxOpts {
   tile?: string;
   tiles?: Record<string, string>;
   skip?: string[];
@@ -41,39 +46,41 @@ interface BoxOpts {
   cast?: boolean;
   house?: unknown;
 }
-interface PrismOpts {
+export interface PrismOpts {
   a0?: number;
   scale?: number;
   uRep?: number;
   vRep?: number;
-  tile?: string | ((k: number) => string | null | undefined);
+  tile?: string | SideTile;
   hint?: Hint;
   nv?: number;
   top?: boolean;
   bottom?: boolean;
   capTile?: string;
 }
-interface CardsOpts {
+export interface CardsOpts {
   n?: number;
   a0?: number;
   hint?: Hint;
 }
+/** one face of a box: origin corner, u and v directions, width along u, height along v */
+type BoxFace = [Vec3, Vec3, Vec3, number, number];
 
-const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
-const mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
-const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const cross = (a, b) => [
+const sub = (a: Vec3, b: Vec3) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const add = (a: Vec3, b: Vec3) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const mul = (a: Vec3, k: number) => [a[0] * k, a[1] * k, a[2] * k];
+const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a: Vec3, b: Vec3) => [
   a[1] * b[2] - a[2] * b[1],
   a[2] * b[0] - a[0] * b[2],
   a[0] * b[1] - a[1] * b[0],
 ];
-const len = (a) => Math.hypot(a[0], a[1], a[2]);
-const norm = (a) => {
+const len = (a: Vec3) => Math.hypot(a[0], a[1], a[2]);
+const norm = (a: Vec3) => {
   const l = len(a) || 1;
   return [a[0] / l, a[1] / l, a[2] / l];
 };
-const lerp3 = (a, b, t) => [
+const lerp3 = (a: Vec3, b: Vec3, t: number) => [
   a[0] + (b[0] - a[0]) * t,
   a[1] + (b[1] - a[1]) * t,
   a[2] + (b[2] - a[2]) * t,
@@ -116,10 +123,10 @@ export class Builder {
     this.fadeId = 0;
     this.idle = idle;
   }
-  get count() {
+  get count(): number {
     return this.positions.length / 3;
   }
-  vert(pos, normal, uv, tile, hint) {
+  vert(pos: Vec3, normal: Vec3, uv: Vec2, tile: TileUV, hint: Hint): void {
     if (this.idle) {
       return;
     }
@@ -132,15 +139,15 @@ export class Builder {
   }
   // a triangle facing `want` (swapped if it doesn't), flat normal unless normals are given
   tri(
-    a,
-    b,
-    c,
-    uvA,
-    uvB,
-    uvC,
-    tileName,
+    a: Vec3,
+    b: Vec3,
+    c: Vec3,
+    uvA: Vec2,
+    uvB: Vec2,
+    uvC: Vec2,
+    tileName: string,
     { want, hint = {}, ns: vertexNormals }: TriOpts = {}
-  ) {
+  ): void {
     let b2 = b,
       c2 = c,
       uvB2 = uvB,
@@ -180,7 +187,7 @@ export class Builder {
   }
   // A quad A B C D (going round), cut into nu x nv cells.
   //  uv: 'param' (s * uRep, t * vRep), 'world' (dot with uDir / vDir over scale), 'cell' (0..1 in every cell)
-  patch(A, B, C, D, opts: PatchOpts = {}) {
+  patch(A: Vec3, B: Vec3, C: Vec3, D: Vec3, opts: PatchOpts = {}): void {
     const uLen = len(sub(B, A)),
       vLen = len(sub(D, A)),
       cell = opts.cell ?? 1.6,
@@ -192,8 +199,15 @@ export class Builder {
       vDir = opts.vDir ?? norm(sub(D, A));
     const uRep = opts.uRep ?? uLen / scale,
       vRep = opts.vRep ?? vLen / scale;
-    const pointAt = (s, t) => lerp3(lerp3(A, B, s), lerp3(D, C, s), t);
-    const uvAt = (point, s, t, cellU, cellV) => {
+    const pointAt = (s: number, t: number) =>
+      lerp3(lerp3(A, B, s), lerp3(D, C, s), t);
+    const uvAt = (
+      point: Vec3,
+      s: number,
+      t: number,
+      cellU: number,
+      cellV: number
+    ) => {
       if (opts.uv === "world") {
         return [
           dot(point, uDir) / scale + (opts.uOff ?? 0),
@@ -231,8 +245,16 @@ export class Builder {
     }
   }
   // axis-aligned box; o.tile or o.tiles {top, bottom, side, n, s, e, w}; o.skip: faces to leave out
-  box(x0, y0, z0, x1, y1, z1, opts: BoxOpts = {}) {
-    const faces = {
+  box(
+    x0: number,
+    y0: number,
+    z0: number,
+    x1: number,
+    y1: number,
+    z1: number,
+    opts: BoxOpts = {}
+  ): void {
+    const faces: Record<string, BoxFace> = {
       top: [[x0, y1, z1], [1, 0, 0], [0, 0, -1], x1 - x0, z1 - z0],
       bottom: [[x0, y0, z0], [1, 0, 0], [0, 0, 1], x1 - x0, z1 - z0],
       s: [[x0, y0, z1], [1, 0, 0], [0, 1, 0], x1 - x0, y1 - y0],
@@ -256,15 +278,15 @@ export class Builder {
       if (!tile) {
         continue;
       }
-      const A = org as Vec3,
-        B = add(org as Vec3, mul(uDir as Vec3, width as number)),
-        C = add(B, mul(vDir as Vec3, height as number)),
-        D = add(org as Vec3, mul(vDir as Vec3, height as number));
+      const A = org,
+        B = add(org, mul(uDir, width)),
+        C = add(B, mul(vDir, height)),
+        D = add(org, mul(vDir, height));
       this.patch(A, B, C, D, {
         tile,
         uv: opts.uv ?? "world",
-        uDir: uDir as Vec3,
-        vDir: vDir as Vec3,
+        uDir,
+        vDir,
         scale: opts.scale ?? 2,
         cell: opts.cell ?? 1.6,
         hint: opts.hint,
@@ -274,15 +296,15 @@ export class Builder {
   }
   // n-sided prism or frustum around a vertical axis
   prism(
-    centerX,
-    centerZ,
-    y0,
-    y1,
-    radius0,
-    radius1,
-    sides,
+    centerX: number,
+    centerZ: number,
+    y0: number,
+    y1: number,
+    radius0: number,
+    radius1: number,
+    sides: number,
     opts: PrismOpts = {}
-  ) {
+  ): void {
     const startAngle = opts.a0 ?? 0,
       scale = opts.scale ?? 2,
       per = (2 * Math.PI * Math.max(radius0, radius1)) / scale;
@@ -345,22 +367,27 @@ export class Builder {
         hint: opts.hint,
       });
     }
-    const cap = (y, radius, facingUp) => {
+    const cap = (y: number, radius: number, facingUp: boolean) => {
       if (radius <= 0.001) {
         return;
       }
       for (let k = 0; k < sides; k += 1) {
         const angle0 = startAngle + (k / sides) * Math.PI * 2,
           angle1 = startAngle + ((k + 1) / sides) * Math.PI * 2;
-        const rimPoint = (t) => [
+        const rimPoint = (t: number) => [
             centerX + Math.cos(t) * radius,
             y,
             centerZ + Math.sin(t) * radius,
           ],
-          capUV = (point) => [point[0] / scale, -point[2] / scale];
+          capUV = (point: Vec3) => [point[0] / scale, -point[2] / scale];
         const center = [centerX, y, centerZ],
           rimA = rimPoint(angle0),
           rimB = rimPoint(angle1);
+        const capTile = opts.capTile ?? opts.tile;
+        // a per-side tile function names no cap tile: the atlas lookup's own failure
+        if (typeof capTile !== "string") {
+          throw new Error(`no tile ${capTile}`);
+        }
         this.tri(
           center,
           rimA,
@@ -368,7 +395,7 @@ export class Builder {
           capUV(center),
           capUV(rimA),
           capUV(rimB),
-          opts.capTile ?? opts.tile,
+          capTile,
           {
             want: [0, facingUp ? 1 : -1, 0],
             hint: opts.hint,
@@ -385,14 +412,14 @@ export class Builder {
   }
   // crossed cut-out cards (trees, bushes): n vertical quads through one axis
   cards(
-    centerX,
-    y0,
-    centerZ,
-    width,
-    height,
-    tile,
+    centerX: number,
+    y0: number,
+    centerZ: number,
+    width: number,
+    height: number,
+    tile: string,
     { n = 3, a0: startAngle = 0, hint = { mode: 1 } }: CardsOpts = {}
-  ) {
+  ): void {
     for (let k = 0; k < n; k += 1) {
       const angle = startAngle + (k / n) * Math.PI,
         dx = (Math.cos(angle) * width) / 2,
@@ -409,7 +436,11 @@ export class Builder {
       });
     }
   }
-  geometry({ colors }: { colors?: ArrayLike<number> } = {}) {
+  geometry({
+    colors,
+  }: {
+    colors?: ArrayLike<number>;
+  } = {}): THREE.BufferGeometry {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute(
       "position",

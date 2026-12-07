@@ -11,68 +11,199 @@
 // Thralls and brutes are kinematic capsules on Rapier's character controller (steps, slopes, walls, props), and
 // won't walk off a ledge or into deep water. They only think while you're within 70 m, stay on a leash round
 // home, stay destroyed once destroyed (a cleared place stays cleared), and at dawn they all crumble.
-import * as THREE from "three";
-import { mat, rng, ps1Texture } from "@df/engine/ps1.ts";
-import { defineSprite, spriteTex } from "@df/engine/textures.ts";
-import { RAPIER, GROUP, groups, flags, GRAVITY } from "@df/engine/physics.ts";
-import { blobShadow } from "@df/kit/shadow.ts";
+
+import type {
+  Collider,
+  KinematicCharacterController,
+  RigidBody,
+} from "@dimforge/rapier3d-compat";
 import { damp, wrapA } from "@df/engine/motion.ts";
+import type { Physics } from "@df/engine/physics.ts";
+import { flags, GRAVITY, GROUP, groups, RAPIER } from "@df/engine/physics.ts";
+import type { Mat } from "@df/engine/ps1.ts";
+import { mat, ps1Texture, rng } from "@df/engine/ps1.ts";
+import { defineSprite, spriteTex } from "@df/engine/textures.ts";
 import { clamp } from "@df/engine/v3.ts";
+import type { World } from "@df/engine/world.ts";
+import { blobShadow } from "@df/kit/shadow.ts";
+import * as THREE from "three";
+import type { Player } from "./player.ts";
+import type { Sfx } from "./sfx.ts";
+import type { FoeOpts } from "./types.ts";
 
 type Vec2 = [number, number];
-type KindKey = "thrall" | "brute" | "bat";
-interface KindStats {
+type Rng = () => number;
+type Prop = Physics["props"][number];
+/** joint.axis -> angle (and "body.y" -> height): a pose, or a pose's target */
+type Pose = Record<string, number>;
+type Axis = "x" | "y" | "z";
+
+export type FoeKind = "thrall" | "brute" | "bat";
+export type FoeState =
+  | "buried"
+  | "rise"
+  | "idle"
+  | "alert"
+  | "chase"
+  | "windup"
+  | "strike"
+  | "recover"
+  | "stagger"
+  | "return"
+  | "hover"
+  | "circle"
+  | "swoop"
+  | "climb";
+
+/** a thrall's or brute's numbers: capsule, gait, sight and the timing of its blow */
+export interface WalkerStats {
   hp: number;
-  h?: number;
-  r?: number;
-  sight?: number;
-  eye?: string;
-  atk?: number;
-  wind?: number;
-  rec?: number;
-  stag?: number;
-  turn?: number;
-  dmg?: number;
-  knock?: number;
-  lunge?: number;
+  half: number;
+  rad: number;
+  h: number;
+  walk: number;
+  run: number;
+  sight: number;
+  reach: number;
+  wind: number;
+  strike: number;
+  rec: number;
+  stag: number;
+  turn: number;
+  dmg: number;
+  knock: number;
+  lunge: number;
+  eye: string;
 }
-interface EnemyFoe {
-  kind: KindKey;
-  K: KindStats;
-  home: THREE.Vector3;
-  o: Record<string, unknown>;
-  seed: number;
-  alive?: boolean;
-  state?: string;
-  pos?: THREE.Vector3;
-  hp?: number;
-  root?: THREE.Object3D;
-  J?: Record<string, THREE.Object3D>;
-  parts?: THREE.Object3D[];
-  r?: () => number;
-  yaw?: number;
-  st?: number;
-  cd?: number;
-  flash?: number;
-  speed?: number;
-  phase?: number;
-  vel?: THREE.Vector3;
-  body?: import("@dimforge/rapier3d-compat").RigidBody;
-  col?: import("@dimforge/rapier3d-compat").Collider;
-  mat?: ReturnType<typeof mat>;
-  thin?: ReturnType<typeof mat>;
-  eyeMat?: ReturnType<typeof mat>;
-  eyeCol?: THREE.Color;
-  shadow?: THREE.Object3D;
-  wings?: unknown[];
-  wp?: Record<string, number>;
-  prevYaw?: number;
-  circT?: number;
-  [key: string]: unknown;
+export interface BatStats {
+  hp: number;
+  h: number;
+  r: number;
+  sight: number;
+  eye: string;
 }
 
-const ease = (x) => x * x * (3 - 2 * x);
-const pick = (rand, options) => options[Math.trunc(rand() * options.length)];
+/** spawn options: FoeOpts, plus whether a thrall wears its shroud */
+export interface SpawnOpts extends FoeOpts {
+  shroud?: boolean;
+}
+
+/** a bat's wing: which side (1 left, -1 right) and the geometry rebuilt each frame */
+interface BatWing {
+  sd: number;
+  g: THREE.BufferGeometry;
+}
+/** a bat wing's frame: arm beat, hand beat, fold and sweep (see wing()) */
+interface WingPose {
+  a: number;
+  ao: number;
+  fold: number;
+  sweep: number;
+}
+interface Wander {
+  x: number;
+  z: number;
+  t: number;
+}
+interface Rig {
+  root: THREE.Group;
+  J: Record<string, THREE.Object3D>;
+  parts: THREE.Object3D[];
+}
+/** the push direction of a hit, on the ground plane */
+export interface HitDir {
+  x: number;
+  z: number;
+}
+
+interface FoeBase {
+  kind: FoeKind;
+  home: THREE.Vector3;
+  o: SpawnOpts;
+  seed: number;
+  r: Rng;
+  alive: boolean;
+  hp: number;
+  pos: THREE.Vector3;
+  vel: THREE.Vector3;
+  yaw: number;
+  state: FoeState;
+  st: number;
+  cd: number;
+  flash: number;
+  phase: number;
+  speed: number;
+  hits: number;
+  cur: Pose;
+  wander: Wander | null;
+  deadT: number;
+  grounded: boolean;
+  orbit: number;
+  struck?: boolean;
+  mat: Mat;
+  thin: Mat;
+  eyeMat: Mat;
+  eyeCol: THREE.Color;
+  root: THREE.Object3D;
+  J: Record<string, THREE.Object3D>;
+  parts: THREE.Object3D[];
+  shadow?: THREE.Object3D;
+  // thralls' and brutes' kinematic capsule (null once destroyed)
+  body?: RigidBody | null;
+  col?: Collider | null;
+}
+export interface WalkerFoe<Kind extends "thrall" | "brute" = "thrall" | "brute">
+  extends FoeBase {
+  kind: Kind;
+  K: WalkerStats;
+}
+export interface BatFoe extends FoeBase {
+  kind: "bat";
+  K: BatStats;
+  wings: BatWing[];
+  wp: WingPose;
+  circT: number;
+  prevYaw?: number;
+}
+/** one of the dead: built by Enemies.spawn, run by its state machine */
+export type Foe = WalkerFoe<"thrall"> | WalkerFoe<"brute"> | BatFoe;
+
+/** what a thrall or brute wants this frame: speed, facing, turn rate, and what it knows of the knight */
+interface WalkerIntent {
+  want: number;
+  face: number | null;
+  turn: number;
+  dy: number;
+  dist: number;
+  toP: number;
+  homeD: number;
+  sees: boolean;
+  able: boolean;
+}
+/** what a bat wants this frame: a point to fly to, a speed and a facing */
+interface BatIntent {
+  target: THREE.Vector3 | null;
+  sp: number;
+  face: number | null;
+  chest: THREE.Vector3;
+  d3: number;
+  homeD: number;
+  sees: boolean;
+  able: boolean;
+}
+/** a piece of a destroyed foe, flying, bouncing and sinking */
+interface Bone {
+  m: THREE.Object3D;
+  v: THREE.Vector3;
+  w: THREE.Vector3;
+  gy: number;
+  t: number;
+  f: Foe;
+}
+
+const ease = (x: number) => x * x * (3 - 2 * x);
+const pick = (rand: Rng, options: readonly string[]) =>
+  options[Math.trunc(rand() * options.length)];
 
 // ---------- the page: 4 x 4 cells of 32 px ----------
 const CELL = {
@@ -92,16 +223,17 @@ const CELL = {
   shroud: [1, 3],
   glow: [2, 3],
   blade: [3, 3],
-};
-const shade = (hex, factor) => {
+} satisfies Record<string, Vec2>;
+type CellName = keyof typeof CELL;
+const shade = (hex: THREE.ColorRepresentation | undefined, factor: number) => {
   const color = new THREE.Color(hex).multiplyScalar(factor);
   return `rgb(${Math.trunc(Math.min(255, color.r * 255))},${Math.trunc(Math.min(255, color.g * 255))},${Math.trunc(
     Math.min(255, color.b * 255)
   )})`;
 };
-function paint(ctx) {
+function paint(ctx: CanvasRenderingContext2D) {
   const rand = rng(4242);
-  const rect = (x, y, w, h, color) => {
+  const rect = (x: number, y: number, w: number, h: number, color: string) => {
     ctx.fillStyle = color;
     ctx.fillRect(
       Math.round(x),
@@ -110,7 +242,7 @@ function paint(ctx) {
       Math.max(1, Math.round(h))
     );
   };
-  const disc = (cx, cy, rad, color) => {
+  const disc = (cx: number, cy: number, rad: number, color: string) => {
     for (let j = -rad; j <= rad; j += 1) {
       for (let i = -rad; i <= rad; i += 1) {
         if (i * i + j * j <= rad * rad) {
@@ -119,7 +251,7 @@ function paint(ctx) {
       }
     }
   };
-  const cells = {
+  const cells: Record<CellName, () => void> = {
     bone() {
       // ivory, grooved
       rect(0, 0, 32, 32, "#e6dabc");
@@ -428,7 +560,10 @@ function paint(ctx) {
     },
   };
   let seed = 3;
-  for (const [name, [cellX, cellY]] of Object.entries(CELL)) {
+  for (const [name, [cellX, cellY]] of Object.entries(CELL) as [
+    CellName,
+    Vec2,
+  ][]) {
     ctx.save();
     ctx.translate(cellX * 32, cellY * 32);
     ctx.beginPath();
@@ -463,22 +598,44 @@ const page = () => {
 };
 
 // ---------- geometry: flat-shaded faces, each mapped into a cell of the page ----------
+/** a vertex: [x, y, z] */
+type Point = number[];
+interface BoxOpts {
+  kt?: number;
+  kb?: number;
+  front?: CellName;
+  top?: CellName;
+  skip?: string;
+}
+interface LoftOpts {
+  capTop?: boolean;
+  capBot?: boolean;
+  a0?: number;
+}
+type GeometryBuilder = ReturnType<typeof makeGB>;
 function makeGB() {
   return {
     p: [] as number[],
     uv: [] as number[],
-    tri(a, b, c, uvA, uvB, uvC) {
+    tri(a: Point, b: Point, c: Point, uvA: Vec2, uvB: Vec2, uvC: Vec2) {
       this.p.push(...a, ...b, ...c);
       this.uv.push(...uvA, ...uvB, ...uvC);
       return this;
     },
-    U(cell, s, t) {
+    U(cell: CellName, s: number, t: number): Vec2 {
       void this.p;
       const [cellX, cellY] = CELL[cell];
       return [(cellX + 0.03 + s * 0.94) / 4, 1 - (cellY + 0.03 + t * 0.94) / 4];
     },
     // a b c d going round counter-clockwise seen from outside, a at the bottom left
-    quad(a, b, c, d, cell, [s0, t0, s1, t1] = [0, 0, 1, 1]) {
+    quad(
+      a: Point,
+      b: Point,
+      c: Point,
+      d: Point,
+      cell: CellName,
+      [s0, t0, s1, t1] = [0, 0, 1, 1]
+    ) {
       return this.tri(
         a,
         b,
@@ -497,24 +654,24 @@ function makeGB() {
     },
     // a box; kt / kb shrink its top / bottom about the middle (tapered limbs); front: the +z face's cell
     box(
-      x0,
-      y0,
-      z0,
-      x1,
-      y1,
-      z1,
-      cell,
+      x0: number,
+      y0: number,
+      z0: number,
+      x1: number,
+      y1: number,
+      z1: number,
+      cell: CellName,
       {
         kt: topScale = 1,
         kb: bottomScale = 1,
         front = cell,
         top = cell,
         skip = "",
-      } = {}
+      }: BoxOpts = {}
     ) {
       const centerX = (x0 + x1) / 2,
         centerZ = (z0 + z1) / 2,
-        taper = (x, y, z) => {
+        taper = (x: number, y: number, z: number) => {
           const scale = y === y1 ? topScale : bottomScale;
           return [
             centerX + (x - centerX) * scale,
@@ -552,12 +709,12 @@ function makeGB() {
     },
     // rings from the top down: [y, rx, rz, cz]; n sides, the front (+z) first
     loft(
-      rings,
-      cell,
+      rings: number[][],
+      cell: CellName,
       sides = 8,
-      { capTop = false, capBot = false, a0: startAngle = 0 } = {}
+      { capTop = false, capBot = false, a0: startAngle = 0 }: LoftOpts = {}
     ) {
-      const ringPoint = (j, i) => {
+      const ringPoint = (j: number, i: number) => {
         const [y, radiusX, radiusZ, offsetZ = 0] = rings[j],
           angle = startAngle + (i / sides) * Math.PI * 2;
         return [
@@ -584,7 +741,7 @@ function makeGB() {
           );
         }
       }
-      const cap = (ring, facingUp) => {
+      const cap = (ring: number, facingUp: boolean) => {
         const [y, , , offsetZ = 0] = rings[ring],
           center = [0, y, offsetZ],
           centerUv = this.U(cell, 0.5, 0.5);
@@ -633,7 +790,7 @@ function makeGB() {
   };
 }
 // mirror a geometry left to right (and turn its triangles round so they still face out)
-function _mirrorX(geometry) {
+function _mirrorX(geometry: THREE.BufferGeometry) {
   const positions = geometry.attributes.position;
   for (let i = 0; i < positions.count; i += 1) {
     positions.setX(i, -positions.getX(i));
@@ -644,13 +801,13 @@ function _mirrorX(geometry) {
   }
   return reorder(geometry, order);
 }
-function reorder(geometry, order) {
+function reorder(geometry: THREE.BufferGeometry, order: number[]) {
   const out = new THREE.BufferGeometry();
   for (const name of ["position", "uv"]) {
     const attr = geometry.attributes[name],
       { itemSize } = attr,
       arr = new Float32Array(order.length * itemSize);
-    order.forEach((from, i) => {
+    order.forEach((from: number, i: number) => {
       for (let c = 0; c < itemSize; c += 1) {
         arr[i * itemSize + c] = attr.array[from * itemSize + c];
       }
@@ -676,15 +833,18 @@ const WUV = {
   F2: [0.85, 0.98],
   F3: [0.55, 0.98],
   B: [0.08, 0.98],
-};
-function wing(batWing, { a: armAngle, ao: handAngle, fold, sweep }) {
+} satisfies Record<string, Vec2>;
+function wing(
+  batWing: BatWing,
+  { a: armAngle, ao: handAngle, fold, sweep }: WingPose
+) {
   const { sd: side } = batWing,
     shoulder = [0.07, 0.035, 0.07],
     positions: number[] = [],
     uvs: number[] = [],
     cell = CELL.wing;
   const { fur } = CELL;
-  const U = (cellXY, s, t) => [
+  const U = (cellXY: Vec2, s: number, t: number) => [
     (cellXY[0] + 0.03 + s * 0.94) / 4,
     1 - (cellXY[1] + 0.03 + t * 0.94) / 4,
   ];
@@ -711,7 +871,7 @@ function wing(batWing, { a: armAngle, ao: handAngle, fold, sweep }) {
   ]);
   const hip = [0.06, -0.21];
   // lift each point by its beat (inner: a, the hand: ao) about the body's long axis through the shoulder
-  const raise = (point, ang) => {
+  const raise = (point: number[], ang: number) => {
     const dx = point[0] - shoulder[0];
     return [
       shoulder[0] + dx * Math.cos(ang),
@@ -724,8 +884,15 @@ function wing(batWing, { a: armAngle, ao: handAngle, fold, sweep }) {
     wristPt = raise(wrist, handAngle),
     fingerPts = fingers.map((point) => raise(point, handAngle)),
     hipPt = [hip[0], -0.01, hip[1]];
-  const mirror = (point) => [point[0] * side, point[1], point[2]];
-  const tri = (p0, p1, p2, u0, u1, u2) => {
+  const mirror = (point: Point) => [point[0] * side, point[1], point[2]];
+  const tri = (
+    p0: Point,
+    p1: Point,
+    p2: Point,
+    u0: number[],
+    u1: number[],
+    u2: number[]
+  ) => {
     let q1 = p1,
       q2 = p2,
       v1 = u1,
@@ -739,15 +906,15 @@ function wing(batWing, { a: armAngle, ao: handAngle, fold, sweep }) {
     positions.push(...mirror(p0), ...mirror(q1), ...mirror(q2));
     uvs.push(...u0, ...v1, ...v2);
   };
-  const uvAt = (key) => U(cell, ...(WUV[key] as Vec2));
+  const uvAt = (key: keyof typeof WUV) => U(cell, ...WUV[key]);
   tri(wristPt, fingerPts[0], fingerPts[1], uvAt("Wr"), uvAt("F1"), uvAt("F2"));
   tri(wristPt, fingerPts[1], fingerPts[2], uvAt("Wr"), uvAt("F2"), uvAt("F3"));
   tri(wristPt, fingerPts[2], hipPt, uvAt("Wr"), uvAt("F3"), uvAt("B"));
   tri(wristPt, hipPt, elbowPt, uvAt("Wr"), uvAt("B"), uvAt("E"));
   tri(elbowPt, hipPt, shoulderPt, uvAt("E"), uvAt("B"), uvAt("S"));
   // bones: fins along the arm, forearm and fingers
-  const nrm = (ang) => [-Math.sin(ang), Math.cos(ang), 0];
-  const fin = (from, to, ang, halfWidth) => {
+  const nrm = (ang: number) => [-Math.sin(ang), Math.cos(ang), 0];
+  const fin = (from: Point, to: Point, ang: number, halfWidth: number) => {
     const normal = nrm(ang),
       fromLo = [
         from[0] - normal[0] * halfWidth,
@@ -888,7 +1055,10 @@ function geo() {
     .box(-0.024, -0.035, -0.09, 0.024, 0.035, 0.08, "strap")
     .box(-0.15, -0.03, 0.08, 0.15, 0.03, 0.12, "rust")
     .box(-0.05, -0.012, 0.12, 0.05, 0.012, 0.86, "blade");
-  const triUvs = (builder, cell) => [
+  const triUvs = (
+    builder: GeometryBuilder,
+    cell: CellName
+  ): [Vec2, Vec2, Vec2] => [
     builder.U(cell, 0, 1),
     builder.U(cell, 1, 1),
     builder.U(cell, 0.5, 0),
@@ -898,13 +1068,13 @@ function geo() {
       [-0.05, 0.012, 0.86],
       [0.05, 0.012, 0.86],
       [0, 0, 0.98],
-      ...(triUvs(sword, "blade") as [Vec2, Vec2, Vec2])
+      ...triUvs(sword, "blade")
     )
     .tri(
       [0.05, -0.012, 0.86],
       [-0.05, -0.012, 0.86],
       [0, 0, 0.98],
-      ...(triUvs(sword, "blade") as [Vec2, Vec2, Vec2])
+      ...triUvs(sword, "blade")
     );
   built.sword = sword.build();
   built.buckler = makeGB()
@@ -980,8 +1150,8 @@ function geo() {
       b = [side * 0.085, 0.035, -0.04],
       c = [side * 0.095, 0.22, -0.06];
     ears
-      .tri(a, b, c, ...(triUvs(ears, "wing") as [Vec2, Vec2, Vec2]))
-      .tri(b, a, c, ...(triUvs(ears, "wing") as [Vec2, Vec2, Vec2]));
+      .tri(a, b, c, ...triUvs(ears, "wing"))
+      .tri(b, a, c, ...triUvs(ears, "wing"));
   }
   built.batEars = ears.build();
   built.batEye = makeGB()
@@ -997,8 +1167,8 @@ function geo() {
       b = [-0.05, 0, 0.02],
       c = [0, -0.02, -0.26];
     tail
-      .tri(a, b, c, ...(triUvs(tail, "wing") as [Vec2, Vec2, Vec2]))
-      .tri(b, a, c, ...(triUvs(tail, "wing") as [Vec2, Vec2, Vec2]));
+      .tri(a, b, c, ...triUvs(tail, "wing"))
+      .tri(b, a, c, ...triUvs(tail, "wing"));
   }
   built.batTail = tail.build();
   // the barrow brute
@@ -1082,7 +1252,7 @@ function geo() {
 }
 
 // ---------- the kinds ----------
-const KIND = {
+const KIND: { thrall: WalkerStats; brute: WalkerStats; bat: BatStats } = {
   thrall: {
     hp: 3,
     half: 0.55,
@@ -1126,7 +1296,7 @@ const KIND = {
 const LEASH = 24;
 
 // pose targets for the attack states (joint.axis: angle), blended in over the walk cycle
-const BRUTE_WINDUP: Record<string, number> = {
+const BRUTE_WINDUP: Pose = {
   "shL.x": -2.9,
   "shR.x": -2.9,
   "shL.z": 0.3,
@@ -1143,7 +1313,7 @@ const BRUTE_WINDUP: Record<string, number> = {
   "body.y": -0.06,
   "body.x": 0,
 };
-const THRALL_WINDUP: Record<string, number> = {
+const THRALL_WINDUP: Pose = {
   "shR.x": -2.55,
   "shR.z": -0.35,
   "elR.x": -1.15,
@@ -1161,7 +1331,7 @@ const THRALL_WINDUP: Record<string, number> = {
   "body.y": -0.05,
   "body.x": 0,
 };
-const BRUTE_STRIKE: Record<string, number> = {
+const BRUTE_STRIKE: Pose = {
   "shL.x": -0.5,
   "shR.x": -0.5,
   "shL.z": 0.12,
@@ -1178,7 +1348,7 @@ const BRUTE_STRIKE: Record<string, number> = {
   "body.y": -0.34,
   "body.x": 0,
 };
-const THRALL_STRIKE: Record<string, number> = {
+const THRALL_STRIKE: Pose = {
   "shR.x": -0.15,
   "shR.z": -0.08,
   "elR.x": -0.12,
@@ -1195,7 +1365,7 @@ const THRALL_STRIKE: Record<string, number> = {
   "shL.x": 0.3,
   "shL.z": 0.5,
 };
-const STAGGER_POSE: Record<string, number> = {
+const STAGGER_POSE: Pose = {
   "spine.x": -0.5,
   "chest.x": -0.15,
   "head.x": -0.5,
@@ -1221,47 +1391,36 @@ export interface EnemyEvent {
 }
 
 export class Enemies {
-  world: import("./level.ts").World;
-  atlas: unknown;
-  controller: import("@dimforge/rapier3d-compat").KinematicCharacterController;
-  debris: Array<
-    Record<string, unknown> & {
-      m?: THREE.Object3D;
-      t?: number;
-      v?: THREE.Vector3;
-      w?: THREE.Vector3;
-      gy?: number;
-    }
-  >;
+  world: World;
+  atlas: THREE.Texture;
+  controller: KinematicCharacterController;
+  debris: Bone[];
   ended: boolean;
   events: EnemyEvent[];
   filter: number;
-  list: EnemyFoe[];
-  phys: import("@df/engine/physics.ts").Physics;
-  player: {
-    pos: THREE.Vector3;
-    downedT: number;
-    swim: boolean;
-    hurt: (
-      dmg: number,
-      from: THREE.Vector3,
-      knock: number,
-      heavy: number
-    ) => void;
-  };
+  list: Foe[];
+  phys: Physics;
+  player: Player;
   rayFilter: number;
   scene: THREE.Scene;
-  sfx: {
-    rattle?: (...a: unknown[]) => void;
-    foeSwing?: (...a: unknown[]) => void;
-    screech?: (...a: unknown[]) => void;
-    rise?: (...a: unknown[]) => void;
-    clack?: (...a: unknown[]) => void;
-    growl?: (...a: unknown[]) => void;
-    [key: string]: ((...a: unknown[]) => void) | undefined;
-  } | null;
+  sfx: Sfx | null;
 
-  constructor(scene, { world, phys, player, sfx, atlas }) {
+  constructor(
+    scene: THREE.Scene,
+    {
+      world,
+      phys,
+      player,
+      sfx,
+      atlas,
+    }: {
+      world: World;
+      phys: Physics;
+      player: Player;
+      sfx: Sfx;
+      atlas: THREE.Texture;
+    }
+  ) {
     this.scene = scene;
     this.world = world;
     this.phys = phys;
@@ -1291,19 +1450,20 @@ export class Enemies {
     );
   }
   // kind, where, options ({ buried, helm, shield, yaw })
-  spawn(kind, x, y, z, opts = {}) {
+  spawn(kind: string, x: number, y: number, z: number, opts: SpawnOpts = {}) {
+    // the rest of the foe is filled in by make(), right below
     const foe = {
       kind,
-      K: KIND[kind],
+      K: KIND[kind as FoeKind],
       home: new THREE.Vector3(x, y, z),
       o: opts,
       seed: this.list.length * 7.31 + 1,
-    };
+    } as Foe;
     this.list.push(foe);
     this.make(foe);
     return foe;
   }
-  make(foe) {
+  make(foe: Foe) {
     const rand = rng(Math.floor(foe.seed * 1000));
     const { K: stats, o: opts } = foe;
     foe.r = rand;
@@ -1340,11 +1500,7 @@ export class Enemies {
     });
     foe.eyeMat = mat({ map: page(), mode: "unlit", color: stats.eye });
     foe.eyeCol = new THREE.Color(stats.eye);
-    let model: {
-      root: THREE.Object3D;
-      J: Record<string, THREE.Object3D>;
-      parts: THREE.Object3D[];
-    };
+    let model: Rig;
     if (foe.kind === "thrall") {
       model = this.thrall(foe, rand);
     } else if (foe.kind === "brute") {
@@ -1376,12 +1532,12 @@ export class Enemies {
       foe.body = physWorld.createRigidBody(
         RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(
           foe.pos.x,
-          foe.pos.y + stats.half + stats.rad,
+          foe.pos.y + foe.K.half + foe.K.rad,
           foe.pos.z
         )
       );
       foe.col = physWorld.createCollider(
-        RAPIER.ColliderDesc.capsule(stats.half, stats.rad)
+        RAPIER.ColliderDesc.capsule(foe.K.half, foe.K.rad)
           .setCollisionGroups(this.filter)
           .setFriction(0),
         foe.body
@@ -1401,14 +1557,27 @@ export class Enemies {
     root.add(body);
     const joints: Record<string, THREE.Object3D> = { body },
       parts: THREE.Object3D[] = [];
-    const joint = (name, parent, x, y, z) => {
+    const joint = (
+      name: string,
+      parent: string,
+      x: number,
+      y: number,
+      z: number
+    ) => {
       const node = new THREE.Group();
       node.position.set(x, y, z);
       joints[parent].add(node);
       joints[name] = node;
       return node;
     };
-    const part = (jointName, geometry, material, x = 0, y = 0, z = 0) => {
+    const part = (
+      jointName: string,
+      geometry: THREE.BufferGeometry,
+      material: THREE.Material,
+      x = 0,
+      y = 0,
+      z = 0
+    ) => {
       const mesh = new THREE.Mesh(geometry, material);
       mesh.position.set(x, y, z);
       joints[jointName].add(mesh);
@@ -1417,7 +1586,7 @@ export class Enemies {
     };
     return { root, J: joints, parts, joint, part };
   }
-  thrall(foe, rand) {
+  thrall(foe: WalkerFoe, rand: Rng): Rig {
     const geos = geo(),
       solidMat = foe.mat,
       thinMat = foe.thin,
@@ -1474,7 +1643,7 @@ export class Enemies {
     }
     return { root, J: joints, parts };
   }
-  brute(foe, _r) {
+  brute(foe: WalkerFoe, _r: Rng): Rig {
     const geos = geo(),
       solidMat = foe.mat,
       thinMat = foe.thin,
@@ -1529,7 +1698,7 @@ export class Enemies {
     part("blade", geos.maul, solidMat);
     return { root, J: joints, parts };
   }
-  bat(foe, _r) {
+  bat(foe: BatFoe, _r: Rng): Rig {
     const geos = geo(),
       solidMat = foe.mat,
       thinMat = foe.thin,
@@ -1588,14 +1757,14 @@ export class Enemies {
         !(foe.state === "rise" && foe.st < 0.5)
     );
   }
-  center(foe) {
+  center(foe: Foe) {
     void this.list;
     return foe.kind === "bat"
       ? foe.pos
       : new THREE.Vector3(foe.pos.x, foe.pos.y + foe.K.h * 0.5, foe.pos.z);
   }
   // a sword hit: dir is the push direction (x, z), dmg 1 or 2; returns whether it was destroyed
-  hurt(foe, dir, power, dmg, step) {
+  hurt(foe: Foe, dir: HitDir, power: number, dmg: number, step: number) {
     if (!foe.alive) {
       return false;
     }
@@ -1621,10 +1790,10 @@ export class Enemies {
     this.sfx?.rattle(heavy ? 0.6 : 1);
     return false;
   }
-  kill(foe, dir, power) {
+  kill(foe: Foe, dir: HitDir, power: number) {
     foe.alive = false;
     foe.deadT = 0;
-    if (foe.col) {
+    if (foe.col && foe.body) {
       this.phys.world.removeCollider(foe.col, false);
       this.phys.world.removeRigidBody(foe.body);
       foe.col = null;
@@ -1668,7 +1837,7 @@ export class Enemies {
       });
     }
   }
-  groundAt(point) {
+  groundAt(point: THREE.Vector3) {
     const hit = this.phys.world.castRay(
       new RAPIER.Ray(
         { x: point.x, y: point.y + 0.5, z: point.z },
@@ -1681,7 +1850,7 @@ export class Enemies {
     );
     return hit ? point.y + 0.5 - hit.timeOfImpact : point.y - 2;
   }
-  set(foe, newState) {
+  set(foe: Foe, newState: FoeState) {
     if (foe.state === newState && newState !== "stagger") {
       return;
     }
@@ -1734,7 +1903,7 @@ export class Enemies {
         if (foe.state === "buried") {
           foe.alive = false;
           this.scene.remove(foe.root);
-          if (foe.col) {
+          if (foe.col && foe.body) {
             this.phys.world.removeCollider(foe.col, false);
             this.phys.world.removeRigidBody(foe.body);
             foe.col = null;
@@ -1747,7 +1916,7 @@ export class Enemies {
   }
 
   // active: false while you talk, on the title screen, in the finale (they stand still; bones still fall)
-  update(dt, t, active = true) {
+  update(dt: number, t: number, active = true) {
     const { player } = this,
       playerPos = player.pos;
     const able = active && !(player.downedT > 0) && !player.swim;
@@ -1759,7 +1928,14 @@ export class Enemies {
       this.updateBone(this.debris[i], i, dt);
     }
   }
-  updateOne(foe, dt, t, active, able, playerPos) {
+  updateOne(
+    foe: Foe,
+    dt: number,
+    t: number,
+    active: boolean,
+    able: boolean,
+    playerPos: THREE.Vector3
+  ) {
     if (!foe.alive) {
       foe.deadT += dt;
       // (destroyed stays destroyed: a place you've cleared stays cleared)
@@ -1789,7 +1965,7 @@ export class Enemies {
     foe.mat.uniforms.uColor.value.setScalar(brightness);
     foe.thin.uniforms.uColor.value.setScalar(brightness);
   }
-  updateShadow(foe) {
+  updateShadow(foe: Foe) {
     if (!foe.shadow) {
       return;
     }
@@ -1801,7 +1977,7 @@ export class Enemies {
       foe.shadow.scale.setScalar(Math.max(0.45, 1.3 - height * 0.12));
     }
   }
-  updateBone(bone, i, dt) {
+  updateBone(bone: Bone, i: number, dt: number) {
     const { m: mesh } = bone;
     bone.t += dt;
     if (bone.t < 4) {
@@ -1813,7 +1989,7 @@ export class Enemies {
       this.debris.splice(i, 1);
     }
   }
-  flyBone(bone, dt) {
+  flyBone(bone: Bone, dt: number) {
     const { m: mesh } = bone;
     bone.v.y -= GRAVITY * 0.9 * dt;
     mesh.position.addScaledVector(bone.v, dt);
@@ -1837,7 +2013,7 @@ export class Enemies {
       bone.w.multiplyScalar(0.8);
     }
   }
-  place(foe) {
+  place(foe: Foe) {
     void this.list;
     foe.root.position.copy(foe.pos);
     foe.root.rotation.y = foe.yaw;
@@ -1849,7 +2025,7 @@ export class Enemies {
     }
   }
   // can it step forward this way? (not off a ledge, not into deep water)
-  safe(foe, dx, dz) {
+  safe(foe: Foe, dx: number, dz: number) {
     const rayStart = {
       x: foe.pos.x + dx * 0.9,
       y: foe.pos.y + 0.6,
@@ -1866,7 +2042,7 @@ export class Enemies {
   }
 
   // ---- thralls and brutes ----
-  think(foe, dt, _t, able) {
+  think(foe: WalkerFoe, dt: number, _t: number, able: boolean) {
     const { K: stats } = foe,
       { player } = this,
       playerPos = player.pos;
@@ -1877,17 +2053,7 @@ export class Enemies {
       toP = Math.atan2(dx, dz);
     const homeD = Math.hypot(foe.home.x - foe.pos.x, foe.home.z - foe.pos.z),
       sees = able && dist < stats.sight && Math.abs(dy) < 4;
-    const intent: {
-      want: number;
-      face: number | null;
-      turn: number;
-      dy: number;
-      dist: number;
-      toP: number;
-      homeD: number;
-      sees: boolean;
-      able: boolean;
-    } = {
+    const intent: WalkerIntent = {
       want: 0,
       face: null,
       turn: stats.turn,
@@ -1923,7 +2089,12 @@ export class Enemies {
     this.moveThrall(foe, dt);
   }
   // gravity, collision, and the kinematic body follow
-  moveThrall(foe, dt) {
+  moveThrall(foe: WalkerFoe, dt: number) {
+    if (!(foe.col && foe.body)) {
+      throw new Error(
+        "a thrall or brute always has its capsule while it moves"
+      );
+    }
     const { K: stats } = foe;
     foe.vel.y = foe.grounded ? -1 : Math.max(-25, foe.vel.y - GRAVITY * dt);
     const move = { x: foe.vel.x * dt, y: foe.vel.y * dt, z: foe.vel.z * dt };
@@ -1951,7 +2122,7 @@ export class Enemies {
     this.place(foe);
   }
   // one state's thinking: sets the wanted speed, facing and turn rate in c, and moves between states
-  thinkState(foe, intent) {
+  thinkState(foe: WalkerFoe, intent: WalkerIntent) {
     switch (foe.state) {
       case "buried":
         return this.thinkBuried(foe, intent);
@@ -1998,14 +2169,17 @@ export class Enemies {
       default:
     }
   }
-  thinkBuried(foe, intent) {
+  thinkBuried(foe: WalkerFoe, intent: WalkerIntent) {
     if (intent.able && intent.dist < 8.5 && Math.abs(intent.dy) < 3) {
       this.set(foe, "rise");
+      if (!foe.col) {
+        throw new Error("a buried thrall always has its capsule");
+      }
       foe.col.setEnabled(true);
       foe.yaw = intent.toP;
     }
   }
-  thinkIdle(foe, intent) {
+  thinkIdle(foe: WalkerFoe, intent: WalkerIntent) {
     const { K: stats } = foe;
     if (intent.sees) {
       this.set(foe, "alert");
@@ -2027,7 +2201,7 @@ export class Enemies {
       intent.face = Math.atan2(toWanderX, toWanderZ);
     }
   }
-  thinkChase(foe, intent) {
+  thinkChase(foe: WalkerFoe, intent: WalkerIntent) {
     const { K: stats } = foe;
     if (
       !intent.able ||
@@ -2050,7 +2224,7 @@ export class Enemies {
       this.set(foe, "windup");
     }
   }
-  thinkStrike(foe, intent) {
+  thinkStrike(foe: WalkerFoe, intent: WalkerIntent) {
     const { K: stats } = foe;
     intent.want = foe.st < stats.strike ? stats.lunge : 0;
     if (!foe.struck && foe.st > stats.strike * 0.5) {
@@ -2061,7 +2235,7 @@ export class Enemies {
       this.set(foe, "recover");
     }
   }
-  thinkReturn(foe, intent) {
+  thinkReturn(foe: WalkerFoe, intent: WalkerIntent) {
     const { K: stats } = foe;
     const toHomeX = foe.home.x - foe.pos.x,
       toHomeZ = foe.home.z - foe.pos.z;
@@ -2079,7 +2253,7 @@ export class Enemies {
     }
   }
   // the blow lands: a cut in front (thralls), a slam that hits all round where the maul comes down (brutes)
-  strike(foe) {
+  strike(foe: WalkerFoe) {
     const { K: stats } = foe,
       { player } = this,
       faceX = Math.sin(foe.yaw),
@@ -2099,7 +2273,7 @@ export class Enemies {
       player.hurt(stats.dmg, foe.pos, stats.knock, 4);
     }
   }
-  slam(foe, faceX, faceZ) {
+  slam(foe: WalkerFoe, faceX: number, faceZ: number) {
     const { K: stats } = foe,
       { player } = this;
     const impact = new THREE.Vector3(
@@ -2120,7 +2294,7 @@ export class Enemies {
   }
 
   // ---- bats: hover at home, circle the knight, swoop ----
-  thinkBat(foe, dt, t, able) {
+  thinkBat(foe: BatFoe, dt: number, t: number, able: boolean) {
     const { K: stats } = foe,
       { player } = this,
       playerPos = player.pos,
@@ -2128,16 +2302,7 @@ export class Enemies {
     const chestDist = foe.pos.distanceTo(chest),
       homeD = foe.pos.distanceTo(foe.home),
       sees = able && chestDist < stats.sight;
-    const intent: {
-      target: THREE.Vector3 | null;
-      sp: number;
-      face: number | null;
-      chest: THREE.Vector3;
-      d3: number;
-      homeD: number;
-      sees: boolean;
-      able: boolean;
-    } = {
+    const intent: BatIntent = {
       target: null,
       sp: 4,
       face: null,
@@ -2151,7 +2316,7 @@ export class Enemies {
     this.batMove(foe, intent, dt);
   }
   // one bat state's thinking: sets the target point, speed and facing in c, and moves between states
-  batState(foe, intent, dt, t) {
+  batState(foe: BatFoe, intent: BatIntent, dt: number, t: number) {
     switch (foe.state) {
       case "hover":
         this.batHover(foe, intent, t);
@@ -2201,11 +2366,11 @@ export class Enemies {
       default:
     }
   }
-  batToPlayer(foe) {
+  batToPlayer(foe: Foe) {
     const playerPos = this.player.pos;
     return Math.atan2(playerPos.x - foe.pos.x, playerPos.z - foe.pos.z);
   }
-  batHover(foe, intent, t) {
+  batHover(foe: BatFoe, intent: BatIntent, t: number) {
     intent.target = new THREE.Vector3(
       foe.home.x + Math.cos(t * 0.6 + foe.seed) * 2.2,
       foe.home.y + Math.sin(t * 1.3 + foe.seed) * 0.5,
@@ -2216,7 +2381,7 @@ export class Enemies {
       this.set(foe, "alert");
     }
   }
-  batCircle(foe, intent, dt, t) {
+  batCircle(foe: BatFoe, intent: BatIntent, dt: number, t: number) {
     const playerPos = this.player.pos;
     if (!intent.able || intent.homeD > LEASH) {
       this.set(foe, "return");
@@ -2234,7 +2399,7 @@ export class Enemies {
       this.set(foe, "swoop");
     }
   }
-  batSwoop(foe, intent) {
+  batSwoop(foe: BatFoe, intent: BatIntent) {
     intent.target = intent.chest;
     intent.sp = 10.5;
     intent.face = this.batToPlayer(foe);
@@ -2247,7 +2412,7 @@ export class Enemies {
     }
   }
   // steer toward the target, keep above the ground, and face along the flight
-  batMove(foe, intent, dt) {
+  batMove(foe: BatFoe, intent: BatIntent, dt: number) {
     const { target, sp: speed } = intent;
     let { face } = intent;
     if (target) {
@@ -2278,13 +2443,17 @@ export class Enemies {
   }
 
   // ---- poses ----
-  pose(foe, dt, t) {
+  pose(foe: Foe, dt: number, t: number) {
     const goal =
       foe.kind === "bat" ? this.batPose(foe, dt, t) : this.manPose(foe, dt, t);
-    const fast =
-        { strike: 30, windup: 9, stagger: 22, rise: 6, recover: 7 }[
-          foe.state
-        ] ?? 12,
+    const poseRates: Partial<Record<FoeState, number>> = {
+      strike: 30,
+      windup: 9,
+      stagger: 22,
+      rise: 6,
+      recover: 7,
+    };
+    const fast = poseRates[foe.state] ?? 12,
       blend = damp(fast, dt);
     for (const key of new Set([
       ...Object.keys(goal),
@@ -2292,7 +2461,7 @@ export class Enemies {
     ])) {
       const v = goal[key] ?? 0;
       foe.cur[key] = (foe.cur[key] ?? 0) + (v - (foe.cur[key] ?? 0)) * blend;
-      const [jointName, axis] = key.split("."),
+      const [jointName, axis] = key.split(".") as [string, Axis],
         joint = foe.J[jointName];
       if (!joint) {
         continue;
@@ -2310,9 +2479,9 @@ export class Enemies {
           : 1;
     eye.set(foe.eyeCol.r * glow, foe.eyeCol.g * glow, foe.eyeCol.b * glow);
   }
-  manPose(foe, dt, t) {
+  manPose(foe: WalkerFoe, dt: number, t: number) {
     void this.list;
-    const pose: Record<string, number> = {},
+    const pose: Pose = {},
       brute = foe.kind === "brute",
       { K } = foe,
       { state } = foe;
@@ -2329,8 +2498,8 @@ export class Enemies {
     manStatePose(foe, pose, brute, state);
     return pose;
   }
-  batPose(foe, dt, t) {
-    const pose: Record<string, number> = {},
+  batPose(foe: BatFoe, dt: number, t: number) {
+    const pose: Pose = {},
       { state } = foe,
       swoop = state === "swoop",
       climb = state === "climb",
@@ -2361,7 +2530,14 @@ export class Enemies {
     return pose;
   }
   // the head keeps level and watches the knight; the jaw opens to screech and to bite
-  batHeadPose(foe, pose: Record<string, number>, t, state, swoop, calm) {
+  batHeadPose(
+    foe: BatFoe,
+    pose: Pose,
+    t: number,
+    state: string,
+    swoop: boolean,
+    calm: boolean
+  ) {
     const playerPos = this.player.pos,
       look = wrapA(
         Math.atan2(playerPos.x - foe.pos.x, playerPos.z - foe.pos.z) - foe.yaw
@@ -2380,7 +2556,7 @@ export class Enemies {
   }
 }
 
-function slamProp(prop, center) {
+function slamProp(prop: Prop, center: THREE.Vector3) {
   if (
     !prop.mesh ||
     prop.kind === "door" ||
@@ -2409,7 +2585,12 @@ function slamProp(prop, center) {
 }
 
 // the walk cycle: legs, arm swing, hips
-function manWalkPose(foe, pose: Record<string, number>, brute, stride) {
+function manWalkPose(
+  foe: WalkerFoe,
+  pose: Pose,
+  brute: boolean,
+  stride: number
+) {
   const sinPhase = Math.sin(foe.phase),
     cosPhase = Math.cos(foe.phase),
     legSwing = brute ? 0.42 : 0.55;
@@ -2433,13 +2614,13 @@ function manWalkPose(foe, pose: Record<string, number>, brute, stride) {
 
 // lean, chest, neck, head and jaw
 function manBodyPose(
-  foe,
-  pose: Record<string, number>,
-  t,
-  brute,
-  stride,
-  chase,
-  state
+  foe: WalkerFoe,
+  pose: Pose,
+  t: number,
+  brute: boolean,
+  stride: number,
+  chase: number,
+  state: string
 ) {
   pose["body.x"] = (brute ? 0.1 : 0.16) * chase * stride;
   pose["chest.x"] = brute
@@ -2462,17 +2643,18 @@ function manBodyPose(
 }
 
 // pull the pose toward a state's pose by u
-function blendPose(
-  pose: Record<string, number>,
-  goal: Record<string, number>,
-  u: number
-) {
-  for (const [key, v] of Object.entries(goal) as [string, number][]) {
+function blendPose(pose: Pose, goal: Pose, u: number) {
+  for (const [key, v] of Object.entries(goal)) {
     pose[key] = (pose[key] ?? 0) + (v - (pose[key] ?? 0)) * u;
   }
 }
 
-function manStatePose(foe, pose: Record<string, number>, brute, state) {
+function manStatePose(
+  foe: WalkerFoe,
+  pose: Pose,
+  brute: boolean,
+  state: FoeState
+) {
   const { K: stats } = foe;
   switch (state) {
     case "windup":
@@ -2528,7 +2710,13 @@ function manStatePose(foe, pose: Record<string, number>, brute, state) {
 
 // the beat: a quick, fully spread downstroke (40% of it), a slower upstroke with the wing half folded; the hand
 // follows the arm a moment late
-function batWings(foe, dt, swoop, climb, calm) {
+function batWings(
+  foe: BatFoe,
+  dt: number,
+  swoop: boolean,
+  climb: boolean,
+  calm: boolean
+) {
   let beatRate = 2.5;
   if (swoop) {
     beatRate = 0.6;
@@ -2538,7 +2726,7 @@ function batWings(foe, dt, swoop, climb, calm) {
     beatRate = 2.0;
   }
   foe.phase += dt * Math.PI * 2 * beatRate;
-  const wingStroke = (phaseU) => {
+  const wingStroke = (phaseU: number) => {
     const beat = ((phaseU % 1) + 1) % 1;
     if (beat < 0.4) {
       return 1.05 - 1.85 * ease(beat / 0.4);
@@ -2548,7 +2736,7 @@ function batWings(foe, dt, swoop, climb, calm) {
   const cycles = foe.phase / (Math.PI * 2),
     beat = ((cycles % 1) + 1) % 1,
     down = beat < 0.4;
-  const want = swoop
+  const want: WingPose = swoop
     ? { a: 0.25, ao: -0.05, fold: 0.72, sweep: 0.55 }
     : {
         a: wingStroke(cycles),
@@ -2557,7 +2745,7 @@ function batWings(foe, dt, swoop, climb, calm) {
         sweep: climb ? 0.15 : 0,
       };
   const blend = damp(swoop ? 8 : 30, dt);
-  for (const key of ["a", "ao", "fold", "sweep"]) {
+  for (const key of ["a", "ao", "fold", "sweep"] as const) {
     foe.wp[key] += (want[key] - foe.wp[key]) * blend;
   }
   for (const w of foe.wings) {

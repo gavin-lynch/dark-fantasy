@@ -5,9 +5,11 @@
 // shoves it aside as you walk or roll through, and the sword's blade sweeps it with its own speed, so a slash
 // makes it whip and swing. Lit on both faces (two meshes sharing the points, normals turned), so its folds catch
 // the moonlight.
+
 import * as THREE from "three";
-import { mat } from "./ps1.ts";
+import type { Physics } from "./physics.ts";
 import { RAPIER } from "./physics.ts";
+import { mat } from "./ps1.ts";
 
 const COLS = 11,
   ROWS = 18,
@@ -49,6 +51,29 @@ interface BladeSweep {
   V1: THREE.Vector3;
 }
 
+/** the sounds a banner makes: a flap at the given volume */
+export interface BannerSfx {
+  cloth: (volume: number) => void;
+}
+
+export interface BannerOptions {
+  texture: THREE.Texture;
+  pos: THREE.Vector3;
+  yaw?: number;
+  w?: number;
+  h?: number;
+  top?: number;
+  sfx?: BannerSfx | null;
+}
+
+/** the knight's body as the cloth feels it: feet position, velocity, capsule radius and height */
+export interface BannerBody {
+  pos: THREE.Vector3;
+  vel: THREE.Vector3;
+  r: number;
+  h: number;
+}
+
 export class Banner {
   restLengths: Float32Array;
   blade: [THREE.Vector3, THREE.Vector3] | null;
@@ -60,7 +85,7 @@ export class Banner {
   points: Float32Array;
   pin: Uint8Array;
   pos: THREE.Vector3;
-  sfx: { cloth?: (volume: number) => void } | null;
+  sfx: BannerSfx | null;
   tex: THREE.Texture;
   swungAt: number;
   top: number;
@@ -69,8 +94,8 @@ export class Banner {
 
   // pos: the ground in the middle under the crossbar; yaw: which way the cloth faces; sfx for the sounds
   constructor(
-    scene,
-    phys,
+    scene: THREE.Scene,
+    phys: Physics,
     {
       pos,
       yaw = 0,
@@ -79,7 +104,7 @@ export class Banner {
       top = 3.85,
       sfx = null,
       texture,
-    }
+    }: BannerOptions
   ) {
     this.sfx = sfx;
     this.tex = texture; // the banner's picture, painted by the game
@@ -95,7 +120,8 @@ export class Banner {
     this.pin = new Uint8Array(count);
     this.initPoints(along);
     this.restLengths = new Float32Array(this.buildLinks());
-    this.buildMesh(scene);
+    ({ frontGeo: this.frontGeo, backGeo: this.backGeo } =
+      this.buildMesh(scene));
     this.buildFrame(scene, phys, along, yaw);
     this.blade = null;
     this.swungAt = -9;
@@ -124,7 +150,7 @@ export class Banner {
   // links: [a, b, rest, stiffness]
   buildLinks() {
     const links: number[] = [];
-    const add = (a, b, stiffness) => {
+    const add = (a: number, b: number, stiffness: number) => {
       const offA = a * 3,
         offB = b * 3;
       links.push(
@@ -147,7 +173,7 @@ export class Banner {
   }
 
   // the mesh: front and back share the points; the back's triangles turn the other way with flipped normals
-  buildMesh(scene) {
+  buildMesh(scene: THREE.Object3D) {
     const count = COLS * ROWS;
     const pos3 = new THREE.BufferAttribute(this.x, 3),
       uv: number[] = [],
@@ -168,7 +194,7 @@ export class Banner {
         back.push(a, b, c, a, c, d);
       }
     }
-    const makeGeo = (idx) => {
+    const makeGeo = (idx: number[]) => {
       const geo = new THREE.BufferGeometry();
       geo.setAttribute("position", pos3);
       geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
@@ -179,23 +205,29 @@ export class Banner {
       geo.setIndex(idx);
       return geo;
     };
-    this.frontGeo = makeGeo(front);
-    this.backGeo = makeGeo(back);
+    const frontGeo = makeGeo(front);
+    const backGeo = makeGeo(back);
     const material = mat({
       map: this.tex,
       mode: "lit",
       amb: 0.5,
       alphaTest: 0.5,
     });
-    for (const g of [this.frontGeo, this.backGeo]) {
+    for (const g of [frontGeo, backGeo]) {
       const mesh = new THREE.Mesh(g, material);
       mesh.frustumCulled = false;
       scene.add(mesh);
     }
+    return { frontGeo, backGeo };
   }
 
   // the frame: two dark posts, a crossbar with gold finials, little gold caps
-  buildFrame(scene, phys, along: THREE.Vector3, yaw: number) {
+  buildFrame(
+    scene: THREE.Object3D,
+    phys: Pick<Physics, "staticCol">,
+    along: THREE.Vector3,
+    yaw: number
+  ) {
     const { pos, top, w: width } = this;
     const wood = mat({ color: "#4a3424", amb: 0.45 }),
       gold = mat({ color: "#e0b040", amb: 0.6 });
@@ -230,7 +262,13 @@ export class Banner {
   }
 
   // body: { pos (feet), vel, r, h }; blade: [base, tip] this frame while the sword is swinging, or null
-  update(dt, time, body, blade, wind) {
+  update(
+    dt: number,
+    time: number,
+    body: BannerBody,
+    blade: [THREE.Vector3, THREE.Vector3] | null,
+    wind: THREE.Vector3
+  ) {
     const far = Math.hypot(body.pos.x - this.pos.x, body.pos.z - this.pos.z);
     if (far > 70) {
       return;
@@ -274,7 +312,12 @@ export class Banner {
   }
 
   // gravity, the wind's push on the cloth (by how squarely it meets it), damping
-  moveFree(step: number, time: number, nrm: ArrayLike<number>, wind) {
+  moveFree(
+    step: number,
+    time: number,
+    nrm: ArrayLike<number>,
+    wind: { x: number; z: number }
+  ) {
     const cur = this.x,
       prev = this.points;
     for (let n = 0; n < COLS * ROWS; n += 1) {
@@ -354,7 +397,7 @@ export class Banner {
   }
 
   // the knight's body: a capsule the cloth slides round, dragged along a little by his speed
-  collideBody(body, step: number) {
+  collideBody(body: BannerBody, step: number) {
     const cur = this.x,
       prev = this.points;
     const cx = body.pos.x,
@@ -438,7 +481,7 @@ export class Banner {
     const cur = this.x,
       frontNormals = this.frontGeo.attributes.normal.array,
       backNormals = this.backGeo.attributes.normal.array,
-      id = (i, j) => j * COLS + i;
+      id = (i: number, j: number) => j * COLS + i;
     for (let j = 0; j < ROWS; j += 1) {
       for (let i = 0; i < COLS; i += 1) {
         const left = id(Math.max(0, i - 1), j) * 3,

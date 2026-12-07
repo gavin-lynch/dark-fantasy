@@ -1,11 +1,12 @@
 // The blob shadow: a flat quad on the ground with the shadow tile, drawn
 // subtractively — any actor that stands on something gets one.
-import * as THREE from "three";
+
 import { mat } from "@df/engine/ps1.ts";
 import { tileUV } from "@df/engine/textures.ts";
+import * as THREE from "three";
 
 // a flat quad on the ground with the blob-shadow tile, drawn as B - F (the PS1's subtractive mode)
-export function blobShadow(atlas) {
+export function blobShadow(atlas: THREE.Texture) {
   const tile = tileUV("shadow");
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute(

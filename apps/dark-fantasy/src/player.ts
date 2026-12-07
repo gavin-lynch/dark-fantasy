@@ -1,17 +1,22 @@
 // The player: the knight. Its body is kit's kinematic mover; how it runs, jumps, dash-rolls, skids, climbs,
 // pushes and swims is the knight's LocomotionPolicy (policies/locomotion.ts). This file is the rest of him:
 // health and getting hurt, the sword, and the picture (pose, skin, scarf, shade, blob shadow).
-import * as THREE from "three";
-import type { RigidBody } from "@dimforge/rapier3d-compat";
-import { waveY } from "@df/engine/physics.ts";
+
+import type { Vec3 } from "@df/engine/camera.ts";
 import type { JumpGate } from "@df/engine/locomotion.ts";
-import { makeHero, skinHero, updateScarf } from "@df/kit/hero.ts";
-import { ATTACKS } from "./knight-clips.ts";
+import { damp, wrapA } from "@df/engine/motion.ts";
+import type { Physics } from "@df/engine/physics.ts";
+import { waveY } from "@df/engine/physics.ts";
+import { clamp } from "@df/engine/v3.ts";
+import type { World } from "@df/engine/world.ts";
 import type { HeroShape } from "@df/kit/hero.ts";
+import { makeHero, skinHero, updateScarf } from "@df/kit/hero.ts";
 import { KinematicMover } from "@df/kit/mover.ts";
 import { blobShadow } from "@df/kit/shadow.ts";
-import { damp, wrapA } from "@df/engine/motion.ts";
-import { clamp } from "@df/engine/v3.ts";
+import type { RigidBody } from "@dimforge/rapier3d-compat";
+import * as THREE from "three";
+import type { AttackDef } from "./knight-clips.ts";
+import { ATTACKS } from "./knight-clips.ts";
 import type { KnightInput } from "./policies/input.ts";
 import { KNIGHT_LOCOMOTION, KNIGHT_MOVER } from "./policies/locomotion.ts";
 
@@ -20,6 +25,68 @@ import { KNIGHT_LOCOMOTION, KNIGHT_MOVER } from "./policies/locomotion.ts";
 interface PlayerWorld {
   waterY: number;
   sunlit: (p: [number, number, number]) => boolean;
+}
+
+/** a rigid prop in the physics world (crates, pots, barrels...) */
+export type Prop = Physics["props"][number];
+
+/** the sounds the knight makes (the game's Sfx fits) */
+export interface KnightSfx {
+  climb: () => void;
+  dash: () => void;
+  jump: () => void;
+  land: (intensity: number) => void;
+  sheathe: () => void;
+  skid: () => void;
+  splash: (intensity?: number) => void;
+  step: (kind: string) => void;
+  stroke: () => void;
+  swing: (step: number) => void;
+  thud: (intensity: number, kind: string) => void;
+}
+
+/** something the sword can hit besides props: an enemy, or a tree */
+export interface SwordTarget {
+  pos: THREE.Vector3;
+  kind?: string;
+  tree?: boolean;
+  K: { rad?: number };
+}
+
+/** how a sword hit on a target lands; true when it broke (killed/felled) it */
+export type FoeHit = (
+  foe: SwordTarget,
+  dir: { x: number; z: number },
+  power: number,
+  dmg: number,
+  step: number
+) => boolean;
+
+/** a swing in progress: which attack, how far in, and what it has done so far */
+export interface Swing {
+  step: number;
+  t: number;
+  hit: Set<Prop | SwordTarget>;
+  queued: boolean;
+  lunged: boolean;
+  swung: boolean;
+  chain?: boolean;
+  slam?: boolean;
+  rang?: boolean;
+}
+
+/** a climb onto a ledge in progress: from where to where, how far along, how long it takes */
+export interface Mantle {
+  t: number;
+  from: THREE.Vector3;
+  to: THREE.Vector3;
+  dur: number;
+}
+
+/** the nearest thing worth turning a swing toward: its heading, and how near it ranks */
+interface Aim {
+  best: number | null;
+  bd: number;
 }
 
 export type StepInput = Pick<
@@ -61,16 +128,7 @@ export interface PlayerEvent {
 export class Player {
   accel: number;
   airDash: boolean;
-  attack: {
-    step: number;
-    t: number;
-    queued?: boolean;
-    chain?: boolean;
-    hit?: boolean | Set<unknown>;
-    swung?: boolean;
-    lunged?: boolean;
-    slam?: boolean;
-  } | null;
+  attack: Swing | null;
   bank: number;
   canClimb: boolean;
   carry: THREE.Vector3;
@@ -84,17 +142,8 @@ export class Player {
   events: PlayerEvent[];
   facing: number;
   fallFrom: number;
-  foeHit: (...args: unknown[]) => boolean;
-  enemies:
-    | (() => Array<
-        Record<string, unknown> & {
-          pos: THREE.Vector3;
-          rad?: number;
-          kind?: string;
-          K?: { r?: number; rad?: number };
-        }
-      >)
-    | null;
+  foeHit: FoeHit;
+  enemies: (() => SwordTarget[]) | null;
   groundBody: RigidBody | null;
   grounded: boolean;
   groundY: number;
@@ -107,15 +156,10 @@ export class Player {
   landT: number;
   lastIn: [number, number, number] | null;
   lookAt: THREE.Vector3 | null;
-  mantle: {
-    t: number;
-    from: THREE.Vector3;
-    to: THREE.Vector3;
-    dur: number;
-  } | null;
+  mantle: Mantle | null;
   maxHp: number;
   mover: KinematicMover<Player, StepInput>;
-  phys: import("@df/engine/physics.ts").Physics;
+  phys: Physics;
   pos: THREE.Vector3;
   prevFacing: number;
   prevSpeed: number;
@@ -124,7 +168,7 @@ export class Player {
   safePos: THREE.Vector3;
   safeT: number;
   shape: HeroShape;
-  sfx: { [k: string]: ((...a: unknown[]) => void) | undefined } | null;
+  sfx: KnightSfx | null;
   shadow: THREE.Mesh;
   sheathe: boolean;
   skid: number;
@@ -141,7 +185,16 @@ export class Player {
   vel: THREE.Vector3;
   w: PlayerWorld;
 
-  constructor(scene, world, phys, atlas, spawn, yaw, sfx, shape) {
+  constructor(
+    scene: THREE.Scene,
+    world: PlayerWorld | World,
+    phys: Physics,
+    atlas: THREE.Texture,
+    spawn: THREE.Vector3,
+    yaw: number,
+    sfx: KnightSfx | null,
+    shape: HeroShape
+  ) {
     this.w = world;
     this.shape = shape;
     this.phys = phys;
@@ -213,7 +266,7 @@ export class Player {
     return this.swim;
   }
 
-  respawn(position, yaw?) {
+  respawn(position: THREE.Vector3Like, yaw?: number | null | undefined) {
     this.pos.copy(position);
     this.vel.set(0, 0, 0);
     // only an actual number claims the facing; null/undefined means
@@ -240,14 +293,14 @@ export class Player {
       tail.init = false;
     }
   }
-  ray(from, dir, len) {
+  ray(from: Vec3, dir: Vec3, len: number) {
     return this.mover.ray(from, dir, len);
   }
 
   // ---------- getting hurt ----------
   // a blow from `from`: knocked back and up, a moment's grace (and none at all while rolling: the roll dodges);
   // at no health left he goes down
-  hurt(dmg, from, knock = 6, up = 4) {
+  hurt(dmg: number, from: { x: number; z: number }, knock = 6, up = 4) {
     if (
       this.invulnT > 0 ||
       this.dashT >= 0 ||
@@ -282,19 +335,19 @@ export class Player {
 
   // ---------- the sword ----------
   // a swing turns you toward what you're pushing the stick at, or else toward the nearest thing worth hitting
-  startAttack(step, wishX, wishZ, mag) {
+  startAttack(step: number, wishX: number, wishZ: number, mag: number): Swing {
     const _A = ATTACKS[step];
     if (mag > 0.2) {
       this.facing = Math.atan2(wishX, wishZ);
     } else {
-      const aim: { best: number | null; bd: number } = { best: null, bd: 3.2 };
+      const aim: Aim = { best: null, bd: 3.2 };
       this.aimAtFoes(aim);
       this.aimAtProps(aim);
       if (aim.best !== null) {
         this.facing = aim.best;
       }
     }
-    this.attack = {
+    const swing: Swing = {
       step,
       t: 0,
       hit: new Set(),
@@ -302,13 +355,15 @@ export class Player {
       lunged: false,
       swung: false,
     };
+    this.attack = swing;
     this.drawnT = 3.0;
     this.sheathe = true;
     if (step === 3) {
       this.vel.y = Math.max(this.vel.y, 2.5);
     }
+    return swing;
   }
-  aimAtFoes(aim) {
+  aimAtFoes(aim: Aim) {
     for (const foe of this.enemies?.() ?? []) {
       // enemies first: turn to the nearest one in front
       const dx = foe.pos.x - this.pos.x,
@@ -325,7 +380,7 @@ export class Player {
       }
     }
   }
-  aimAtProps(aim) {
+  aimAtProps(aim: Aim) {
     for (const prop of this.phys.props) {
       if (
         !prop.mesh ||
@@ -349,9 +404,9 @@ export class Player {
       }
     }
   }
-  updateAttack(dt) {
-    const swing = this.attack,
-      spec = ATTACKS[swing.step];
+  /** `swing` is this.attack, which the caller has checked is set */
+  updateAttack(swing: Swing, dt: number) {
+    const spec = ATTACKS[swing.step];
     swing.t += dt;
     const phase = swing.t / spec.dur;
     if (!swing.swung && phase > spec.win[0] - 0.08) {
@@ -388,11 +443,11 @@ export class Player {
     this.drawnT = Math.max(this.drawnT, 2.5);
     if (swing.t >= spec.dur) {
       if (swing.queued && this.grounded) {
-        this.startAttack(
+        const next = this.startAttack(
           swing.step + 1,
           ...(this.lastIn ?? ([0, 0, 0] as [number, number, number]))
         );
-        this.attack.chain = true;
+        next.chain = true;
       } // flows on from the last pose
       else {
         this.attack = null;
@@ -400,7 +455,7 @@ export class Player {
     }
   }
   // what the blade meets: props in the arc in front get knocked (and break if they're breakable); a wall rings
-  swordHits(swing, spec, phase) {
+  swordHits(swing: Swing, spec: AttackDef, phase: number) {
     const fwdX = Math.sin(this.facing),
       fwdZ = Math.cos(this.facing);
     for (const prop of this.phys.props) {
@@ -426,7 +481,13 @@ export class Player {
       }
     }
   }
-  swordHitProp(swing, spec, prop, fwdX, fwdZ) {
+  swordHitProp(
+    swing: Swing,
+    spec: AttackDef,
+    prop: Prop,
+    fwdX: number,
+    fwdZ: number
+  ) {
     if (swing.hit.has(prop) || !prop.mesh || prop.kind === "plank") {
       return;
     }
@@ -488,7 +549,13 @@ export class Player {
       power: spec.power,
     });
   }
-  swordHitFoe(swing, spec, foe, fwdX, fwdZ) {
+  swordHitFoe(
+    swing: Swing,
+    spec: AttackDef,
+    foe: SwordTarget,
+    fwdX: number,
+    fwdZ: number
+  ) {
     if (swing.hit.has(foe)) {
       return;
     }
@@ -534,7 +601,7 @@ export class Player {
   }
 
   // inp: { x, y } move (camera relative), jump (pressed this step), jumpHeld, dash (pressed), diveHeld
-  update(dt, inp: StepInput, camYaw, t) {
+  update(dt: number, inp: StepInput, camYaw: number, t: number) {
     this.t = t;
     this.invulnT = Math.max(0, this.invulnT - dt);
     this.hurtT = Math.max(0, this.hurtT - dt);
@@ -544,7 +611,7 @@ export class Player {
     this.mover.update(this, dt, inp, camYaw);
   }
 
-  swordInput(ctrl, wishX, wishZ, mag) {
+  swordInput(ctrl: StepInput, wishX: number, wishZ: number, mag: number) {
     // the sword: click to swing; click again in the back half of a swing to chain the next (three on the ground);
     // in the air it's one spinning slash
     this.lastIn = [wishX, wishZ, mag];
@@ -558,7 +625,7 @@ export class Player {
   }
 
   // the picture: pose and skin the knight, the scarf, the shade, the blob shadow
-  animate(dt, t) {
+  animate(dt: number, t: number) {
     const groundSpeed = Math.hypot(this.vel.x, this.vel.z);
     this.root.position.copy(this.pos);
     this.root.rotation.y = this.facing;
@@ -579,7 +646,11 @@ export class Player {
       }
     }
     const surf = waveY(this.pos.x, this.pos.z, t, this.w.waterY);
-    this.hero.anim.update(dt, {
+    const { anim } = this.hero;
+    if (!anim) {
+      throw new Error("makeHero always gives the hero an anim");
+    }
+    anim.update(dt, {
       speed: groundSpeed,
       grounded: this.grounded,
       vy: this.vel.y,

@@ -1,8 +1,10 @@
 // The dawn crystal: once the bells have rung, a crystal of morning light hangs over the fountain with the
 // fifteen freed souls circling it, and flowers open round the basin's rim and on its water. It all grows in the first
 // time you come back to the square.
-import * as THREE from "three";
+
+import type { Mat } from "@df/engine/ps1.ts";
 import { mat } from "@df/engine/ps1.ts";
+import * as THREE from "three";
 import { ease } from "./finale.ts";
 import type { Player } from "./player.ts";
 import type { Sfx } from "./sfx.ts";
@@ -22,9 +24,9 @@ export interface CrystalDeps {
   gemGeo: THREE.BufferGeometry;
   gemCols: string[];
   fx: (
-    pos,
-    color,
-    count,
+    pos: THREE.Vector3,
+    color: THREE.ColorRepresentation,
+    count: number,
     opts?: {
       speed?: number;
       up?: number;
@@ -37,17 +39,30 @@ export interface CrystalDeps {
   finaleT: () => number;
 }
 
+/** One flower in a cluster: where it sits (cluster-local), its turn, size and colour; petal count, tip lift and height optional. */
+interface FlowerHead {
+  x: number;
+  z: number;
+  a: number;
+  s: number;
+  col: string;
+  n?: number;
+  lift?: number;
+  y?: number;
+}
+
 export function createBloom(deps: CrystalDeps) {
   const { scene, level, state, player, sfx, gemGeo, gemCols } = deps;
   const fountainX = 0,
     fountainZ = -4,
     crystalY = 4.9,
-    toColor = (hex) => new THREE.Color(hex);
+    toColor = (hex: THREE.ColorRepresentation | undefined) =>
+      new THREE.Color(hex);
   const root = new THREE.Group();
   root.position.set(fountainX, 0, fountainZ);
   root.visible = false;
   scene.add(root);
-  const mesh = (positions, colors, material) => {
+  const mesh = (positions: number[], colors: number[], material: Mat) => {
     // flat triangles, vertex-coloured
     const geo = new THREE.BufferGeometry();
     geo.setAttribute(
@@ -65,7 +80,7 @@ export function createBloom(deps: CrystalDeps) {
     geo.computeVertexNormals();
     return new THREE.Mesh(geo, material);
   };
-  const glow = (col, intensity) =>
+  const glow = (col: string, intensity: number) =>
     mat({
       color: col,
       mode: "unlit",
@@ -169,7 +184,14 @@ export function createBloom(deps: CrystalDeps) {
     "#ff8a3a",
     "#7ac8ff",
   ];
-  function cluster(x, y, z, heads, leafCol, pad) {
+  function cluster(
+    x: number,
+    y: number,
+    z: number,
+    heads: FlowerHead[],
+    leafCol: string[] | null,
+    pad: number | undefined
+  ) {
     const positions: number[] = [],
       colors: number[] = [],
       push = (tri: number[][], col: THREE.Color) => {
@@ -179,7 +201,7 @@ export function createBloom(deps: CrystalDeps) {
         }
       };
     // a lily pad: a flat fan with a notch cut out of it
-    const lilyPad = (radius) => {
+    const lilyPad = (radius: number) => {
       const n = 9,
         cx = 0,
         cz = 0,
@@ -198,7 +220,11 @@ export function createBloom(deps: CrystalDeps) {
       }
     };
     // leaves
-    const leafPair = (head, size, cols) => {
+    const leafPair = (
+      head: { a: number; x: number; z: number },
+      size: number,
+      cols: string[]
+    ) => {
       for (let k = 0; k < 2; k += 1) {
         const angle = head.a + k * Math.PI + 0.5,
           leafLen = size * 1.5;
@@ -237,12 +263,20 @@ export function createBloom(deps: CrystalDeps) {
       }
     };
     // petals: a diamond from the eye out, tipped up
-    const petals = (head, n, size, col, inner, lift, baseY) => {
+    const petals = (
+      head: { a: number; x: number; z: number },
+      n: number,
+      size: number,
+      col: THREE.Color,
+      inner: THREE.Color,
+      lift: number,
+      baseY: number
+    ) => {
       for (let i = 0; i < n; i += 1) {
         const angle = head.a + (i / n) * Math.PI * 2,
           halfWidth = (Math.PI / n) * 0.9,
           eye = [head.x, baseY, head.z];
-        const side = (angleOff, frac) => [
+        const side = (angleOff: number, frac: number) => [
           head.x + Math.cos(angle + angleOff) * size * frac,
           baseY + size * frac * lift * 0.6,
           head.z + Math.sin(angle + angleOff) * size * frac,
@@ -306,16 +340,7 @@ export function createBloom(deps: CrystalDeps) {
       radius = 2.27,
       x = Math.cos(angle) * radius,
       z = Math.sin(angle) * radius,
-      heads: {
-        x: number;
-        z: number;
-        a: number;
-        s: number;
-        col: string;
-        n?: number;
-        lift?: number;
-        y?: number;
-      }[] = [];
+      heads: FlowerHead[] = [];
     const clumpSize = 2 + (k % 2);
     for (let j = 0; j < clumpSize; j += 1) {
       const angleOff = (j - (clumpSize - 1) / 2) * 0.09,
@@ -379,7 +404,7 @@ export function createBloom(deps: CrystalDeps) {
   const clock = { t: -1 };
 
   return {
-    update(dt, time) {
+    update(dt: number, time: number) {
       if (clock.t < 0) {
         // waiting: the bells must have rung, and you must be back in the square
         if (

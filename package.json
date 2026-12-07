@@ -10,15 +10,17 @@
     "lan": "bun serve.ts --lan",
     "check": "ultracite check",
     "fix": "ultracite fix",
-    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.serve.json && tsc --noEmit -p packages/lopoly/tsconfig.json && tsc --noEmit -p tsconfig.tools.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.serve.json && tsc --noEmit -p packages/lopoly/tsconfig.json && tsc --noEmit -p tsconfig.tools.json && tsc --noEmit -p tsconfig.test.json",
     "deps": "bun scripts/check-deps.ts",
+    "test": "bun test packages",
+    "smoke": "bun tools/smoke.ts",
     "lopoly:test": "bun test packages/lopoly/test",
     "lopoly:golden": "bun packages/lopoly/test/golden/golden.ts",
     "bake": "bun tools/bake-textures.ts",
     "bake:gltf": "bun tools/bake-gltf.ts",
     "bake:level": "bun tools/bake-level.ts",
     "check-glb": "bun tools/check-glb.ts",
-    "verify": "bun run typecheck && bun run deps && bun run check-glb && bun run lopoly:test && ultracite check"
+    "verify": "bun run typecheck && bun run deps && bun run check-glb && bun run test && ultracite check"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",

@@ -1,11 +1,13 @@
 // The sword: its trail (the last few positions of the blade, base and tip,
 // drawn as a ribbon added on that fades behind it), what a hit looks and sounds
 // like, and the villagers' opinions of it.
-import * as THREE from "three";
+
+import type { Spray } from "@df/engine/particles.ts";
 import { mat } from "@df/engine/ps1.ts";
-import type { makeHero } from "./hero.ts";
+import * as THREE from "three";
 // what the sword needs of sound, typed structurally (game/sfx.ts satisfies it)
 import type { Feedback } from "./feedback.ts";
+import type { makeHero } from "./hero.ts";
 
 /** the swordsman, structurally: where he is, his rig, the swing in progress */
 interface SwordBearer {
@@ -54,17 +56,10 @@ export interface SwordDeps {
   player: SwordBearer;
   npcs: NpcLike[];
   fx: (
-    pos,
-    color,
-    count,
-    opts?: {
-      speed?: number;
-      up?: number;
-      size?: number;
-      life?: number;
-      add?: boolean;
-      grav?: number;
-    }
+    pos: THREE.Vector3,
+    color: THREE.ColorRepresentation,
+    count: number,
+    opts?: Spray
   ) => void;
   /** seconds since the finale started (the villagers' lines change after dawn) */
   finaleT: () => number;
@@ -74,7 +69,16 @@ export interface SwordDeps {
   ouchDawn?: Record<string, string>;
 }
 
-export const HIT_COL = {
+/** a blow that landed, as the bearer reports it */
+export interface SwordHitEvent {
+  kind: string;
+  hit: THREE.Vector3;
+  broke: boolean;
+  foe?: boolean;
+  power: number;
+}
+
+export const HIT_COL: Record<string, string> = {
   tree: "#c89a60",
   thrall: "#f6eed8",
   bat: "#b070d0",
@@ -167,7 +171,7 @@ export function createSword(deps: SwordDeps) {
     trailGeo.attributes.color.needsUpdate = true;
   }
 
-  function swordHit(hitEvent) {
+  function swordHit(hitEvent: SwordHitEvent) {
     const col = HIT_COL[hitEvent.kind] ?? "#fff4c0";
     deps.fx(hitEvent.hit, "#fff8d8", 6, {
       speed: 3.0,

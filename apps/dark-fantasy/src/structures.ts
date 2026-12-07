@@ -2,9 +2,22 @@
 // whole cottages you can walk into, the furniture props (crates and barrels are physics props), the
 // trees, bushes and rocks, wall decals, and the tilted-box builder rbox. Everything the graveyard, the
 // keep, the bridge and the houses are assembled from.
-import * as THREE from "three";
-import { add, cross, len, mul, norm, sub } from "@df/engine/v3.ts";
 
+import type { Builder } from "@df/engine/builder.ts";
+import { add, cross, len, mul, norm, sub } from "@df/engine/v3.ts";
+import type { World, WorldBoxOpts } from "@df/engine/world.ts";
+import * as THREE from "three";
+
+export type Vec3 = number[];
+export type Rng = () => number;
+// a fire for the flame sprites: where it burns, how big, and which way its card faces (none: camera-facing)
+export interface FireSpot {
+  p: Vec3;
+  dir?: Vec3 | false | null;
+  w?: number;
+  h?: number;
+}
+export type WallFace = "s" | "n" | "e" | "w";
 export interface OpenSlot {
   at: number;
   k: string;
@@ -71,9 +84,61 @@ export interface Hint {
   k?: number;
 }
 
+// one wall's run of cells: its start corner, the direction along it, the cell width and its outward normal
+interface WallFrame {
+  o: Vec3;
+  u: Vec3;
+  cw: number;
+  want: Vec3;
+}
+// a gable roof's measurements, shared by both slopes
+interface GableRoof {
+  P: (along: number, y: number, across: number) => Vec3;
+  a0: number;
+  a1: number;
+  c0: number;
+  c1: number;
+  cm: number;
+  half: number;
+  yE: number;
+  yR: number;
+  oh: number;
+  rise: number;
+  roofTile: string;
+}
+interface DoorStepBounds {
+  x0: number;
+  z0: number;
+  x1: number;
+  z1: number;
+  base: number;
+  y0: number;
+}
+// the options halfTurn mirrors: a box's or a patch's
+type MirrorOpts = Omit<BoxOpts, "tile"> & PatchOpts;
+type BoxFn<O, R> = (
+  x0: number,
+  y0: number,
+  z0: number,
+  x1: number,
+  y1: number,
+  z1: number,
+  options?: O
+) => R;
+export type MirrorBuilder = Pick<Builder, "box" | "prism" | "patch">;
+
 export const GLOW = { mode: 2, k: 0.95 }; // a lit window: drawn at full brightness
 // walls as a grid of 1.25 m cells, so windows and doors are their own tiles (no decals to flicker)
-export function walls(builder, x0, z0, x1, z1, y0, wallH, open: OpenMap = {}) {
+export function walls(
+  builder: Pick<Builder, "patch" | "box">,
+  x0: number,
+  z0: number,
+  x1: number,
+  z1: number,
+  y0: number,
+  wallH: number,
+  open: OpenMap = {}
+) {
   const faces: Record<string, FaceEntry> = {
     s: [[x0, y0, z1], [1, 0, 0], x1 - x0],
     n: [[x1, y0, z0], [-1, 0, 0], x1 - x0],
@@ -102,7 +167,14 @@ export function walls(builder, x0, z0, x1, z1, y0, wallH, open: OpenMap = {}) {
   }
 }
 // one column of a wall: its cells from the ground up (a door covers the first two rows)
-function wallColumn(builder, frame, colIndex, ops, rows, y0) {
+function wallColumn(
+  builder: Pick<Builder, "patch" | "box">,
+  frame: WallFrame,
+  colIndex: number,
+  ops: OpenSlot[],
+  rows: number[],
+  y0: number
+) {
   let y = y0;
   for (let rowIndex = 0; rowIndex < rows.length; rowIndex += 1) {
     y += wallCell(
@@ -117,13 +189,21 @@ function wallColumn(builder, frame, colIndex, ops, rows, y0) {
   }
 }
 // one wall cell at height y; returns how far up it reaches (0 if a door already covers it)
-function wallCell(builder, frame, colIndex, rowIndex, rows, slot, y) {
+function wallCell(
+  builder: Pick<Builder, "patch" | "box">,
+  frame: WallFrame,
+  colIndex: number,
+  rowIndex: number,
+  rows: number[],
+  slot: OpenSlot | undefined,
+  y: number
+) {
   const { o: start, u: along, cw: cellW, want } = frame;
   const rowH = rows[rowIndex];
   let tile = "plaster",
     uvMode = "world",
     cellH = rowH,
-    hint: { mode?: number; k?: number } | undefined;
+    hint: Hint | undefined;
   if (slot && slot.k === "door") {
     if (rowIndex === 0) {
       tile = "door";
@@ -164,7 +244,13 @@ function wallCell(builder, frame, colIndex, rowIndex, rows, slot, y) {
   return cellH;
 }
 // a window box of flowers under it
-function windowBox(builder, corner, along, cellW, want) {
+function windowBox(
+  builder: Pick<Builder, "box">,
+  corner: readonly number[],
+  along: readonly number[],
+  cellW: number,
+  want: readonly number[]
+) {
   const boxStart = add(add(corner, mul(along, cellW * 0.1)), [0, -0.22, 0]),
     boxEnd = add(add(corner, mul(along, cellW * 0.9)), mul(want, 0.3));
   builder.box(
@@ -180,15 +266,15 @@ function windowBox(builder, corner, along, cellW, want) {
 
 // a gable roof; ridge along 'x' or 'z'
 export function gable(
-  builder,
-  world,
-  x0,
-  z0,
-  x1,
-  z1,
-  yEave,
-  rise,
-  ridge,
+  builder: Builder,
+  world: World,
+  x0: number,
+  z0: number,
+  x1: number,
+  z1: number,
+  yEave: number,
+  rise: number,
+  ridge: string,
   overhang = 0.45,
   endTile = "plaster",
   roofTile = "roof"
@@ -200,11 +286,11 @@ export function gable(
     crossHi = alongX ? z1 : x1,
     crossMid = (crossLo + crossHi) / 2,
     half = (crossHi - crossLo) / 2;
-  const toWorld = (along, y, across) =>
+  const toWorld = (along: number, y: number, across: number) =>
     alongX ? [along, y, across] : [across, y, along];
   const eaveY = yEave - (overhang * rise) / half,
     ridgeY = yEave + rise;
-  const roof = {
+  const roof: GableRoof = {
     P: toWorld,
     a0: ridgeLo,
     a1: ridgeHi,
@@ -227,7 +313,10 @@ export function gable(
     const eaveLeft = toWorld(endPos, yEave, crossLo),
       eaveRight = toWorld(endPos, yEave, crossHi),
       apex = toWorld(endPos, ridgeY, crossMid);
-    const uvf = (point) => [(alongX ? point[2] : point[0]) / 2, point[1] / 2];
+    const uvf = (point: readonly number[]) => [
+      (alongX ? point[2] : point[0]) / 2,
+      point[1] / 2,
+    ];
     builder.tri(
       eaveLeft,
       eaveRight,
@@ -298,7 +387,11 @@ export function gable(
 }
 
 // one slope of a gable roof: the slates, the boarding under them, the fascia and the barge boards
-function gableSlope(builder, roof, side) {
+function gableSlope(
+  builder: Pick<Builder, "patch">,
+  roof: GableRoof,
+  side: number
+) {
   const {
     P: toWorld,
     a0: ridgeLo,
@@ -366,8 +459,8 @@ function gableSlope(builder, roof, side) {
 }
 // a timber-framed house: stone plinth, black oak corner posts and a jetty beam, a steep slate roof, lit windows
 export function house(
-  builder,
-  world,
+  builder: Builder,
+  world: World,
   spec: {
     x0: number;
     z0: number;
@@ -433,7 +526,7 @@ export function house(
   );
   world.box(x0 - 0.12, base - 1.6, z0 - 0.12, x1 + 0.12, y1, z1 + 0.12);
   // a stone step in front of each door
-  for (const [face, list] of Object.entries(open) as [string, OpenSlot[]][]) {
+  for (const [face, list] of Object.entries(open) as [WallFace, OpenSlot[]][]) {
     for (const slot of list) {
       if (slot.k === "door") {
         doorStep(builder, world, { x0, z0, x1, z1, base, y0 }, face, slot);
@@ -446,7 +539,13 @@ export function house(
   return { base, y0, y1 };
 }
 // a stone step in front of a door, and a lamp over it
-function doorStep(builder, world, bounds, face, slot) {
+function doorStep(
+  builder: Pick<Builder, "box" | "prism">,
+  world: Pick<World, "box" | "lights">,
+  bounds: DoorStepBounds,
+  face: WallFace,
+  slot: OpenSlot
+) {
   const { x0, z0, x1, z1, base, y0 } = bounds;
   const wallLen = face === "s" || face === "n" ? x1 - x0 : z1 - z0,
     cols = Math.max(1, Math.round(wallLen / 1.25)),
@@ -486,6 +585,9 @@ function doorStep(builder, world, bounds, face, slot) {
       x0 - 0.12,
       z0 + doorOffset + 0.8,
     ];
+  }
+  if (!stepRect) {
+    throw new Error(`doorStep: no wall face "${face}"`);
   }
   builder.box(
     stepRect[0],
@@ -541,7 +643,7 @@ function doorStep(builder, world, bounds, face, slot) {
   );
 }
 // a notice board's little roof: a narrow slate gable just wider than the board, boarded underneath, closed at the ends
-export function noticeRoof(builder, x, z) {
+export function noticeRoof(builder: Builder, x: number, z: number) {
   const halfW = 0.36,
     eaveY = 2.44,
     ridgeY = 2.72,
@@ -576,7 +678,7 @@ export function noticeRoof(builder, x, z) {
     const left = [x - halfW, eaveY, endZ],
       right = [x + halfW, eaveY, endZ],
       apex = [x, ridgeY, endZ],
-      uvOf = (point) => [point[0] / 2, point[1] / 2];
+      uvOf = (point: readonly number[]) => [point[0] / 2, point[1] / 2];
     builder.tri(
       left,
       right,
@@ -606,7 +708,12 @@ export function noticeRoof(builder, x, z) {
 }
 
 // a little iron lantern on a bracket by a door
-export function doorLamp(builder, world, mount, out) {
+export function doorLamp(
+  builder: Pick<Builder, "box" | "prism">,
+  world: Pick<World, "lights">,
+  mount: readonly number[],
+  out: readonly number[]
+) {
   const lampPos = add(mount, mul(out, 0.32)),
     bracketMin = [
       Math.min(mount[0], lampPos[0]) - 0.025,
@@ -662,7 +769,15 @@ export function doorLamp(builder, world, mount, out) {
     r: 5.5,
   });
 }
-export function timbers(builder, x0, z0, x1, z1, y0, y1) {
+export function timbers(
+  builder: Pick<Builder, "box">,
+  x0: number,
+  z0: number,
+  x1: number,
+  z1: number,
+  y0: number,
+  y1: number
+) {
   for (const [x, z] of [
     [x0, z0],
     [x1, z0],
@@ -682,7 +797,13 @@ export function timbers(builder, x0, z0, x1, z1, y0, y1) {
   });
 }
 export const CHIMNEYS: [number, number, number][] = [];
-export function chimney(builder, world, [cx, cz], eaveY, rise) {
+export function chimney(
+  builder: Pick<Builder, "box">,
+  world: Pick<World, "box">,
+  [cx, cz]: readonly [number, number],
+  eaveY: number,
+  rise: number
+) {
   builder.box(
     cx - 0.35,
     eaveY - 0.2,
@@ -720,10 +841,10 @@ export function chimney(builder, world, [cx, cz], eaveY, rise) {
 
 // a box turned by a rotation (yaw, then tilt) about its centre: headstones, braces, crosses
 export function rbox(
-  builder,
-  center,
-  halfSize,
-  rot,
+  builder: Pick<Builder, "patch">,
+  center: readonly number[],
+  halfSize: readonly number[],
+  rot: readonly (number | undefined)[],
   {
     tile = "stone",
     front = null,
@@ -739,7 +860,7 @@ export function rbox(
   const quat = new THREE.Quaternion().setFromEuler(
     new THREE.Euler(rot[0], rot[1], rot[2], "YXZ")
   );
-  const toWorld = (x, y, z) =>
+  const toWorld = (x: number, y: number, z: number) =>
     new THREE.Vector3(x * halfSize[0], y * halfSize[1], z * halfSize[2])
       .applyQuaternion(quat)
       .add(new THREE.Vector3(...center))
@@ -754,13 +875,14 @@ export function rbox(
     [1, 1, 1],
     [-1, 1, 1],
   ].map(([x, y, z]) => toWorld(x, y, z));
-  for (const [v0, v1, v2, v3, face] of [
+  const faces: [number, number, number, number, string][] = [
     [4, 5, 6, 7, "s"],
     [1, 0, 3, 2, "n"],
     [5, 1, 2, 6, "e"],
     [0, 4, 7, 3, "w"],
     [7, 6, 2, 3, "top"],
-  ]) {
+  ];
+  for (const [v0, v1, v2, v3, face] of faces) {
     if (face === "top" && !top) {
       continue;
     }
@@ -778,7 +900,7 @@ export function rbox(
       hint,
     });
   }
-  return (x, y, z) =>
+  return (x: number, y: number, z: number) =>
     new THREE.Vector3(x, y, z)
       .applyQuaternion(quat)
       .add(new THREE.Vector3(...center))
@@ -787,18 +909,28 @@ export function rbox(
 
 // a half turn about (cx, cz): wraps a builder so furniture laid out for one spot is set down at the mirror-image
 // spot facing the other way (box faces and their tiles swap sides; patches and prisms turn with it)
-export function halfTurn(cx, cz) {
-  const mirrorX = (x) => 2 * cx - x,
-    mirrorZ = (z) => 2 * cz - z,
-    mirrorPoint = (p) => [mirrorX(p[0]), p[1], mirrorZ(p[2])],
-    mirrorDir = (v) => v && [-v[0], v[1], -v[2]];
-  const swap = { n: "s", s: "n", e: "w", w: "e" },
-    keys = (byFace) =>
+export function halfTurn(cx: number, cz: number) {
+  const mirrorX = (x: number) => 2 * cx - x,
+    mirrorZ = (z: number) => 2 * cz - z,
+    mirrorPoint = (p: readonly number[]) => [
+      mirrorX(p[0]),
+      p[1],
+      mirrorZ(p[2]),
+    ];
+  function mirrorDir(v: readonly number[]): Vec3;
+  function mirrorDir<F extends false | null | undefined>(
+    v: readonly number[] | F
+  ): Vec3 | F;
+  function mirrorDir(v: readonly number[] | false | null | undefined) {
+    return v && [-v[0], v[1], -v[2]];
+  }
+  const swap: Record<string, string> = { n: "s", s: "n", e: "w", w: "e" },
+    keys = (byFace: Record<string, string> | undefined) =>
       byFace &&
       Object.fromEntries(
         Object.entries(byFace).map(([face, v]) => [swap[face] ?? face, v])
       );
-  const opts = (options: BoxOpts & PatchOpts = {}) => ({
+  const opts = <O extends MirrorOpts>(options: O) => ({
     ...options,
     tiles: keys(options.tiles),
     skip: options.skip?.map((face) => swap[face] ?? face),
@@ -806,32 +938,65 @@ export function halfTurn(cx, cz) {
     uDir: mirrorDir(options.uDir),
     vDir: mirrorDir(options.vDir),
   });
-  const mirrorBox = (boxFn) => (x0, y0, z0, x1, y1, z1, options) =>
-    boxFn(
-      Math.min(mirrorX(x0), mirrorX(x1)),
-      y0,
-      Math.min(mirrorZ(z0), mirrorZ(z1)),
-      Math.max(mirrorX(x0), mirrorX(x1)),
-      y1,
-      Math.max(mirrorZ(z0), mirrorZ(z1)),
-      options
-    );
+  const mirrorBox =
+    <O, R>(boxFn: BoxFn<O, R>): BoxFn<O, R> =>
+    (x0, y0, z0, x1, y1, z1, options) =>
+      boxFn(
+        Math.min(mirrorX(x0), mirrorX(x1)),
+        y0,
+        Math.min(mirrorZ(z0), mirrorZ(z1)),
+        Math.max(mirrorX(x0), mirrorX(x1)),
+        y1,
+        Math.max(mirrorZ(z0), mirrorZ(z1)),
+        options
+      );
   return {
     X: mirrorX,
     Z: mirrorZ,
     P: mirrorPoint,
     V: mirrorDir,
-    B: (builder) => ({
-      box: (x0, y0, z0, x1, y1, z1, options = {}) =>
-        mirrorBox((xx0, yy0, zz0, xx1, yy1, zz1, boxOpts) =>
-          builder.box(xx0, yy0, zz0, xx1, yy1, zz1, opts(boxOpts || {}))
+    B: (builder: MirrorBuilder): MirrorBuilder => ({
+      box: (
+        x0: number,
+        y0: number,
+        z0: number,
+        x1: number,
+        y1: number,
+        z1: number,
+        options: BoxOpts = {}
+      ) =>
+        mirrorBox(
+          (
+            xx0: number,
+            yy0: number,
+            zz0: number,
+            xx1: number,
+            yy1: number,
+            zz1: number,
+            boxOpts?: BoxOpts
+          ) => builder.box(xx0, yy0, zz0, xx1, yy1, zz1, opts(boxOpts || {}))
         )(x0, y0, z0, x1, y1, z1, options),
-      prism: (x, z, y0, y1, r0, r1, n, options: PrismOpts = {}) =>
+      prism: (
+        x: number,
+        z: number,
+        y0: number,
+        y1: number,
+        r0: number,
+        r1: number,
+        n: number,
+        options: PrismOpts = {}
+      ) =>
         builder.prism(mirrorX(x), mirrorZ(z), y0, y1, r0, r1, n, {
           ...options,
           a0: (options.a0 ?? 0) + Math.PI,
         }),
-      patch: (p0, p1, p2, p3, options = {}) =>
+      patch: (
+        p0: readonly number[],
+        p1: readonly number[],
+        p2: readonly number[],
+        p3: readonly number[],
+        options: PatchOpts = {}
+      ) =>
         builder.patch(
           mirrorPoint(p0),
           mirrorPoint(p1),
@@ -840,9 +1005,17 @@ export function halfTurn(cx, cz) {
           opts(options)
         ),
     }),
-    W: (world) => ({
-      box: mirrorBox((xx0, yy0, zz0, xx1, yy1, zz1, boxOpts) =>
-        world.box(xx0, yy0, zz0, xx1, yy1, zz1, boxOpts)
+    W: (world: Pick<World, "box">) => ({
+      box: mirrorBox(
+        (
+          xx0: number,
+          yy0: number,
+          zz0: number,
+          xx1: number,
+          yy1: number,
+          zz1: number,
+          boxOpts?: WorldBoxOpts
+        ) => world.box(xx0, yy0, zz0, xx1, yy1, zz1, boxOpts)
       ),
     }),
   };
@@ -857,14 +1030,34 @@ export const addProp = (prop: PropDef) => {
   PROPS.push(prop);
 };
 export const allProps = () => PROPS;
-export function crate(_builder, _world, x, y, z, scale = 1, extra = {}) {
+export function crate(
+  _builder: Builder,
+  _world: World,
+  x: number,
+  y: number,
+  z: number,
+  scale = 1,
+  extra: Partial<PropDef> = {}
+) {
   addProp({ kind: "crate", x, y, z, s: scale, ...extra });
 }
-export function barrel(_builder, _world, x, y, z) {
+export function barrel(
+  _builder: Builder,
+  _world: World,
+  x: number,
+  y: number,
+  z: number
+) {
   addProp({ kind: "barrel", x, y, z });
 }
 // an iron lantern post; its light is baked into the ground round it
-export function lamp(builder, world, x, z, groundY = world.H(x, z)) {
+export function lamp(
+  builder: Builder,
+  world: World,
+  x: number,
+  z: number,
+  groundY = world.H(x, z)
+) {
   builder.prism(x, z, groundY, groundY + 0.3, 0.22, 0.18, 6, { tile: "iron" });
   builder.prism(x, z, groundY + 0.3, groundY + 3.0, 0.07, 0.06, 5, {
     tile: "iron",
@@ -891,7 +1084,15 @@ export function lamp(builder, world, x, z, groundY = world.H(x, z)) {
   });
 }
 // an iron brazier with a fire in it
-export function brazier(builder, world, fires, x, y, z, scale = 1) {
+export function brazier(
+  builder: Builder,
+  world: World,
+  fires: FireSpot[],
+  x: number,
+  y: number,
+  z: number,
+  scale = 1
+) {
   builder.prism(x, z, y, y + 0.95 * scale, 0.09, 0.07, 4, {
     tile: "iron",
     top: false,
@@ -928,13 +1129,13 @@ export function brazier(builder, world, fires, x, y, z, scale = 1) {
 }
 // a dead tree: a grey trunk and a crown of bare, twisted branches
 export function _tree(
-  builder,
-  twoSided,
-  world,
-  x,
-  z,
+  builder: Pick<Builder, "prism">,
+  twoSided: Pick<Builder, "cards">,
+  world: Pick<World, "H" | "cyl">,
+  x: number,
+  z: number,
   scale = 1,
-  rand = Math.random
+  rand: Rng = Math.random
 ) {
   const groundY = world.H(x, z) - 0.1;
   builder.prism(
@@ -969,12 +1170,12 @@ export function _tree(
   });
 }
 export function _deadTree(
-  twoSided,
-  world,
-  x,
-  z,
+  twoSided: Pick<Builder, "cards">,
+  world: Pick<World, "H" | "cyl">,
+  x: number,
+  z: number,
   scale = 1,
-  rand = Math.random
+  rand: Rng = Math.random
 ) {
   twoSided.cards(
     x,
@@ -992,7 +1193,14 @@ export function _deadTree(
     cast: false,
   });
 }
-export function _pine(twoSided, world, x, z, scale = 1, rand = Math.random) {
+export function _pine(
+  twoSided: Pick<Builder, "cards">,
+  world: Pick<World, "H" | "cyl" | "sphere">,
+  x: number,
+  z: number,
+  scale = 1,
+  rand: Rng = Math.random
+) {
   const groundY = world.H(x, z) - 0.15;
   twoSided.cards(x, groundY, z, 3.0 * scale, 5.6 * scale, "pine", {
     n: 3,
@@ -1001,13 +1209,27 @@ export function _pine(twoSided, world, x, z, scale = 1, rand = Math.random) {
   world.cyl(x, z, 0.3 * scale, groundY, groundY + 4 * scale, { cast: false });
   world.sphere(x, groundY + 2.6 * scale, z, 1.2 * scale);
 }
-export function bush(twoSided, world, x, z, scale = 1, rand = Math.random) {
+export function bush(
+  twoSided: Builder,
+  world: World,
+  x: number,
+  z: number,
+  scale = 1,
+  rand: Rng = Math.random
+) {
   twoSided.cards(x, world.H(x, z) - 0.05, z, 1.7 * scale, 1.5 * scale, "bush", {
     n: 2,
     a0: rand() * Math.PI,
   });
 }
-export function reeds(twoSided, world, x, z, scale = 1, rand = Math.random) {
+export function reeds(
+  twoSided: Builder,
+  world: World,
+  x: number,
+  z: number,
+  scale = 1,
+  rand: Rng = Math.random
+) {
   twoSided.cards(x, world.H(x, z) - 0.1, z, 1.8 * scale, 1.5 * scale, "reeds", {
     n: 2,
     a0: rand() * Math.PI,
@@ -1015,14 +1237,14 @@ export function reeds(twoSided, world, x, z, scale = 1, rand = Math.random) {
 }
 // a low-poly boulder: a squashed, jittered octagonal lump
 export function rock(
-  builder,
-  world,
-  x,
-  z,
-  size,
-  height,
+  builder: Builder,
+  world: World,
+  x: number,
+  z: number,
+  size: number,
+  height: number,
   tile = "seaRock",
-  rand = Math.random
+  rand: Rng = Math.random
 ) {
   const groundY = world.H(x, z) - 0.4,
     n = 7,
@@ -1079,7 +1301,15 @@ export function rock(
   world.cyl(x, z, size * 0.85, groundY, groundY + height * 0.9);
 }
 // a flat picture on a wall (a window, a banner, a door), facing `out`, centred at c
-export function decal(builder, center, out, width, height, tile, hint?) {
+export function decal(
+  builder: Pick<Builder, "patch">,
+  center: readonly number[],
+  out: Vec3,
+  width: number,
+  height: number,
+  tile: string,
+  hint?: Hint
+) {
   const side = norm(cross([0, 1, 0], out)),
     anchor = add(center, mul(out, 0.02));
   const bottomLeft = add(add(anchor, mul(side, -width / 2)), [
@@ -1106,7 +1336,12 @@ export function decal(builder, center, out, width, height, tile, hint?) {
 }
 
 // a spoked wheel, turning about the x or z axis
-export function wheel(builder, center, radius, axis = "x") {
+export function wheel(
+  builder: Pick<Builder, "count" | "prism" | "positions" | "normals">,
+  center: readonly number[],
+  radius: number,
+  axis = "x"
+) {
   const firstVert = builder.count;
   builder.prism(0, 0, -0.07, 0.07, radius, radius, 10, {
     tile: "wood",
@@ -1140,7 +1375,13 @@ export function wheel(builder, center, radius, axis = "x") {
 }
 
 // a cart with two wheels and a pair of shafts
-export function cart(builder, world, x, z, y = 0) {
+export function cart(
+  builder: Builder,
+  world: World,
+  x: number,
+  z: number,
+  y = 0
+) {
   const groundY = y || world.H(x, z);
   builder.box(
     x - 0.8,
@@ -1201,7 +1442,13 @@ export function cart(builder, world, x, z, y = 0) {
 }
 
 // a stone knight on a pedestal, sword point resting on the ground
-export function statue(builder, world, x, y, z) {
+export function statue(
+  builder: Builder,
+  world: World,
+  x: number,
+  y: number,
+  z: number
+) {
   builder.box(x - 0.75, y, z - 0.75, x + 0.75, y + 1.1, z + 0.75, {
     tile: "stone",
     skip: ["bottom"],
@@ -1274,7 +1521,15 @@ export function statue(builder, world, x, y, z) {
 }
 
 // stone deco blocks (castle masonry) set into a wall or tower, one per face
-export function deco2(builder, x0, y0, z0, x1, y1, z1) {
+export function deco2(
+  builder: Builder,
+  x0: number,
+  y0: number,
+  z0: number,
+  x1: number,
+  y1: number,
+  z1: number
+) {
   builder.box(x0, y0, z0, x1, y1, z1, {
     tiles: { side: "castle", top: "castleTop", bottom: "castle" },
     scale: 2,
@@ -1284,13 +1539,13 @@ export function deco2(builder, x0, y0, z0, x1, y1, z1) {
 // glowing mushrooms: a cluster of white stems under bright caps (cyan, magenta or gold)
 // glowing mushrooms: a cluster of white stems under bright caps (cyan, magenta or gold)
 export function mushrooms(
-  builder,
-  world,
-  x,
-  z,
+  builder: Builder,
+  world: World,
+  x: number,
+  z: number,
   n = 5,
   col = "ember",
-  rand = Math.random
+  rand: Rng = Math.random
 ) {
   for (let i = 0; i < n; i += 1) {
     const mushX = x + (rand() - 0.5) * 1.6,
@@ -1329,11 +1584,22 @@ export function mushrooms(
 }
 
 // a rack of nets drying by the water
-export function netRack(builder, twoSided, world, x, z, yaw = 0) {
+export function netRack(
+  builder: Builder,
+  twoSided: Builder,
+  world: World,
+  x: number,
+  z: number,
+  yaw = 0
+) {
   const groundY = world.H(x, z),
     cosYaw = Math.cos(yaw),
     sinYaw = Math.sin(yaw),
-    toWorld = (u, y) => [x + cosYaw * u, groundY + y, z + sinYaw * u];
+    toWorld = (u: number, y: number) => [
+      x + cosYaw * u,
+      groundY + y,
+      z + sinYaw * u,
+    ];
   for (const u of [-1.4, 1.4]) {
     const [px, , pz] = toWorld(u, 0);
     builder.prism(px, pz, groundY - 0.3, groundY + 2.0, 0.07, 0.06, 5, {

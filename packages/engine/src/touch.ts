@@ -20,28 +20,58 @@ const BONE = "#f0e6d0",
   INK = "#120a10",
   GOLD = "#ffd070",
   FONT = '"Press Start 2P", monospace';
-const COL = { x: "#7ab4ff", o: "#ff6a6a", t: "#6ae09a", s: "#ff8ad8" };
+const COL: Record<FaceBtn, string> = {
+  x: "#7ab4ff",
+  o: "#ff6a6a",
+  t: "#6ae09a",
+  s: "#ff8ad8",
+};
 
 // ---- pixel art: drawn at its own small resolution, shown scaled up without smoothing ----
-function art(width, height, draw) {
+// px(x, y, colour[, w, h]) for single pixels, or px(x, y, w, h, colour) like the HUD's
+interface Plot {
+  (x: number, y: number, color: string, w?: number, h?: number): void;
+  (x: number, y: number, w: number, h: number, color: string): void;
+}
+type ArtDraw = (plot: Plot, ctx: CanvasRenderingContext2D) => void;
+
+function art(width: number, height: number, draw: ArtDraw) {
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext("2d");
-  // px(x, y, colour[, w, h]) for single pixels, or px(x, y, w, h, colour) like the HUD's
-  draw((x, y, a, b, extra) => {
-    if (typeof a === "string") {
-      ctx.fillStyle = a;
-      ctx.fillRect(x, y, b ?? 1, extra ?? 1);
-    } else {
-      ctx.fillStyle = extra;
-      ctx.fillRect(x, y, a, b);
-    }
-  }, ctx);
+  if (ctx === null) {
+    throw new Error("touch art: no 2d context");
+  }
+  draw(
+    (
+      x: number,
+      y: number,
+      a: string | number,
+      b?: number,
+      extra?: string | number
+    ) => {
+      if (typeof a === "string") {
+        ctx.fillStyle = a;
+        ctx.fillRect(x, y, b ?? 1, (extra as number | undefined) ?? 1);
+      } else {
+        ctx.fillStyle = extra as string;
+        ctx.fillRect(x, y, a, b as number);
+      }
+    },
+    ctx
+  );
   return canvas;
 }
 // show art in a visible canvas at `scale` CSS pixels per art pixel, crisp at the device's resolution
-function show(el, image, scale) {
+function show(
+  el: Element | ChildNode | null,
+  image: HTMLCanvasElement,
+  scale: number
+) {
+  if (!(el instanceof HTMLCanvasElement)) {
+    throw new Error("touch UI canvas missing");
+  }
   const dpr = Math.min(devicePixelRatio || 1, 3),
     pixelW = Math.max(1, Math.round(image.width * scale * dpr)),
     pixelH = Math.max(1, Math.round(image.height * scale * dpr));
@@ -52,15 +82,18 @@ function show(el, image, scale) {
   el.style.width = `${image.width * scale}px`;
   el.style.height = `${image.height * scale}px`;
   const ctx = el.getContext("2d");
+  if (ctx === null) {
+    throw new Error("touch UI: no 2d context");
+  }
   ctx.imageSmoothingEnabled = false;
   ctx.clearRect(0, 0, pixelW, pixelH);
   ctx.drawImage(image, 0, 0, pixelW, pixelH);
 }
 // a line of text as a hard-edged bitmap with the HUD's ink shadow
-function textArt(str, col, shadow = INK) {
+function textArt(str: string, col: string, shadow: string | null = INK) {
   const width = str.length * 8 + 2,
     height = 10;
-  return art(width, height, (_px, ctx) => {
+  return art(width, height, (_plot, ctx) => {
     ctx.font = `8px ${FONT}`;
     ctx.textBaseline = "top";
     if (shadow) {
@@ -77,15 +110,16 @@ function textArt(str, col, shadow = INK) {
   });
 }
 // the face-button glyphs, on a grid centred between pixels (u, v: offsets of a pixel's centre)
-const SHAPE = {
-  x: (u, v) =>
+type GlyphShape = (u: number, v: number) => boolean;
+const SHAPE: Record<FaceBtn, GlyphShape> = {
+  x: (u: number, v: number) =>
     Math.max(Math.abs(u), Math.abs(v)) <= 3.5 &&
     Math.abs(Math.abs(u) - Math.abs(v)) <= 1,
-  o: (u, v) => {
+  o: (u: number, v: number) => {
     const dist = Math.hypot(u, v);
     return dist >= 2.3 && dist <= 4.2;
   },
-  t: (u, v) => {
+  t: (u: number, v: number) => {
     const halfWidth = (v + 4.5) * 0.56;
     return (
       v >= -3.5 &&
@@ -94,12 +128,18 @@ const SHAPE = {
       !(v >= -1.5 && v <= 1.5 && Math.abs(u) <= halfWidth - 2.2)
     );
   },
-  s: (u, v) =>
+  s: (u: number, v: number) =>
     Math.max(Math.abs(u), Math.abs(v)) <= 3.5 &&
     Math.max(Math.abs(u), Math.abs(v)) > 1.5,
 };
 // one pixel of a face button: the rim ring, bevel and cap
-function buttonPixel(plot, i, j, down, lit) {
+function buttonPixel(
+  plot: Plot,
+  i: number,
+  j: number,
+  down: boolean,
+  lit: boolean
+) {
   const u = i + 0.5 - 11,
     v = j + 0.5 - 11,
     dist = Math.hypot(u, v),
@@ -126,7 +166,7 @@ function buttonPixel(plot, i, j, down, lit) {
   plot(i, j, color);
 }
 // the bevelled rim colour: lit on one side, shaded on the other (flipped when pressed)
-function buttonRim(diag, down, lit) {
+function buttonRim(diag: number, down: boolean, lit: boolean) {
   const hiC = lit ? "#fff0b0" : "#c8c4d4",
     loC = lit ? "#b8801e" : "#4a4658",
     midC = lit ? GOLD : "#8a8698";
@@ -138,7 +178,12 @@ function buttonRim(diag, down, lit) {
   return lo ? loC : midC;
 }
 // stamp a glyph shape f over the 22 px button, shifted by o pixels, in colour c
-function stampShape(plot, shape, offset, color) {
+function stampShape(
+  plot: Plot,
+  shape: GlyphShape,
+  offset: number,
+  color: string
+) {
   for (let j = 0; j < 22; j += 1) {
     for (let i = 0; i < 22; i += 1) {
       if (shape(i - offset + 0.5 - 11, j - offset + 0.5 - 11)) {
@@ -149,7 +194,7 @@ function stampShape(plot, shape, offset, color) {
 }
 // a face button: a dark convex cap in a bevelled grey rim, its glyph in colour with an ink shadow. 'down' sinks it
 // (the bevel flips, the glyph drops a pixel); 'lit' is the gold blink frame for the button you need
-function buttonArt(kind, state) {
+function buttonArt(kind: FaceBtn, state: string) {
   const down = state === "down",
     lit = state === "lit";
   return art(22, 22, (plot) => {
@@ -166,7 +211,7 @@ function buttonArt(kind, state) {
   });
 }
 // one pixel of the analog stick's well
-function basePixel(plot, i, j) {
+function basePixel(plot: Plot, i: number, j: number) {
   const u = i + 0.5 - 21,
     v = j + 0.5 - 21,
     dist = Math.hypot(u, v),
@@ -208,7 +253,7 @@ const baseArt = () =>
     }
   });
 // one pixel of the thumbstick's top
-function knobPixel(plot, i, j) {
+function knobPixel(plot: Plot, i: number, j: number) {
   const u = i + 0.5 - 10,
     v = j + 0.5 - 10,
     dist = Math.hypot(u, v),
@@ -249,7 +294,7 @@ const knobArt = () =>
     }
   });
 // a grey key cap with a label, the HUD's own (as in "SPACE", "E"), sinking a pixel when pressed
-function keyArt(label, down) {
+function keyArt(label: string, down: boolean) {
   const width = label.length * 8 + 4,
     labelArt = textArt(label, "#241e2c", null);
   return art(width + 1, 11, (plot, ctx) => {
@@ -264,7 +309,12 @@ function keyArt(label, down) {
   });
 }
 // a HUD panel (cream border, brown inner line, dark plum fill, drop shadow) with lines of text, and glyphs if given
-function panelArt(rows) {
+interface PanelRow {
+  text: string;
+  g?: FaceBtn;
+  col?: string;
+}
+function panelArt(rows: PanelRow[]) {
   const textWidth = Math.max(
       ...rows.map((r) => r.text.length * 8 + (r.g ? 16 : 0))
     ),
@@ -303,7 +353,7 @@ function panelArt(rows) {
   });
 }
 // the HUD's little face-button glyph (11 px), as hud.js draws it
-function hudGlyph(plot, kind, x, y) {
+function hudGlyph(plot: Plot, kind: FaceBtn, x: number, y: number) {
   for (let j = -5; j <= 5; j += 1) {
     for (let i = -5; i <= 5; i += 1) {
       hudGlyphDot(plot, x, y, i, j);
@@ -342,7 +392,7 @@ function hudGlyph(plot, kind, x, y) {
   }
 }
 // one pixel of the glyph button's dark round body and bevel
-function hudGlyphDot(plot, x, y, i, j) {
+function hudGlyphDot(plot: Plot, x: number, y: number, i: number, j: number) {
   const dist = Math.hypot(i, j);
   if (dist > 5.4) {
     return;
@@ -433,6 +483,15 @@ interface TouchHandlers {
 
 type FaceBtn = TouchButton;
 type BtnId = FaceBtn | "start" | "select";
+
+// the face buttons are the one-letter ids; START and SELECT are spelt out
+const isFaceKey = (btn: BtnId): btn is FaceBtn => btn.length === 1;
+
+// what sync() follows on the game's state
+interface TouchGameView {
+  mode: string;
+  t?: number;
+}
 
 interface PtrState {
   x0: number;
@@ -569,7 +628,8 @@ export class Touch {
       return { top: 0, bottom: 0 };
     }
     const probeStyle = getComputedStyle(this.probe),
-      safeArea = (prop) => Number.parseFloat(probeStyle[prop]) || 0;
+      safeArea = (prop: "paddingTop" | "paddingBottom") =>
+        Number.parseFloat(probeStyle[prop]) || 0;
     return {
       top: safeArea("paddingTop") + 11 * this.keyPx + 34,
       bottom: safeArea("paddingBottom") + this.size * 3 + 16,
@@ -610,7 +670,8 @@ export class Touch {
         this.hudPx
       );
     }
-    for (const btn of ["x", "o", "t", "s", "start", "select"]) {
+    const ids: BtnId[] = ["x", "o", "t", "s", "start", "select"];
+    for (const btn of ids) {
       const el = this.buttons[btn],
         down = el.dataset.down === "1";
       let state = "up";
@@ -623,7 +684,7 @@ export class Touch {
         continue;
       }
       this.look[btn] = state;
-      if (btn.length === 1) {
+      if (isFaceKey(btn)) {
         show(el.firstChild, buttonArt(btn, state), artScale);
       } else {
         show(el.firstChild, keyArt(btn.toUpperCase(), down), keyScale);
@@ -631,15 +692,18 @@ export class Touch {
     }
   }
 
-  down(e) {
+  down(e: PointerEvent) {
     e.preventDefault();
     try {
       this.root.setPointerCapture(e.pointerId);
     } catch {
       /* already gone */
     }
-    let btn = e.target.closest?.("[data-b]")?.dataset.b;
-    if (!btn || btn in this.held) {
+    const target = e.target as HTMLElement;
+    let btn = target.closest?.<HTMLElement>("[data-b]")?.dataset.b as
+      | BtnId
+      | undefined;
+    if (!btn || this.isFace(btn)) {
       btn = this.nearest(e.clientX, e.clientY) || btn; // anywhere on the diamond: the nearest button
     }
     const pointer: PtrState = {
@@ -652,7 +716,7 @@ export class Touch {
     if (btn) {
       pointer.kind = "btn";
       pointer.b = btn;
-      if (btn in this.held) {
+      if (this.isFace(btn)) {
         this.hold(btn, true);
       } else {
         this.buttons[btn].dataset.down = "1";
@@ -672,7 +736,7 @@ export class Touch {
     }
     this.ptr.set(e.pointerId, pointer);
   }
-  move(e) {
+  move(e: PointerEvent) {
     const pointer = this.ptr.get(e.pointerId);
     if (!pointer) {
       return;
@@ -686,7 +750,7 @@ export class Touch {
     } else if (pointer.kind === "cam") {
       this.lookDX += dx;
       this.lookDY += dy;
-    } else if (pointer.kind === "btn" && pointer.b in this.held) {
+    } else if (pointer.kind === "btn" && this.isFace(pointer.b)) {
       // slid onto another button: let go of this one, press that
       const next = this.nearest(pointer.x, pointer.y);
       if (next && next !== pointer.b) {
@@ -699,7 +763,7 @@ export class Touch {
     }
   }
   // the face button nearest a point on the button diamond (or a little past its edge); none elsewhere
-  nearest(x, y) {
+  nearest(x: number, y: number) {
     if (!this.pad.offsetParent) {
       return null; // hidden (paused, cutscene)
     }
@@ -729,8 +793,11 @@ export class Touch {
     }
     return best;
   }
+  isFace(btn: BtnId | undefined): btn is FaceBtn {
+    return btn !== undefined && btn in this.held;
+  }
   // a face button is down while any finger is on it; pressing it counts once
-  hold(btn, pressing) {
+  hold(btn: FaceBtn, pressing: boolean) {
     const down =
       pressing ||
       [...this.ptr.values()].some((q) => q.kind === "btn" && q.b === btn);
@@ -747,7 +814,7 @@ export class Touch {
       navigator.vibrate?.(8);
     }
   } // a tick under the thumb (where phones allow it)
-  up(e, cancel) {
+  up(e: Pick<PointerEvent, "pointerId">, cancel: boolean) {
     const pointer = this.ptr.get(e.pointerId);
     if (!pointer) {
       return;
@@ -781,22 +848,26 @@ export class Touch {
     }
   }
   // a finger lifted off a button
-  upButton(pointer, cancel) {
-    if (pointer.b in this.held) {
-      this.hold(pointer.b, false); // (up unless another finger is still on it)
+  upButton(pointer: PtrState, cancel: boolean) {
+    const btn = pointer.b;
+    if (btn === undefined) {
+      throw new Error("touch: button pointer without a button");
+    }
+    if (this.isFace(btn)) {
+      this.hold(btn, false); // (up unless another finger is still on it)
       return;
     }
-    this.buttons[pointer.b].dataset.down = "0";
+    this.buttons[btn].dataset.down = "0";
     this.paint();
-    if (!cancel && pointer.b === "start") {
+    if (!cancel && btn === "start") {
       this.h[this.mode === "paused" ? "resume" : "pause"]?.(); // START and SELECT act on release
     }
-    if (!cancel && pointer.b === "select") {
+    if (!cancel && btn === "select") {
       this.h.page?.();
     }
   }
   // the stick under the thumb: the knob as far as the rim, the base dragged along past it
-  place(pointer) {
+  place(pointer: PtrState) {
     const radius = this.size * 0.8;
     let ox = pointer.x - pointer.x0,
       oy = pointer.y - pointer.y0,
@@ -837,7 +908,7 @@ export class Touch {
     return out;
   }
   // follow the game: which controls show, and which blink
-  sync(game) {
+  sync(game: TouchGameView) {
     if (!this.on) {
       return;
     }

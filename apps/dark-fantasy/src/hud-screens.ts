@@ -1,16 +1,23 @@
 // Hollowmere HUD chrome — title / pause / victory / soul meter / pause
 // system pages. Kit keeps draw primitives + life/boss bars; this subclass
 // paints the game.
+import type { Feedback } from "@df/kit/feedback.ts";
 import { BLOOD, BONE, BONE_D, GOLD, Hud, INK, SOUL } from "@df/kit/hud.ts";
+import type { GameState } from "./types.ts";
 
 const SCREEN_W = 320;
 
+/** one row of the "PS1 Parts" page: the key that flips it, its name, whether it is on */
+export type PartToggle = [key: string, name: string, on: boolean];
+const isPartToggle = (entry: unknown): entry is PartToggle =>
+  Array.isArray(entry) && entry.length === 3;
+
 export class HollowmereHud extends Hud {
-  drawPlayChrome(state, feedback, t) {
+  drawPlayChrome(state: GameState, feedback: Feedback, t: number) {
     this.soulMeter(8, 8, state.gems, state.total, t, feedback.pickup);
   }
 
-  skull(x, y) {
+  skull(x: number, y: number) {
     const rows = [
       "..XXXXXX..",
       ".XXXXXXXX.",
@@ -50,7 +57,14 @@ export class HollowmereHud extends Hud {
     this.px(x + 7, y + 4, 1, 1, BLOOD);
   }
 
-  soulMeter(x, y, count, total, time, flash) {
+  soulMeter(
+    x: number,
+    y: number,
+    count: number,
+    total: number,
+    time: number,
+    flash: number
+  ) {
     const barW = 112,
       fill = count / total;
     this.px(x - 2, y - 2, barW + 66, 18, "rgba(10,6,14,0.55)");
@@ -98,7 +112,7 @@ export class HollowmereHud extends Hud {
     );
   }
 
-  drawFallen(y) {
+  drawFallen(y: number) {
     this.put("YOU HAVE FALLEN", 160, y, {
       center: true,
       grad: ["#ffb0b0", "#d8303c", "#6a0a14"],
@@ -106,7 +120,7 @@ export class HollowmereHud extends Hud {
     });
   }
 
-  drawAllDone(time, offsetY) {
+  drawAllDone(time: number, offsetY: number) {
     const y = 66 + offsetY + Math.round(Math.sin(time * 3) * 2);
     this.panel(40, y - 10, 240, 46, { alpha: 0.86 });
     this.put("THE BELLS RING AGAIN", 160, y, {
@@ -120,7 +134,7 @@ export class HollowmereHud extends Hud {
     });
   }
 
-  title(state) {
+  title(state: GameState) {
     const { t: time } = state;
     const { ctx } = this;
     for (let y = 30; y < 110; y += 1) {
@@ -178,9 +192,9 @@ export class HollowmereHud extends Hud {
     });
   }
 
-  pause(state) {
+  pause(state: GameState) {
     const { t: time } = state;
-    const fmt = (sec) => {
+    const fmt = (sec: number) => {
       const hours = Math.floor(sec / 3600),
         mins = Math.floor(sec / 60) % 60,
         secs = Math.floor(sec) % 60;
@@ -225,7 +239,7 @@ export class HollowmereHud extends Hud {
     }
   }
 
-  pauseStats(state) {
+  pauseStats(state: Pick<GameState, "gems" | "total">) {
     const { ctx } = this;
     this.panel(10, 22, 172, 74, { alpha: 0.8 });
     this.put("SIR ALDRIC", 18, 28, { color: BONE });
@@ -275,28 +289,29 @@ export class HollowmereHud extends Hud {
     }
   }
 
-  pauseControls(state) {
+  pauseControls(state: Pick<GameState, "touch" | "music">) {
     this.panel(10, 22, 300, 96, { alpha: 0.82 });
     this.tab(16, 22, "Controls");
-    const rows = state.touch
-      ? [
-          ["x", "TAP", "JUMP / CLIMB"],
-          ["t", "TAP", "SWORD (TAP x3)"],
-          ["o", "TAP", "ROLL / HOLD: DIVE"],
-          ["s", "TAP", "TALK"],
-          [null, "LEFT", "STICK: MOVE"],
-          [null, "RIGHT", "DRAG: CAMERA"],
-          [null, "TAP", "PICTURE: TALK / NEXT"],
-        ]
-      : [
-          ["x", "SPACE", "JUMP / CLIMB"],
-          ["t", "CLICK", "SWORD (CLICK x3)"],
-          ["o", "SHIFT", "ROLL (DODGES) / DIVE"],
-          ["s", "E", "TALK"],
-          [null, "WASD", "MOVE"],
-          [null, "MOUSE", "CAMERA"],
-          [null, "M", `MUSIC ${state.music ? "ON" : "OFF"}`],
-        ];
+    const rows: [glyph: string | null, key: string, what: string][] =
+      state.touch
+        ? [
+            ["x", "TAP", "JUMP / CLIMB"],
+            ["t", "TAP", "SWORD (TAP x3)"],
+            ["o", "TAP", "ROLL / HOLD: DIVE"],
+            ["s", "TAP", "TALK"],
+            [null, "LEFT", "STICK: MOVE"],
+            [null, "RIGHT", "DRAG: CAMERA"],
+            [null, "TAP", "PICTURE: TALK / NEXT"],
+          ]
+        : [
+            ["x", "SPACE", "JUMP / CLIMB"],
+            ["t", "CLICK", "SWORD (CLICK x3)"],
+            ["o", "SHIFT", "ROLL (DODGES) / DIVE"],
+            ["s", "E", "TALK"],
+            [null, "WASD", "MOVE"],
+            [null, "MOUSE", "CAMERA"],
+            [null, "M", `MUSIC ${state.music ? "ON" : "OFF"}`],
+          ];
     rows.forEach(([glyphKey, key, what], i) => {
       const y = 28 + i * 12.5;
       if (glyphKey) {
@@ -307,10 +322,14 @@ export class HollowmereHud extends Hud {
     });
   }
 
-  pauseParts(state) {
+  pauseParts(state: Pick<GameState, "toggles">) {
     this.panel(10, 132, 300, 80, { alpha: 0.82 });
     this.tab(16, 132, "PS1 Parts");
-    state.toggles.forEach(([key, name, on], i) => {
+    state.toggles.forEach((entry, i) => {
+      if (!isPartToggle(entry)) {
+        return;
+      }
+      const [key, name, on] = entry;
       const y = 140 + i * 11;
       this.put(key, 22, y, { color: GOLD });
       this.put(name, 40, y, { color: BONE });

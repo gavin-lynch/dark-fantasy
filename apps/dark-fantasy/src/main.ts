@@ -1,30 +1,35 @@
 // Hollowmere: a small dark-fantasy PS1-style game. A knight in a village stuck in endless dusk under Blackspire
 // Keep: run, jump, climb, swim, and gather the fifteen soul shards.
-import * as THREE from "three";
-import { Frame, U, features, mat, setLight, setFog } from "@df/engine/ps1.ts";
+
 import type { MatMesh } from "@df/engine/ps1.ts";
+import { Frame, features, mat, setFog, setLight, U } from "@df/engine/ps1.ts";
 import { spriteTex } from "@df/engine/textures.ts";
-import { buildLevel, WATER_Y, CY } from "./level.ts";
-import { FOG_COLOR } from "./texture-painters.ts";
-import type { PlayerEvent } from "./player.ts";
-import { Player } from "./player.ts";
-import { createFollowCam } from "./policies/camera.ts";
-import { HOLLOWMERE_INPUT, knightInput } from "./policies/input.ts";
-import { HOLLOWMERE_FEEL } from "./policies/feel.ts";
-import { pickLook } from "./look.ts";
-import { DUSK_ENV } from "./policies/climate.ts";
-import { hollowmereFx } from "./policies/fx.ts";
+import { nearest } from "@df/engine/volumes.ts";
 import { applyEnv } from "@df/kit/env.ts";
+import * as THREE from "three";
+import { talkStep } from "./dialog-runtime.ts";
+import type { PartToggle } from "./hud-screens.ts";
+import { HollowmereHud } from "./hud-screens.ts";
+import { buildLevel, CY, WATER_Y } from "./level.ts";
+import { pickLook } from "./look.ts";
 import {
+  animate as animatePerson,
   makePerson,
   seat,
-  animate as animatePerson,
   villager,
 } from "./people.ts";
-import { HollowmereHud } from "./hud-screens.ts";
-import { talkStep } from "./dialog-runtime.ts";
-import { nearest } from "@df/engine/volumes.ts";
+import type { PlayerEvent, StepInput } from "./player.ts";
+import { Player } from "./player.ts";
+import type { ChaseInput } from "./policies/camera.ts";
+import { createFollowCam } from "./policies/camera.ts";
+import { DUSK_ENV } from "./policies/climate.ts";
+import { HOLLOWMERE_FEEL } from "./policies/feel.ts";
+import { hollowmereFx } from "./policies/fx.ts";
+import type { KnightInput } from "./policies/input.ts";
+import { HOLLOWMERE_INPUT, knightInput } from "./policies/input.ts";
 import { Sfx } from "./sfx.ts";
+import { FOG_COLOR } from "./texture-painters.ts";
+
 import {
   initPhysics,
   Physics,
@@ -33,34 +38,37 @@ import {
   GROUP,
   groups,
 } from "@df/engine/physics.ts";
-import { buildFar } from "./far.ts";
-import { HOLLOWMERE } from "./level-spec.ts";
-import type { EnemyEvent } from "./enemies.ts";
-import { Enemies } from "./enemies.ts";
+
 import { Banner } from "@df/engine/cloth.ts";
-import type { TreeEvent } from "./trees.ts";
-import { Trees } from "./trees.ts";
-import { Fish } from "./fish.ts";
-import { createFinale } from "./finale.ts";
+import { EventRouter } from "@df/engine/events.ts";
 import { createInput } from "@df/engine/input.ts";
-import { createRooms } from "@df/kit/rooms.ts";
+import { damp, wrapA } from "@df/engine/motion.ts";
+import type { Waypoint } from "@df/engine/paths.ts";
+import { Waypath } from "@df/engine/paths.ts";
+import { Scheduler } from "@df/engine/scheduler.ts";
+import { Feedback } from "@df/kit/feedback.ts";
 import { createFx } from "@df/kit/fx.ts";
-import { createSkulls } from "./skulls.ts";
+import { createRooms } from "@df/kit/rooms.ts";
+import type { SwordHitEvent } from "@df/kit/sword.ts";
+import { createSword, HIT_COL } from "@df/kit/sword.ts";
+import { createAmbient } from "./ambient.ts";
+import { bannerTexture } from "./banner-art.ts";
+import { createBloom } from "./crystal.ts";
+import { SCRIPTS } from "./dialogue.ts";
+import type { EnemyEvent, Foe } from "./enemies.ts";
+import { Enemies } from "./enemies.ts";
+import { buildFar } from "./far.ts";
+import { createFinale } from "./finale.ts";
+import { Fish } from "./fish.ts";
+import { gemGeometry } from "./gem.ts";
+import { createKeep } from "./keep.ts";
 import { KNIGHT } from "./knight.ts";
 import { ATTACKS } from "./knight-clips.ts";
-import { Feedback } from "@df/kit/feedback.ts";
-import { EventRouter } from "@df/engine/events.ts";
-import { Waypath } from "@df/engine/paths.ts";
-import { SCRIPTS } from "./dialogue.ts";
-import { Scheduler } from "@df/engine/scheduler.ts";
-import { gemGeometry } from "./gem.ts";
-import { bannerTexture } from "./banner-art.ts";
-import { createSword, HIT_COL } from "@df/kit/sword.ts";
-import { createBloom } from "./crystal.ts";
-import { createAmbient } from "./ambient.ts";
-import { createKeep } from "./keep.ts";
-import type { GameState, Npc, FoeEntry } from "./types.ts";
-import { damp, wrapA } from "@df/engine/motion.ts";
+import { HOLLOWMERE } from "./level-spec.ts";
+import { createSkulls } from "./skulls.ts";
+import type { TreeEvent, TreeItem } from "./trees.ts";
+import { Trees } from "./trees.ts";
+import type { FoeEntry, GameState, Npc } from "./types.ts";
 
 interface FogTail {
   a: number;
@@ -68,6 +76,18 @@ interface FogTail {
   far: number;
 }
 type FogArgs = [string, number, number, FogTail | null];
+type Person = Npc["p"];
+/** Osric: a villager who always carries his staff and its flare, and remembers his last heal */
+type Wizard = Npc & Required<Pick<Npc, "staff" | "flare" | "healT">>;
+/** the controls the knight steps with: the read input, or NONE while he can't act */
+type Controls = Omit<KnightInput, "start" | "shoulder">;
+interface Ember {
+  g: THREE.Group;
+  base: THREE.Vector3;
+  t: number;
+  /** set once the ember has started flying to the knight */
+  pull?: { t: number; p: THREE.Vector3; v: THREE.Vector3 };
+}
 
 await initPhysics();
 
@@ -78,6 +98,9 @@ const params = new URLSearchParams(location.search);
 // this title's picture: ?look= picks a named Look; absent/unknown → hollowmere
 const look = pickLook(params.get("look"));
 const canvas = document.querySelector<HTMLCanvasElement>("#c");
+if (!canvas) {
+  throw new Error("main: index.html has no #c canvas");
+}
 const frame = new Frame(canvas, look);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(56, 4 / 3, 0.15, 1600);
@@ -104,7 +127,7 @@ const sfx = new Sfx();
 const hud = new HollowmereHud();
 // the camera's fov is always set as it would be for a 4:3 picture; a taller picture (a phone held upright) keeps the
 // same view across and widens the vertical angle to match, so it sees more above and below (applied in render())
-const vfov = (fov) =>
+const vfov = (fov: number) =>
   frame.aspect >= 4 / 3 - 1e-3
     ? fov
     : (2 *
@@ -140,11 +163,16 @@ const { gems, GEM_COLS, update: updateSkulls, returnSkulls } = skulls;
 
 // ---------- villagers ----------
 const npcs: Npc[] = [];
-const placeAt = (mesh, x, y, z) => {
+const placeAt = <T extends THREE.Object3D>(
+  mesh: T,
+  x: number,
+  y: number,
+  z: number
+) => {
   mesh.position.set(x, y, z);
   return mesh;
 };
-const sunAt = (pos) => ({
+const sunAt = (pos: THREE.Vector3) => ({
   value: world.sunlit([pos.x, pos.y + 1.4, pos.z]) ? 1 : 0.2,
 });
 {
@@ -389,7 +417,7 @@ const wizard = (() => {
   flare.renderOrder = 3;
   staff.add(flare);
   world.cyl(stand.x, stand.z, 0.4, stand.y, stand.y + 1.9, { cast: false });
-  const osric: Npc = {
+  const osric: Wizard = {
     p: person,
     name: "OSRIC THE STARGAZER",
     ...SCRIPTS["OSRIC THE STARGAZER"],
@@ -421,12 +449,12 @@ const wizard = (() => {
 // his magic: the rune circle, three orbiting orbs, books afloat, the orrery, the cauldron's glow, potions, the crystal
 // ball, candles under the ceiling, the crystals and round windows outside, the moon on the vane
 const magic = (() => {
-  const add = (mesh, order = 3) => {
+  const add = <T extends THREE.Object3D>(mesh: T, order = 3) => {
     mesh.renderOrder = order;
     scene.add(mesh);
     return mesh;
   };
-  const glow = (col, intensity = 0.5) =>
+  const glow = (col: string, intensity = 0.5) =>
     mat({
       color: col,
       mode: "unlit",
@@ -717,7 +745,7 @@ const magic = (() => {
   let spellT = 3,
     flash = 0;
   // the three orbs and the books circle the wizard
-  const circleOrbs = (time, speed) => {
+  const circleOrbs = (time: number, speed: number) => {
     orbs.forEach((orb, i) => {
       const angle = time * speed + i * 2.094;
       orb.position.set(
@@ -748,7 +776,7 @@ const magic = (() => {
       });
     });
   };
-  const castSpell = (dt, talking) => {
+  const castSpell = (dt: number, talking: boolean) => {
     // the spell: every few seconds (unless he's talking to you): the staff flares, sparks spiral up, a chime
     flash = Math.max(0, flash - dt * 1.6);
     if (!talking) {
@@ -778,7 +806,7 @@ const magic = (() => {
     }
   };
   return {
-    update(dt, time, talking) {
+    update(dt: number, time: number, talking: boolean) {
       const near = player.pos.distanceTo(stand) < 40;
       if (!near) {
         return;
@@ -879,7 +907,7 @@ for (const prop of level.props) {
   } else if (prop.kind === "stool") {
     phys.stool(prop.x, prop.y, prop.z);
   } else if (prop.kind === "chair") {
-    phys.chair(prop.x, prop.y, prop.z, prop.rot);
+    phys.chair(prop.x, prop.y, prop.z, prop.rot ?? undefined);
   } else if (prop.kind === "cup") {
     phys.cup(prop.x, prop.y, prop.z);
   } else if (prop.kind === "sack") {
@@ -963,7 +991,7 @@ const cam = createFollowCam(camera, world);
 // ---------- villagers stroll a little ----------
 // Between a few spots each, pausing a while (some turning to face their stall or the stair); they stop and turn
 // to you when you come near. They're moving capsules, so you bump into them rather than walk through.
-const WALKS = {
+const WALKS: Record<string, Waypoint[]> = {
   "MIRA THE BAKER": [
     { x: -7.0, z: -7.2, face: 0, wait: 6 },
     { x: -9.8, z: -8.4 },
@@ -1004,9 +1032,13 @@ for (const npc of npcs) {
     npc.body
   );
 }
-function walkNpc(npc, dt, dist) {
-  const path = npc.walk,
+function walkNpc(npc: Npc, dt: number, dist: number) {
+  // every walker got its body alongside its path (WALKS, above)
+  const { walk: path, body } = npc,
     pos = npc.p.root.position;
+  if (!(path && body)) {
+    return 0;
+  }
   if (dist < 4.2 || state.dialog?.npc === npc || state.mode !== "play") {
     return 0; // stop for you
   }
@@ -1018,10 +1050,10 @@ function walkNpc(npc, dt, dist) {
     npc.name === "THE LAST WARDEN" ? 1.0 : 0.85,
     (x, z, y) => world.ground(x, z, y).y
   );
-  if (speed > 0) {
+  if (speed > 0 && heading !== null) {
     npc.p.root.rotation.y +=
       wrapA(heading - npc.p.root.rotation.y) * damp(6, dt);
-    npc.body.setNextKinematicTranslation({
+    body.setNextKinematicTranslation({
       x: pos.x,
       y: pos.y + 0.9,
       z: pos.z,
@@ -1059,7 +1091,7 @@ const banners = [
   ),
 ];
 // a gusty breeze off the mere (the cloth and nothing else feels it, so far)
-const windAt = (t) => {
+const windAt = (t: number) => {
   const gust =
     2.2 +
     1.7 * Math.sin(t * 0.61) * Math.sin(t * 0.23 + 1.3) +
@@ -1081,10 +1113,11 @@ player.enemies = (() => [
   ...enemies.targets(),
   ...trees.targets(),
 ]) as typeof player.enemies;
-player.foeHit = ((foe, dir, power, dmg, hitStep) =>
-  (foe as { tree?: boolean }).tree
-    ? trees.hit(foe, dir, power, dmg)
-    : enemies.hurt(foe, dir, power, dmg, hitStep)) as typeof player.foeHit;
+// the sword's targets all come from those two lists: a tree, or one of the dead
+player.foeHit = (foe, dir, power, dmg, hitStep) =>
+  foe.tree
+    ? trees.hit(foe as TreeItem, dir, power, dmg)
+    : enemies.hurt(foe as Foe, dir, power, dmg, hitStep);
 const FOES: FoeEntry[] = [
   // the graveyard: three lie under the turf, and claw their way up when you come near
   ["thrall", -35.5, -11.6, { buried: true, feet: 5 }],
@@ -1150,8 +1183,8 @@ const EMBER_GEO = (() => {
   geo.computeVertexNormals();
   return geo;
 })();
-const embers: { g: THREE.Group; base: THREE.Vector3; t: number }[] = [];
-function spawnEmber(pos) {
+const embers: Ember[] = [];
+function spawnEmber(pos: THREE.Vector3Like) {
   const ember = new THREE.Group();
   ember.add(
     new THREE.Mesh(
@@ -1206,7 +1239,7 @@ const state: GameState = {
   boss: null,
 };
 let fps30 = params.get("fps") !== "60";
-const toggleList = () => {
+const toggleList = (): PartToggle[] => {
   const contextFeatures = features();
   const frameFeatures = frame.features();
   return [
@@ -1218,7 +1251,7 @@ const toggleList = () => {
     ["6", "CRT", frameFeatures.crt],
   ];
 };
-function toast(msg) {
+function toast(msg: string | null) {
   state.toast = msg;
   state.toastT = 2.2;
 }
@@ -1290,8 +1323,9 @@ const {
 
 // the finale itself now lives in finale.ts; it is built just below, after NONE
 
-if (params.has("at")) {
-  const [x, z] = params.get("at").split(",").map(Number);
+const at = params.get("at");
+if (at !== null) {
+  const [x, z] = at.split(",").map(Number);
   player.respawn(new THREE.Vector3(x, world.ground(x, z, 99).y, z));
 }
 if (params.has("yaw")) {
@@ -1333,7 +1367,11 @@ const RING_GEO = (() => {
   for (let k = 0; k < segments; k += 1) {
     const angle0 = (k / segments) * Math.PI * 2,
       angle1 = ((k + 1) / segments) * Math.PI * 2,
-      ringPoint = (t, r) => [Math.cos(t) * r, 0, Math.sin(t) * r];
+      ringPoint = (t: number, r: number) => [
+        Math.cos(t) * r,
+        0,
+        Math.sin(t) * r,
+      ];
     verts.push(
       ...ringPoint(angle0, 0.82),
       ...ringPoint(angle1, 1),
@@ -1358,7 +1396,7 @@ const RING_GEO = (() => {
   );
   return geo;
 })();
-function ripple(pos, size = 1.2, delay = 0) {
+function ripple(pos: THREE.Vector3Like, size = 1.2, delay = 0) {
   const mesh = new THREE.Mesh(
     RING_GEO,
     mat({
@@ -1413,7 +1451,7 @@ function lookTarget() {
 }
 
 // ---------- the game step (60 Hz) ----------
-const NONE = {
+const NONE: Controls = {
   x: 0,
   y: 0,
   camX: 0,
@@ -1454,7 +1492,7 @@ const finale = createFinale({
   },
   camNone: NONE,
 });
-function step(dt) {
+function step(dt: number) {
   state.t += dt;
   const inp = readInput();
   modeInput(inp);
@@ -1496,7 +1534,7 @@ function step(dt) {
   frameSystems.run({ dt, t: state.t, playing });
 }
 // start, pause, and the condition screen's page flip
-function modeInput(inp) {
+function modeInput(inp: KnightInput) {
   if (inp.start) {
     if (state.mode === "title") {
       startGame();
@@ -1522,7 +1560,7 @@ function nearestNpc(): Npc | null {
   );
 }
 // paused: the knight keeps breathing on the condition screen (standing, whatever he was doing)
-function pausedPose(dt) {
+function pausedPose(dt: number) {
   // paused: the knight keeps breathing on the condition screen (standing, whatever he was doing)
   const savedVel = player.vel.clone(),
     wasGrounded = player.grounded,
@@ -1535,7 +1573,7 @@ function pausedPose(dt) {
   player.grounded = wasGrounded;
   player.swim = wasSwim;
 }
-function playStep(dt, ctl) {
+function playStep(dt: number, ctl: Controls) {
   player.talking = !!state.dialog;
   player.lookAt = lookTarget();
   steadyMoveYaw(ctl);
@@ -1564,7 +1602,7 @@ function playStep(dt, ctl) {
   updateTrail();
   swingAtVillagers();
 }
-function steadyMoveYaw(ctl) {
+function steadyMoveYaw(ctl: Controls) {
   // keep the walking direction steady while the stick is held, even as the camera swings round (it only
   // catches up when you let go, change direction, or turn the camera yourself)
   const sig = `${Math.sign(Math.round(ctl.x * 3))},${Math.sign(Math.round(ctl.y * 3))}`;
@@ -1578,7 +1616,7 @@ function steadyMoveYaw(ctl) {
   moveSig = sig;
 }
 // the world a step: the knight, physics, enemies, banners, trees, magic, fish
-function simStep(dt, ctl) {
+function simStep(dt: number, ctl: StepInput) {
   player.update(dt, ctl, moveYaw, state.t);
   phys.step(dt, state.t);
   enemies.update(dt, state.t, state.mode === "play" && !state.dialog);
@@ -1608,9 +1646,19 @@ function simStep(dt, ctl) {
   fish.update(dt, state.t);
   treeEvents.drain(trees.events);
 }
+// The routers call a handler only when its record's named field is set: the
+// guard opening each handler never returns, it narrows the record's type.
+const isSwordHit = (e: PlayerEvent): e is PlayerEvent & SwordHitEvent =>
+  e.hit !== undefined &&
+  e.kind !== undefined &&
+  e.broke !== undefined &&
+  e.power !== undefined;
 const enemyEvents = new EventRouter<EnemyEvent>()
-  .on("die", (e) => {
-    fx(e.die, HIT_COL[e.kind], e.kind === "brute" ? 26 : 16, {
+  .on("die", ({ die, kind }) => {
+    if (!(die && kind)) {
+      return;
+    }
+    fx(die, HIT_COL[kind], kind === "brute" ? 26 : 16, {
       speed: 3.4,
       up: 3.2,
       size: 0.14,
@@ -1618,20 +1666,23 @@ const enemyEvents = new EventRouter<EnemyEvent>()
       add: false,
       grav: 10,
     });
-    fx(e.die, "#c8f8ff", 10, {
+    fx(die, "#c8f8ff", 10, {
       speed: 2,
       up: 2.5,
       size: 0.12,
       life: 0.8,
       grav: -1,
     });
-    dust(e.die.clone().setY(e.die.y - 0.6));
+    dust(die.clone().setY(die.y - 0.6));
   })
-  .on("slam", (e) => {
-    dust(e.slam);
-    dust(e.slam.clone().add(new THREE.Vector3(1, 0, 0)));
-    dust(e.slam.clone().add(new THREE.Vector3(-1, 0, 0)));
-    fx(e.slam.clone().add(new THREE.Vector3(0, 0.2, 0)), "#d8c8a8", 18, {
+  .on("slam", ({ slam }) => {
+    if (!slam) {
+      return;
+    }
+    dust(slam);
+    dust(slam.clone().add(new THREE.Vector3(1, 0, 0)));
+    dust(slam.clone().add(new THREE.Vector3(-1, 0, 0)));
+    fx(slam.clone().add(new THREE.Vector3(0, 0.2, 0)), "#d8c8a8", 18, {
       speed: 4.5,
       up: 1.5,
       size: 0.18,
@@ -1639,12 +1690,15 @@ const enemyEvents = new EventRouter<EnemyEvent>()
       add: false,
       grav: 6,
     });
-    ripple(e.slam, 2.8);
+    ripple(slam, 2.8);
     feedback.shakeBy(0.32);
     sfx.slam();
   })
-  .on("rise", (e) => {
-    fx(e.rise.clone().add(new THREE.Vector3(0, 0.2, 0)), "#6a4a30", 16, {
+  .on("rise", ({ rise }) => {
+    if (!rise) {
+      return;
+    }
+    fx(rise.clone().add(new THREE.Vector3(0, 0.2, 0)), "#6a4a30", 16, {
       speed: 2,
       up: 3,
       size: 0.16,
@@ -1652,15 +1706,21 @@ const enemyEvents = new EventRouter<EnemyEvent>()
       add: false,
       grav: 9,
     });
-    dust(e.rise);
+    dust(rise);
     feedback.shakeBy(0.06);
   })
-  .on("drop", (e) => {
-    spawnEmber(e.drop);
+  .on("drop", ({ drop }) => {
+    if (!drop) {
+      return;
+    }
+    spawnEmber(drop);
   });
 const treeEvents = new EventRouter<TreeEvent>()
-  .on("chips", (e) => {
-    fx(e.chips, "#c89a60", 8, {
+  .on("chips", ({ chips }) => {
+    if (!chips) {
+      return;
+    }
+    fx(chips, "#c89a60", 8, {
       speed: 2.6,
       up: 2.2,
       size: 0.09,
@@ -1669,21 +1729,27 @@ const treeEvents = new EventRouter<TreeEvent>()
       grav: 10,
     });
   })
-  .on("leaves", (e) => {
-    fx(e.leaves, "#5aa860", e.n, {
-      speed: e.wide ? 3.2 : 1.6,
-      up: e.wide ? 2.5 : 1,
+  .on("leaves", ({ leaves, n, wide }) => {
+    if (!(leaves && n !== undefined)) {
+      return;
+    }
+    fx(leaves, "#5aa860", n, {
+      speed: wide ? 3.2 : 1.6,
+      up: wide ? 2.5 : 1,
       size: 0.14,
-      life: e.wide ? 1.4 : 0.9,
+      life: wide ? 1.4 : 0.9,
       add: false,
       grav: 2,
     });
   })
-  .on("fell", (e) => {
-    dust(e.fell);
-    dust(e.along);
-    dust(e.along.clone().lerp(e.fell, 0.5));
-    fx(e.along, "#8a7a5a", 14, {
+  .on("fell", ({ fell, along, heavy }) => {
+    if (!(fell && along)) {
+      return;
+    }
+    dust(fell);
+    dust(along);
+    dust(along.clone().lerp(fell, 0.5));
+    fx(along, "#8a7a5a", 14, {
       speed: 3,
       up: 1.4,
       size: 0.16,
@@ -1691,21 +1757,29 @@ const treeEvents = new EventRouter<TreeEvent>()
       add: false,
       grav: 6,
     });
-    feedback.shakeBy(e.heavy ? 0.28 : 0.18);
+    feedback.shakeBy(heavy ? 0.28 : 0.18);
     sfx.thud(1, "barrel");
   });
 const playerEvents = new EventRouter<PlayerEvent>()
-  .on("hit", (e) => swordHit(e))
-  .on("hurt", (e) => {
+  .on("hit", (e) => {
+    if (!isSwordHit(e)) {
+      return;
+    }
+    swordHit(e);
+  })
+  .on("hurt", ({ hurt, heavy }) => {
+    if (!hurt) {
+      return;
+    }
     if (!state.tipHurt) {
       state.tipHurt = true;
       toast("ROLL TO DODGE!");
     }
-    feedback.flash("hurt", e.heavy ? 0.7 : 0.5);
-    feedback.shakeBy(e.heavy ? 0.3 : 0.15);
+    feedback.flash("hurt", heavy ? 0.7 : 0.5);
+    feedback.shakeBy(heavy ? 0.3 : 0.15);
     feedback.hitstop = 0.06;
-    sfx.hurt(e.heavy);
-    fx(e.hurt.clone().add(new THREE.Vector3(0, 1.2, 0)), "#ff5060", 10, {
+    sfx.hurt(heavy);
+    fx(hurt.clone().add(new THREE.Vector3(0, 1.2, 0)), "#ff5060", 10, {
       speed: 2.6,
       up: 2,
       size: 0.1,
@@ -1713,8 +1787,11 @@ const playerEvents = new EventRouter<PlayerEvent>()
       grav: 8,
     });
   })
-  .on("clang", (e) => {
-    fx(e.clang, "#fff4c0", 7, {
+  .on("clang", ({ clang }) => {
+    if (!clang) {
+      return;
+    }
+    fx(clang, "#fff4c0", 7, {
       speed: 2.5,
       up: 1.5,
       size: 0.08,
@@ -1724,9 +1801,12 @@ const playerEvents = new EventRouter<PlayerEvent>()
     sfx.clang();
     feedback.shakeBy(0.06);
   })
-  .on("slam", (e) => {
-    dust(e.slam);
-    fx(e.slam.clone().add(new THREE.Vector3(0, 0.2, 0)), "#e8d8c0", 10, {
+  .on("slam", ({ slam }) => {
+    if (!slam) {
+      return;
+    }
+    dust(slam);
+    fx(slam.clone().add(new THREE.Vector3(0, 0.2, 0)), "#e8d8c0", 10, {
       speed: 3.2,
       up: 1.2,
       size: 0.16,
@@ -1737,18 +1817,27 @@ const playerEvents = new EventRouter<PlayerEvent>()
     feedback.shakeBy(0.16);
     sfx.thud(0.8, "hit");
   })
-  .on("splash", (e) => {
-    splash(e.splash, e.big ? 18 : 10);
-    ripple(e.splash, 1.6);
-    if (e.big) {
-      ripple(e.splash, 2.4, 0.15);
+  .on("splash", ({ splash: pos, big }) => {
+    if (!pos) {
+      return;
+    }
+    splash(pos, big ? 18 : 10);
+    ripple(pos, 1.6);
+    if (big) {
+      ripple(pos, 2.4, 0.15);
     }
   })
-  .on("dust", (e) => {
-    dust(e.dust);
+  .on("dust", ({ dust: pos }) => {
+    if (!pos) {
+      return;
+    }
+    dust(pos);
   })
-  .on("bubble", (e) => {
-    fx(e.bubble, "#d8f4ff", 1, {
+  .on("bubble", ({ bubble }) => {
+    if (!bubble) {
+      return;
+    }
+    fx(bubble, "#d8f4ff", 1, {
       speed: 0.2,
       up: 1.2,
       size: 0.07,
@@ -1757,7 +1846,7 @@ const playerEvents = new EventRouter<PlayerEvent>()
       grav: -1.5,
     });
   });
-function cameraStep(dt, ctl) {
+function cameraStep(dt: number, ctl: ChaseInput) {
   if (state.mode === "title") {
     // attract mode: a slow orbit over the plaza
     const angle = Math.sin(state.t * 0.07) * 0.55;
@@ -1775,7 +1864,7 @@ function cameraStep(dt, ctl) {
     finale.runFinale(dt);
   }
 }
-function updateRings(dt) {
+function updateRings(dt: number) {
   for (let i = rings.length - 1; i >= 0; i -= 1) {
     const ring = rings[i];
     ring.t += dt;
@@ -1795,7 +1884,7 @@ function updateRings(dt) {
     }
   }
 }
-function updateVillager(npc, dt) {
+function updateVillager(npc: Npc, dt: number) {
   const { p: person } = npc,
     dx = player.pos.x - person.root.position.x,
     dz = player.pos.z - person.root.position.z,
@@ -1839,7 +1928,7 @@ function updateVillager(npc, dt) {
     );
   }
 }
-function wizardPose(npc, person, dist) {
+function wizardPose(npc: Npc, person: Person, dist: number) {
   // Osric: casting, staff high, the other hand weaving; at rest when you come near
   const busy = dist < 3.6 || state.dialog?.npc === npc,
     casting = busy ? 0 : 1;
@@ -1851,14 +1940,19 @@ function wizardPose(npc, person, dist) {
     -0.4 - 1.0 * casting + 0.35 * casting * Math.sin(state.t * 2.1 + 1),
     -0.6 - 0.5 * casting * (0.5 + 0.5 * Math.sin(state.t * 1.7)),
   ];
-  npc.staff.rotation.x =
-    -(person.fixed.arm0[0] + person.fixed.arm0[1]) - 0.45 * casting; // the staff stays upright in his hand (raised a little forward as he casts)
+  if (npc.staff) {
+    npc.staff.rotation.x =
+      -(person.fixed.arm0[0] + person.fixed.arm0[1]) - 0.45 * casting; // the staff stays upright in his hand (raised a little forward as he casts)
+  }
 }
-function rodPose(npc, person) {
+function rodPose(npc: Npc, person: Person) {
   // Old Tam: the rod nods, and now and then he tugs it
+  const rig = npc.rod;
+  if (!rig) {
+    return;
+  }
   const phase = (state.t * 0.13 + 0.3) % 1,
-    tug = phase < 0.08 ? Math.sin((phase / 0.08) * Math.PI) : 0,
-    rig = npc.rod;
+    tug = phase < 0.08 ? Math.sin((phase / 0.08) * Math.PI) : 0;
   rig.rod.rotation.x = 0.95 - 0.28 * tug + Math.sin(state.t * 0.9) * 0.04;
   person.fixed.arm0 = [-1.0 - 0.45 * tug, -0.5 - 0.2 * tug];
   person.fixed.arm1 = person.fixed.arm0;
@@ -1881,7 +1975,7 @@ function rodPose(npc, person) {
   linePos.needsUpdate = true;
 }
 // once the bells have rung, each villager calls out to you the first time you come near
-function villagerCheer(npc, person, dist) {
+function villagerCheer(npc: Npc, person: Person, dist: number) {
   if (
     finale.t() > 1e8 &&
     npc.cheer &&
@@ -1897,7 +1991,7 @@ function villagerCheer(npc, person, dist) {
     sfx.blip();
   }
 }
-function worldStep(dt) {
+function worldStep(dt: number) {
   // the world moving
   level.sails.rotation.z -= dt * 0.35;
   ambient.updateNight(dt, state.t);
@@ -1935,7 +2029,7 @@ function worldStep(dt) {
     }
   }
 }
-function updateEmbers(dt) {
+function updateEmbers(dt: number) {
   // life embers bob and turn. Come within 4.5 m and one pops up, curls round in an arc toward you, gathers speed and
   // shrinks into you with a burst of sparks and a chime (taken at full health too)
   const chest = new THREE.Vector3(
@@ -1947,7 +2041,12 @@ function updateEmbers(dt) {
     updateEmber(embers[i], i, dt, chest);
   }
 }
-function updateEmber(ember, i, dt, chest) {
+function updateEmber(
+  ember: Ember,
+  i: number,
+  dt: number,
+  chest: THREE.Vector3
+) {
   ember.t += dt;
   if (!ember.pull) {
     ember.g.position.set(
@@ -2027,7 +2126,7 @@ function updateEmber(ember, i, dt, chest) {
     embers.splice(i, 1);
   }
 }
-function dyingStep(dt) {
+function dyingStep(dt: number) {
   // falling: the knight sinks to one knee, the picture goes dark red, and he rises again in the square (revive())
   if (state.dying === null && player.downedT > 0) {
     state.dying = 0;
@@ -2071,6 +2170,9 @@ const backdrop = (() => {
   backCanvas.width = 256;
   backCanvas.height = 192;
   const ctx = backCanvas.getContext("2d");
+  if (!ctx) {
+    throw new Error("main: no 2D canvas context for the pause backdrop");
+  }
   for (let y = 0; y < 192; y += 1) {
     for (let x = 0; x < 256; x += 1) {
       const grain =
@@ -2211,7 +2313,7 @@ function render() {
     setTimeout(() => b.remove(), 400);
     boot = null;
   } // the first frame is up: NOW LOADING fades
-  if (paused) {
+  if (heldCam) {
     camera.layers.set(0);
     camera.position.copy(heldCam.pos);
     camera.quaternion.copy(heldCam.q);
@@ -2226,7 +2328,7 @@ let last = performance.now(),
   acc = DT,
   racc = 1; // acc starts at one step, so the first frame drawn has had an update (the title camera in place)
 const fixedT = params.has("t") ? Number(params.get("t")) : null;
-function loop(now) {
+function loop(now: number) {
   requestAnimationFrame(loop);
   const dt = Math.max(0, Math.min(0.1, (now - last) / 1000));
   last = now;
@@ -2288,13 +2390,13 @@ requestAnimationFrame(loop);
   },
   render,
   start: startGame,
-  view(x, y, z, tx, ty, tz) {
+  view(x: number, y: number, z: number, tx: number, ty: number, tz: number) {
     state.mode = "shot";
     camera.position.set(x, y, z);
     camera.lookAt(tx, ty, tz);
     render();
   },
-  go(x, z, yaw) {
+  go(x: number, z: number, yaw: number | null) {
     state.dying = null;
     player.respawn(
       new THREE.Vector3(x, world.ground(x, z, 99).y, z),

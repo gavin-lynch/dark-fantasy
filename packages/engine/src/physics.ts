@@ -3,11 +3,13 @@
 // the boat, the rope bridge and the hanging signs are real rigid bodies with joints, friction and restitution.
 // Things float (buoyancy sampled at points against the same waves the water shader draws), pots shatter into
 // shards when hit hard (contact-force events), and heavy knocks make a thud.
-import * as THREE from "three";
+
 import * as RapierNS from "@dimforge/rapier3d-compat";
+import * as THREE from "three";
+import { Builder } from "./builder.ts";
 import type { MatOpts } from "./ps1.ts";
 import { mat } from "./ps1.ts";
-import { Builder } from "./builder.ts";
+import type { World } from "./world.ts";
 
 export const RAPIER = RapierNS;
 export const GROUP = {
@@ -18,7 +20,7 @@ export const GROUP = {
   SHARD: 16,
   ENEMY: 32,
 };
-export const groups = (member, filter) =>
+export const groups = (member: number, filter: number) =>
   (member % 65_536) * 65_536 + (filter % 65_536);
 /** OR of distinct power-of-two group flags (same as bitwise OR when the
  * bits don't overlap) — plain addition, the lint's bitwise ban. */
@@ -36,7 +38,7 @@ export const GRAVITY = 20;
 
 // the same waves the water's vertex shader makes; level is the water's rest
 // height, which the game decides (the mere's WATER_Y)
-export function waveY(x, z, t, level = 0) {
+export function waveY(x: number, z: number, t: number, level = 0) {
   return (
     level +
     (Math.sin(t * 1.3 + x * 0.55 + z * 0.35) +
@@ -47,65 +49,72 @@ export function waveY(x, z, t, level = 0) {
 
 const _scratchQuat = new THREE.Quaternion(),
   _scratchVec = new THREE.Vector3();
-const rot = (quat, point) =>
+const rot = (quat: RapierNS.Rotation, point: number[]) =>
   _scratchVec
     .set(point[0], point[1], point[2])
     .applyQuaternion(_scratchQuat.set(quat.x, quat.y, quat.z, quat.w));
 
-interface PhysicsWorld {
-  n: number;
-  originX: number;
-  originZ: number;
-  cell: number;
-  hAt: (i: number, j: number) => number;
-  sunlit: (point: number[]) => boolean;
-  boxes: Array<{
-    x0: number;
-    x1: number;
-    y0: number;
-    y1: number;
-    z0: number;
-    z1: number;
-  }>;
-  cylinders: Array<{
-    x: number;
-    y0: number;
-    y1: number;
-    z: number;
-    r: number;
-    ri: number;
-    innerTop?: number;
-  }>;
-  slopes: Array<{
-    x0: number;
-    x1: number;
-    z0: number;
-    z1: number;
-    y0: number;
-    y1: number;
-    axis: string;
-  }>;
-  orientedBoxes: Array<{
-    c: [number, number, number];
-    h: [number, number, number];
-    yaw: number;
-  }>;
+/** a turned box the level registers for colliders only: centre, half extents, yaw */
+export interface OrientedBox {
+  c: [number, number, number];
+  h: [number, number, number];
+  yaw: number;
 }
 
+/** what the physics reads off the level's World */
+export type PhysicsWorld = Pick<
+  World,
+  | "n"
+  | "originX"
+  | "originZ"
+  | "cell"
+  | "hAt"
+  | "sunlit"
+  | "boxes"
+  | "cylinders"
+> & { orientedBoxes: OrientedBox[] };
+
+/** buoyancy sample points (body-local), lift strength and the depth for full lift */
+interface FloatSpec {
+  pts: number[][];
+  k: number;
+  h: number;
+}
+
+/** what a broken prop scatters into: tile, count, half extents of one shard */
+interface ShardSpec {
+  tile: string;
+  n: number;
+  size: number[];
+  burst?: boolean;
+}
+
+/** a door the level hands over: centre, width/height, the direction along it, its sill and fade group */
+export interface DoorSpec {
+  center: number[];
+  w: number;
+  h: number;
+  u: number[];
+  y0: number;
+  fade?: number;
+}
+
+/** one mooring rope: the dock post (world), the boat's cleat (body-local), the rope length */
+export type MooringLine = [
+  post: THREE.Vector3Tuple,
+  local: THREE.Vector3Tuple,
+  ropeLen: number,
+];
+
 interface PropOpts {
-  float?: { pts: number[][]; k: number; h: number } | null;
+  float?: FloatSpec | null;
   lin?: number;
   ang?: number;
   breakF?: number;
   thudF?: number;
   extra?: unknown;
   hp?: number;
-  shard?: {
-    tile: string;
-    n: number;
-    size: number[];
-    burst?: boolean;
-  } | null;
+  shard?: ShardSpec | null;
   mass?: number;
   friction?: number;
   restitution?: number;
@@ -121,11 +130,11 @@ interface PropOpts {
 interface Prop {
   kind: string;
   body: RapierNS.RigidBody;
-  mesh: THREE.Mesh | null;
+  mesh: THREE.Mesh;
   cols: RapierNS.Collider[];
   sunK?: { value: number } | null;
   sunT?: number | null;
-  float: { pts: number[][]; k: number; h: number } | null;
+  float: FloatSpec | null;
   lin: number;
   ang: number;
   wet: boolean;
@@ -134,12 +143,7 @@ interface Prop {
   thudF: number;
   extra: unknown;
   hp: number;
-  shard: {
-    tile: string;
-    n: number;
-    size: number[];
-    burst?: boolean;
-  } | null;
+  shard: ShardSpec | null;
   joint?: RapierNS.ImpulseJoint;
 }
 
@@ -151,11 +155,11 @@ interface Shard {
 }
 
 interface PhysicsSfx {
-  splinter?: () => void;
-  squelch?: () => void;
-  thud?: (volume: number, kind?: string) => void;
-  crash?: () => void;
-  plop?: (volume: number) => void;
+  splinter: () => void;
+  squelch: () => void;
+  thud: (volume: number, kind?: string) => void;
+  crash: () => void;
+  plop: (volume: number) => void;
 }
 
 export class Physics {
@@ -166,8 +170,8 @@ export class Physics {
   fixed: RapierNS.RigidBody;
   frame: number;
   lines: Array<() => void>;
-  onBreak?: (pos: { x: number; y: number; z: number }, kind: string) => void;
-  onSplash?: (pos: { x: number; y: number; z: number }) => void;
+  onBreak?: (pos: RapierNS.Vector, kind: string) => void;
+  onSplash?: (pos: RapierNS.Vector) => void;
   props: Prop[];
   scene: THREE.Scene;
   sfx: PhysicsSfx | null;
@@ -177,7 +181,12 @@ export class Physics {
   t: number;
   world: RapierNS.World;
 
-  constructor(levelWorld, scene, atlas, sfx) {
+  constructor(
+    levelWorld: PhysicsWorld,
+    scene: THREE.Scene,
+    atlas: THREE.Texture,
+    sfx: PhysicsSfx | null
+  ) {
     this.levelWorld = levelWorld;
     this.scene = scene;
     this.atlas = atlas;
@@ -198,7 +207,7 @@ export class Physics {
   }
 
   // ---------- the fixed world ----------
-  staticCol(desc) {
+  staticCol(desc: RapierNS.ColliderDesc) {
     desc.setFriction(0.85).setCollisionGroups(groups(GROUP.STATIC, 0xff_ff));
     return this.world.createCollider(desc, this.fixed);
   }
@@ -215,7 +224,7 @@ export class Physics {
         verts[k + 2] = level.originZ + j * level.cell;
       }
     }
-    const vertIndex = (i, j) => j * (gridSize + 1) + i;
+    const vertIndex = (i: number, j: number) => j * (gridSize + 1) + i;
     for (let j = 0; j < gridSize; j += 1) {
       for (let i = 0; i < gridSize; i += 1) {
         if (
@@ -313,10 +322,16 @@ export class Physics {
   }
 
   // ---------- props ----------
-  material(sunK, opts: MatOpts = {}) {
+  material(sunK: { value: number }, opts: MatOpts = {}) {
     return mat({ map: this.atlas, tiled: true, amb: 0.3, sunK, ...opts });
   }
-  addProp(kind, body, colliders, mesh, opts: PropOpts = {}) {
+  addProp(
+    kind: string,
+    body: RapierNS.RigidBody,
+    colliders: RapierNS.Collider[],
+    mesh: THREE.Mesh,
+    opts: PropOpts = {}
+  ) {
     const matU = mesh?.material as THREE.ShaderMaterial | undefined;
     const prop: Prop = {
       kind,
@@ -345,7 +360,7 @@ export class Physics {
     this.props.push(prop);
     return prop;
   }
-  body(x, y, z, opts: PropOpts = {}) {
+  body(x: number, y: number, z: number, opts: PropOpts = {}) {
     const desc = RAPIER.RigidBodyDesc.dynamic()
       .setTranslation(x, y, z)
       .setLinearDamping(opts.lin ?? 0.05)
@@ -363,7 +378,11 @@ export class Physics {
     }
     return this.world.createRigidBody(desc);
   }
-  col(desc, body, opts: PropOpts = {}) {
+  col(
+    desc: RapierNS.ColliderDesc,
+    body: RapierNS.RigidBody | undefined,
+    opts: PropOpts = {}
+  ) {
     desc
       .setFriction(opts.friction ?? 0.7)
       .setRestitution(opts.restitution ?? 0.1)
@@ -378,7 +397,7 @@ export class Physics {
     }
     return this.world.createCollider(desc, body);
   }
-  boxPoints(halfX, halfY, halfZ) {
+  boxPoints(halfX: number, halfY: number, halfZ: number) {
     void this;
     const points: number[][] = [];
     for (const x of [-halfX, halfX]) {
@@ -390,7 +409,7 @@ export class Physics {
     }
     return points;
   }
-  ringPoints(r, halfHeight, segments = 6) {
+  ringPoints(r: number, halfHeight: number, segments = 6) {
     void this;
     const points: number[][] = [];
     for (const y of [-halfHeight, halfHeight]) {
@@ -402,7 +421,7 @@ export class Physics {
     return points;
   }
 
-  crate(x, y, z, size = 1, opts: PropOpts = {}) {
+  crate(x: number, y: number, z: number, size = 1, opts: PropOpts = {}) {
     const half = size / 2,
       body = this.body(x, y + half, z, opts),
       mass = opts.mass ?? 40 * size * size * size;
@@ -436,7 +455,7 @@ export class Physics {
       shard: { tile: "crate", n: 8, size: [0.22 * size, 0.05, 0.02] },
     });
   }
-  barrel(x, y, z, opts: PropOpts = {}) {
+  barrel(x: number, y: number, z: number, opts: PropOpts = {}) {
     const body = this.body(x, y + 0.5, z, opts),
       mass = opts.mass ?? 26;
     const collider = this.col(
@@ -468,7 +487,15 @@ export class Physics {
     });
   }
   // a log, from a felled tree: a bark cylinder lying along `axis` (end grain at the cut ends); rolls, floats
-  log(x, y, z, len, radius, axis, vel = null) {
+  log(
+    x: number,
+    y: number,
+    z: number,
+    len: number,
+    radius: number,
+    axis: THREE.Vector3,
+    vel: RapierNS.Vector | null = null
+  ) {
     const quat = new THREE.Quaternion().setFromUnitVectors(
       new THREE.Vector3(0, 1, 0),
       axis.clone().normalize()
@@ -518,7 +545,7 @@ export class Physics {
       thudF: mass * 60,
     });
   }
-  pot(x, y, z) {
+  pot(x: number, y: number, z: number) {
     const body = this.body(x, y + 0.3, z),
       mass = 5;
     const collider = this.col(RAPIER.ColliderDesc.cylinder(0.3, 0.21), body, {
@@ -572,7 +599,7 @@ export class Physics {
     });
   }
   // a pumpkin: a ribbed gourd with a stem; one good hit splits it
-  pumpkin(x, y, z, size = 1) {
+  pumpkin(x: number, y: number, z: number, size = 1) {
     const radius = 0.3 * size,
       body = this.body(x, y + radius * 0.8, z, { rotY: Math.random() * 6 }),
       mass = 4 * size * size * size;
@@ -655,7 +682,7 @@ export class Physics {
     });
   }
   // a tall glazed urn
-  urn(x, y, z) {
+  urn(x: number, y: number, z: number) {
     const body = this.body(x, y + 0.42, z, { rotY: Math.random() * 6 }),
       mass = 6;
     const collider = this.col(RAPIER.ColliderDesc.cylinder(0.42, 0.22), body, {
@@ -710,7 +737,16 @@ export class Physics {
       shard: { tile: "urn", n: 12, size: [0.08, 0.07, 0.012] },
     });
   }
-  ball(x, y, z, radius, opts: PropOpts = {}) {
+  ball(
+    x: number,
+    y: number,
+    z: number,
+    radius: number | undefined,
+    opts: PropOpts = {}
+  ) {
+    if (radius === undefined) {
+      throw new Error("ball: no radius");
+    }
     const body = this.body(x, y + radius, z, {
         lin: 0.25,
         ang: 0.6,
@@ -777,7 +813,7 @@ export class Physics {
       ang: 0.6,
     });
   }
-  loaf(x, y, z) {
+  loaf(x: number, y: number, z: number) {
     const body = this.body(x, y + 0.08, z, { rotY: Math.random() }),
       mass = 0.4;
     const collider = this.col(
@@ -807,7 +843,7 @@ export class Physics {
     });
   }
   // furniture to knock about indoors
-  stool(x, y, z) {
+  stool(x: number, y: number, z: number) {
     const body = this.body(x, y + 0.24, z, { rotY: Math.random() * 6 }),
       mass = 4;
     const collider = this.col(RAPIER.ColliderDesc.cylinder(0.24, 0.19), body, {
@@ -851,7 +887,7 @@ export class Physics {
       }
     );
   }
-  chair(x, y, z, yaw = 0) {
+  chair(x: number, y: number, z: number, yaw = 0) {
     const body = this.body(x, y + 0.45, z, { rotY: yaw }),
       mass = 6;
     const colliders = [
@@ -916,7 +952,7 @@ export class Physics {
       }
     );
   }
-  cup(x, y, z) {
+  cup(x: number, y: number, z: number) {
     const body = this.body(x, y + 0.06, z, { rotY: Math.random() * 6 }),
       mass = 0.3;
     const collider = this.col(RAPIER.ColliderDesc.cylinder(0.06, 0.05), body, {
@@ -949,7 +985,7 @@ export class Physics {
       }
     );
   }
-  sack(x, y, z) {
+  sack(x: number, y: number, z: number) {
     const body = this.body(x, y + 0.22, z, {
         rotY: Math.random() * 6,
         ang: 0.6,
@@ -990,7 +1026,7 @@ export class Physics {
     );
   }
   // a door on a hinge: a revolute joint with limits and a motor that springs it shut
-  door(spec) {
+  door(spec: DoorSpec) {
     const width = spec.w - 0.08,
       height = spec.h - 0.04,
       thick = 0.07,
@@ -1029,14 +1065,7 @@ export class Physics {
       body,
       true
     );
-    const hinge = joint as RapierNS.ImpulseJoint & {
-      setLimits: (min: number, max: number) => void;
-      configureMotorPosition: (
-        target: number,
-        stiffness: number,
-        damping: number
-      ) => void;
-    };
+    const hinge = joint as RapierNS.RevoluteImpulseJoint;
     hinge.setLimits(-1.62, 1.62);
     hinge.configureMotorPosition(0, 30, 9);
     const builder = new Builder();
@@ -1067,7 +1096,7 @@ export class Physics {
     prop.joint = joint;
     return prop;
   }
-  remove(prop) {
+  remove(prop: Prop) {
     for (const collider of prop.cols) {
       this.byCollider.delete(collider.handle);
     }
@@ -1080,7 +1109,7 @@ export class Physics {
 
   // a breakable prop shatters into shards of its own material that scatter (away from a blow, if there was one),
   // settle and fade: pots and urns into sherds, pumpkins into chunks, crates into boards, barrels into staves
-  breakProp(prop, push = null) {
+  breakProp(prop: Prop, push: { x: number; z: number } | null = null) {
     if (!this.props.includes(prop)) {
       return;
     }
@@ -1169,12 +1198,16 @@ export class Physics {
     }
     this.onBreak?.(pos, prop.kind);
   }
-  breakPot(prop) {
+  breakPot(prop: Prop) {
     this.breakProp(prop);
   }
 
   // ---------- joints: a rope bridge, hanging signs, a moored boat ----------
-  bridge(from, to, { n: count = 7, width = 1.15, slack = 1.04 } = {}) {
+  bridge(
+    from: THREE.Vector3Tuple,
+    to: THREE.Vector3Tuple,
+    { n: count = 7, width = 1.15, slack = 1.04 } = {}
+  ) {
     const start = new THREE.Vector3(...from),
       end = new THREE.Vector3(...to),
       span = start.distanceTo(end),
@@ -1227,7 +1260,12 @@ export class Physics {
       const mesh = new THREE.Mesh(geo, this.material({ value: 1 }));
       planks.push(this.addProp("plank", body, [collider], mesh));
     }
-    const link = (body1, anchor1, body2, anchor2) =>
+    const link = (
+      body1: RapierNS.RigidBody,
+      anchor1: RapierNS.Vector,
+      body2: RapierNS.RigidBody,
+      anchor2: RapierNS.Vector
+    ) =>
       this.world.createImpulseJoint(
         RAPIER.JointData.spherical(anchor1, anchor2),
         body1,
@@ -1342,7 +1380,7 @@ export class Physics {
     return planks;
   }
   // a thin line set (ropes, chains), PS1 line primitives
-  rope(max) {
+  rope(max: number) {
     const geometry = new THREE.BufferGeometry(),
       positions = new Float32Array(max * 2 * 3);
     geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
@@ -1361,7 +1399,7 @@ export class Physics {
     lineSet.frustumCulled = false;
     this.scene.add(lineSet);
     return {
-      set: (pts) => {
+      set: (pts: THREE.Vector3[]) => {
         const count = Math.min(pts.length, max * 2);
         for (let i = 0; i < count; i += 1) {
           positions[i * 3] = pts[i].x;
@@ -1374,7 +1412,11 @@ export class Physics {
     };
   }
   // a sign hanging from a hinge (axis along x: it faces +-z and swings toward and away)
-  sign(pivot, tile, { w: width = 0.75, h: height = 0.6 } = {}) {
+  sign(
+    pivot: number[],
+    tile: string,
+    { w: width = 0.75, h: height = 0.6 } = {}
+  ) {
     const [x, y, z] = pivot,
       centerY = y - height / 2 - 0.06;
     const body = this.world.createRigidBody(
@@ -1434,7 +1476,7 @@ export class Physics {
     });
     return prop;
   }
-  boat(geo, pos, moor) {
+  boat(geo: THREE.BufferGeometry, pos: number[], moor: MooringLine[]) {
     const body = this.world.createRigidBody(
       RAPIER.RigidBodyDesc.dynamic()
         .setTranslation(pos[0], pos[1], pos[2])
@@ -1537,7 +1579,7 @@ export class Physics {
   }
 
   // ---------- each step ----------
-  step(dt, time) {
+  step(dt: number, time: number) {
     this.t = time;
     this.frame += 1;
     // buoyancy: push up at each sample point under the waves, in proportion to how deep it is; water drag
@@ -1548,7 +1590,7 @@ export class Physics {
     }
     this.world.step(this.events);
     // knocks and breakages
-    const breaks = new Set();
+    const breaks = new Set<Prop>();
     this.events.drainContactForceEvents((e) => {
       const force = e.totalForceMagnitude();
       for (const handle of [e.collider1(), e.collider2()]) {
@@ -1572,8 +1614,11 @@ export class Physics {
     this.sync();
   }
   // one floating prop: buoyancy at each sample point, then water drag
-  floatProp(prop, dt, time) {
+  floatProp(prop: Prop, dt: number, time: number) {
     const floatSpec = prop.float;
+    if (floatSpec === null) {
+      throw new Error("floatProp: prop does not float");
+    }
     const { body } = prop,
       pos = body.translation();
     if (pos.y > 2.5 || (body.isSleeping() && pos.y > 0.8)) {
@@ -1614,7 +1659,12 @@ export class Physics {
     }
   }
   // a contact force on one collider's prop: it breaks, or thuds
-  contactForce(prop, force, time, breaks) {
+  contactForce(
+    prop: Prop | undefined,
+    force: number,
+    time: number,
+    breaks: Set<Prop>
+  ) {
     if (!prop) {
       return;
     }
@@ -1627,7 +1677,7 @@ export class Physics {
       this.sfx?.thud(Math.min(1, force / (prop.thudF * 5)), prop.kind);
     }
   }
-  fadeShard(index, dt) {
+  fadeShard(index: number, dt: number) {
     const shard = this.shards[index];
     shard.life -= dt;
     const pos = shard.body.translation(),
@@ -1641,7 +1691,7 @@ export class Physics {
       this.shards.splice(index, 1);
     }
   }
-  syncOne(prop) {
+  syncOne(prop: Prop) {
     void this;
     const pos = prop.body.translation(),
       rotation = prop.body.rotation();

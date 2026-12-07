@@ -2,10 +2,11 @@
 // 6-10 sided limbs, a lofted torso, a lathe head with a little nose, collars and thumbs, and one
 // small hand-painted 128x128 texture holding the face, hair, clothes and shoes (shading painted in).
 // (Copied from lab/ps1-neon-room; adds the 'hero' outfit, look overrides and the sun factor for Pebble Harbor.)
+
+import { canvasTex, mat, rng } from "@df/engine/ps1.ts";
+import { defineSprite, spriteIsBaked, spriteTex } from "@df/engine/textures.ts";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { mat, rng, canvasTex } from "@df/engine/ps1.ts";
-import { defineSprite, spriteIsBaked, spriteTex } from "@df/engine/textures.ts";
 
 const ATLAS_UNITS = 64; // atlas layout units; the canvas is drawn at 2x (128 px) for finer detail
 const TEX = 128;
@@ -27,9 +28,12 @@ const REGIONS = {
 // a loft of elliptical rings (top to bottom), front (+z) in the middle of the texture region.
 // ring: [y, rx, rz, cz = 0, nose = 0]; th0..th1 limits the angle (0 is the front, pi the back),
 // so hair shells and hoods can wrap round the back and leave the face open
+type Ring = [y: number, rx: number, rz: number, cz?: number, nose?: number];
+type Rng = () => number;
+
 function loft(
-  rings,
-  reg,
+  rings: Ring[],
+  reg: number[],
   {
     n: sides = 8,
     capTop = false,
@@ -42,9 +46,13 @@ function loft(
     uv: number[] = [],
     idx: number[] = [];
   const [yTop] = rings[0];
-  const [yBottom] = rings.at(-1);
-  const uAt = (u) => (reg[0] + u * reg[2]) / ATLAS_UNITS,
-    vAt = (f) => 1 - (reg[1] + f * reg[3]) / ATLAS_UNITS;
+  const lastRing = rings.at(-1);
+  if (!lastRing) {
+    throw new Error("loft: no rings");
+  }
+  const [yBottom] = lastRing;
+  const uAt = (u: number) => (reg[0] + u * reg[2]) / ATLAS_UNITS,
+    vAt = (f: number) => 1 - (reg[1] + f * reg[3]) / ATLAS_UNITS;
   for (const [y, radiusX, radiusZ, centerZ = 0, nose = 0] of rings) {
     const along = (yTop - y) / (yTop - yBottom || 1);
     for (let i = 0; i <= sides; i += 1) {
@@ -69,7 +77,7 @@ function loft(
       idx.push(a, c, d, a, d, b);
     }
   }
-  const cap = (ringIdx, top) => {
+  const cap = (ringIdx: number, top: boolean) => {
     const [y, , , centerZ = 0] = rings[ringIdx];
     const centerIdx = pos.length / 3;
     pos.push(0, y, centerZ);
@@ -145,7 +153,7 @@ const GEO = (() => {
     REGIONS.fore,
     { n: 6 }
   );
-  const thumb = (side) => {
+  const thumb = (side: number) => {
     const thumbGeo = loft(
       [
         [0, 0.011, 0.013],
@@ -160,7 +168,7 @@ const GEO = (() => {
     thumbGeo.translate(0.018 * side, -0.245, 0.03);
     return thumbGeo;
   };
-  const hips = (kind) => {
+  const hips = (kind: string) => {
     if (kind === "skirt") {
       return loft(
         [
@@ -401,11 +409,15 @@ const GEO = (() => {
     phone: new THREE.BoxGeometry(0.035, 0.07, 0.01),
   };
 })();
+type GeoName = keyof typeof GEO;
 // flat shading: each face lit as one plane, so the low-poly shapes read clearly even at night
-for (const k of Object.keys(GEO)) {
-  if (GEO[k].index) {
-    GEO[k] = GEO[k].toNonIndexed();
-    GEO[k].computeVertexNormals();
+{
+  const parts: Record<GeoName, THREE.BufferGeometry> = GEO;
+  for (const k of Object.keys(parts) as GeoName[]) {
+    if (parts[k].index) {
+      parts[k] = parts[k].toNonIndexed();
+      parts[k].computeVertexNormals();
+    }
   }
 }
 // small parts use plain uv boxes; point their uvs at one atlas region
@@ -415,7 +427,7 @@ for (const [k, reg] of [
   ["wizBrim", REGIONS.hat],
   ["backpack", REGIONS.bag],
   ["shoulderBag", REGIONS.bag],
-] as [string, number[]][]) {
+] as [GeoName, number[]][]) {
   const { uv } = GEO[k].attributes;
   for (let i = 0; i < uv.count; i += 1) {
     uv.setXY(
@@ -440,7 +452,23 @@ const HAIR = [
   "#3ab8e0",
   "#d8c060",
 ];
-const OUTFITS = {
+/** An outfit's palette and cut: colours are picked from the lists; `bottom: "same"` matches the top. */
+interface Outfit {
+  top: string[];
+  bottom: string | string[];
+  shoe: string[];
+  inner?: string;
+  hips: string;
+  torso: "torso" | "puffer" | "slim";
+  legs?: string;
+  trim?: string[];
+  hood?: boolean;
+  young?: boolean;
+  short?: boolean;
+  vest?: boolean;
+  band?: boolean;
+}
+const OUTFITS: Record<string, Outfit> = {
   suit: {
     top: ["#1c1e26", "#2a2c34", "#20283a", "#34343c", "#4a4a52"],
     bottom: "same",
@@ -627,24 +655,40 @@ const STREET_OUTFITS = [
   "tee",
 ];
 
-const shade = (hex, factor) => {
+const shade = (hex: THREE.ColorRepresentation | undefined, factor: number) => {
   const color = new THREE.Color(hex);
   color.multiplyScalar(factor);
   return `#${color.getHexString()}`;
 };
-const mix = (a, b, t) => {
+const mix = (
+  a: THREE.ColorRepresentation | undefined,
+  b: THREE.ColorRepresentation | undefined,
+  t: number
+) => {
   const color = new THREE.Color(a).lerp(new THREE.Color(b), t);
   return `#${color.getHexString()}`;
 };
 
+/** How a painted region is lit in the shading pass: brighter at the top, darker at the bottom, cloth grain. */
+interface RegionShade {
+  top: number;
+  bot: number;
+  noise: number;
+}
+
 // paint a person's texture: laid out in 64 units, drawn at 2x so faces and seams get real pixels.
 // Bold, readable shapes (big eyes, striped ties, clear buttons) rather than fine noise.
-function paint(look, rand) {
+function paint(look: PersonLook, rand: Rng) {
   return canvasTex(TEX, TEX, (g) => paintPerson(g, look, rand));
 }
 
 // how far down the head the hair runs at column x (side: 0 front .. 1 back)
-function hairRowEnd(look, x, side, back) {
+function hairRowEnd(
+  look: Pick<PersonLook, "hairStyle" | "fringe">,
+  x: number,
+  side: number,
+  back: number
+) {
   let rowEnd: number;
   if (side < 0.24) {
     if (look.hairStyle === "buzz") {
@@ -662,35 +706,43 @@ function hairRowEnd(look, x, side, back) {
   return look.hairStyle === "buzz" ? Math.min(rowEnd, 8) : rowEnd;
 }
 
-function paintPerson(g, look, rand) {
+function paintPerson(g: CanvasRenderingContext2D, look: PersonLook, rand: Rng) {
   g.scale(2, 2);
-  const block = (x, y, color, w = 1, h = 1) => {
+  const block = (x: number, y: number, color: string, w = 1, h = 1) => {
     g.fillStyle = color;
     g.fillRect(x, y, w, h);
   };
-  const pixel = (x, y, color, w = 1, h = 1) =>
+  const pixel = (x: number, y: number, color: string, w = 1, h = 1) =>
     block(x / 2, y / 2, color, w / 2, h / 2); // one real pixel
-  const MAJOR = new Set(Object.values(REGIONS)),
-    shadeRegs = new Map();
+  const MAJOR = new Set<number[]>(Object.values(REGIONS)),
+    shadeRegs = new Map<number[], RegionShade>();
   // flat fill now; the cylinder light (front bright, back dark) is applied at the end, once per region
-  const wrap = (reg, col, { top = 0.08, bot = 0.1, noise = 0.05 } = {}) => {
+  const wrap = (
+    reg: number[],
+    col: string,
+    { top = 0.08, bot = 0.1, noise = 0.05 } = {}
+  ) => {
     block(reg[0], reg[1], col, reg[2], reg[3]);
     if (MAJOR.has(reg)) {
       shadeRegs.set(reg, { top, bot, noise });
     }
   };
-  const mid = (reg) => reg[0] + reg[2] / 2;
-  const tone = (c, k) => shade(c, k);
-  const dash = (x, y, w, color) => {
+  const mid = (reg: number[]) => reg[0] + reg[2] / 2;
+  const tone = (c: string, k: number) => shade(c, k);
+  const dash = (x: number, y: number, w: number, color: string) => {
     for (let i = 0; i < w * 2; i += 2) {
       pixel(x * 2 + i, y * 2, color);
     }
   };
 
   const torsoCaseSuit = () => {
+    const { inner } = look;
+    if (inner === undefined) {
+      throw new Error(`paintPerson: outfit "${look.kind}" has no inner colour`);
+    }
     for (let y = 0; y < 11; y += 1) {
       const w = Math.max(0, 5 - Math.floor(y / 2));
-      block(midX - w, topY + y, look.inner, w * 2, 1);
+      block(midX - w, topY + y, inner, w * 2, 1);
     }
     if (look.kind === "suit") {
       suitTie();
@@ -983,7 +1035,7 @@ function paintPerson(g, look, rand) {
     block(REGIONS.torso[0], topY + 17, "#1a2a6a", 32, 7);
     block(REGIONS.torso[0], topY + 17, "#2a3a8a", 32, 0.5); // apron
   };
-  const torsoByKind = {
+  const torsoByKind: Record<string, () => void> = {
     suit: torsoCaseSuit,
     officeLady: torsoCaseSuit,
     hoodie: torsoCaseHoodie,
@@ -1004,7 +1056,7 @@ function paintPerson(g, look, rand) {
     cook: torsoCaseCook,
   };
   // one eye and its brow (s: -1 left, 1 right)
-  const paintEye = (side) => {
+  const paintEye = (side: number) => {
     const eyeX = side < 0 ? faceX - 7 : faceX + 3; // eye: 4 px wide
     pixel(eyeX - (side < 0 ? 1 : 0), 9, brow, 5, 1);
     pixel(eyeX + (side < 0 ? 0 : 1), 8, brow, 3, 1); // brow, thicker at the inside
@@ -1057,7 +1109,7 @@ function paintPerson(g, look, rand) {
     pixel(faceX - 5, 20, tone(beardCol, 0.85));
     pixel(faceX + 5, 20, tone(beardCol, 0.85));
   };
-  const paintBeardFill = (beardCol) => {
+  const paintBeardFill = (beardCol: string) => {
     for (let y = 17; y < 25; y += 1) {
       for (let x = faceX - 9; x <= faceX + 9; x += 1) {
         if (beardGap(x, y)) {
@@ -1067,7 +1119,7 @@ function paintPerson(g, look, rand) {
       }
     }
   };
-  const beardGap = (x, y) =>
+  const beardGap = (x: number, y: number) =>
     (y >= 20 && y <= 21 && Math.abs(x - faceX) < 4) ||
     Math.abs(x - faceX) > 9 - Math.max(0, y - 22) * 2;
   const paintStubble = () => {
@@ -1436,7 +1488,7 @@ function paintPerson(g, look, rand) {
       block(x + 0.5, y + 1.5, tone(topCol, 0.85), 0.5, 1);
     } // folds
     block(REGIONS.torso[0], topY + 23, tone(topCol, 0.6), 32, 1); // hem
-    const button = (x, y, color = "#141016") => {
+    const button = (x: number, y: number, color = "#141016") => {
       block(x, y, color, 1, 1);
       pixel(x * 2, y * 2, "#c8c8d0");
     };
@@ -1661,30 +1713,31 @@ interface PersonOpts {
   amb?: number;
   sunK?: { value: number };
   headScale?: number;
-  look?: Record<string, unknown>;
+  look?: Partial<PersonLook>;
 }
 
-interface PersonLook {
+/** A person's look as rolled from the seed and the outfit, plus the extras only a named person's overrides set. */
+interface RolledLook {
   kind: string;
   top: string;
   skin: string;
   hair: string;
   shoe: string;
   bottom: string;
-  inner: string;
+  inner?: string;
   tie: string;
   hips: string;
-  legs: string;
+  legs?: string;
   tights: string;
-  short: boolean;
+  short?: boolean;
   trim: string;
   print: string | null;
-  band: unknown;
+  band?: boolean;
   sneaker: boolean;
   mask: boolean;
   glasses: boolean;
-  hood: boolean;
-  helmet: unknown;
+  hood?: boolean;
+  helmet?: boolean;
   hat: string;
   bag: string;
   iris: string;
@@ -1695,20 +1748,42 @@ interface PersonLook {
   necklace: boolean;
   watch: boolean;
   swoosh: string;
-  [key: string]: unknown;
+  beard?: boolean;
+  moustache?: boolean;
+  beardCol?: string;
+  longBeard?: boolean;
+  hoodCol?: string;
+  collarCol?: string;
+  kettle?: boolean;
+  mail?: boolean;
+  gloves?: boolean;
+  bagLogo?: string;
+  hatLogo?: string;
 }
+
+/** The finished look: the rolled one with its derived parts (tie stripe, hair style, fringe, hat kind). */
+interface PersonLook extends RolledLook {
+  tie2: string;
+  hairStyle: string;
+  fringe: boolean;
+  knit: boolean;
+  wizardHat: boolean;
+}
+
+/** Picks one entry of a palette at random (a lone colour is returned as is). */
+type Picker = (a: string | string[]) => string;
 
 // build one person. o: { outfit, umb: 'clear'|'color'|'none', phone, smoke, seed, hairStyle, ... }
 // the random part of a person's look: skin, hair, clothes colours, accessories (the r() calls run in this order)
 function rollLook(
   opts: PersonOpts,
-  rand,
-  pick,
-  kind,
-  outfit,
-  top,
-  female
-): PersonLook {
+  rand: Rng,
+  pick: Picker,
+  kind: string,
+  outfit: Outfit,
+  top: string,
+  female: boolean
+): RolledLook {
   return {
     kind,
     top,
@@ -1748,20 +1823,20 @@ function rollLook(
 
 // the look's derived parts: the tie's stripe, collar colour, hair style, whether a knit cap or wizard hat is worn
 function finishLook(
-  look: PersonLook,
+  look: RolledLook & Partial<PersonLook>,
   opts: PersonOpts,
-  rand,
-  pick,
-  kind,
-  outfit,
-  top,
-  female
-) {
+  rand: Rng,
+  pick: Picker,
+  kind: string,
+  outfit: Outfit,
+  top: string,
+  female: boolean
+): asserts look is PersonLook {
   Object.assign(look, opts.look || {});
   look.tie2 = shade(look.tie, 1.7);
-  let collarCol: string = top;
+  let collarCol: string | undefined = top;
   if (opts.look?.collarCol) {
-    collarCol = opts.look.collarCol as string;
+    ({ collarCol } = opts.look);
   } else if (kind === "suit" || kind === "officeLady") {
     collarCol = outfit.inner;
   } else if (kind === "hero") {
@@ -1785,7 +1860,8 @@ function finishLook(
 // without a scene: same seed, same rng call order, same pixels out
 function deriveLook(seed: number, opts: PersonOpts) {
   const rand = rng(seed * 7919 + 13);
-  const pick = (a) => (Array.isArray(a) ? a[Math.trunc(rand() * a.length)] : a);
+  const pick: Picker = (a) =>
+    Array.isArray(a) ? a[Math.trunc(rand() * a.length)] : a;
   const kind = opts.outfit || pick(STREET_OUTFITS);
   const outfit = OUTFITS[kind];
   const top = pick(opts.top || outfit.top);
@@ -1803,7 +1879,37 @@ function deriveLook(seed: number, opts: PersonOpts) {
   return { r: rand, kind, F: outfit, female, look };
 }
 
-export function makePerson(parent, seed, opts: PersonOpts = {}) {
+/** A built person: the rig's joints, its walk state, and the poses held over the walk cycle. */
+export interface Person {
+  root: THREE.Group;
+  body: THREE.Group;
+  hips: THREE.Group;
+  torso: THREE.Group;
+  head: THREE.Group;
+  /** [upper, lower] per leg and per arm */
+  legs: THREE.Group[][];
+  arms: THREE.Group[][];
+  umb: THREE.Group | null;
+  phase: number;
+  scale: number;
+  /** arm poses that override the swing, keyed `arm0` / `arm1`: [upper, lower] rotations */
+  fixed: Record<string, number[]>;
+  seed: number;
+  stride: number;
+  seated?: boolean;
+  tip?: THREE.Mesh;
+  smoker?: boolean;
+  wave?: boolean;
+  cook?: boolean;
+  /** extra head turn while standing still */
+  look?: number;
+}
+
+export function makePerson(
+  parent: THREE.Scene,
+  seed: number,
+  opts: PersonOpts = {}
+): Person {
   const { r: rand, kind, F: outfit, female, look } = deriveLook(seed, opts);
   // named people (the page option) take their texture from the sprite
   // register when the files served one — the bake proves those bytes are
@@ -1832,7 +1938,7 @@ export function makePerson(parent, seed, opts: PersonOpts = {}) {
     const hips = new THREE.Group();
     hips.position.y = 0.94;
     body.add(hips);
-    let hipsGeo = "hips";
+    let hipsGeo: GeoName = "hips";
     if (look.hips === "coat") {
       hipsGeo = "coat";
     } else if (look.hips === "skirt") {
@@ -1856,7 +1962,7 @@ export function makePerson(parent, seed, opts: PersonOpts = {}) {
   };
   const { root, scale, body, hips, torso, head } = rig();
   const collarGeo = () => {
-    const collar = {
+    const collarByKind: Record<string, GeoName | null> = {
       suit: "collarOpen",
       officeLady: "collarOpen",
       trench: "collarOpen",
@@ -1875,7 +1981,8 @@ export function makePerson(parent, seed, opts: PersonOpts = {}) {
       robe: look.hood ? null : "hoodDown",
       digger: look.hood ? null : "hoodDown",
       wizard: null,
-    }[kind];
+    };
+    const collar = collarByKind[kind];
     if (collar) {
       torso.add(new THREE.Mesh(GEO[collar], doubleMat));
     }
@@ -1920,7 +2027,14 @@ export function makePerson(parent, seed, opts: PersonOpts = {}) {
   };
   hairGeo();
   const limbs = () => {
-    const limb = (limbParent, x, y, geoA, geoB, lenA) => {
+    const limb = (
+      limbParent: THREE.Group<THREE.Object3DEventMap>,
+      x: number,
+      y: number,
+      geoA: GeoName,
+      geoB: GeoName,
+      lenA: number
+    ) => {
       const upper = new THREE.Group();
       upper.position.set(x, y, 0);
       limbParent.add(upper);
@@ -1995,24 +2109,7 @@ export function makePerson(parent, seed, opts: PersonOpts = {}) {
     } else if (look.hips === "gown") {
       stride = 0.55;
     }
-    const person: {
-      root: THREE.Group;
-      body: THREE.Group;
-      hips: THREE.Group;
-      torso: THREE.Group;
-      head: THREE.Group;
-      legs: THREE.Group[][];
-      arms: THREE.Group[][];
-      umb: THREE.Group | null;
-      phase: number;
-      scale: number;
-      fixed: Record<string, number[]>;
-      seed: number;
-      stride: number;
-      seated?: boolean;
-      tip?: THREE.Mesh;
-      smoker?: boolean;
-    } = {
+    const person: Person = {
       root,
       body,
       hips,
@@ -2338,7 +2435,7 @@ const PHONE_GLOW = mat({
 
 // pose helpers
 export function seat(
-  person,
+  person: Person,
   { legs = -1.45, knees = 1.45, arms = [-0.7, -0.8] } = {}
 ) {
   person.seated = true;
@@ -2351,7 +2448,7 @@ export function seat(
 }
 
 // walk cycle (speed in m/s) or idle when speed is 0
-export function animate(person, speed, dt, t) {
+export function animate(person: Person, speed: number, dt: number, t: number) {
   const moving = speed > 0.05;
   const gait = moving ? Math.min(1, speed / 1.1) : 0;
   person.phase += (dt * speed * 4.6) / person.scale;
@@ -2370,7 +2467,7 @@ export function animate(person, speed, dt, t) {
     person.torso.rotation.x =
       0.05 * gait + (moving ? 0 : Math.sin(t * 1.7 + person.phase) * 0.012);
   }
-  const arm = (i, swing) => {
+  const arm = (i: number, swing: number) => {
     const fixed = person.fixed[`arm${i}`];
     if (fixed) {
       person.arms[i][0].rotation.x = fixed[0];

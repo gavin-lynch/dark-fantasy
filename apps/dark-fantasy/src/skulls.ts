@@ -1,12 +1,14 @@
 // Skulls (the collectables): the bone-white skulls of the lost, eyes glowing, a ghostly halo. A soft
 // beam of light stands over each one, bright at the bottom and fading out 14 m up. Free all fifteen and
 // the finale begins; lose the knight and the freed skulls return to their resting places.
-import * as THREE from "three";
+
+import type { RigidBody } from "@dimforge/rapier3d-compat";
 import { mat } from "@df/engine/ps1.ts";
-import { blobShadow } from "@df/kit/shadow.ts";
-import type { Player } from "./player.ts";
-import type { Feedback } from "@df/kit/feedback.ts";
 import type { World } from "@df/engine/world.ts";
+import type { Feedback } from "@df/kit/feedback.ts";
+import { blobShadow } from "@df/kit/shadow.ts";
+import * as THREE from "three";
+import type { Player } from "./player.ts";
 import type { Sfx } from "./sfx.ts";
 
 /** The slice of game state the skulls read and write. */
@@ -16,7 +18,7 @@ export interface SkullGameStatus {
 }
 
 export type GemFollow = {
-  body: { translation: () => { x: number; y: number; z: number } };
+  body: Pick<RigidBody, "translation" | "rotation">;
   local: THREE.Vector3;
 } | null;
 
@@ -48,7 +50,7 @@ export function createSkulls(deps: SkullDeps) {
 
   const GEM_COLS = ["#8affd8", "#7ae0ff", "#b8ffc8", "#c8f0ff", "#9ab8ff"];
   const SKULL = (() => {
-    const flat = (geo) => {
+    const flat = (geo: THREE.IcosahedronGeometry | THREE.BoxGeometry) => {
       const nonIndexed = geo.toNonIndexed();
       nonIndexed.computeVertexNormals();
       return nonIndexed;
@@ -95,9 +97,14 @@ export function createSkulls(deps: SkullDeps) {
     return geo;
   })();
 
-  function makeSkull(col) {
+  function makeSkull(col: string) {
     const group = new THREE.Group(),
-      at2 = (mesh, x, y, z) => {
+      at2 = (
+        mesh: THREE.Object3D<THREE.Object3DEventMap>,
+        x: number,
+        y: number,
+        z: number
+      ) => {
         mesh.position.set(x, y, z);
         group.add(mesh);
         return mesh;
@@ -176,7 +183,13 @@ export function createSkulls(deps: SkullDeps) {
   });
   let gotCount = 0;
 
-  function updateGem(gem, dt, playing, state, player: Player) {
+  function updateGem(
+    gem: Gem,
+    dt: number,
+    playing: boolean,
+    state: SkullGameStatus,
+    player: Player
+  ) {
     if (gem.got) {
       return;
     }
@@ -221,7 +234,7 @@ export function createSkulls(deps: SkullDeps) {
       sfx.gem(gotCount);
       deps.feedback.flash("pickup");
       player.hp = Math.min(player.maxHp, player.hp + 2); // a freed soul mends you a little
-      player.hero.anim.cheer();
+      player.hero.anim?.cheer();
       if (player.grounded) {
         player.vel.y = Math.max(player.vel.y, 3.2);
       }
@@ -231,14 +244,19 @@ export function createSkulls(deps: SkullDeps) {
     }
   }
 
-  function update(dt, playing, state, player: Player) {
+  function update(
+    dt: number,
+    playing: boolean,
+    state: SkullGameStatus,
+    player: Player
+  ) {
     for (const gem of gems) {
       updateGem(gem, dt, playing, state, player);
     }
   }
 
   // the freed skulls return to their resting places (the knight fell)
-  function returnSkulls(state) {
+  function returnSkulls(state: Pick<SkullGameStatus, "gems">) {
     let returned = 0;
     for (const gem of gems) {
       if (gem.got) {

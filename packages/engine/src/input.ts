@@ -2,13 +2,14 @@
 // gamepad and the touch controls, folded through the title's InputMap into one
 // IntentFrame the game step reads each frame (intents.ts). Also the title/pause
 // flow (start, pause, the pause pages) and the PS1 feature toggles (1-6).
-import { features, setFeature } from "./ps1.ts";
-import type { Frame } from "./ps1.ts";
-import { Touch } from "./touch.ts";
-import { KeyActions } from "./bindings.ts";
+
 import type { Audio } from "./audio.ts";
-import type { IntentFrame, InputMap, PadState } from "./intents.ts";
+import { KeyActions } from "./bindings.ts";
+import type { InputMap, IntentFrame, PadState } from "./intents.ts";
 import { composeIntents } from "./intents.ts";
+import type { Frame } from "./ps1.ts";
+import { features, setFeature } from "./ps1.ts";
+import { Touch } from "./touch.ts";
 
 // what input needs of the camera, the HUD and the player, typed structurally so
 // the engine doesn't reach into the std tier
@@ -186,7 +187,7 @@ export function createInput<P>(deps: InputDeps<P>) {
       label: () => `CRT ${frame.features().crt ? "ON" : "OFF"}`,
     },
   };
-  function toggle(slot) {
+  function toggle(slot: number) {
     const entry = toggles[slot];
     if (!entry) {
       return;
@@ -197,7 +198,7 @@ export function createInput<P>(deps: InputDeps<P>) {
 
   // the menu keys (title start, pause, the pause pages) come off the
   // bindings table now; true when the key was for the menus
-  function menuKey(e) {
+  function menuKey(e: KeyboardEvent) {
     const cmd = keys.menuCmd(e.code, state.mode);
     if (cmd === "start") {
       startGame();
@@ -214,7 +215,7 @@ export function createInput<P>(deps: InputDeps<P>) {
   }
 
   // the keys that mean a command the instant they go down: music, the toggles
-  function commandKey(e) {
+  function commandKey(e: KeyboardEvent) {
     if (e.code === "KeyM") {
       state.music = sfx.toggleMusic();
       deps.toast(`MUSIC ${state.music ? "ON" : "OFF"}`);

@@ -3,13 +3,25 @@
 // bridge coming straight in, the grand stairs inside each side wall, the open belfry (the bell itself is
 // keep.ts's), and the courtyard with its well, braziers, cart, hay, weapon rack, training dummy and
 // statues. KEEP's coordinates are the keep's footprint; everything else reads them from there.
-import * as THREE from "three";
-import { GLOW, brazier, cart, decal, rbox, statue } from "./structures.ts";
-import { KEEP_Y } from "./terrain.ts";
-import { add, cross, norm } from "@df/engine/v3.ts";
-import type { BoxOpts } from "./structures.ts";
 
-type Vec3 = number[];
+import { add, cross, norm } from "@df/engine/v3.ts";
+import * as THREE from "three";
+import type { Builder } from "@df/engine/builder.ts";
+import type { World } from "@df/engine/world.ts";
+import type { BoxOpts, FireSpot, Vec3 } from "./structures.ts";
+import { brazier, cart, decal, GLOW, rbox, statue } from "./structures.ts";
+import { KEEP_Y } from "./terrain.ts";
+
+// one outer face of the curtain wall: its run along `axis`, the fixed coordinate across it, and which way is out
+interface WallEdge {
+  a0: number;
+  a1: number;
+  fixed: number;
+  axis: "x" | "z";
+  out: number;
+}
+// a point on a wall edge: `along` it, `depth` out from its face, as [x, z]
+type EdgePoint = (along: number, depth: number) => [number, number];
 
 // ---------- Blackspire Keep ----------
 // On the crag top: curtain walls 48 x 42 m round a courtyard, machicolated and buttressed, with a wall-walk all
@@ -19,16 +31,22 @@ type Vec3 = number[];
 // corner turrets, a spire tower and a rose window. Its ground floor is the great hall (see keepHall), shut
 // behind a pair of great doors until the shards are found.
 export const KEEP = { X: 24, ZS: -66, ZN: -108, T: 3 };
-export function castle(builder, twoSided, decals, world, fires) {
+export function castle(
+  builder: Builder,
+  twoSided: Builder,
+  decals: Builder,
+  world: World,
+  fires: FireSpot[]
+) {
   const { X: halfWidth, ZS: southZ, ZN: northZ, T: wallThick } = KEEP,
     top = KEEP_Y + 10;
   const cast = (
-    x0,
-    y0,
-    z0,
-    x1,
-    y1,
-    z1,
+    x0: number,
+    y0: number,
+    z0: number,
+    x1: number,
+    y1: number,
+    z1: number,
     scale = 3,
     under = false,
     opts: BoxOpts = {}
@@ -45,7 +63,15 @@ export function castle(builder, twoSided, decals, world, fires) {
       });
     }
   };
-  const deco = (x0, y0, z0, x1, y1, z1, scale = 2) =>
+  const deco = (
+    x0: number,
+    y0: number,
+    z0: number,
+    x1: number,
+    y1: number,
+    z1: number,
+    scale = 2
+  ) =>
     builder.box(x0, y0, z0, x1, y1, z1, {
       tiles: { side: "castle", top: "castleTop", bottom: "castle" },
       scale,
@@ -99,9 +125,9 @@ export function castle(builder, twoSided, decals, world, fires) {
       [-25.6, -109.6],
       [25.6, -109.6],
     ];
-    const nearTower = (x, z, pad = 5.0) =>
+    const nearTower = (x: number, z: number, pad = 5.0) =>
       towers.some(([tx, tz]) => Math.hypot(x - tx, z - tz) < pad);
-    const gateZone = (x, z) =>
+    const gateZone = (x: number, z: number) =>
       (z > southZ - 4 && Math.abs(x) < 9.5) ||
       (x < -halfWidth + 4 && Math.abs(z - westGateZ) < 6);
     return { WG: westGateZ, wg0, wg1, towers, nearTower, gateZone };
@@ -109,13 +135,13 @@ export function castle(builder, twoSided, decals, world, fires) {
   const { WG: westGateZ, wg0, wg1, towers, nearTower, gateZone } = cWalls();
   const cEdge = () => {
     // the outer edge: a machicolated band on corbels, and merlons on it
-    const edges = [
+    const edges: WallEdge[] = [
       { a0: -halfWidth, a1: halfWidth, fixed: southZ, axis: "x", out: 1 },
       { a0: -halfWidth, a1: halfWidth, fixed: northZ, axis: "x", out: -1 },
       { a0: northZ, a1: southZ, fixed: -halfWidth, axis: "z", out: -1 },
       { a0: northZ, a1: southZ, fixed: halfWidth, axis: "z", out: 1 },
     ];
-    const band = (edge, edgePoint, along) => {
+    const band = (edge: WallEdge, edgePoint: EdgePoint, along: number) => {
       const [x, z] = edgePoint(along + 0.5, 0.3);
       if (nearTower(x, z) || gateZone(x, z)) {
         return;
@@ -153,7 +179,7 @@ export function castle(builder, twoSided, decals, world, fires) {
         );
       }
     };
-    const merlon = (edgePoint, along) => {
+    const merlon = (edgePoint: EdgePoint, along: number) => {
       const [x, z] = edgePoint(along + 0.5, 0.3);
       if (nearTower(x, z, 5.4) || gateZone(x, z)) {
         return;
@@ -173,7 +199,7 @@ export function castle(builder, twoSided, decals, world, fires) {
       );
     };
     for (const edge of edges) {
-      const edgePoint = (along, depth) =>
+      const edgePoint: EdgePoint = (along, depth) =>
         edge.axis === "x"
           ? [along, edge.fixed + depth * edge.out]
           : [edge.fixed + depth * edge.out, along];
@@ -188,7 +214,7 @@ export function castle(builder, twoSided, decals, world, fires) {
   cEdge();
   const cParapet = () => {
     // a parapet along the inside of the wall-walk, open where the stairs come up
-    const stairGap = (x, z) =>
+    const stairGap = (x: number, z: number) =>
       Math.abs(Math.abs(x) - (halfWidth - wallThick / 2)) < 2 &&
       z < -81.5 &&
       z > -91.0;
@@ -350,7 +376,11 @@ export function castle(builder, twoSided, decals, world, fires) {
         { tile: "iron" }
       );
       {
-        const flagPoint = (u, y) => [cx + outX * u, y, cz + outZ * u];
+        const flagPoint = (u: number, y: number) => [
+          cx + outX * u,
+          y,
+          cz + outZ * u,
+        ];
         twoSided.patch(
           flagPoint(0.2, KEEP_Y + 31.0),
           flagPoint(1.5, KEEP_Y + 31.0),
@@ -382,7 +412,7 @@ export function castle(builder, twoSided, decals, world, fires) {
         [0, KEEP_Y + 1.5, "slit"],
         [-0.8, KEEP_Y + 13, "slit"],
         [0.8, KEEP_Y + 13, "slit"],
-      ] as unknown as [number, number, number | string, number | string][]) {
+      ] as [number, number, string][]) {
         const facet = Math.round(
             ((out + angleOffset) / (Math.PI * 2)) * 12 - 0.5
           ),
@@ -407,7 +437,7 @@ export function castle(builder, twoSided, decals, world, fires) {
     // --- the gatehouse ---
     const GZ0 = southZ - 0.2,
       GZ1 = southZ + 6.4;
-    const gateMerlons = (side, xMin, xMax) => {
+    const gateMerlons = (side: number, xMin: number, xMax: number) => {
       for (let a = xMin + 0.4; a < xMax - 0.3; a += 0.9) {
         deco(a, KEEP_Y + 13.0, GZ1, a + 0.3, KEEP_Y + 14, GZ1 + 0.4);
       }
@@ -443,7 +473,7 @@ export function castle(builder, twoSided, decals, world, fires) {
         );
       }
     };
-    const gateTower = (side) => {
+    const gateTower = (side: number) => {
       const xMin = side < 0 ? -8.6 : 2.8,
         xMax = side < 0 ? -2.8 : 8.6;
       cast(xMin, KEEP_Y - 5, GZ0, xMax, KEEP_Y + 15, GZ1);
@@ -488,7 +518,13 @@ export function castle(builder, twoSided, decals, world, fires) {
     }
     deco(-2.8, KEEP_Y + 14, GZ1, 2.8, KEEP_Y + 15, GZ1 + 0.4);
     // the pointed arch: spandrels in the top corners of the opening, front and back
-    const archSpandrels = (faceZ, normalZ, openHalfW, springY, apexY) => {
+    const archSpandrels = (
+      faceZ: number,
+      normalZ: number,
+      openHalfW: number,
+      springY: number,
+      apexY: number
+    ) => {
       for (const side of [-1, 1]) {
         const pts: Vec3[] = [];
         for (let i = 0; i <= 7; i += 1) {
@@ -568,7 +604,7 @@ export function castle(builder, twoSided, decals, world, fires) {
     // --- the west gate: two towers out over the gorge's edge, the arch between them, the bridge coming straight in ---
     const WX0 = -halfWidth - 4.6,
       WX1 = -halfWidth + 0.2;
-    const westTower = (zMin, zMax) => {
+    const westTower = (zMin: number, zMax: number) => {
       cast(WX0, KEEP_Y - 6, zMin, WX1, KEEP_Y + 13, zMax);
       deco(WX0 - 0.4, KEEP_Y + 12, zMin - 0.4, WX1, KEEP_Y + 13, zMax + 0.4);
       for (let a = zMin - 0.3; a < zMax; a += 1.5) {
@@ -631,7 +667,7 @@ export function castle(builder, twoSided, decals, world, fires) {
       );
     }
     deco(WX0 - 0.4, KEEP_Y + 12, wg0, WX0, KEEP_Y + 13, wg1);
-    const westArch = (faceX, normalX) => {
+    const westArch = (faceX: number, normalX: number) => {
       for (const side of [-1, 1]) {
         const pts: Vec3[] = [];
         for (let i = 0; i <= 7; i += 1) {
@@ -782,7 +818,7 @@ export function castle(builder, twoSided, decals, world, fires) {
     for (let k = 0; k < 8; k += 1) {
       const startAngle = (k / 8) * Math.PI * 2,
         endAngle = ((k + 1) / 8) * Math.PI * 2,
-        rimPoint = (angle, radius) => [
+        rimPoint = (angle: number, radius: number) => [
           wellX + Math.cos(angle) * radius,
           KEEP_Y + 0.8,
           wellZ + Math.sin(angle) * radius,
@@ -995,7 +1031,13 @@ export function castle(builder, twoSided, decals, world, fires) {
     bell: new THREE.Vector3(bcx, KEEP_Y + 21.9, bcz),
   };
 }
-export function castleStair(builder, world, decals, fires, sign) {
+export function castleStair(
+  builder: Builder,
+  world: World,
+  decals: Builder,
+  fires: FireSpot[],
+  sign: number
+) {
   const { X: halfWidth, ZS: southZ, T: wallThick } = KEEP;
   const wallX = sign * (halfWidth - wallThick),
     innerX = sign * (halfWidth - wallThick - 3.0),
@@ -1008,7 +1050,7 @@ export function castleStair(builder, world, decals, fires, sign) {
     run = 0.56;
   let z = southZ - wallThick - 4.0,
     y = KEEP_Y;
-  const step = (z0, z1, y1) => {
+  const step = (z0: number, z1: number, y1: number) => {
     builder.box(xMin, KEEP_Y - 0.5, z0, xMax, y1, z1, {
       tiles: { side: "castle", top: "castleTop" },
       scale: 2,
@@ -1020,7 +1062,13 @@ export function castleStair(builder, world, decals, fires, sign) {
   // the open side: one masonry wall from the courtyard up to a coping that follows the flight (or lies level on a landing)
   const pxo = sign < 0 ? xp1 : xp0,
     pxi = sign < 0 ? xp0 : xp1,
-    side = (zStart, yStart, zEnd, yEnd, level = false) =>
+    side = (
+      zStart: number,
+      yStart: number,
+      zEnd: number,
+      yEnd: number,
+      level = false
+    ) =>
       stairSide(
         builder,
         sign,
@@ -1091,25 +1139,25 @@ export function castleStair(builder, world, decals, fires, sign) {
 }
 // the open side of a stair: one masonry wall from the courtyard up to a coping that follows the flight (or lies level on a landing)
 export function stairSide(
-  builder,
-  sign,
-  pxo,
-  pxi,
-  rise,
-  zStart,
-  yStart,
-  zEnd,
-  yEnd,
-  level
+  builder: Builder,
+  sign: number,
+  pxo: number,
+  pxi: number,
+  rise: number,
+  zStart: number,
+  yStart: number,
+  zEnd: number,
+  yEnd: number,
+  level: boolean
 ) {
-  const coping = (z) =>
+  const coping = (z: number) =>
       level
         ? yStart + 0.95
         : yStart +
           ((yEnd - yStart) * (zStart - z)) / (zStart - zEnd) +
           rise * 0.5 +
           0.95,
-    innerBottom = (z) => coping(z) - 1.4;
+    innerBottom = (z: number) => coping(z) - 1.4;
   const wallOpts = {
     tile: "castle",
     uv: "world",

@@ -7,10 +7,17 @@
 // field (W.heights, which world.ts's queries read) and lays down its ground tiles.
 import { rng } from "@df/engine/ps1.ts";
 import { clamp, cross, norm, smoothstep, sub } from "@df/engine/v3.ts";
+import type { Builder } from "@df/engine/builder.ts";
+import type { World } from "@df/engine/world.ts";
+
+type Rng = () => number;
+type PathPoint = readonly [x: number, z: number];
+type RoadPoint = readonly [x: number, z: number, y: number | null];
+type SegmentVisitor = (dist: number, i: number, t: number) => void;
 
 export const KEEP_Y = 12; // the hilltop the keep stands on
 // [x, z, height]; null = the ground's own height there
-const ROAD = [
+const ROAD: RoadPoint[] = [
   [-12.5, -14.6, 1.0],
   [-19.5, -14.8, null],
   [-26, -17, null],
@@ -48,7 +55,7 @@ export const FLIGHTS = (() => {
 })();
 export const STAIR_TOP = FLIGHTS[2].z1;
 // the stair's line: a ramp under each flight, level on the landings
-function stairY(z) {
+function stairY(z: number) {
   if (z >= FLIGHTS[0].z0) {
     return 1.0;
   }
@@ -68,7 +75,7 @@ function stairY(z) {
 }
 const HILL_W = 24;
 // the hill's face: the stair cut down the middle, rolling green shoulders either side, flat on top
-function hillH(x, z) {
+function hillH(x: number, z: number) {
   if (z > -24) {
     return null;
   }
@@ -89,14 +96,15 @@ function hillH(x, z) {
       smoothstep(STAIR.hw + 1.0, STAIR.hw + 7.5, absX)
   );
 }
-const inStair = (x, z) =>
+const inStair = (x: number, z: number) =>
   Math.abs(x) < STAIR.hw + 2.5 && z < -24.3 && z > STAIR_TOP - 1;
 // the paved avenue from the square up to the stair foot, and the forecourt there: the ground itself, flat and flagged
 // (raised paving laid over the jittered ground flickered against it once the vertices snap)
-const paved = (x, z) => Math.abs(x) < 6.01 && z > -26.01 && z < -15.99;
+const paved = (x: number, z: number) =>
+  Math.abs(x) < 6.01 && z > -26.01 && z < -15.99;
 // paths (mud), as polylines in x, z: just the look of the ground
-const PATHS = [
-  ROAD.map(([x, z]) => [x, z]),
+const PATHS: PathPoint[][] = [
+  ROAD.map(([x, z]): PathPoint => [x, z]),
   [
     [-5, -15],
     [-5, -27],
@@ -136,7 +144,12 @@ const PATHS = [
     [31.0, 1.2],
   ], // the mill to the Stargazer's bridge
 ];
-function segDist(x, z, polyline, onSegment) {
+function segDist(
+  x: number,
+  z: number,
+  polyline: readonly (PathPoint | RoadPoint)[],
+  onSegment: SegmentVisitor
+) {
   for (let i = 0; i < polyline.length - 1; i += 1) {
     const [ax, az] = polyline[i],
       [bx, bz] = polyline[i + 1],
@@ -150,7 +163,7 @@ function segDist(x, z, polyline, onSegment) {
     onSegment(Math.hypot(x - ax - vx * t, z - az - vz * t), i, t);
   }
 }
-function pathDist(x, z) {
+function pathDist(x: number, z: number) {
   let best = 99;
   for (const polyline of PATHS) {
     for (let i = 0; i < polyline.length - 1; i += 1) {
@@ -168,26 +181,28 @@ function pathDist(x, z) {
   }
   return best;
 }
-export const inPlaza = (x, z) =>
+export const inPlaza = (x: number, z: number) =>
   x > -12.5 &&
   x < 10.5 &&
   z > -15.5 &&
   z < 6.5 &&
   !(x < -10.5 && z > 4.5) &&
   !(x > 8.5 && z > 4.5);
-export const inCourt = (x, z) =>
+export const inCourt = (x: number, z: number) =>
   x > -21.5 && x < 21.5 && z > -105.5 && z < -68.5;
-export const onTerrace = (x, z) =>
+export const onTerrace = (x: number, z: number) =>
   x > -29 && x < 29 && z > -66.5 && z < STAIR_TOP - 0.2;
-const inGraves = (x, z) => x > -39.5 && x < -30 && z > -14.5 && z < -0.5;
-const GORGE = (x) => smoothstep(-48, -45, x) * (1 - smoothstep(-34, -31, x));
+const inGraves = (x: number, z: number) =>
+  x > -39.5 && x < -30 && z > -14.5 && z < -0.5;
+const GORGE = (x: number) =>
+  smoothstep(-48, -45, x) * (1 - smoothstep(-34, -31, x));
 
 // the shape of the valley before the road is cut into it
-function natural(x, z) {
+function natural(x: number, z: number) {
   let height = 1.0;
   height -= 3.6 * smoothstep(11, 26, z) + 1.6 * smoothstep(26, 42, z); // the shore, then the bed of the mere
   const coast = 1 - smoothstep(10, 24, z);
-  const raise = (target, mask) => {
+  const raise = (target: number, mask: number) => {
     if (mask > 0) {
       height += Math.max(0, target - height) * mask;
     }
@@ -233,7 +248,7 @@ function natural(x, z) {
 }
 const ROADY = ROAD.map(([x, z, y]) => y ?? natural(x, z));
 // the road's own height where it runs (it cuts into slopes and runs on banks), and how much it holds the ground
-function roadAt(x, z) {
+function roadAt(x: number, z: number) {
   let best = 99,
     y = 0,
     b2 = 99,
@@ -248,7 +263,7 @@ function roadAt(x, z) {
   void y2;
   return { y, w: 1 - smoothstep(2.2, 4.6, best) };
 }
-function baseH(x, z) {
+function baseH(x: number, z: number) {
   let height = natural(x, z);
   const road = roadAt(x, z);
   if (road.w > 0 && !inPlaza(x, z)) {
@@ -258,11 +273,12 @@ function baseH(x, z) {
 }
 
 // the lake bed's light falls off with depth, the same in the valley and beyond it, so there's no seam under the water
-export const bedK = (h) => Math.max(0.62, Math.min(1, 1 - (-h - 2.5) * 0.14));
-export function buildTerrain(builder, world) {
+export const bedK = (h: number) =>
+  Math.max(0.62, Math.min(1, 1 - (-h - 2.5) * 0.14));
+export function buildTerrain(builder: Builder, world: World) {
   const { n: gridSize, cell } = world;
   terrainHeights(world);
-  const nAt = (i, j) =>
+  const nAt = (i: number, j: number) =>
     norm([
       -(world.hAt(i + 1, j) - world.hAt(i - 1, j)) / (2 * cell),
       1,
@@ -276,7 +292,7 @@ export function buildTerrain(builder, world) {
   }
 }
 // the height at every grid point: paved and built-up ground is flat, the rest a little rough
-function terrainHeights(world) {
+function terrainHeights(world: World) {
   const { n: gridSize, cell } = world,
     rand = rng(5);
   for (let j = 0; j <= gridSize; j += 1) {
@@ -294,7 +310,7 @@ function terrainHeights(world) {
     }
   }
 }
-function flatGround(x, z) {
+function flatGround(x: number, z: number) {
   return (
     paved(x, z) ||
     inPlaza(x, z) ||
@@ -306,7 +322,15 @@ function flatGround(x, z) {
   );
 }
 // the ground tile for a cell (by where it is, how steep, how high)
-function terrainTile(centerX, centerZ, steep, high, mean, toPath, roll) {
+function terrainTile(
+  centerX: number,
+  centerZ: number,
+  steep: boolean,
+  high: number,
+  mean: number,
+  toPath: number,
+  roll: number
+) {
   if (inCourt(centerX, centerZ)) {
     return "cobble";
   }
@@ -336,7 +360,7 @@ function terrainTile(centerX, centerZ, steep, high, mean, toPath, roll) {
   }
   return meadowTile(centerX, centerZ, mean, roll);
 }
-function shoreTile(mean) {
+function shoreTile(mean: number) {
   if (mean < -2.5) {
     return "seaRock";
   }
@@ -345,7 +369,12 @@ function shoreTile(mean) {
   }
   return "sand";
 }
-function meadowTile(centerX, centerZ, mean, roll) {
+function meadowTile(
+  centerX: number,
+  centerZ: number,
+  mean: number,
+  roll: number
+) {
   if (inGraves(centerX, centerZ)) {
     return roll < 0.2 ? "flowers" : "grassDark";
   }
@@ -363,7 +392,14 @@ function meadowTile(centerX, centerZ, mean, roll) {
   }
   return roll < 0.3 ? "grassDark" : "grass";
 }
-function terrainCell(builder, world, nAt, tileRand, i, j) {
+function terrainCell(
+  builder: Builder,
+  world: World,
+  nAt: (i: number, j: number) => number[],
+  tileRand: Rng,
+  i: number,
+  j: number
+) {
   const { cell } = world;
   const x0 = world.originX + i * cell,
     z0 = world.originZ + j * cell,

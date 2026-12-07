@@ -6,6 +6,85 @@ import { clamp } from "./v3.ts";
 
 export const STEP = 0.48;
 
+/** a direction or point as plain x, y, z (a THREE.Vector3 is one) */
+export interface Xyz {
+  x: number;
+  y: number;
+  z: number;
+}
+/** a colour as plain r, g, b (a THREE.Color is one; so is a light read back from level.json) */
+export interface Rgb {
+  r: number;
+  g: number;
+  b: number;
+}
+/** a baked point light: a lantern, brazier, torch or candle */
+export interface PointLight {
+  p: number[];
+  col: Rgb;
+  k: number;
+  r: number;
+}
+export interface RoomWindow {
+  p: number[];
+  n: number[];
+}
+export interface RoomDoor {
+  center: number[];
+  w: number;
+  h: number;
+  u: number[];
+  out: number[];
+  y0: number;
+  /** the fade id of the wall it stands in */
+  fade?: number;
+  /** a doorway with no swinging door body */
+  noPhys?: boolean;
+}
+/** one inner face of a round room: the camera is beyond it past distance d along n (x, z) */
+export interface RoomPlane {
+  f: string;
+  n: number[];
+  d: number;
+}
+/** an enterable room: its floor plan and height, the walls and roof that fade, its own light */
+export interface Room {
+  hi: number;
+  name: string;
+  x0: number;
+  z0: number;
+  x1: number;
+  z1: number;
+  y0: number;
+  y1: number;
+  yaw: number;
+  /** the fade id of each wall face (s, n, e, w) and the roof */
+  ids: Record<string, number>;
+  round?: { x: number; z: number; r: number };
+  planes?: RoomPlane[];
+  windows: RoomWindow[];
+  doors: RoomDoor[];
+  lights: PointLight[];
+  amb: Rgb;
+  outer: { x0: number; z0: number; x1: number; z1: number; top: number };
+  w: number;
+}
+/** a turned box: centre, half extents, yaw (a physics collider only) */
+export interface OrientedBox {
+  c: [number, number, number];
+  h: [number, number, number];
+  yaw: number;
+}
+/** where the feet stand: the terrain, or the box or cylinder top under them */
+export interface GroundHit {
+  y: number;
+  what: "terrain" | CollBox | CollCyl;
+}
+interface FootPos {
+  x: number;
+  z: number;
+}
+
 export interface CollBox {
   x0: number;
   y0: number;
@@ -44,7 +123,14 @@ export interface CylOpts {
 }
 
 // push a standing cylinder out of one box it can't step onto; true if it was touching
-function pushOutOfBox(box, pos, radius, feet, height, lim) {
+function pushOutOfBox(
+  box: CollBox,
+  pos: FootPos,
+  radius: number,
+  feet: number,
+  height: number,
+  lim: number
+): boolean {
   if (box.y1 <= lim || box.y0 >= feet + height) {
     return false;
   }
@@ -80,7 +166,14 @@ function pushOutOfBox(box, pos, radius, feet, height, lim) {
   return true;
 }
 // the same for a round pillar, or the inside of a ring
-function pushOutOfCyl(cyl, pos, radius, feet, height, lim) {
+function pushOutOfCyl(
+  cyl: CollCyl,
+  pos: FootPos,
+  radius: number,
+  feet: number,
+  height: number,
+  lim: number
+): boolean {
   if (cyl.y0 >= feet + height) {
     return false;
   }
@@ -107,7 +200,15 @@ function pushOutOfCyl(cyl, pos, radius, feet, height, lim) {
   return false;
 }
 // does the ray from (px, py, pz) along (dx, dy, dz) pass through this box? (not if it starts inside: its own roof, say)
-function rayHitsBox(box, px, py, pz, dx, dy, dz) {
+function rayHitsBox(
+  box: CollBox,
+  px: number,
+  py: number,
+  pz: number,
+  dx: number,
+  dy: number,
+  dz: number
+) {
   if (
     px > box.x0 - 0.01 &&
     px < box.x1 + 0.01 &&
@@ -144,7 +245,15 @@ function rayHitsBox(box, px, py, pz, dx, dy, dz) {
   }
   return tNear <= tFar;
 }
-function rayHitsSphere(sphere, px, py, pz, dx, dy, dz) {
+function rayHitsSphere(
+  sphere: CollSphere,
+  px: number,
+  py: number,
+  pz: number,
+  dx: number,
+  dy: number,
+  dz: number
+) {
   const ox = px - sphere.x,
     oy = py - sphere.y,
     oz = pz - sphere.z,
@@ -160,50 +269,19 @@ export class World {
   cell: number;
   cylinders: CollCyl[];
   heights: Float32Array;
-  lights: Record<string, unknown>[];
+  lights: PointLight[];
   n: number;
-  orientedBoxes: Record<string, unknown>[];
-  rooms: Array<{
-    x0?: number;
-    x1?: number;
-    z0?: number;
-    z1?: number;
-    y0?: number;
-    y1?: number;
-    round?: { x: number; z: number; r: number };
-    doors?: Array<{ noPhys?: boolean; [key: string]: unknown }>;
-    w?: number;
-    inside?: unknown;
-    name?: string;
-    outer?: { x0: number; x1: number; z0: number; z1: number; top?: number };
-    planes?: Array<{
-      n: number[];
-      d: number;
-      f: string;
-    }>;
-    ids?: {
-      n?: number;
-      roof?: number;
-      s?: number;
-      e?: number;
-      w?: number;
-      [key: string]: number | undefined;
-    };
-    amb?: { r: number; g: number; b: number };
-    lights?: unknown[];
-    windows?: unknown[];
-    // allow extra game fields without using any
-    [key: string]: unknown;
-  }>;
+  orientedBoxes: OrientedBox[];
+  rooms: Room[];
   spheres: CollSphere[];
   originX: number;
   originZ: number;
   /** the sun's direction, for shadow queries (the game's sky decides it) */
-  sunDir: { x: number; y: number; z: number };
+  sunDir: Xyz;
   /** the water's rest height (the game's WATER_Y); the wave functions take it */
   waterY: number;
 
-  constructor(sunDir: { x: number; y: number; z: number }) {
+  constructor(sunDir: Xyz) {
     this.sunDir = sunDir;
     this.waterY = 0;
     this.boxes = [];
@@ -220,15 +298,15 @@ export class World {
     this.heights = new Float32Array((this.n + 1) * (this.n + 1));
   }
   box(
-    x0,
-    y0,
-    z0,
-    x1,
-    y1,
-    z1,
+    x0: number,
+    y0: number,
+    z0: number,
+    x1: number,
+    y1: number,
+    z1: number,
     { solid = true, cast = true, house: houseId = null }: WorldBoxOpts = {}
-  ) {
-    const collBox = { x0, y0, z0, x1, y1, z1, house: houseId };
+  ): CollBox {
+    const collBox: CollBox = { x0, y0, z0, x1, y1, z1, house: houseId };
     if (solid) {
       this.boxes.push(collBox);
     }
@@ -237,8 +315,15 @@ export class World {
     }
     return collBox;
   }
-  cyl(x, z, radius, y0, y1, opts: CylOpts = {}) {
-    const cyl = {
+  cyl(
+    x: number,
+    z: number,
+    radius: number,
+    y0: number,
+    y1: number,
+    opts: CylOpts = {}
+  ): CollCyl {
+    const cyl: CollCyl = {
       x,
       z,
       r: radius,
@@ -261,17 +346,17 @@ export class World {
     }
     return cyl;
   }
-  sphere(x, y, z, r) {
+  sphere(x: number, y: number, z: number, r: number): void {
     this.spheres.push({ x, y, z, r });
   }
 
   // the height field (triangulated the same way the mesh is)
-  hAt(i, j) {
+  hAt(i: number, j: number): number {
     const col = clamp(i, 0, this.n);
     const row = clamp(j, 0, this.n);
     return this.heights[row * (this.n + 1) + col];
   }
-  H(x, z) {
+  H(x: number, z: number): number {
     const gridX = (x - this.originX) / this.cell,
       gridZ = (z - this.originZ) / this.cell;
     const i = clamp(Math.floor(gridX), 0, this.n - 1),
@@ -287,7 +372,7 @@ export class World {
       : h00 + u * (h10 - h00) + v * (h01 - h00);
   }
   // uphill gradient of the height field
-  grad(x, z) {
+  grad(x: number, z: number): [number, number] {
     const eps = 0.2;
     return [
       (this.H(x + eps, z) - this.H(x - eps, z)) / (2 * eps),
@@ -295,9 +380,9 @@ export class World {
     ];
   }
   // the highest surface under a circle that the feet can stand on (no higher than feet + STEP)
-  ground(x, z, feet, radius = 0.3) {
+  ground(x: number, z: number, feet: number, radius = 0.3): GroundHit {
     let groundY = this.H(x, z),
-      what: string | CollBox | CollCyl = "terrain";
+      what: GroundHit["what"] = "terrain";
     const lim = feet + STEP,
       inset = radius * 0.7;
     for (const b of this.boxes) {
@@ -334,7 +419,7 @@ export class World {
     return { y: groundY, what };
   }
   // push a standing cylinder (feet .. feet + ht, radius r) out of everything it can't step onto
-  push(pos, radius, feet, height) {
+  push(pos: FootPos, radius: number, feet: number, height: number): boolean {
     const lim = feet + STEP;
     let hit = false;
     for (const b of this.boxes) {
@@ -350,7 +435,13 @@ export class World {
     return hit;
   }
   // the lowest thing overhead (for bumping your head)
-  ceiling(x, z, radius, feet, _ht) {
+  ceiling(
+    x: number,
+    z: number,
+    radius: number,
+    feet: number,
+    _ht?: number
+  ): number {
     let lowest = Number.POSITIVE_INFINITY;
     for (const b of this.boxes) {
       if (
@@ -376,7 +467,7 @@ export class World {
     return lowest;
   }
   // is the sun visible from p? (boxes, tree crowns, and the height field)
-  sunlit(point, dir = this.sunDir) {
+  sunlit(point: readonly number[], dir: Xyz = this.sunDir): boolean {
     const [px, py, pz] = point,
       [dx, dy, dz] = [dir.x, dir.y, dir.z];
     for (const b of this.casters) {
@@ -401,7 +492,12 @@ export class World {
     return true;
   }
   // how far along a -> b before something solid (for the camera)
-  clearance(from, to, pad = 0.25, ignore = null) {
+  clearance(
+    from: THREE.Vector3Like,
+    to: THREE.Vector3,
+    pad = 0.25,
+    ignore: unknown = null
+  ): number {
     const dir = to.clone().sub(from),
       dist = dir.length();
     dir.normalize();

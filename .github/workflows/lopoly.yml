@@ -63,6 +63,9 @@ jobs:
       - name: verify
         run: bun run verify
 
+      - name: boot smoke (the game and the blank example run clean)
+        run: bun run smoke
+
       - name: golden
         run: bun run lopoly:golden
 

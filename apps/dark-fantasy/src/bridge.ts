@@ -1,11 +1,13 @@
 // The great bridge over the gorge: two piers standing in the gorge, stone rib arches between them, a plank
 // deck with edge walls, lamp posts, and the approach that lands at the keep's west gate. BRIDGE's numbers
 // are the span; the west gate towers themselves are castle.ts's.
+
+import { norm } from "@df/engine/v3.ts";
+import type { Builder } from "@df/engine/builder.ts";
+import type { World } from "@df/engine/world.ts";
+import type { FireSpot, Vec3 } from "./structures.ts";
 import { brazier, decal, deco2 } from "./structures.ts";
 import { KEEP_Y } from "./terrain.ts";
-import { norm } from "@df/engine/v3.ts";
-
-type Vec3 = number[];
 
 // ---------- the great bridge over the gorge ----------
 // A viaduct of dark stone 21 m long and 15 m above the gorge floor: three tall arches on two battered piers, a
@@ -18,19 +20,25 @@ export const BRIDGE = {
   piers: [-44, -37],
   top: KEEP_Y,
 };
-export function bridge(builder, twoSided, decals, world, fires) {
+export function bridge(
+  builder: Builder,
+  twoSided: Builder,
+  decals: Builder,
+  world: World,
+  fires: FireSpot[]
+) {
   const { x0, x1, z, hw: halfWidth, piers } = BRIDGE,
     zMin = z - halfWidth,
     zMax = z + halfWidth,
     deck = KEEP_Y,
     under = deck - 1.3;
   const cast = (
-    fromX,
-    fromY,
-    fromZ,
-    toX,
-    toY,
-    toZ,
+    fromX: number,
+    fromY: number,
+    fromZ: number,
+    toX: number,
+    toY: number,
+    toZ: number,
     scale = 3,
     solid = true
   ) => {
@@ -115,7 +123,15 @@ export function bridge(builder, twoSided, decals, world, fires) {
       ...piers.flatMap((pierX) => [pierX - 1.1, pierX + 1.1]),
       x1 - 2.0,
     ];
-    const archFace = (leftX, rightX, centerX, centerY, pts, faceZ, normalZ) => {
+    const archFace = (
+      leftX: number,
+      rightX: number,
+      centerX: number,
+      centerY: number,
+      pts: Vec3[],
+      faceZ: number,
+      normalZ: number
+    ) => {
       for (let i = 0; i < 10; i += 1) {
         const corner = i < 5 ? [leftX, under] : [rightX, under];
         const base = [corner[0], corner[1], faceZ],
@@ -170,7 +186,7 @@ export function bridge(builder, twoSided, decals, world, fires) {
         );
       }
     };
-    const archSoffit = (centerX, centerY, pts) => {
+    const archSoffit = (centerX: number, centerY: number, pts: Vec3[]) => {
       for (let i = 0; i < 10; i += 1) {
         const rim0 = pts[i],
           rim1 = pts[i + 1],

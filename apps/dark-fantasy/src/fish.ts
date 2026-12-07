@@ -3,10 +3,14 @@
 // golden carp cruise slowly along the bed; and further out a shark circles, its dorsal fin cutting the surface and
 // leaving a wake. Swim out near it and it stalks you, then charges and bites, and backs off before it tries again.
 // All low-poly and flat shaded, painted in code, seen through the half-clear water.
-import * as THREE from "three";
+
+import { damp, wrapA } from "@df/engine/motion.ts";
 import { mat, ps1Texture } from "@df/engine/ps1.ts";
 import { defineSprite, spriteTex } from "@df/engine/textures.ts";
-import { damp, wrapA } from "@df/engine/motion.ts";
+import * as THREE from "three";
+import type { World } from "./level.ts";
+import type { Player } from "./player.ts";
+import type { Sfx } from "./sfx.ts";
 
 type SkinPainter = (
   x: number,
@@ -61,11 +65,18 @@ const SKIN_PAINTERS = {
   carp: paintCarpSkin,
   shark: paintSharkSkin,
 };
+type SkinKind = keyof typeof SKIN_PAINTERS;
 
 // a fish's skin: back, flank, belly, a stripe or spots, an eye near the nose (u: tail 0 .. nose 1, v: belly 0 .. back 1)
-function skinDraw(kind): (g: CanvasRenderingContext2D) => void {
+function skinDraw(kind: SkinKind): (g: CanvasRenderingContext2D) => void {
   return (ctx) => {
-    const paint = (x, y, w, h, color) => {
+    const paint = (
+      x: number,
+      y: number,
+      w: number,
+      h: number,
+      color: string | CanvasGradient | CanvasPattern
+    ) => {
       ctx.fillStyle = color;
       ctx.fillRect(x, y, w, h);
     };
@@ -77,14 +88,14 @@ function skinDraw(kind): (g: CanvasRenderingContext2D) => void {
 }
 // one per kind, registered for the bake (tools/bake-textures.ts): boot
 // hands out the baked PNGs and every fish of a kind shares its skin
-for (const kind of Object.keys(SKIN_PAINTERS)) {
+for (const kind of Object.keys(SKIN_PAINTERS) as SkinKind[]) {
   defineSprite(`fish-${kind}`, 32, 16, skinDraw(kind), false);
 }
-function skin(kind) {
+function skin(kind: string) {
   return spriteTex(`fish-${kind}`);
 }
 // a fish's body: a nose, a ring round its thickest part, a tail joint; the tail and fins are separate thin plates
-function bodyGeo(bodyLen, width, height) {
+function bodyGeo(bodyLen: number, width: number, height: number) {
   const nose = [0, -height * 0.1, bodyLen * 0.5],
     ring = [
       [0, height, bodyLen * 0.1],
@@ -95,7 +106,10 @@ function bodyGeo(bodyLen, width, height) {
     tail = [0, 0, -bodyLen * 0.42];
   const positions: number[] = [],
     uv: number[] = [],
-    uvOf = (point) => [0.5 + point[2] / bodyLen, 0.5 + point[1] / (2 * height)];
+    uvOf = (point: number[]) => [
+      0.5 + point[2] / bodyLen,
+      0.5 + point[1] / (2 * height),
+    ];
   for (let i = 0; i < 4; i += 1) {
     const a = ring[i],
       b = ring[(i + 1) % 4];
@@ -113,7 +127,7 @@ function bodyGeo(bodyLen, width, height) {
   geometry.computeVertexNormals();
   return geometry;
 }
-function plate(pts, uvs) {
+function plate(pts: number[][], uvs: number[][]) {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute(
     "position",
@@ -124,7 +138,7 @@ function plate(pts, uvs) {
   return geometry;
 }
 
-function makeFish(kind, bodyLen) {
+function makeFish(kind: SkinKind, bodyLen: number) {
   const width = bodyLen * (kind === "shark" ? 0.13 : 0.11);
   let height = bodyLen * 0.14;
   if (kind === "carp") {
@@ -272,14 +286,33 @@ interface FishActor {
   p: THREE.Vector3;
   v: THREE.Vector3;
   ph: number;
-  leap?: {
-    v: THREE.Vector3;
-    out?: boolean;
-  } | null;
-  off?: THREE.Vector3;
-  home?: THREE.Vector3;
-  tgt?: THREE.Vector3;
-  t?: number;
+}
+
+interface Leap {
+  v: THREE.Vector3;
+  out: boolean;
+}
+
+interface Minnow extends FishActor {
+  off: THREE.Vector3;
+  leap: Leap | null;
+}
+
+interface Carp extends FishActor {
+  home: THREE.Vector3;
+  tgt: THREE.Vector3;
+  t: number;
+}
+
+type SplashFn = (pos: THREE.Vector3, big: boolean) => void;
+type RippleFn = (pos: THREE.Vector3, size?: number, delay?: number) => void;
+
+interface FishDeps {
+  world: World;
+  player: Player;
+  sfx: Sfx;
+  splash: SplashFn;
+  ripple: RippleFn;
 }
 
 // face the way it swims, pitch a little, the tail beating faster the faster it goes
@@ -305,7 +338,7 @@ interface School {
   rx: number;
   rz: number;
   sp: number;
-  fish: FishActor[];
+  fish: Minnow[];
 }
 
 interface Shark {
@@ -322,33 +355,22 @@ interface Shark {
 }
 
 export class Fish {
-  world: { H: (x: number, z: number) => number };
-  carp: FishActor[];
+  world: World;
+  carp: Carp[];
   leapT: number;
-  player: {
-    pos: THREE.Vector3;
-    swim?: boolean;
-    downedT?: number;
-    hurt: (
-      damage: number,
-      from: THREE.Vector3,
-      knock: number,
-      stun: number
-    ) => boolean;
-  };
-  ripple: ((pos: THREE.Vector3, size: number) => void) | null;
+  player: Player;
+  ripple: RippleFn | null;
   scene: THREE.Scene;
   schools: School[];
-  sfx: {
-    sharkCue?: () => void;
-    chomp?: () => void;
-    plop?: (volume?: number) => void;
-  } | null;
+  sfx: Sfx | null;
   shark: Shark;
-  splash: ((pos: THREE.Vector3, big: boolean) => void) | null;
+  splash: SplashFn | null;
 
   // events: splash(p, big), ripple(p, size); world for the bed's height
-  constructor(scene, { world, player, sfx, splash, ripple }) {
+  constructor(
+    scene: THREE.Scene,
+    { world, player, sfx, splash, ripple }: FishDeps
+  ) {
     this.scene = scene;
     this.world = world;
     this.player = player;
@@ -368,7 +390,7 @@ export class Fish {
       [-28, 26],
     ];
     for (const [homeX, homeZ] of homes) {
-      const school = {
+      const school: School = {
         cx: homeX,
         cz: homeZ,
         th: Math.random() * 6.28,
@@ -431,11 +453,11 @@ export class Fish {
     };
   }
   // keep a point in water deep enough for it
-  wet(pos, depth) {
+  wet(pos: THREE.Vector3, depth: number) {
     return this.world.H(pos.x, pos.z) < -depth;
   }
 
-  update(dt, t) {
+  update(dt: number, t: number) {
     const { player } = this,
       playerPos = player.pos,
       inWater =
@@ -453,7 +475,13 @@ export class Fish {
     this.sharkStep(dt, t, inWater);
   }
 
-  schoolStep(school, dt, t, playerPos, inWater) {
+  schoolStep(
+    school: School,
+    dt: number,
+    t: number,
+    playerPos: THREE.Vector3,
+    inWater: boolean
+  ) {
     school.th += school.sp * dt;
     const lead = new THREE.Vector3(
       school.cx + Math.cos(school.th) * school.rx,
@@ -469,7 +497,15 @@ export class Fish {
     }
   }
 
-  minnowStep(fish, school, lead, dt, t, playerPos, inWater) {
+  minnowStep(
+    fish: Minnow,
+    school: School,
+    lead: THREE.Vector3,
+    dt: number,
+    t: number,
+    playerPos: THREE.Vector3,
+    inWater: boolean
+  ) {
     const tgt = lead
       .clone()
       .add(
@@ -507,7 +543,7 @@ export class Fish {
   }
 
   // now and then one leaps (only where someone might see it)
-  maybeLeap(dt, playerPos) {
+  maybeLeap(dt: number, playerPos: THREE.Vector3) {
     this.leapT -= dt;
     if (this.leapT >= 0) {
       return;
@@ -532,7 +568,7 @@ export class Fish {
     }
   }
 
-  carpStep(carp, dt, t) {
+  carpStep(carp: Carp, dt: number, t: number) {
     carp.t -= dt;
     if (carp.t < 0) {
       carp.t = 4 + Math.random() * 5;
@@ -548,7 +584,7 @@ export class Fish {
     poseFish(carp, dt, t, 0.6);
   }
 
-  carpPickSpot(carp) {
+  carpPickSpot(carp: Carp) {
     for (let k = 0; k < 6; k += 1) {
       const spot = carp.home
         .clone()
@@ -566,8 +602,11 @@ export class Fish {
       }
     }
   }
-  leapStep(fish, dt) {
+  leapStep(fish: Minnow, dt: number) {
     const { leap } = fish;
+    if (!leap) {
+      throw new Error("leapStep: the fish is not leaping");
+    }
     leap.v.y -= 14 * dt;
     fish.p.addScaledVector(leap.v, dt);
     if (!leap.out && fish.p.y > 0) {
@@ -589,7 +628,7 @@ export class Fish {
     fish.m.userData.tail.rotation.y = Math.sin(fish.ph) * 0.6;
   }
   // the shark: circles its stretch of the mere; stalks a swimmer, charges, bites, backs off
-  sharkStep(dt, t, inWater) {
+  sharkStep(dt: number, t: number, inWater: boolean) {
     const { shark, player } = this,
       playerPos = player.pos;
     shark.st += dt;
@@ -641,7 +680,12 @@ export class Fish {
   }
 
   // where the shark is heading and how fast, switching its state as needed
-  sharkAim(dt, inWater, toP, dist): { tgt: THREE.Vector3; sp: number } {
+  sharkAim(
+    dt: number,
+    inWater: boolean,
+    toP: THREE.Vector3,
+    dist: number
+  ): { tgt: THREE.Vector3; sp: number } {
     const { shark } = this;
     if (shark.state === "patrol") {
       return this.sharkPatrol(dt, inWater, dist);
@@ -652,7 +696,11 @@ export class Fish {
     if (shark.state === "charge") {
       return this.sharkCharge(inWater, toP, dist);
     }
-    const tgt = shark.p.clone().addScaledVector(shark.away, 8);
+    const { away } = shark;
+    if (!away) {
+      throw new Error("sharkAim: retreating without a heading");
+    }
+    const tgt = shark.p.clone().addScaledVector(away, 8);
     if (shark.st > 4.5) {
       shark.state = "patrol";
       shark.th = Math.atan2(shark.p.z - 54, shark.p.x);
@@ -660,7 +708,7 @@ export class Fish {
     return { tgt, sp: 4 };
   }
 
-  sharkPatrol(dt, inWater, dist) {
+  sharkPatrol(dt: number, inWater: boolean, dist: number) {
     const { shark } = this;
     shark.th += dt * 0.085;
     const tgt = new THREE.Vector3(
@@ -676,7 +724,7 @@ export class Fish {
     return { tgt, sp: 2.0 };
   }
 
-  sharkStalk(dt, inWater, dist) {
+  sharkStalk(dt: number, inWater: boolean, dist: number) {
     const { shark } = this,
       playerPos = this.player.pos;
     const angle =
@@ -696,7 +744,7 @@ export class Fish {
     return { tgt, sp: 3.2 };
   }
 
-  sharkCharge(inWater, toP, dist) {
+  sharkCharge(inWater: boolean, toP: THREE.Vector3, dist: number) {
     const { shark } = this,
       playerPos = this.player.pos;
     const tgt = new THREE.Vector3(playerPos.x, 0, playerPos.z);
@@ -712,7 +760,7 @@ export class Fish {
     return { tgt, sp: 6.5 };
   }
 
-  sharkRetreat(toP) {
+  sharkRetreat(toP: THREE.Vector3) {
     const { shark } = this;
     shark.state = "retreat";
     shark.st = 0;

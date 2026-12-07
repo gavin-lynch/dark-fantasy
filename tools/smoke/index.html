@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>boot smoke</title>
+    <style>
+    html,
+    body,
+    iframe {
+      margin: 0;
+      border: 0;
+      width: 100%;
+      height: 100%;
+    }
+    </style>
+  </head>
+  <body>
+    <iframe
+      id="app"
+      title="app under test"
+      sandbox="allow-scripts allow-same-origin allow-pointer-lock"
+    ></iframe>
+    <script type="module">
+    // ?app=<page path>&frames=<count>&collect=<port>: boot the page in a
+    // same-origin frame, let it run `frames` animation frames, then POST
+    // what it saw. The page's own HTML is loaded through srcdoc with a
+    // hook prepended, so even a module that fails to link is caught.
+    const query = new URLSearchParams(location.search);
+    const target = new URL(query.get("app"), location.href);
+    const wanted = Number(query.get("frames") ?? 120);
+    const collect = query.get("collect");
+    const errors = [];
+    window.smokeErrors = errors;
+    const frame = document.querySelector("#app");
+
+    const hook = `<base href="${target.href}"><script>
+      (() => {
+        const errors = parent.smokeErrors;
+        addEventListener("error", (event) => {
+          const source = event.target?.src || event.target?.href;
+          errors.push(source && event.target !== window
+            ? "failed to load " + source
+            : String(event.error?.stack ?? (event.message || "a script failed to load")));
+        }, true);
+        addEventListener("unhandledrejection", (event) =>
+          errors.push(String(event.reason?.stack ?? event.reason)));
+        const consoleError = console.error.bind(console);
+        console.error = (...args) => {
+          errors.push(args.map(String).join(" "));
+          consoleError(...args);
+        };
+      })();
+    </${"script"}>`;
+
+    const report = (frames) => {
+      const view = frame.contentWindow;
+      for (const entry of view.performance.getEntriesByType("resource")) {
+        if (entry.responseStatus >= 400) {
+          errors.push(`HTTP ${entry.responseStatus} ${entry.name}`);
+        }
+      }
+      const canvases = [...frame.contentDocument.querySelectorAll("canvas")];
+      fetch(
+        `http://localhost:${collect}/smoke?page=${encodeURIComponent(query.get("app"))}`,
+        {
+          method: "POST",
+          body: JSON.stringify({
+            frames,
+            canvases: canvases.filter((canvas) => canvas.width > 0).length,
+            errors,
+          }),
+        }
+      );
+    };
+
+    const html = await (await fetch(target)).text();
+    frame.addEventListener("load", () => {
+      const view = frame.contentWindow;
+      let frames = 0;
+      const tick = () => {
+        frames += 1;
+        if (frames >= wanted) {
+          report(frames);
+          return;
+        }
+        view.requestAnimationFrame(tick);
+      };
+      view.requestAnimationFrame(tick);
+    });
+    frame.srcdoc = /<head[^>]*>/i.test(html)
+      ? html.replace(/<head[^>]*>/i, (head) => head + hook)
+      : hook + html;
+    </script>
+  </body>
+</html>

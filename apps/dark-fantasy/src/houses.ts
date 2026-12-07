@@ -3,16 +3,118 @@
 // cells (wallTile/wallRows), windows and doors are their own cells (wallFace -> houseWallColumn ->
 // doorArch/doorOpening), the roof is gabled over the room (houseRoof), and furnishBakery /
 // furnishCottage dress the inside. enterable() is the shared front door.
-import * as THREE from "three";
-import { GLOW, chimney, gable, timbers } from "./structures.ts";
+
+import type { Builder } from "@df/engine/builder.ts";
 import { add, dot, len, lerp3, mul, norm, sub } from "@df/engine/v3.ts";
+import type { World } from "@df/engine/world.ts";
+import * as THREE from "three";
+import type { Hint, OpenMap, OpenSlot, PropDef } from "./structures.ts";
+import { chimney, GLOW, gable, timbers } from "./structures.ts";
+
+interface FireSpot {
+  p: number[];
+  dir?: number[] | false | null;
+  w?: number;
+  h?: number;
+}
+// fade group per wall face ("s", "n", "e", "w") and the roof
+type FadeIds = Record<string, number>;
+interface RoomWindow {
+  p: number[];
+  n: number[];
+}
+type WorldRoom = World["rooms"][number];
+type WorldDoor = NonNullable<WorldRoom["doors"]>[number];
+interface HouseDoor extends WorldDoor {
+  center: number[];
+  w: number;
+  h: number;
+  u: number[];
+  out: number[];
+  y0: number;
+  fade: number;
+}
+interface RoomLight {
+  p: number[];
+  col: THREE.Color;
+  k: number;
+  r: number;
+}
+export interface HouseRoom extends WorldRoom {
+  hi: number;
+  name: string;
+  x0: number;
+  z0: number;
+  x1: number;
+  z1: number;
+  y0: number;
+  y1: number;
+  yaw: number;
+  ids: FadeIds;
+  windows: RoomWindow[];
+  doors: HouseDoor[];
+  lights: RoomLight[];
+  amb: THREE.Color;
+  outer: { x0: number; z0: number; x1: number; z1: number; top: number };
+  w: number;
+}
+// the house being built: its builders, its frame and what the walls collect for the room
+interface House {
+  B: Builder;
+  W: World;
+  T: number;
+  base: number;
+  y0: number;
+  y1: number;
+  rows: number[];
+  doorH: number;
+  ids: FadeIds;
+  hi: number;
+  x0: number;
+  z0: number;
+  x1: number;
+  z1: number;
+  windows: RoomWindow[];
+  doors: HouseDoor[];
+}
+// one wall face: origin corner, the direction along it, its length and its outward normal
+interface WallFace {
+  o: number[];
+  u: number[];
+  L: number;
+  out: number[];
+}
+type Opening = OpenSlot & { col: number };
+export interface EnterableOpts {
+  hi: number;
+  name: string;
+  roof?: string;
+  x0: number;
+  z0: number;
+  x1: number;
+  z1: number;
+  rise?: number;
+  chimney?: [number, number];
+  amb?: THREE.ColorRepresentation;
+  yaw?: number;
+  open?: OpenMap;
+  wallH?: number;
+}
+type FurnishBuilder = Pick<Builder, "box" | "prism" | "patch">;
 
 // ---------- houses you can go into ----------
 // Thick walls (timber framing outside; panelling and warm plaster inside), a real doorway with jambs, a floor,
 // a beamed ceiling and the roof. Each wall and the roof is its own fade group, so the camera can see in when
 // they're in the way. The room is registered with its lights and windows for the bake and the camera.
 // a wall slab between two distances along the face (for the colliders)
-function houseSlab(house, faceKey, start, end, yBottom, yTop) {
+function houseSlab(
+  house: House,
+  faceKey: string,
+  start: number,
+  end: number,
+  yBottom: number,
+  yTop: number
+) {
   const { W: world, T: thick, hi: houseId, x0, z0, x1, z1 } = house;
   let rect: number[] | undefined;
   if (faceKey === "s") {
@@ -27,12 +129,19 @@ function houseSlab(house, faceKey, start, end, yBottom, yTop) {
   if (faceKey === "w") {
     rect = [x0, z0 + start, x0 + thick, z0 + end];
   }
+  if (!rect) {
+    throw new Error(`houseSlab: unknown face ${faceKey}`);
+  }
   world.box(rect[0], yBottom, rect[1], rect[2], yTop, rect[3], {
     house: houseId,
   });
 }
 // which tile (and uv mode) a row of a wall cell gets
-export function wallTile(side, row, opening) {
+export function wallTile(
+  side: string,
+  row: number,
+  opening: OpenSlot | undefined
+) {
   let tile: string;
   if (side === "out") {
     tile = "plaster";
@@ -42,7 +151,7 @@ export function wallTile(side, row, opening) {
     tile = "plasterIn";
   }
   let uv = "world",
-    hint: { mode?: number; k?: number } | undefined;
+    hint: Hint | undefined;
   if (opening?.k === "window" && row === 1) {
     tile = side === "out" ? "window" : "windowIn";
     uv = "cell";
@@ -54,14 +163,14 @@ export function wallTile(side, row, opening) {
 }
 // the rows of one side of one wall cell
 export function wallRows(
-  house,
-  face,
-  opening,
-  side,
-  faceOrigin,
-  want,
-  start,
-  end
+  house: House,
+  face: WallFace,
+  opening: OpenSlot | undefined,
+  side: string,
+  faceOrigin: number[],
+  want: number[],
+  start: number,
+  end: number
 ) {
   const { B: builder, y0, rows } = house;
   let y = y0;
@@ -103,7 +212,15 @@ export function wallRows(
   }
 }
 // both faces (outside, inside) of one column of a wall
-export function houseWallColumn(house, face, opening, col, colW, oIn, inn) {
+export function houseWallColumn(
+  house: House,
+  face: WallFace,
+  opening: OpenSlot | undefined,
+  col: number,
+  colW: number,
+  oIn: number[],
+  inn: number[]
+) {
   const { T: thick } = house;
   for (const side of ["out", "in"]) {
     const faceOrigin = side === "out" ? face.o : oIn,
@@ -121,14 +238,21 @@ export function houseWallColumn(house, face, opening, col, colW, oIn, inn) {
   }
 }
 // a round arch: the top corners of the opening filled in, both faces, and a timber soffit under it
-export function doorArch(house, face, outerA, outerB, innerA, inn) {
+export function doorArch(
+  house: House,
+  face: WallFace,
+  outerA: number[],
+  outerB: number[],
+  innerA: number[],
+  inn: number[]
+) {
   const { B: builder, y0, doorH } = house;
-  const raise = (q, h) => [q[0], q[1] + h, q[2]];
+  const raise = (q: number[], h: number) => [q[0], q[1] + h, q[2]];
   const springY = y0 + 1.5,
     crownY = y0 + doorH,
     width = len(sub(outerB, outerA)),
     along = norm(sub(outerB, outerA));
-  const arc = (foot, angle) => {
+  const arc = (foot: readonly number[], angle: number) => {
     const point = add(
       foot,
       mul(along, width / 2 - (width / 2) * Math.cos(angle))
@@ -139,11 +263,11 @@ export function doorArch(house, face, outerA, outerB, innerA, inn) {
   for (const [footA, nrm, tile] of [
     [outerA, face.out, "plaster"],
     [innerA, inn, "plasterIn"],
-  ]) {
+  ] as const) {
     const footB = add(footA, mul(along, width)),
       topA = raise(footA, doorH),
       topB = raise(footB, doorH),
-      uvq = (q) => [dot(q, along) / 2, q[1] / 2];
+      uvq = (q: number[]) => [dot(q, along) / 2, q[1] / 2];
     for (let i = 0; i < 8; i += 1) {
       const angA = (i / 8) * Math.PI,
         angB = ((i + 1) / 8) * Math.PI,
@@ -175,7 +299,13 @@ export function doorArch(house, face, outerA, outerB, innerA, inn) {
   }
 }
 // a stone step outside a doorway
-export function houseDoorStep(house, face, faceKey, outerA, outerB) {
+export function houseDoorStep(
+  house: House,
+  face: WallFace,
+  faceKey: string,
+  outerA: number[],
+  outerB: number[]
+) {
   const { B: builder, W: world, base, y0, ids } = house;
   const stepCenter = add(lerp3(outerA, outerB, 0.5), mul(face.out, 0.43)),
     halfSize = [
@@ -204,7 +334,14 @@ export function houseDoorStep(house, face, faceKey, outerA, outerB) {
   builder.fadeId = ids[faceKey];
 }
 // the doorway in one column of a wall: jambs, lintel, arch, the door record, the step; returns its span
-export function doorOpening(house, faceKey, face, col, colW, inn) {
+export function doorOpening(
+  house: House,
+  faceKey: string,
+  face: WallFace,
+  col: number,
+  colW: number,
+  inn: number[]
+) {
   const { B: builder, T: thick, y0, doorH, ids, doors } = house;
   const start = col * colW,
     end = (col + 1) * colW,
@@ -212,7 +349,7 @@ export function doorOpening(house, faceKey, face, col, colW, inn) {
     outerB = add(face.o, mul(face.u, end));
   const innerA = add(outerA, mul(inn, thick)),
     innerB = add(outerB, mul(inn, thick)),
-    raise = (q, h) => [q[0], q[1] + h, q[2]];
+    raise = (q: number[], h: number) => [q[0], q[1] + h, q[2]];
   builder.patch(outerA, innerA, raise(innerA, doorH), raise(outerA, doorH), {
     tile: "wood",
     want: face.u,
@@ -257,15 +394,22 @@ export function doorOpening(house, faceKey, face, col, colW, inn) {
   return [start, end];
 }
 // one wall of a house: cells inside and out, windows, a doorway, and the collider slabs
-export function wallFace(house, faceKey, face, open) {
+export function wallFace(
+  house: House,
+  faceKey: string,
+  face: WallFace,
+  open: OpenMap
+) {
   const { B: builder, T: thick, base, y0, y1, doorH, ids, windows } = house;
   builder.fadeId = ids[faceKey];
   const cols = Math.max(1, Math.round(face.L / 1.25)),
     colW = face.L / cols;
-  const ops = (open[faceKey] || []).map((spec) => ({
-    ...spec,
-    col: Math.min(cols - 1, Math.floor(spec.at * cols)),
-  }));
+  const ops = (open[faceKey] || []).map(
+    (spec): Opening => ({
+      ...spec,
+      col: Math.min(cols - 1, Math.floor(spec.at * cols)),
+    })
+  );
   const inn = mul(face.out, -1),
     oIn = add(add(face.o, mul(face.u, thick)), mul(inn, thick));
   let door: number[] | null = null;
@@ -290,7 +434,12 @@ export function wallFace(house, faceKey, face, open) {
   }
 }
 // the house's corner posts and jetty beam, its beamed ceiling, the roof and a chimney
-export function houseRoof(house, opts, rise, chimneySpec) {
+export function houseRoof(
+  house: House,
+  opts: { roof?: string },
+  rise: number,
+  chimneySpec: [number, number] | undefined
+) {
   const {
     B: builder,
     W: world,
@@ -349,7 +498,7 @@ export function houseRoof(house, opts, rise, chimneySpec) {
     chimney(builder, world, chimneySpec, y1, rise);
   }
 }
-export function enterable(builder, world, opts) {
+export function enterable(builder: Builder, world: World, opts: EnterableOpts) {
   const {
     x0,
     z0,
@@ -388,7 +537,7 @@ export function enterable(builder, world, opts) {
     e: { o: [x1, y0, z1], u: [0, 0, -1], L: z1 - z0, out: [1, 0, 0] },
     w: { o: [x0, y0, z0], u: [0, 0, 1], L: z1 - z0, out: [-1, 0, 0] },
   };
-  const house = {
+  const house: House = {
     B: builder,
     W: world,
     T: thick,
@@ -403,15 +552,15 @@ export function enterable(builder, world, opts) {
     z0,
     x1,
     z1,
-    windows: [] as unknown[],
-    doors: [] as unknown[],
+    windows: [],
+    doors: [],
   };
   for (const [faceKey, face] of Object.entries(faces)) {
     wallFace(house, faceKey, face, open);
   }
   houseRoof(house, opts, rise, chimneySpec);
   builder.fadeId = 0;
-  const room = {
+  const room: HouseRoom = {
     hi: houseId,
     name: opts.name,
     x0: x0 + thick,
@@ -432,7 +581,13 @@ export function enterable(builder, world, opts) {
   world.rooms.push(room);
   return room;
 }
-export const light = (room, pos, col, intensity, range) =>
+export const light = (
+  room: { lights: RoomLight[] },
+  pos: number[],
+  col: THREE.ColorRepresentation | undefined,
+  intensity: number,
+  range: number
+) =>
   room.lights.push({
     p: pos,
     col: new THREE.Color(col),
@@ -440,7 +595,14 @@ export const light = (room, pos, col, intensity, range) =>
     r: range,
   });
 // the bakery: brick oven, counter, shelves of bread, a table with stools, flour sacks, lanterns
-export function furnishBakery(builder, decals, world, room, fires, props) {
+export function furnishBakery(
+  builder: FurnishBuilder,
+  decals: FurnishBuilder,
+  world: Pick<World, "box">,
+  room: HouseRoom,
+  fires: FireSpot[],
+  props: PropDef[]
+) {
   const { y0, y1 } = room;
   // the oven against the back wall: base, dome, flue, a glowing mouth
   builder.box(1.3, y0, -23.8, 3.7, y0 + 0.9, -22.0, {
@@ -596,7 +758,14 @@ export function furnishBakery(builder, decals, world, room, fires, props) {
 }
 
 // Tam's cottage: a fireplace, a quilted bed, a bookshelf, a table and two chairs, a chest, a rug
-export function furnishCottage(builder, decals, world, room, fires, props) {
+export function furnishCottage(
+  builder: Builder,
+  decals: Builder,
+  world: World,
+  room: HouseRoom,
+  fires: FireSpot[],
+  props: PropDef[]
+) {
   const { y0, y1 } = room,
     wallX = room.x0;
   // fireplace on the west wall: hearth, pillars, mantel, chimney breast, a brick back, logs and fire

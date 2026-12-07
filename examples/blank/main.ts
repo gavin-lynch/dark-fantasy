@@ -5,20 +5,22 @@
 // locomotion policy), one light. It imports nothing from src/game/, so every
 // import here that resolves is a piece of machinery that survived being pulled
 // out of Hollowmere. If this boots and plays, the boundary is real.
-import * as THREE from "three";
+
+import { bake } from "@df/engine/bake.ts";
+import { Builder } from "@df/engine/builder.ts";
 import {
   Frame,
   LOOKS,
   mat,
-  setLight,
   setAmbient,
   setFog,
+  setLight,
 } from "@df/engine/ps1.ts";
-import { Builder } from "@df/engine/builder.ts";
-import { World } from "@df/engine/world.ts";
-import { makeAtlas } from "@df/engine/textures.ts";
 import type { AtlasSpec } from "@df/engine/textures.ts";
-import { bake } from "@df/engine/bake.ts";
+import { makeAtlas } from "@df/engine/textures.ts";
+import { World } from "@df/engine/world.ts";
+import * as THREE from "three";
+
 import {
   GROUP,
   GRAVITY,
@@ -26,27 +28,30 @@ import {
   groups,
   initPhysics,
 } from "@df/engine/physics.ts";
-import { makeHero, skinHero } from "@df/kit/hero.ts";
-import { CameraRunner, worldCameraEnv } from "@df/kit/camera.ts";
-import { KinematicMover } from "@df/kit/mover.ts";
-import { createFx } from "@df/kit/fx.ts";
-import type { Spray } from "@df/engine/particles.ts";
+
 import { KeyActions } from "@df/engine/bindings.ts";
 import { composeIntents } from "@df/engine/intents.ts";
-import { FIELD_INPUT, fieldInput } from "./field-input.ts";
+import type { Spray } from "@df/engine/particles.ts";
+import { CameraRunner, worldCameraEnv } from "@df/kit/camera.ts";
+import { applyEnv, fogHex } from "@df/kit/env.ts";
+import { createFx } from "@df/kit/fx.ts";
+import { makeHero, skinHero } from "@df/kit/hero.ts";
+import { KinematicMover } from "@df/kit/mover.ts";
 import type { FieldInput, FieldSubject } from "./field-camera.ts";
 import { FieldFraming } from "./field-camera.ts";
-import { createPlaces } from "./field-places.ts";
-import { FieldGlance } from "./field-glance.ts";
 import { FIELD_CLIMATE } from "./field-day.ts";
-import { applyEnv, fogHex } from "@df/kit/env.ts";
+import { FieldGlance } from "./field-glance.ts";
+import { FIELD_INPUT, fieldInput } from "./field-input.ts";
+import { createPlaces } from "./field-places.ts";
 import type { Walker, WalkerInput } from "./field-walker.ts";
+
 import {
   FIELD_LOCOMOTION,
   WALKER_MOVER,
   makeWalker,
   walkerInput,
 } from "./field-walker.ts";
+
 import { KNIGHT } from "../../apps/dark-fantasy/src/knight.ts";
 
 // ---------- the blank game's spec: its own sky, its own ground tile ----------
@@ -89,6 +94,9 @@ const atlas = makeAtlas(atlasSpec);
 
 // ---------- the scene ----------
 const canvas = document.querySelector<HTMLCanvasElement>("#c");
+if (!canvas) {
+  throw new Error("index.html has no #c canvas");
+}
 const frame = new Frame(canvas, LOOKS.period);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(56, 4 / 3, 0.15, 400);
@@ -107,7 +115,14 @@ const fieldMat = mat({ map: atlas, tiled: true, mode: "prelit" });
 // the solids the walker stands on and bumps into, as Rapier boxes (min, max)
 await initPhysics();
 const solids = new RAPIER.World({ x: 0, y: -GRAVITY, z: 0 });
-function solid(x0, y0, z0, x1, y1, z1) {
+function solid(
+  x0: number,
+  y0: number,
+  z0: number,
+  x1: number,
+  y1: number,
+  z1: number
+) {
   solids.createCollider(
     RAPIER.ColliderDesc.cuboid((x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2)
       .setTranslation((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)
@@ -221,7 +236,7 @@ function readIntents() {
 let t = 0;
 let last = 0;
 let snapped = false;
-function loop(now) {
+function loop(now: number) {
   const dt = Math.min((now - last) / 1000, 0.1);
   last = now;
   t += dt;

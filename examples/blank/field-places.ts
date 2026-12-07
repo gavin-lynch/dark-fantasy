@@ -46,7 +46,7 @@ export function createPlaces() {
   const field = new VolumeField(PLACES, null, 4);
   const card = label("top:8%;letter-spacing:2px");
   const prompt = label("bottom:10%");
-  let shown: Place | null = null,
+  let shown: Place | null | undefined = null,
     cardT = 0,
     reply = "",
     replyT = 0;

@@ -2,11 +2,11 @@
 // finale's bell rings), chimney smoke in four chunky billboard frames, and
 // wisps drifting over the graveyard, the gorge and the shore (they fade as dawn
 // comes).
-import * as THREE from "three";
+
 import { mat } from "@df/engine/ps1.ts";
-import { Builder } from "./level.ts";
-import { WATER_Y } from "./level.ts";
+import * as THREE from "three";
 import type { World } from "./level.ts";
+import { Builder, WATER_Y } from "./level.ts";
 
 /** Everything in main.ts the ambient life needs, passed in explicitly. */
 export interface AmbientDeps {
@@ -154,7 +154,7 @@ export function createAmbient(deps: AmbientDeps) {
         depthWrite: false,
       })
     );
-    const jitter = (a) => (Math.random() - 0.5) * a;
+    const jitter = (a: number) => (Math.random() - 0.5) * a;
     for (const [centerX, centerZ, rad, count] of [
       [-35, -7, 4.5, 12],
       [-40, -45, 7, 14],
@@ -180,7 +180,7 @@ export function createAmbient(deps: AmbientDeps) {
     }
   }
 
-  function updateCrows(dt, time) {
+  function updateCrows(dt: number, time: number) {
     const { keepTop } = level;
     for (const crow of crows) {
       if (crow.flee) {
@@ -211,7 +211,7 @@ export function createAmbient(deps: AmbientDeps) {
     }
   }
 
-  function updateSmoke(dt) {
+  function updateSmoke(dt: number) {
     smokeT -= dt;
     if (smokeT < 0) {
       smokeT = 0.35;
@@ -248,7 +248,7 @@ export function createAmbient(deps: AmbientDeps) {
     }
   }
 
-  function updateWisps(dt, time) {
+  function updateWisps(dt: number, time: number) {
     for (const wisp of wisps) {
       const glow =
         Math.max(0, Math.sin(time * 1.7 + wisp.ph)) * (1 - deps.dawnK() * 0.8);
@@ -262,7 +262,7 @@ export function createAmbient(deps: AmbientDeps) {
     }
   }
 
-  function updateNight(dt, t) {
+  function updateNight(dt: number, t: number) {
     updateCrows(dt, t);
     updateSmoke(dt);
     updateWisps(dt, t);

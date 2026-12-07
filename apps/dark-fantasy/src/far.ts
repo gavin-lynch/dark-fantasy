@@ -10,19 +10,33 @@
 //  - west: high moor, a ruined watchtower with its beacon fire, a ring of standing stones
 // The ground is a ring mesh round the valley's own height field (World in level.js: x -72..112, z -120..64): the
 // first ring tucks just under the valley's edge, then it blends out into the far landscape over 70 m.
-import * as THREE from "three";
-import { mat, rng } from "@df/engine/ps1.ts";
-import type { MatMesh } from "@df/engine/ps1.ts";
-import { Builder, bake, rbox, bedK } from "./level.ts";
-import { LIGHT, SUN } from "./lights.ts";
-import { clamp, smoothstep } from "@df/engine/v3.ts";
 
-const mix = (a, b, t) => a + (b - a) * t;
+import { bake } from "@df/engine/bake.ts";
+import { Builder } from "@df/engine/builder.ts";
+import type { MatMesh } from "@df/engine/ps1.ts";
+import { mat, rng } from "@df/engine/ps1.ts";
+import { clamp, smoothstep } from "@df/engine/v3.ts";
+import type { World } from "@df/engine/world.ts";
+import * as THREE from "three";
+import type { buildLevel } from "./level.ts";
+import { LIGHT, SUN } from "./lights.ts";
+import { rbox } from "./structures.ts";
+import { bedK } from "./terrain.ts";
+
+type Rng = () => number;
+
+/** The slice of the built level the far lands read, and the wisp spots they hand back. */
+export type FarLevel = Pick<
+  Awaited<ReturnType<typeof buildLevel>>,
+  "world" | "atlas" | "meshes" | "fireMat"
+> & { farWisps?: number[][] };
+
+const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const VALLEY_X = 20,
   VALLEY_Z = -28,
   HALF = 92;
 // signed distance outside the valley's square of ground
-const outside = (x, z) => {
+const outside = (x: number, z: number) => {
   const qx = Math.abs(x - VALLEY_X) - HALF,
     qz = Math.abs(z - VALLEY_Z) - HALF;
   return (
@@ -31,11 +45,11 @@ const outside = (x, z) => {
 };
 
 // value noise
-const hash2 = (i, j) => {
+const hash2 = (i: number, j: number) => {
   const s = Math.sin(i * 127.1 + j * 311.7) * 43_758.5453;
   return s - Math.floor(s);
 };
-function vnoise(x, z) {
+function vnoise(x: number, z: number) {
   const i = Math.floor(x),
     j = Math.floor(z),
     u = x - i,
@@ -48,7 +62,7 @@ function vnoise(x, z) {
     d = hash2(i + 1, j + 1);
   return a + (b - a) * su + (c - a) * sv + (a - b - c + d) * su * sv;
 }
-const fbm = (x, z, octaves = 4) => {
+const fbm = (x: number, z: number, octaves = 4) => {
   let sum = 0,
     amp = 0.5,
     freq = 1,
@@ -61,7 +75,7 @@ const fbm = (x, z, octaves = 4) => {
   }
   return sum / total;
 };
-const ridge = (x, z, octaves = 4) => {
+const ridge = (x: number, z: number, octaves = 4) => {
   let sum = 0,
     amp = 0.5,
     freq = 1,
@@ -106,12 +120,12 @@ const MILLS = [
 ];
 
 // the far shore of the lake, wandering, with the Lantern Bearer's headland pushing out
-const farShore = (x) =>
+const farShore = (x: number) =>
   232 +
   46 * Math.sin(x * 0.0105 + 0.8) +
   20 * Math.sin(x * 0.033 + 2.1) -
   72 * Math.exp(-(((x - 218) / 42) ** 2));
-function lakeK(x, z) {
+function lakeK(x: number, z: number) {
   const nearZ = 11 + 5 * Math.sin(x * 0.02 + 1),
     farZ = farShore(x);
   const ends =
@@ -122,12 +136,13 @@ function lakeK(x, z) {
     ends
   );
 }
-const forest = (x, z) =>
+const forest = (x: number, z: number) =>
   fbm(x / 95 + 5, z / 95 - 8, 3) +
   0.12 * smoothstep(-125, -150, z) * (1 - smoothstep(-280, -300, z)); // thicker in the valley behind the keep
-const farmland = (x, z) => x > 128 && x < 430 && z > -215 && z < -2;
+const farmland = (x: number, z: number) =>
+  x > 128 && x < 430 && z > -215 && z < -2;
 // the gorge's valley, running on north from the valley's edge to the tarn under the falls
-function gorge(z) {
+function gorge(z: number) {
   const t = clamp((-120 - z) / 182, 0, 1);
   return {
     x: mix(-39.5, TARN.x, smoothstep(0, 1, t)) + 10 * Math.sin(t * Math.PI * 2),
@@ -137,7 +152,7 @@ function gorge(z) {
 }
 
 // the far landscape itself
-function landH(x, z) {
+function landH(x: number, z: number) {
   const dist = Math.max(0, outside(x, z)),
     radius = Math.hypot(x - VALLEY_X, z - VALLEY_Z) || 1,
     dirX = (x - VALLEY_X) / radius,
@@ -203,7 +218,7 @@ function landH(x, z) {
   return height;
 }
 // the ground anywhere outside: the valley's own edge, blending out into the far landscape
-function farH(world, x, z) {
+function farH(world: Pick<World, "H">, x: number, z: number) {
   const dist = outside(x, z);
   if (dist < 0) {
     return world.H(x, z) - 0.6;
@@ -215,15 +230,15 @@ function farH(world, x, z) {
 // ---------- building pieces ----------
 // a pitched roof over x0..x1, z0..z1 from height y, the ridge rh above it, running along x (or along z)
 function gable(
-  builder,
-  x0,
-  z0,
-  x1,
-  z1,
-  y,
-  ridgeH,
-  tile,
-  alongX,
+  builder: Builder,
+  x0: number,
+  z0: number,
+  x1: number,
+  z1: number,
+  y: number,
+  ridgeH: number,
+  tile: string,
+  alongX: boolean,
   endTile = "plaster"
 ) {
   const overhang = 0.35;
@@ -335,7 +350,15 @@ function gable(
 }
 const GLOW = { mode: 2, k: 1.15 };
 // a lit window on the face of a box
-function windowOn(builder, x, y, z, out, width = 0.9, height = 1.2) {
+function windowOn(
+  builder: Builder,
+  x: number,
+  y: number,
+  z: number,
+  out: number[],
+  width = 0.9,
+  height = 1.2
+) {
   const across = [out[2], 0, -out[0]],
     center = [x + out[0] * 0.04, y, z + out[2] * 0.04];
   const cornerA = [
@@ -366,15 +389,15 @@ function windowOn(builder, x, y, z, out, width = 0.9, height = 1.2) {
 }
 // a little house: walls, a pitched roof, lit windows on the side that faces the valley
 function house(
-  builder,
-  x,
-  z,
-  width,
-  depth,
-  hgt,
-  groundY,
-  roof,
-  rand,
+  builder: Builder,
+  x: number,
+  z: number,
+  width: number,
+  depth: number,
+  hgt: number,
+  groundY: number,
+  roof: string,
+  rand: Rng,
   face = [0, 0, -1]
 ) {
   const x0 = x - width / 2,
@@ -401,7 +424,18 @@ function house(
   }
 }
 // a round tower with a conical roof (or none)
-function tower(builder, x, z, y0, y1, rad, sides, tile, roof, roofH) {
+function tower(
+  builder: Builder,
+  x: number,
+  z: number,
+  y0: number,
+  y1: number,
+  rad: number,
+  sides: number,
+  tile: string,
+  roof: string | null,
+  roofH: number
+) {
   builder.prism(x, z, y0, y1, rad, rad * 0.94, sides, {
     tile,
     scale: 3,
@@ -416,7 +450,17 @@ function tower(builder, x, z, y0, y1, rad, sides, tile, roof, roofH) {
   }
 }
 // a rock spire: a jittered stack of rings, flat on top
-function spire(builder, x, z, y0, y1, r0, r1, rand, tile = "rock") {
+function spire(
+  builder: Builder,
+  x: number,
+  z: number,
+  y0: number,
+  y1: number,
+  r0: number,
+  r1: number,
+  rand: Rng,
+  tile = "rock"
+) {
   const n = 9,
     rings = 6,
     pts: number[][][] = [];
@@ -468,7 +512,13 @@ function spire(builder, x, z, y0, y1, r0, r1, rand, tile = "rock") {
   }
 }
 // a glowing halo (beacons, lamps, wisps): an unlit, added-on lump that pulses
-function halo(group, pos, col, size, intensity = 0.5) {
+function halo(
+  group: THREE.Group<THREE.Object3DEventMap>,
+  pos: number[],
+  col: string,
+  size: number,
+  intensity = 0.5
+) {
   const mesh = new THREE.Mesh(
     new THREE.IcosahedronGeometry(1, 0),
     mat({
@@ -489,7 +539,12 @@ function halo(group, pos, col, size, intensity = 0.5) {
 }
 
 // one point of a ground ring: out along bearing i until the valley's edge is d metres away; its height and normal
-function ringPoint(dist, bearing, bearings, H) {
+function ringPoint(
+  dist: number,
+  bearing: number,
+  bearings: number,
+  H: (x: number, z: number) => number
+) {
   const angle = (bearing / bearings) * Math.PI * 2,
     dirX = Math.cos(angle),
     dirZ = Math.sin(angle);
@@ -515,8 +570,16 @@ function ringPoint(dist, bearing, bearings, H) {
   return { p: [x, H(x, z), z], n: normal.map((v) => v / len), d: dist };
 }
 
+type RingPoint = ReturnType<typeof ringPoint>;
+
 // which tile (and brightness) a quad of the far ground gets, by height, slope, fields, woods
-function groundTile(height, normalY, centerX, centerZ, roll) {
+function groundTile(
+  height: number,
+  normalY: number,
+  centerX: number,
+  centerZ: number,
+  roll: number
+) {
   if (height < -2.5) {
     return { tile: "seaRock", k2: bedK(height) };
   }
@@ -529,7 +592,13 @@ function groundTile(height, normalY, centerX, centerZ, roll) {
   return { tile: landTile(height, normalY, centerX, centerZ, roll), k2: 1 };
 }
 
-function landTile(height, normalY, centerX, centerZ, roll) {
+function landTile(
+  height: number,
+  normalY: number,
+  centerX: number,
+  centerZ: number,
+  roll: number
+) {
   if (normalY < 0.6) {
     return height > 120 ? "snow" : "rock";
   }
@@ -552,7 +621,7 @@ function landTile(height, normalY, centerX, centerZ, roll) {
 }
 
 // the texture scale grows with distance: the valley's own 2 m scale at its edge, easing out
-function groundScale(dist) {
+function groundScale(dist: number) {
   if (dist < 20) {
     return 2;
   }
@@ -566,7 +635,14 @@ function groundScale(dist) {
 }
 
 // two triangles of the ring between bearings i and i+1
-function groundQuad(builder, rand, a, b, c, d) {
+function groundQuad(
+  builder: Builder,
+  rand: Rng,
+  a: RingPoint,
+  b: RingPoint,
+  c: RingPoint,
+  d: RingPoint
+) {
   const centerX = (a.p[0] + b.p[0] + c.p[0] + d.p[0]) / 4,
     centerZ = (a.p[2] + b.p[2] + c.p[2] + d.p[2]) / 4;
   const height = (a.p[1] + b.p[1] + c.p[1] + d.p[1]) / 4,
@@ -580,7 +656,7 @@ function groundQuad(builder, rand, a, b, c, d) {
     roll
   );
   const texScale = groundScale(a.d);
-  const uvf = (p) => [p[0] / texScale, -p[2] / texScale];
+  const uvf = (p: number[]) => [p[0] / texScale, -p[2] / texScale];
   builder.tri(a.p, b.p, c.p, uvf(a.p), uvf(b.p), uvf(c.p), tile, {
     want: [0, 1, 0],
     ns: [a.n, b.n, c.n],
@@ -594,7 +670,7 @@ function groundQuad(builder, rand, a, b, c, d) {
 }
 
 // four rows of windows, two on each face of Duskmourne's keep
-function keepWindows(builder, x, y, z) {
+function keepWindows(builder: Builder, x: number, y: number, z: number) {
   for (let k = 0; k < 4; k += 1) {
     for (const [faceX, faceZ, out] of [
       [x, z - 9, [0, 0, -1]],
@@ -617,7 +693,7 @@ function keepWindows(builder, x, y, z) {
   }
 }
 
-export function buildFar(scene, level) {
+export function buildFar(scene: THREE.Scene, level: FarLevel) {
   const { world, atlas } = level,
     rand = rng(808);
   const landBuilder = new Builder(),
@@ -632,7 +708,7 @@ export function buildFar(scene, level) {
     k: number;
     r: number;
   }[] = []; // warm pools baked into the far ground (town, farms, beacons)
-  const H = (x, z) => farH(world, x, z);
+  const H = (x: number, z: number) => farH(world, x, z);
 
   const ground = () => {
     // --- the ground: rings round the valley ---
@@ -1044,12 +1120,12 @@ export function buildFar(scene, level) {
           (VALLEY_Z - bearer.z) / faceLen,
         ],
         side = [facing[1], -facing[0]];
-      const local = (ahead, across, y) => [
+      const local = (ahead: number, across: number, y: number) => [
         bearer.x + facing[0] * ahead + side[0] * across,
         y,
         bearer.z + facing[1] * ahead + side[1] * across,
       ];
-      const lerp3 = (a, b, t) => [
+      const lerp3 = (a: number[], b: number[], t: number) => [
         a[0] + (b[0] - a[0]) * t,
         a[1] + (b[1] - a[1]) * t,
         a[2] + (b[2] - a[2]) * t,
@@ -1161,7 +1237,7 @@ export function buildFar(scene, level) {
       {
         const faceC = local(0.45 + 1.9, 0, groundY + 23.5),
           halfW = 0.95,
-          facePt = (across, y) => [
+          facePt = (across: number, y: number) => [
             faceC[0] + side[0] * across,
             faceC[1] + y,
             faceC[2] + side[1] * across,
@@ -1583,8 +1659,8 @@ export function buildFar(scene, level) {
       const a0 = Math.PI * (0.12 + i * 0.095),
         a1 = a0 + Math.PI * 0.095,
         radius = 26,
-        wob = (k) => 2 * Math.sin(k * 3.1);
-      const scarpPt = (a, y) => [
+        wob = (k: number) => 2 * Math.sin(k * 3.1);
+      const scarpPt = (a: number, y: number) => [
         FALLS.x + Math.cos(a) * (radius + wob(a + y)),
         y,
         FALLS.z + 25 - Math.sin(a) * (radius + wob(a - y)),
@@ -1684,7 +1760,7 @@ export function buildFar(scene, level) {
   const { mists } = falls();
   const bakeMeshes = () => {
     // --- bake and make meshes ---
-    const stub = {
+    const stub: Pick<World, "sunlit" | "H" | "boxes" | "rooms" | "lights"> = {
       sunlit: () => true,
       H: () => -1e9,
       boxes: [],
@@ -1703,7 +1779,7 @@ export function buildFar(scene, level) {
       [cardBuilder, cardMat],
     ] as const) {
       const mesh = new THREE.Mesh(
-        b.geometry({ colors: bake(b, stub, LIGHT, SUN) }),
+        b.geometry({ colors: bake(b, stub as World, LIGHT, SUN) }),
         material
       );
       mesh.matrixAutoUpdate = false;
@@ -1790,7 +1866,11 @@ export function buildFar(scene, level) {
         const angle = (k * Math.PI) / 2,
           cosA = Math.cos(angle),
           sinA = Math.sin(angle),
-          sailPt = (u, v) => [0, cosA * u - sinA * v, sinA * u + cosA * v];
+          sailPt = (u: number, v: number) => [
+            0,
+            cosA * u - sinA * v,
+            sinA * u + cosA * v,
+          ];
         sailBuilder.patch(
           sailPt(0.6, -0.25),
           sailPt(9.5, -0.25),
@@ -1912,7 +1992,7 @@ export function buildFar(scene, level) {
   return {
     group,
     H,
-    update(dt, t) {
+    update(dt: number, t: number) {
       for (const beacon of beacons) {
         beacon.m.scale.setScalar(
           beacon.base *
@@ -1955,4 +2035,5 @@ export function buildFar(scene, level) {
     },
   };
 }
-const pick = (rand, options) => options[Math.trunc(rand() * options.length)];
+const pick = <T>(rand: Rng, options: readonly T[]) =>
+  options[Math.trunc(rand() * options.length)];

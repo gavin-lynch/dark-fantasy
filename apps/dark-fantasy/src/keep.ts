@@ -2,14 +2,16 @@
 // full swing when it rings), the keep's great doors (they swing open in the
 // finale, their collider removed), the beam of light that climbs from the spire
 // at dawn, and Lord Corvane's ghost waiting on his throne in the great hall.
-import * as THREE from "three";
-import { mat } from "@df/engine/ps1.ts";
-import type { MatMesh } from "@df/engine/ps1.ts";
-import { Builder } from "./level.ts";
-import { CY, HALL } from "./level.ts";
-import { RAPIER } from "@df/engine/physics.ts";
-import { makePerson, seat, villager } from "./people.ts";
+
+import type { Collider } from "@dimforge/rapier3d-compat";
+import { Builder } from "@df/engine/builder.ts";
 import type { Physics } from "@df/engine/physics.ts";
+import { RAPIER } from "@df/engine/physics.ts";
+import type { MatMesh } from "@df/engine/ps1.ts";
+import { mat } from "@df/engine/ps1.ts";
+import * as THREE from "three";
+import { CY, HALL } from "./level.ts";
+import { makePerson, seat, villager } from "./people.ts";
 
 export interface GhostNpc {
   p: ReturnType<typeof makePerson>;
@@ -107,7 +109,7 @@ export function createKeep(deps: KeepDeps) {
     }
   }
 
-  let doorCol = phys.staticCol(
+  let doorCol: Collider | null = phys.staticCol(
     RAPIER.ColliderDesc.cuboid(HALL.door, 3.1, 0.35).setTranslation(
       0,
       CY + 3.1,
@@ -208,7 +210,7 @@ export function createKeep(deps: KeepDeps) {
     /** the great doors swinging, 0 to 1 */
     openDoors,
     /** the bell: a slow creak while it hangs silent, a full swing when it rings */
-    update(dt, t) {
+    update(dt: number, t: number) {
       bell.rotation.x = Math.sin(t * 0.7) * 0.025 + bellAmp * Math.sin(t * 2.6);
       bellAmp = Math.max(0, bellAmp - dt * 0.035);
     },

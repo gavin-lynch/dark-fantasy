@@ -5,8 +5,8 @@
 // spells — compose the engine's primitives (see engine/audio.ts).
 import { Audio } from "@df/engine/audio.ts";
 import { Timer } from "@df/engine/motion.ts";
-import { SongPlayer, startDrone, strikeBell } from "@df/engine/song.ts";
 import type { BellPartial, BellVoice, Song } from "@df/engine/song.ts";
+import { SongPlayer, startDrone, strikeBell } from "@df/engine/song.ts";
 
 // the dusk's phrase: mostly steps of the scale, a fall to the low A now and then
 const DUSK_SONG: Song = {
@@ -75,7 +75,7 @@ export class Sfx extends Audio {
   start() {
     const fresh = !this.ctx;
     super.start();
-    if (!(fresh && this.ctx)) {
+    if (!(fresh && this.ctx && this.masterGain)) {
       return;
     }
     // the beds: the mere, the wind, the score's drone
@@ -123,8 +123,8 @@ export class Sfx extends Audio {
     strikeBell(this, 98, KEEP_BELL, BELL_VOICE, vol);
   }
   // called every step: the score plays itself, the beds breathe, the odd crow
-  tick(dt, time, keepDist = 99) {
-    if (!this.ctx) {
+  tick(dt: number, time: number, keepDist = 99) {
+    if (!(this.ctx && this.songPlayer)) {
       return;
     }
     if (this.droneGain) {
@@ -134,7 +134,7 @@ export class Sfx extends Audio {
       this.droneFilter.frequency.value =
         220 + 90 * (0.5 + 0.5 * Math.sin(time * 0.13));
     }
-    if (this.windGain) {
+    if (this.windGain && this.windFilter) {
       this.windGain.gain.value =
         this.ambientGain *
         (0.024 +
@@ -159,7 +159,7 @@ export class Sfx extends Audio {
     }
   }
   // called every step: schedule the score, move the wind, the odd crow near the keep
-  sea(near, time) {
+  sea(near: number, time: number) {
     if (this.seaGain) {
       this.seaGain.gain.value =
         this.ambientGain *
@@ -175,7 +175,7 @@ export class Sfx extends Audio {
     this.noise(0.09, 0.22 * intensity, 900, 220);
     this.tone(110, 60, 0.08, "sine", 0.18 * intensity);
   }
-  step(kind) {
+  step(kind: string) {
     if (kind === "water") {
       this.noise(0.12, 0.08, 2200, 700, "bandpass", 0, 2);
     } else if (kind === "hard") {
@@ -263,7 +263,7 @@ export class Sfx extends Audio {
       0.05
     );
   }
-  slashHit(kind, broke) {
+  slashHit(kind: string, broke: boolean) {
     if (kind === "tree") {
       return; // trees.js chops its own
     }
@@ -352,7 +352,7 @@ export class Sfx extends Audio {
       this.noise(0.12, 0.05 * intensity, 4200, 2400, "bandpass", i * 0.13, 4);
     }
   }
-  foeSwing(heavy) {
+  foeSwing(heavy: boolean) {
     this.noise(
       heavy ? 0.32 : 0.18,
       0.12,
@@ -376,7 +376,7 @@ export class Sfx extends Audio {
   clack() {
     this.noise(0.03, 0.06, 2600 + Math.random() * 1500, 1500, "bandpass", 0, 6);
   }
-  boneHit(broke) {
+  boneHit(broke: boolean) {
     this.noise(0.06, 0.24, 3400, 1500, "bandpass", 0, 3);
     this.tone(380, 150, 0.08, "square", 0.05);
     if (broke) {
@@ -399,7 +399,7 @@ export class Sfx extends Audio {
     this.noise(0.5, 0.32, 700, 90, "lowpass", 0, 1);
     this.noise(0.25, 0.14, 2200, 500, "bandpass", 0.03, 1);
   }
-  hurt(heavy) {
+  hurt(heavy?: boolean) {
     this.tone(heavy ? 160 : 230, heavy ? 80 : 120, 0.2, "sawtooth", 0.09);
     for (const [freq, i] of [
       [1300, 0],

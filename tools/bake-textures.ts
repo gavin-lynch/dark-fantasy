@@ -198,7 +198,8 @@ interface SpriteMeta {
   repeat: boolean;
 }
 const pix = new Map<string, Pixels>();
-let spriteList: SpriteMeta[] | null = null;
+// assigned from a request handler, so keep the declared type wide
+let spriteList = null as SpriteMeta[] | null;
 let verifyList: string[] | null = null;
 const pageErrs: string[] = [];
 startCollector(COLLECT, {
@@ -289,7 +290,8 @@ console.log(
 if (
   !(await shoot(
     "sprites",
-    () => spriteList?.every((sprite) => pix.has(`sprite:${sprite.name}`)),
+    () =>
+      spriteList?.every((sprite) => pix.has(`sprite:${sprite.name}`)) ?? false,
     900
   ))
 ) {

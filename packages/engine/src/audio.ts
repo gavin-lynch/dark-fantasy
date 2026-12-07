@@ -5,6 +5,15 @@
 // by its partials, and a SongPlayer that walks a melody of notes over a
 // rhythm. WHAT anything sounds like — the score, the world's wind and sea,
 // every effect — is content (see game/sfx.ts).
+
+// start() builds the whole graph at once, so once ctx exists every node does
+function started<T>(node: T | null): T {
+  if (node === null) {
+    throw new Error("audio graph used before start()");
+  }
+  return node;
+}
+
 export class Audio {
   ctx: AudioContext | null;
   muffle: BiquadFilterNode | null;
@@ -77,7 +86,7 @@ export class Audio {
     if (this.music) {
       this.music.gain.setTargetAtTime(
         this.musicOn ? 1 : 0,
-        this.ctx.currentTime,
+        started(this.ctx).currentTime,
         0.3
       );
     }
@@ -86,13 +95,13 @@ export class Audio {
   // an FM bell: a sine carrier with a decaying modulator (bright at the strike, then pure)
   // an FM bell: a sine carrier with a decaying modulator (bright at the strike, then pure)
   bell(
-    freq,
+    freq: number,
     vol = 0.05,
     dur = 3,
     ratio = 3.5,
     index = 2.5,
     when = 0,
-    bus = this.music
+    bus: AudioNode | null = this.music
   ) {
     if (!this.ctx) {
       return;
@@ -112,7 +121,7 @@ export class Audio {
     modulator.connect(modGain);
     modGain.connect(carrier.frequency);
     carrier.connect(outGain);
-    outGain.connect(bus);
+    outGain.connect(started(bus));
     carrier.start(startT);
     modulator.start(startT);
     carrier.stop(startT + dur + 0.05);
@@ -142,7 +151,7 @@ export class Audio {
     outGain.gain.setValueAtTime(vol, startT);
     outGain.gain.exponentialRampToValueAtTime(0.0005, startT + dur);
     osc.connect(outGain);
-    outGain.connect(this.masterGain);
+    outGain.connect(started(this.masterGain));
     osc.start(startT);
     osc.stop(startT + dur + 0.02);
   }
@@ -175,15 +184,15 @@ export class Audio {
     outGain.gain.exponentialRampToValueAtTime(0.0005, startT + dur);
     source.connect(filter);
     filter.connect(outGain);
-    outGain.connect(this.masterGain);
+    outGain.connect(started(this.masterGain));
     source.start(startT, Math.random());
     source.stop(startT + dur + 0.02);
   }
-  underwater(submerged) {
+  underwater(submerged: boolean) {
     if (this.muffle) {
       this.muffle.frequency.setTargetAtTime(
         submerged ? 520 : 20_000,
-        this.ctx.currentTime,
+        started(this.ctx).currentTime,
         0.08
       );
     }

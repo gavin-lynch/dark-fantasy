@@ -10,9 +10,9 @@
 // expression grid, the L/R symmetry) and the animation; this file decides what
 // the hero LOOKS like. Pass KNIGHT to the kit's makeHero and the rig assembles
 // any such HeroShape definition.
-import * as THREE from "three";
-import { ps1Texture, texFromCanvas } from "@df/engine/ps1.ts";
+
 import { lerpV } from "@df/engine/motion.ts";
+import { ps1Texture, texFromCanvas } from "@df/engine/ps1.ts";
 import {
   add,
   clamp,
@@ -22,7 +22,8 @@ import {
   norm as nrm,
   sub,
 } from "@df/engine/v3.ts";
-import type { BoneDef, Vec3 } from "@df/kit/hero.ts";
+import type { BoneDef, HeroMesh, Vec3 } from "@df/kit/hero.ts";
+import * as THREE from "three";
 import { KNIGHT_CLIPS } from "./knight-clips.ts";
 
 const TEX_SIZE = 256;
@@ -52,14 +53,27 @@ const PAGE_B = {
   eyes: [128, 160, 64, 32],
 };
 // ---------- modelling kit ----------
+/** a point or direction as [x, y, z] */
+type Point = readonly number[];
+/** a per-point tweak of a ring: point index k and its angle round the axis */
+type RingPointFn = (k: number, angle: number) => number;
+interface RingOptions {
+  sq?: number;
+  cx?: number;
+  cz?: number;
+  front?: number;
+  yfn?: RingPointFn | null;
+  rfn?: RingPointFn | null;
+  mirror?: boolean;
+}
 // A ring of n points round a vertical axis: a superellipse (sq > 2 is boxier) with separate front/back depth.
 // Point 0 is the front (+z); front pushes it out (a visor ridge, a knee cop).
 function ring(
-  n,
-  y,
-  halfWidth,
-  frontDepth,
-  backDepth,
+  n: number,
+  y: number,
+  halfWidth: number,
+  frontDepth: number,
+  backDepth: number,
   {
     sq: squareness = 2.4,
     cx: centerX = 0,
@@ -68,7 +82,7 @@ function ring(
     yfn = null,
     rfn = null,
     mirror = false,
-  } = {}
+  }: RingOptions = {}
 ) {
   const pts: Vec3[] = [],
     exponent = 2 / squareness;
@@ -99,11 +113,11 @@ function ring(
 }
 // a ring in the x-y plane at depth z (sabatons), point 0 at the bottom
 function ringXY(
-  n,
-  z,
-  halfWidth,
-  top,
-  bot,
+  n: number,
+  z: number,
+  halfWidth: number,
+  top: number,
+  bot: number,
   { sq: squareness = 2.6, cx: centerX = 0 } = {}
 ) {
   const pts: Vec3[] = [],
@@ -122,16 +136,23 @@ function ringXY(
   }
   return pts;
 }
-const centroid = (pts) =>
+const centroid = (pts: readonly Point[]) =>
   pts.reduce(
-    (a, p) => [
+    (a: number[], p) => [
       a[0] + p[0] / pts.length,
       a[1] + p[1] / pts.length,
       a[2] + p[2] / pts.length,
     ],
     [0, 0, 0]
   );
-const edgeK = (y, y0, y1, k0, k1, mid = 1) => {
+const edgeK = (
+  y: number,
+  y0: number,
+  y1: number,
+  k0: number,
+  k1: number,
+  mid = 1
+) => {
   if (y === y0) {
     return k0;
   }
@@ -140,7 +161,14 @@ const edgeK = (y, y0, y1, k0, k1, mid = 1) => {
   }
   return mid;
 };
-const bandK = (y, a, b, ka, kb, mid = 1) => {
+const bandK = (
+  y: number,
+  a: number,
+  b: number,
+  ka: number,
+  kb: number,
+  mid = 1
+) => {
   if (y === a) {
     return ka;
   }
@@ -149,7 +177,7 @@ const bandK = (y, a, b, ka, kb, mid = 1) => {
   }
   return mid;
 };
-const glowCol = (dist) => {
+const glowCol = (dist: number) => {
   if (dist < 0.3) {
     return "#fffaf0";
   }
@@ -158,7 +186,7 @@ const glowCol = (dist) => {
   }
   return "#ff9a4a";
 };
-const joyMask = (dy, r) => {
+const joyMask = (dy: number, r: number) => {
   if (dy > 0.5) {
     return 2;
   }
@@ -167,7 +195,7 @@ const joyMask = (dy, r) => {
   }
   return 2;
 };
-const lameK = (row) => {
+const lameK = (row: number) => {
   if (row === 0) {
     return 1.25;
   }
@@ -176,7 +204,7 @@ const lameK = (row) => {
   }
   return 1;
 };
-const chainK = (x, y) => {
+const chainK = (x: number, y: number) => {
   if (y === 54 || y === 59) {
     return 0.7;
   }
@@ -186,7 +214,7 @@ const chainK = (x, y) => {
   return 0.9;
 };
 // p: positions, uv, b: bone per vertex, s: smoothing group per vertex (0 = flat)
-function makeMesh() {
+function makeMesh(): HeroMesh {
   return {
     p: [] as number[],
     uv: [] as number[],
@@ -195,17 +223,17 @@ function makeMesh() {
   };
 }
 function tri(
-  mesh,
-  A,
-  B,
-  C,
-  uvA,
-  uvB,
-  uvC,
-  boneA,
-  boneB,
-  boneC,
-  inside,
+  mesh: HeroMesh,
+  A: Point,
+  B: Point,
+  C: Point,
+  uvA: number[],
+  uvB: number[],
+  uvC: number[],
+  boneA: number,
+  boneB: number,
+  boneC: number,
+  inside: Point,
   smoothGroup = 0
 ) {
   let B2 = B,
@@ -233,20 +261,38 @@ function tri(
   mesh.b.push(boneA, bb2, bc2);
   mesh.s.push(smoothGroup, smoothGroup, smoothGroup);
 }
-const regionUV = (reg, u, v) => [
+const regionUV = (reg: number[], u: number, v: number) => [
   (reg[0] + u * reg[2]) / TEX_SIZE,
   1 - (reg[1] + v * reg[3]) / TEX_SIZE,
 ];
 // Loft through rings ({ pts, bone, v }). The front (ring point 0) lands in the middle of the region (shift 0.5).
+interface LoftRing {
+  pts: Vec3[];
+  bone: number;
+  v: number;
+}
+interface LoftOptions {
+  capA?: boolean;
+  capB?: boolean;
+  shift?: number;
+  smooth?: number;
+  insideAt?: Point | null;
+}
 function loft(
-  mesh,
-  rings,
-  reg,
-  { capA = false, capB = false, shift = 0.5, smooth = 0, insideAt = null } = {}
+  mesh: HeroMesh,
+  rings: LoftRing[],
+  reg: number[],
+  {
+    capA = false,
+    capB = false,
+    shift = 0.5,
+    smooth = 0,
+    insideAt = null,
+  }: LoftOptions = {}
 ) {
   const n = rings[0].pts.length,
     shiftSteps = Math.round(shift * n),
-    base = (k) => ((((k + shiftSteps) % n) + n) % n) / n;
+    base = (k: number) => ((((k + shiftSteps) % n) + n) % n) / n;
   for (let r = 0; r < rings.length - 1; r += 1) {
     const lower = rings[r],
       upper = rings[r + 1],
@@ -293,7 +339,7 @@ function loft(
       );
     }
   }
-  const cap = (capRing, other) => {
+  const cap = (capRing: LoftRing, other: LoftRing) => {
     const center = centroid(capRing.pts),
       inside = insideAt || sub(center, sub(center, centroid(other.pts)));
     for (let k = 0; k < n; k += 1) {
@@ -317,11 +363,26 @@ function loft(
     cap(rings[0], rings[1]);
   }
   if (capB) {
-    cap(rings.at(-1), rings.at(-2));
+    const last = rings.at(-1),
+      beforeLast = rings.at(-2);
+    if (!(last && beforeLast)) {
+      throw new Error("loft: capB needs at least two rings");
+    }
+    cap(last, beforeLast);
   }
 }
 // a curved three-sided fin (the thumb)
-function fin(mesh, base, dir, len, halfWidth, depth, bend, bone, reg) {
+function fin(
+  mesh: HeroMesh,
+  base: number[],
+  dir: Point,
+  len: number,
+  halfWidth: number,
+  depth: number,
+  bend: Point,
+  bone: number,
+  reg: number[]
+) {
   const axis = nrm(dir),
     up0 = Math.abs(axis[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0];
   const side = nrm(crs(axis, up0)),
@@ -382,9 +443,16 @@ function fin(mesh, base, dir, len, halfWidth, depth, bend, bone, reg) {
   }
 }
 // a box turned by a rotation and moved (tassets, the sword and scabbard)
-function box(mesh, center, halfSize, rot, reg, bone) {
+function box(
+  mesh: HeroMesh,
+  center: number[],
+  halfSize: number[],
+  rot: number[],
+  reg: number[],
+  bone: number
+) {
   const quat = new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot)),
-    place = (x, y, z) =>
+    place = (x: number, y: number, z: number) =>
       new THREE.Vector3(x, y, z)
         .applyQuaternion(quat)
         .add(new THREE.Vector3(...center))
@@ -437,7 +505,11 @@ function box(mesh, center, halfSize, rot, reg, bone) {
     );
   }
 }
-const loftRing = (pts, bone, v) => ({ pts, bone, v });
+const loftRing = (pts: Vec3[], bone: number, v: number): LoftRing => ({
+  pts,
+  bone,
+  v,
+});
 
 // ---------- the model (rest pose, feet at 0, facing +z; x > 0 is his left). About 1.82 m to the helm top.
 const BONES: BoneDef[] = [
@@ -470,7 +542,7 @@ function buildModel() {
   const torsoBone = BONE_INDEX.torso,
     hipsBone = BONE_INDEX.hips;
   // torso: a breastplate with squared shoulders and a chest that comes to a ridge, a flared fauld, belt, a mail skirt
-  const torsoV = (y) => (1.53 - y) / 0.71;
+  const torsoV = (y: number) => (1.53 - y) / 0.71;
   loft(
     body,
     [
@@ -584,7 +656,7 @@ function buildModel() {
       hip = [0.235, 0.96, 0.03],
       rot = [0.5, 0, 0.05],
       quat = new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot));
-    const alongHang = (dist) =>
+    const alongHang = (dist: number) =>
       new THREE.Vector3(0, dist, 0)
         .applyQuaternion(quat)
         .add(new THREE.Vector3(...hip))
@@ -643,7 +715,13 @@ function buildModel() {
       wristBone = BONE_INDEX[`wr${sideTag}`];
     // pauldron: an upper shell and a lame below it, squared off
     const pauldX = side * 0.258,
-      pauldRing = (y, w, dx, v, bone = shoulderBone) =>
+      pauldRing = (
+        y: number,
+        w: number,
+        dx: number,
+        v: number,
+        bone = shoulderBone
+      ) =>
         loftRing(
           ring(6, y, w, w, w, { cx: pauldX + side * dx, sq: 3.6 }),
           bone,
@@ -671,8 +749,15 @@ function buildModel() {
     );
     // arm: rerebrace, an elbow cop, the vambrace, a flared cuff
     const armX = side * 0.235,
-      armV = (dy) => (0.04 - dy) / 0.6;
-    const armRing = (dy, w, front, back, bone, opts = {}) =>
+      armV = (dy: number) => (0.04 - dy) / 0.6;
+    const armRing = (
+      dy: number,
+      w: number,
+      front: number,
+      back: number,
+      bone: number,
+      opts: RingOptions = {}
+    ) =>
       loftRing(
         ring(6, 1.42 + dy, w, front, back, { cx: armX, ...opts }),
         bone,
@@ -697,8 +782,8 @@ function buildModel() {
     );
     // gauntlet: a plated mitten, thin across the palm, with a thumb
     const handY = 0.86,
-      handV = (dy) => (0.01 - dy) / 0.16;
-    const handRing = (dy, w, front, back) =>
+      handV = (dy: number) => (0.01 - dy) / 0.16;
+    const handRing = (dy: number, w: number, front: number, back: number) =>
       loftRing(
         ring(6, handY + dy, w, front, back, { cx: armX, sq: 3 }),
         wristBone,
@@ -729,8 +814,15 @@ function buildModel() {
     );
     // leg: cuisse, a knee cop, greave
     const legX = side * 0.1,
-      legV = (y) => (0.96 - y) / 0.79;
-    const legRing = (y, w, front, back, bone, opts = {}) =>
+      legV = (y: number) => (0.96 - y) / 0.79;
+    const legRing = (
+      y: number,
+      w: number,
+      front: number,
+      back: number,
+      bone: number,
+      opts: RingOptions = {}
+    ) =>
       loftRing(
         ring(6, y, w, front, back, { cx: legX, ...opts }),
         bone,
@@ -771,7 +863,7 @@ function buildModel() {
       thighBone
     );
     // sabaton: a cuff, then a pointed foot of overlapping lames
-    const sabatonV = (y) => (0.2 - y) / 0.1;
+    const sabatonV = (y: number) => (0.2 - y) / 0.1;
     loft(
       body,
       [
@@ -794,7 +886,7 @@ function buildModel() {
       PAGE_A.shaft,
       { capA: true }
     );
-    const footV = (z) => (z + 0.09) / 0.33;
+    const footV = (z: number) => (z + 0.09) / 0.33;
     loft(
       body,
       [
@@ -839,7 +931,7 @@ function buildModel() {
   const headBone = BONE_INDEX.head,
     helmTop = 0.36,
     HBOT = 0.015,
-    helmV = (rel) => (helmTop - rel) / (helmTop - HBOT);
+    helmV = (rel: number) => (helmTop - rel) / (helmTop - HBOT);
   // [height above HB, half-width, front depth, back depth, extra at the front point]
   const helm = [
     [0.36, 0.035, 0.03, 0.045, 0],
@@ -853,8 +945,11 @@ function buildModel() {
     [0.05, 0.112, 0.124, 0.134, 0.04],
     [0.015, 0.116, 0.122, 0.152, 0.014],
   ];
-  const helmRing = (rel) => {
+  const helmRing = (rel: number) => {
     const row = helm.find((entry) => Math.abs(entry[0] - rel) < 1e-6);
+    if (!row) {
+      throw new Error(`helm: no row at ${rel}`);
+    }
     return ring(12, HELM_Y + rel, row[1], row[2], row[3], {
       sq: 2.5,
       front: row[4],
@@ -867,7 +962,7 @@ function buildModel() {
     { capA: true }
   );
   // a point on the helm's surface at height y, a fraction t of the way from the front point to ring point kn
-  const onHelm = (t, y, facet) => {
+  const onHelm = (t: number, y: number, facet: number) => {
     const rows = helm.map((row) => row[0]).sort((a, b) => a - b),
       rel = y - HELM_Y;
     let i = 0;
@@ -884,7 +979,19 @@ function buildModel() {
     );
   };
   const helmCenter = [0, HELM_Y + 0.18, 0];
-  const quad = (mesh, A, B, C, D, reg, u0, u1, v0, v1, inside = helmCenter) => {
+  const quad = (
+    mesh: HeroMesh,
+    A: Point,
+    B: Point,
+    C: Point,
+    D: Point,
+    reg: number[],
+    u0: number,
+    u1: number,
+    v0: number,
+    v1: number,
+    inside = helmCenter
+  ) => {
     tri(
       mesh,
       A,
@@ -921,9 +1028,9 @@ function buildModel() {
       const a = 0.55 + (i / steps) * 2.2;
       path.push([0, helmCenter[1] + Math.sin(a) * 0.185, Math.cos(a) * 0.14]);
     }
-    const out = (point) =>
+    const out = (point: number[]) =>
       nrm([0, point[1] - helmCenter[1], point[2] - helmCenter[2]]);
-    const lift = (point, height, x, back = 0) => {
+    const lift = (point: number[], height: number, x: number, back = 0) => {
       const normal = out(point);
       return [
         x,
@@ -934,7 +1041,7 @@ function buildModel() {
     const crestH = [
       0.03, 0.06, 0.088, 0.108, 0.122, 0.13, 0.132, 0.128, 0.115, 0.095, 0.065,
     ];
-    const top = (i) =>
+    const top = (i: number) =>
       lift(
         path[i],
         crestH[i] + (i % 2 ? 0.007 : -0.004),
@@ -1027,7 +1134,7 @@ function buildModel() {
       eyesReg = PAGE_B.eyes;
     for (const side of [1, -1]) {
       const facet = side > 0 ? 11 : 1; // the facet from the ridge to the next point round
-      const visorPt = (t, y) => {
+      const visorPt = (t: number, y: number) => {
         const point = onHelm(t, y, facet);
         return add(point, mul(nrm([point[0], 0, point[2]]), 0.004));
       };
@@ -1109,13 +1216,13 @@ function swordGeometry() {
 }
 
 // ---------- hand-painted textures ----------
-const tint = (hex, scale = 1) => {
+const tint = (hex: THREE.ColorRepresentation, scale = 1) => {
   const color = new THREE.Color(hex).multiplyScalar(scale);
   return `rgb(${Math.trunc(Math.min(255, color.r * 255))},${Math.trunc(Math.min(255, color.g * 255))},${Math.trunc(
     Math.min(255, color.b * 255)
   )})`;
 };
-const bladeCol = (fromSpine, fromMid) => {
+const bladeCol = (fromSpine: number, fromMid: number) => {
   if (fromSpine > 0.82 || fromMid > 0.9) {
     return "#f4f8ff";
   }
@@ -1124,20 +1231,24 @@ const bladeCol = (fromSpine, fromMid) => {
   }
   return tint("#c4cee0", 1.05 - fromSpine * 0.35);
 };
-const mixc = (a, b, t) =>
+const mixc = (
+  a: THREE.ColorRepresentation,
+  b: THREE.ColorRepresentation,
+  t: number
+) =>
   "#" +
   new THREE.Color(a).lerp(new THREE.Color(b), clamp(t, 0, 1)).getHexString();
-function painter(ctx, seed = 1) {
+function painter(ctx: CanvasRenderingContext2D, seed = 1) {
   let rngState = seed;
   const rnd = () => {
     rngState = (rngState * 16_807) % 2_147_483_647;
     return (rngState - 1) / 2_147_483_646;
   };
-  const plot = (x, y, col, w = 1, h = 1) => {
+  const plot = (x: number, y: number, col: string, w = 1, h = 1) => {
     ctx.fillStyle = col;
     ctx.fillRect(Math.round(x), Math.round(y), w, h);
   };
-  const ell = (cx, cy, rx, ry, col) => {
+  const ell = (cx: number, cy: number, rx: number, ry: number, col: string) => {
     for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y += 1) {
       for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x += 1) {
         if (((x + 0.5 - cx) / rx) ** 2 + ((y + 0.5 - cy) / ry) ** 2 <= 1) {
@@ -1148,7 +1259,7 @@ function painter(ctx, seed = 1) {
   };
   return { px: plot, ell, rnd };
 }
-const lit = (u) => Math.cos((u - 0.58) * 6.283); // u in 0..1 round the part, lit from the front-left
+const lit = (u: number) => Math.cos((u - 0.58) * 6.283); // u in 0..1 round the part, lit from the front-left
 const PAL = {
   steel: "#6e7d96",
   steelL: "#d2deec",
@@ -1167,7 +1278,7 @@ const PAL = {
   plume: "#b01e22",
 };
 // polished plate: a cool base, a bright streak on the lit side, darker toward the edges and the plate's lower edge
-const steelK = (u, v) => {
+const steelK = (u: number, v: number) => {
   const light = lit(u);
   return (
     0.6 +
@@ -1184,11 +1295,14 @@ function paintBody() {
   canvas.width = TEX_SIZE;
   canvas.height = TEX_SIZE;
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  if (!ctx) {
+    throw new Error("paintBody: no 2d canvas context");
+  }
   const { px: plot, ell, rnd } = painter(ctx, 7);
   const plate = (
-    reg,
-    y0,
-    y1,
+    reg: number[],
+    y0: number,
+    y1: number,
     { col = PAL.steel, trimTop = false, trimBot = false, u0 = 0, u1 = 1 } = {}
   ) => {
     const [regX, regY, regW] = reg;
@@ -1215,13 +1329,13 @@ function paintBody() {
       }
     }
   };
-  const rivets = (reg, y, step = 8) => {
+  const rivets = (reg: number[], y: number, step = 8) => {
     for (let x = 3; x < reg[2]; x += step) {
       plot(reg[0] + x, reg[1] + y, PAL.goldD, 2, 2);
       plot(reg[0] + x, reg[1] + y, PAL.goldL);
     }
   };
-  const scratches = (reg, y0, y1, n) => {
+  const scratches = (reg: number[], y0: number, y1: number, n: number) => {
     for (let i = 0; i < n; i += 1) {
       const x = reg[0] + rnd() * reg[2],
         y = reg[1] + y0 + rnd() * (y1 - y0);
@@ -1566,6 +1680,9 @@ function paintHead() {
   canvas.width = TEX_SIZE;
   canvas.height = TEX_SIZE;
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  if (!ctx) {
+    throw new Error("paintHead: no 2d canvas context");
+  }
   const { px: plot, rnd } = painter(ctx, 23);
   const helmReg = PAGE_B.helm;
   const [, , helmW, helmH] = helmReg;
@@ -1587,7 +1704,7 @@ function paintHead() {
   phDome();
   const phColumns = () => {
     // the gold bands, the eye slit and the visor's vents, a column at a time
-    const bands = (x, shade) => {
+    const bands = (x: number, shade: number) => {
       for (let y = 37; y < 42; y += 1) {
         plot(
           helmReg[0] + x,
@@ -1603,7 +1720,7 @@ function paintHead() {
         );
       }
     };
-    const slit = (x, front) => {
+    const slit = (x: number, front: number) => {
       // the eye slit, with a lit bevel above and a shadow below
       const top = 63 + Math.round(front * 6),
         bot = 72 - Math.round(front * 4);
@@ -1613,7 +1730,7 @@ function paintHead() {
       }
       plot(helmReg[0] + x, helmReg[1] + bot, tint(PAL.steel, 0.4));
     };
-    const vents = (x) => {
+    const vents = (x: number) => {
       for (let y = 84; y < 110; y += 5) {
         if ((x + Math.floor(y / 5)) % 4 === 0) {
           plot(helmReg[0] + x, helmReg[1] + y, "#0c0e14", 1, 2);
@@ -1703,7 +1820,11 @@ function paintHead() {
     // the eyes: a glow in each half of a cell (left eye, right eye), six moods
     const { eyes } = PAGE_B;
     ctx.clearRect(eyes[0], eyes[1], 128, 96);
-    const glow = (cx, cy, shape) => {
+    const glow = (
+      cx: number,
+      cy: number,
+      shape: (dx: number, dy: number) => number
+    ) => {
       for (let dy = -6; dy <= 6; dy += 1) {
         for (let dx = -12; dx <= 12; dx += 1) {
           const dist = shape(dx, dy);
@@ -1715,32 +1836,34 @@ function paintHead() {
       }
     };
     const moodShape = {
-      neutral: () => (dx, dy) => (dx / 9) ** 2 + (dy / 4.5) ** 2,
-      blink: () => (dx, dy) => (dx / 9) ** 2 + (dy / 1.2) ** 2,
-      determined: (inner) => (dx, dy) =>
+      neutral: () => (dx: number, dy: number) =>
+        (dx / 9) ** 2 + (dy / 4.5) ** 2,
+      blink: () => (dx: number, dy: number) => (dx / 9) ** 2 + (dy / 1.2) ** 2,
+      determined: (inner: number) => (dx: number, dy: number) =>
         dy < -2 + inner * dx * 0.35 ? 2 : (dx / 9) ** 2 + (dy / 4.5) ** 2,
-      surprised: () => (dx, dy) => (dx / 7) ** 2 + (dy / 6) ** 2,
-      joy: () => (dx, dy) => {
+      surprised: () => (dx: number, dy: number) =>
+        (dx / 7) ** 2 + (dy / 6) ** 2,
+      joy: () => (dx: number, dy: number) => {
         const r = Math.hypot(dx * 0.7, dy);
         return joyMask(dy, r);
       },
-      effort: (inner) => (dx, dy) =>
+      effort: (inner: number) => (dx: number, dy: number) =>
         Math.abs(Math.abs(dy) - (inner * dx + 6) * 0.45) < 1 && Math.abs(dx) < 8
           ? 0.5
           : 2,
     };
-    ["neutral", "blink", "determined", "surprised", "joy", "effort"].forEach(
-      (mood, i) => {
-        const cellX = eyes[0] + (i % 2) * 64,
-          cellY = eyes[1] + Math.floor(i / 2) * 32;
-        for (const side of [-1, 1]) {
-          const cx = cellX + 32 + side * 16,
-            cy = cellY + 16,
-            inner = -side; // the inner end points toward the ridge
-          glow(cx, cy, moodShape[mood](inner));
-        }
+    (
+      ["neutral", "blink", "determined", "surprised", "joy", "effort"] as const
+    ).forEach((mood, i) => {
+      const cellX = eyes[0] + (i % 2) * 64,
+        cellY = eyes[1] + Math.floor(i / 2) * 32;
+      for (const side of [-1, 1]) {
+        const cx = cellX + 32 + side * 16,
+          cy = cellY + 16,
+          inner = -side; // the inner end points toward the ridge
+        glow(cx, cy, moodShape[mood](inner));
       }
-    );
+    });
     return { E: eyes };
   };
   const { E: eyes } = phEyes();

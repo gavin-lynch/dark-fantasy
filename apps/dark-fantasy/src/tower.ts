@@ -8,18 +8,64 @@
 // shelf, a desk under the window with an open book and candles, a cauldron over a fire, a crystal ball, a ladder up
 // to a hatch. Its walls fade like the cottages' when the camera looks in (fade groups 16-20, room hi 3). The moving
 // magic (the rune circle, orbiting orbs, floating books, the orrery, the cauldron's glow) is main.js's.
-import * as THREE from "three";
+
+import type { Builder } from "@df/engine/builder.ts";
 import { lerpV } from "@df/engine/motion.ts";
+import type { World } from "@df/engine/world.ts";
+import * as THREE from "three";
+import type * as Structures from "./structures.ts";
+import type { FireSpot, WallFace } from "./structures.ts";
 
 export const TOWER = { x: 31.0, z: 24.0 };
-const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
-const mul = (a, scale) => [a[0] * scale, a[1] * scale, a[2] * scale];
-const norm = (a) => {
+const add = (a: number[], b: number[]) => [
+  a[0] + b[0],
+  a[1] + b[1],
+  a[2] + b[2],
+];
+const mul = (a: number[], scale: number) => [
+  a[0] * scale,
+  a[1] * scale,
+  a[2] * scale,
+];
+const norm = (a: number[]) => {
   const len = Math.hypot(...a) || 1;
   return [a[0] / len, a[1] / len, a[2] / len];
 };
 
 // B: outside; BI: inside; BD: cut-out cards; BDec: decals. helpers from level.js: rbox, decal, lamp, GLOW
+export interface TowerDeps {
+  B: Builder;
+  BI: Builder;
+  BD: Builder;
+  BDec: Builder;
+  W: World;
+  fires: FireSpot[];
+  rbox: typeof Structures.rbox;
+  decal: typeof Structures.decal;
+  lamp: typeof Structures.lamp;
+  GLOW: typeof Structures.GLOW;
+}
+
+interface TowerWindow {
+  p: number[];
+  n: number[];
+}
+interface TowerDoor {
+  center: number[];
+  w: number;
+  h: number;
+  u: number[];
+  out: number[];
+  y0: number;
+  fade: number;
+}
+interface TowerLight {
+  p: number[];
+  col: THREE.Color;
+  k: number;
+  r: number;
+}
+
 export function wizardTower({
   B: outside,
   BI: inside,
@@ -31,7 +77,7 @@ export function wizardTower({
   decal,
   lamp,
   GLOW,
-}) {
+}: TowerDeps) {
   const towerX = TOWER.x,
     towerZ = TOWER.z,
     ground = world.H(towerX, towerZ),
@@ -45,14 +91,20 @@ export function wizardTower({
     drumY = floorY + 9.0,
     deckY = floorY + 13.6;
   const ids = { s: 16, n: 17, e: 18, w: 19, roof: 20 },
-    FACE = ["e", "e", "s", "s", "w", "w", "n", "n"];
-  const ang = (corner) => startAngle + (corner * Math.PI) / 4,
-    cornerAt = (corner, radius, y, centerX = towerX, centerZ = towerZ) => [
+    FACE: WallFace[] = ["e", "e", "s", "s", "w", "w", "n", "n"];
+  const ang = (corner: number) => startAngle + (corner * Math.PI) / 4,
+    cornerAt = (
+      corner: number,
+      radius: number,
+      y: number,
+      centerX = towerX,
+      centerZ = towerZ
+    ) => [
       centerX + Math.cos(ang(corner)) * radius,
       y,
       centerZ + Math.sin(ang(corner)) * radius,
     ];
-  const outN = (i) => [
+  const outN = (i: number) => [
     Math.cos((i * Math.PI) / 4),
     0,
     Math.sin((i * Math.PI) / 4),
@@ -80,9 +132,9 @@ export function wizardTower({
       n: [Math.cos((i * Math.PI) / 4), Math.sin((i * Math.PI) / 4)],
       d: innerR * Math.cos(Math.PI / 8) - 0.15,
     })),
-    windows: [],
-    doors: [],
-    lights: [],
+    windows: [] as TowerWindow[],
+    doors: [] as TowerDoor[],
+    lights: [] as TowerLight[],
     amb: new THREE.Color("#4e3e70"),
     outer: {
       x0: towerX - outerR,
@@ -93,7 +145,7 @@ export function wizardTower({
     },
     w: 0,
   };
-  const wallUV = (along) => ({
+  const wallUV = (along: number[]) => ({
     uv: "world",
     uDir: along,
     vDir: [0, 1, 0],
@@ -102,14 +154,14 @@ export function wizardTower({
 
   // a piece of a face: between s0..s1 along it (0..1), heights yLo..yHi, at radius r, facing out (or in)
   const piece = (
-    builder,
-    face,
-    radius,
-    spanFrom,
-    spanTo,
-    yLo,
-    yHi,
-    tile,
+    builder: Builder,
+    face: number,
+    radius: number,
+    spanFrom: number,
+    spanTo: number,
+    yLo: number,
+    yHi: number,
+    tile: string,
     inward = false
   ) => {
     const bottomA = lerpV(
@@ -145,7 +197,7 @@ export function wizardTower({
     }
   };
   // the door's span along its face, at a radius
-  const doorS = (r) => {
+  const doorS = (r: number) => {
     const faceLen = 2 * r * Math.sin(Math.PI / 8);
     return [0.5 - doorW / 2 / faceLen, 0.5 + doorW / 2 / faceLen];
   };
@@ -169,8 +221,18 @@ export function wizardTower({
     NZc = towerZ - copingR * cosEighth,
     landingBaseY = world.H(towerX, LZ0 + 2) - 0.8,
     wedge = landingHalfW - sinEighth * copingR; // wedge: how far the slant runs back
-  const wall = (side, uFrom, uTo, z0, z1, ca0, ca1, cz0, cz1) => {
-    const toX = (a) => towerX + side * a,
+  const wall = (
+    side: number,
+    uFrom: number,
+    uTo: number,
+    z0: number,
+    z1: number,
+    ca0: number,
+    ca1: number,
+    cz0: number,
+    cz1: number
+  ) => {
+    const toX = (a: number) => towerX + side * a,
       x0 = Math.min(toX(uFrom), toX(uTo)),
       x1 = Math.max(toX(uFrom), toX(uTo)),
       cx0 = Math.min(toX(ca0), toX(ca1)),
@@ -202,7 +264,7 @@ export function wizardTower({
     apex = [ucx + 1.15, RY2 + 2.1, ucz + 0.38];
   const crystals: [number, number, number, number][] = [];
   // furniture against the walls: face i's inward-facing spot at depth d from the wall
-  const wallSpot = (face, depth, along = 0.5) => {
+  const wallSpot = (face: number, depth: number, along = 0.5) => {
     const spot = lerpV(
       cornerAt(face, innerR - depth, 0),
       cornerAt(face + 1, innerR - depth, 0),
@@ -210,7 +272,7 @@ export function wizardTower({
     );
     return [spot[0], spot[2]];
   };
-  const facing = (i) =>
+  const facing = (i: number) =>
     Math.atan2(-Math.cos((i * Math.PI) / 4), -Math.sin((i * Math.PI) / 4)); // local +z points into the room
   const shelf = wallSpot(7, 0.18),
     syaw = facing(7),
@@ -222,7 +284,13 @@ export function wizardTower({
   const cauldronAt = wallSpot(4, 1.3),
     cauldronY = floorY + 0.35;
   const ballAt = wallSpot(2, 1.1, 0.25);
-  const slab = (face, spanFrom, spanTo, yLo, yHi) => {
+  const slab = (
+    face: number,
+    spanFrom: number,
+    spanTo: number,
+    yLo: number,
+    yHi: number
+  ) => {
     const midR = (outerR + innerR) / 2,
       endA = lerpV(
         cornerAt(face, midR, 0),
@@ -403,7 +471,7 @@ export function wizardTower({
     for (const [zFrom, zTo] of spans) {
       const radius = (zTo - zFrom) / 2,
         centerY = bot - radius,
-        arc = (x, th) => [
+        arc = (x: number, th: number) => [
           x,
           centerY + radius * Math.sin(th),
           zFrom + radius - radius * Math.cos(th),
@@ -414,7 +482,7 @@ export function wizardTower({
       ]) {
         const topL = [x, bot, zFrom],
           topR = [x, bot, zTo],
-          uvq = (q) => [q[2] / 2, q[1] / 2];
+          uvq = (q: number[]) => [q[2] / 2, q[1] / 2];
         for (let k = 0; k < 8; k += 1) {
           const arcA = arc(x, (k / 8) * Math.PI),
             arcB = arc(x, ((k + 1) / 8) * Math.PI),
@@ -476,7 +544,7 @@ export function wizardTower({
         a = [xInner, floorY, NZc],
         b = [xOuter, floorY, NZc],
         c = [xOuter, floorY, NZc + wedge],
-        uv = (q) => [q[0] / 2, -q[2] / 2];
+        uv = (q: number[]) => [q[0] / 2, -q[2] / 2];
       outside.tri(a, b, c, uv(a), uv(b), uv(c), "castleTop", {
         want: [0, 1, 0],
       });
@@ -627,7 +695,7 @@ export function wizardTower({
           cornerAt(DOOR + 1, innerR, floorY),
           inTo
         ),
-        raise = (q, h) => [q[0], q[1] + h, q[2]];
+        raise = (q: number[], h: number) => [q[0], q[1] + h, q[2]];
       const doorDir = norm([outR[0] - outL[0], 0, outR[2] - outL[2]]);
       outside.fadeId = ids[FACE[DOOR]];
       outside.patch(outL, inL, raise(inL, doorH), raise(outL, doorH), {
@@ -646,7 +714,7 @@ export function wizardTower({
         uRep: 0.3,
         vRep: 1.2,
       });
-      const arc = (base, th) => {
+      const arc = (base: number[], th: number) => {
         const pt = add(
           base,
           mul(doorDir, doorW / 2 - (doorW / 2) * Math.cos(th))
@@ -657,11 +725,14 @@ export function wizardTower({
       for (const [base, nrm, builder] of [
         [outL, outN(DOOR), outside],
         [inL, mul(outN(DOOR), -1), inside],
-      ]) {
+      ] as [number[], number[], Builder][]) {
         builder.fadeId = ids[FACE[DOOR]];
         const topL = raise(base, doorH),
           topR = raise(add(base, mul(doorDir, doorW)), doorH),
-          uvq = (q) => [(q[0] * doorDir[0] + q[2] * doorDir[2]) / 2, q[1] / 2];
+          uvq = (q: number[]) => [
+            (q[0] * doorDir[0] + q[2] * doorDir[2]) / 2,
+            q[1] / 2,
+          ];
         for (let k = 0; k < 8; k += 1) {
           const arcA = arc(base, (k / 8) * Math.PI),
             arcB = arc(base, ((k + 1) / 8) * Math.PI),

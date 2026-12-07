@@ -3,13 +3,15 @@
 // chop counts double) and it creaks, leans and topples away from you, gathering speed like a falling pole. It lands
 // with a thud and a shower of leaves, and breaks into logs: real rolling, floating physics props you can push about.
 // A stump stays.
-import * as THREE from "three";
-import { mat } from "@df/engine/ps1.ts";
+
+import type { Physics } from "@df/engine/physics.ts";
+import { RAPIER } from "@df/engine/physics.ts";
 import type { Mat } from "@df/engine/ps1.ts";
+import { mat } from "@df/engine/ps1.ts";
+import type { World } from "@df/engine/world.ts";
+import * as THREE from "three";
 import { Builder, bake } from "./level.ts";
 import { LIGHT, SUN } from "./lights.ts";
-import { RAPIER } from "@df/engine/physics.ts";
-import type { Physics } from "@df/engine/physics.ts";
 import type { Sfx } from "./sfx.ts";
 
 const SHAPE = {
@@ -31,11 +33,28 @@ export interface TreeEvent {
   heavy?: boolean;
 }
 
-export interface TreeItem {
-  variant: TreeVariant;
+/** Where a fellable tree stands, as the level data places it. */
+export interface TreePlacement {
+  variant: string;
   x: number;
   z: number;
   s: number;
+}
+
+/** The slice of the built level the trees read. */
+export interface TreesLevel {
+  world: World;
+  atlas: THREE.Texture;
+  trees: TreePlacement[];
+}
+
+/** The side the knight struck from, in the ground plane. */
+export interface HitDir {
+  x: number;
+  z: number;
+}
+
+export interface TreeItem extends TreePlacement {
   tree: true;
   kind: "tree";
   K: { rad: number };
@@ -56,6 +75,17 @@ export interface TreeItem {
   landT?: number;
 }
 
+/** A tree once fell() has set it toppling: its lean, its swing and the way it goes over. */
+interface FallingTree extends TreeItem {
+  ang: number;
+  angV: number;
+  dir: THREE.Vector3;
+  axis: THREE.Vector3;
+}
+
+const isFalling = (tree: TreeItem): tree is FallingTree =>
+  tree.state === "falling";
+
 export class Trees {
   cardMat: Mat;
   events: TreeEvent[];
@@ -65,7 +95,12 @@ export class Trees {
   sfx: Sfx | null;
   trunkMat: Mat;
 
-  constructor(scene, level, phys, sfx) {
+  constructor(
+    scene: THREE.Scene,
+    level: TreesLevel,
+    phys: Physics,
+    sfx: Sfx | null
+  ) {
     this.scene = scene;
     this.phys = phys;
     this.sfx = sfx;
@@ -183,7 +218,7 @@ export class Trees {
     return this.list.filter((t) => t.state === "up");
   }
   // a hit from the knight's side `dir` (x, z): it shudders; at no strength left, it falls away from him
-  hit(tree, dir, _power, dmg) {
+  hit(tree: TreeItem, dir: HitDir, _power: number, dmg: number) {
     if (tree.state !== "up") {
       return false;
     }
@@ -206,7 +241,7 @@ export class Trees {
     }
     return tree.hp <= 0;
   }
-  fell(tree, dir) {
+  fell(tree: TreeItem, dir: HitDir) {
     tree.state = "falling";
     tree.ang = 0.06;
     tree.angV = 0.35;
@@ -240,7 +275,7 @@ export class Trees {
       )
     );
   }
-  update(dt) {
+  update(dt: number) {
     const quat = new THREE.Quaternion();
     for (const tree of this.list) {
       if (tree.state === "up") {
@@ -253,7 +288,7 @@ export class Trees {
         }
         continue;
       }
-      if (tree.state !== "falling") {
+      if (!isFalling(tree)) {
         continue;
       }
       // a falling pole: the further it leans, the harder it goes
@@ -290,7 +325,7 @@ export class Trees {
     }
   }
   // the fallen tree breaks into logs along where it lay, and its crown into a shower of leaves
-  toLogs(tree) {
+  toLogs(tree: FallingTree) {
     tree.state = "gone";
     this.scene.remove(tree.group);
     const [count, len, radius] = SHAPE[tree.variant as TreeVariant].logs,

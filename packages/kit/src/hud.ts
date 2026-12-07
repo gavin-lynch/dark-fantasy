@@ -3,6 +3,7 @@
 // tabs, glyphs, prompts, life/boss bars. Title / pause / victory / collectable chrome is host content —
 // subclass Hud (see apps/dark-fantasy/src/hud-screens.ts) the same way HeroShape injects the knight.
 import { texFromCanvas } from "@df/engine/ps1.ts";
+import type { Feedback } from "./feedback.ts";
 
 const WIDTH = 320,
   HEIGHT = 240;
@@ -14,6 +15,66 @@ export const BONE = "#f0e6d0",
   GOLD = "#ffd070",
   BLOOD = "#d8303c",
   SOUL = "#7ae0ff";
+
+export interface HudBoss {
+  name: string;
+  hp: number;
+  max: number;
+}
+export interface HudDialog {
+  name: string;
+  shown: string;
+  done: boolean;
+}
+export interface HudBark {
+  name: string;
+  text: string;
+  t: number;
+}
+export interface HudAreaCard {
+  text: string;
+  t: number;
+}
+export interface HudPrompt {
+  prompt: string;
+  promptKey: string;
+  touch?: unknown;
+}
+
+/** The slice of game state the HUD reads (a title's own state satisfies it). */
+export interface HudState {
+  mode: string;
+  t: number;
+  flash: number;
+  allDone: number;
+  hp: number | null;
+  maxHp: number;
+  downFade: number;
+  boss: HudBoss | null;
+  prompt: string | null;
+  promptKey: string;
+  touch?: unknown;
+  dialog: HudDialog | null;
+  bark?: HudBark | null;
+  toast: string | null;
+  toastT: number;
+  area?: HudAreaCard | null;
+  caption?: string | null;
+}
+
+const hasPrompt = (state: HudState): state is HudState & HudPrompt =>
+  Boolean(state.prompt);
+
+function context2d(
+  canvas: HTMLCanvasElement,
+  settings?: CanvasRenderingContext2DSettings
+) {
+  const ctx = canvas.getContext("2d", settings);
+  if (!ctx) {
+    throw new Error("2d context unavailable");
+  }
+  return ctx;
+}
 
 interface PutOpts {
   size?: number;
@@ -52,7 +113,7 @@ export class Hud {
   // the picture's height in HUD pixels: 240 at 4:3, taller with a phone held upright (always 320 wide). The top of
   // the HUD stays at the top, prompts and dialogue follow the bottom, the title and pause screens sit in a 4:3 band
   // across the middle
-  resize(height) {
+  resize(height: number) {
     if (height === this.height) {
       return;
     }
@@ -64,23 +125,34 @@ export class Hud {
   }
 
   // one line of text as a hard-edged bitmap (with a drop shadow or an outline), cached
-  text(str, size = 8, color = BONE, shadow = INK, grad = null, outline = null) {
+  text(
+    str: string,
+    size = 8,
+    color = BONE,
+    shadow: string | null = INK,
+    grad: string[] | null = null,
+    outline: string | null = null
+  ) {
     const key = [str, size, color, shadow, grad, outline].join("|");
     let bitmap = this.cache.get(key);
     if (bitmap) {
       return bitmap;
     }
-    const measure = document.createElement("canvas").getContext("2d");
+    const measure = context2d(document.createElement("canvas"));
     measure.font = `${size}px ${FONT}`;
     const width = Math.ceil(measure.measureText(str).width) + 4,
       height = size + 4;
     bitmap = document.createElement("canvas");
     bitmap.width = width;
     bitmap.height = height;
-    const ctx = bitmap.getContext("2d", { willReadFrequently: true });
+    const ctx = context2d(bitmap, { willReadFrequently: true });
     ctx.font = `${size}px ${FONT}`;
     ctx.textBaseline = "top";
-    const fill = (col, x, y) => {
+    const fill = (
+      col: string | CanvasGradient | CanvasPattern,
+      x: number,
+      y: number
+    ) => {
       ctx.fillStyle = col;
       ctx.fillText(str, x, y);
     };
@@ -128,7 +200,7 @@ export class Hud {
     this.cache.set(key, bitmap);
     return bitmap;
   }
-  put(str, x, y, opts: PutOpts = {}) {
+  put(str: string, x: number, y: number, opts: PutOpts = {}) {
     const bitmap = this.text(
       str,
       opts.size ?? 8,
@@ -147,7 +219,13 @@ export class Hud {
     this.ctx.drawImage(bitmap, Math.round(drawX), Math.round(y));
     return bitmap.width - 4;
   }
-  px(x, y, w, h, col) {
+  px(
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    col: string | CanvasGradient | CanvasPattern
+  ) {
     this.ctx.fillStyle = col;
     this.ctx.fillRect(x, y, w, h);
   }
@@ -155,10 +233,10 @@ export class Hud {
   // a framed panel: a dark, half-clear fill (B/2 + F/2 style), a bone-white border with a darker inner line,
   // nicked corners and a hard shadow down and to the right
   panel(
-    x,
-    y,
-    w,
-    h,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
     { alpha = 0.78, fill = [22, 14, 26], accent = BONE_D } = {}
   ) {
     const { ctx } = this;
@@ -181,7 +259,7 @@ export class Hud {
     this.px(x + w - 3, y + 2, 1, h - 4, accent);
   }
   // a tab sitting on a panel's top edge, like the "Profile" label on the era's status screens
-  tab(x, y, label, col = BONE) {
+  tab(x: number, y: number, label: string, col = BONE) {
     const w = label.length * 8 + 12;
     this.px(x, y - 11, w, 12, "#2a1a24");
     this.px(x + 1, y - 12, w - 2, 1, BONE);
@@ -192,11 +270,15 @@ export class Hud {
     return w;
   }
   // a PlayStation face button: a dark round button with its coloured symbol
-  glyph(kind, x, y) {
+  glyph(kind: string, x: number, y: number) {
     const { ctx } = this;
-    const col = { x: "#7ab4ff", o: "#ff6a6a", t: "#6ae09a", s: "#ff8ad8" }[
-      kind
-    ];
+    const symbolCol: Record<string, string> = {
+      x: "#7ab4ff",
+      o: "#ff6a6a",
+      t: "#6ae09a",
+      s: "#ff8ad8",
+    };
+    const col = symbolCol[kind];
     for (let j = -5; j <= 5; j += 1) {
       for (let i = -5; i <= 5; i += 1) {
         this.glyphDot(x, y, i, j);
@@ -236,7 +318,7 @@ export class Hud {
     }
   }
   // one pixel of a face button's dark round body and its bevel
-  glyphDot(x, y, i, j) {
+  glyphDot(x: number, y: number, i: number, j: number) {
     const dist = Math.hypot(i, j);
     if (dist > 5.4) {
       return;
@@ -249,7 +331,7 @@ export class Hud {
     this.ctx.fillRect(x + i, y + j, 1, 1);
   }
   // a little grey key cap ("SPACE", "E")
-  keycap(label, x, y) {
+  keycap(label: string, x: number, y: number) {
     const w = label.length * 8 + 4;
     this.px(x + 1, y + 1, w, 10, "#0c0a10");
     this.px(x, y, w, 10, "#c8c4d0");
@@ -259,7 +341,7 @@ export class Hud {
     return w;
   }
   // a shoulder button tab (L1 / R1)
-  shoulder(label, x, y) {
+  shoulder(label: string, x: number, y: number) {
     this.px(x + 1, y + 1, 22, 11, "#0c0a10");
     this.px(x, y, 22, 11, "#9a98a8");
     this.px(x, y, 22, 1, "#e0dee8");
@@ -267,7 +349,15 @@ export class Hud {
     this.put(label, x + 3, y + 1, { color: "#1a1622", shadow: null });
   }
   // the knight's life: a red gem heart, then a row of iron-framed embers, one per point of health
-  lifeBar(x, y, hp, max, time, hurt, heal = 0) {
+  lifeBar(
+    x: number,
+    y: number,
+    hp: number,
+    max: number,
+    time: number,
+    hurt: number,
+    heal = 0
+  ) {
     this.px(x - 2, y - 2, 13 + max * 9 + 4, 14, "rgba(10,6,14,0.55)");
     this.heartIcon(x, y);
     const low = hp <= 2 && hp > 0,
@@ -296,7 +386,7 @@ export class Hud {
     }
   }
   // the red gem heart at the head of the life bar
-  heartIcon(x, y) {
+  heartIcon(x: number, y: number) {
     const heart = [
       ".XX.XX.",
       "XXXXXXX",
@@ -322,7 +412,7 @@ export class Hud {
     }
   }
   // one iron-framed ember of the life bar, lit or dark
-  ember(left, y, lit, low, beat) {
+  ember(left: number, y: number, lit: boolean, low: boolean, beat: number) {
     this.px(left, y, 8, 10, "#2a1e18");
     this.px(left, y, 8, 1, GOLD);
     this.px(left, y + 9, 8, 1, "#8a5a20");
@@ -345,7 +435,7 @@ export class Hud {
     this.px(left + 4, y + 6, 2, 2, "#8a1020");
   }
   // a mini-boss's name and life along the bottom while you fight it
-  bossBar(boss, _t) {
+  bossBar(boss: HudBoss, _t: number) {
     const barW = 200,
       x = 160 - barW / 2,
       y = this.height - 26;
@@ -373,7 +463,7 @@ export class Hud {
     }
   }
 
-  draw(state, feedback) {
+  draw(state: HudState, feedback: Feedback) {
     const { ctx, height: hudH } = this;
     const { t: time } = state;
     const dy = hudH - 240,
@@ -383,7 +473,7 @@ export class Hud {
       ctx.fillStyle = `rgba(255,255,255,${Math.min(1, state.flash)})`;
       ctx.fillRect(0, 0, WIDTH, hudH);
     }
-    const band = (paint) => {
+    const band = (paint: () => void) => {
       ctx.save();
       ctx.translate(0, cy);
       paint();
@@ -418,7 +508,7 @@ export class Hud {
     if (state.allDone > 0) {
       this.drawAllDone(time, cy);
     }
-    if (state.prompt && !state.dialog) {
+    if (hasPrompt(state) && !state.dialog) {
       this.drawPrompt(state);
     }
     if (state.dialog) {
@@ -442,7 +532,7 @@ export class Hud {
   }
 
   // a cutscene: letterbox bars and a caption
-  drawFinale(state) {
+  drawFinale(state: { caption?: string | null }) {
     const hudH = this.height;
     this.px(0, 0, WIDTH, 26, "#000000");
     this.px(0, hudH - 26, WIDTH, 26, "#000000");
@@ -456,7 +546,11 @@ export class Hud {
   }
 
   // the red hurt wash and the fade to black when the knight falls
-  drawFades(state, cy, feedback) {
+  drawFades(
+    state: { downFade: number },
+    cy: number,
+    feedback: { hurt: number }
+  ) {
     const { ctx, height: hudH } = this;
     if (feedback.hurt > 0) {
       ctx.fillStyle = `rgba(200,20,40,${Math.min(0.45, feedback.hurt)})`;
@@ -472,28 +566,29 @@ export class Hud {
   }
 
   /** Host override: caption when the player is down. Kit draws none. */
-  drawFallen(_y) {
+  drawFallen(_y: number) {
     void this;
     void _y;
   }
 
   /** Host override: victory banner when the finale clears. Kit draws none. */
-  drawAllDone(_t, _cy) {
+  drawAllDone(_t: number, _cy: number) {
     void this;
     void _t;
     void _cy;
   }
 
   /** Host override: title-specific play chrome (soul meter, collectable count). */
-  drawPlayChrome(_s, _fb, _t) {
+  drawPlayChrome(_s: HudState, _fb: Feedback, _t: number) {
     void this;
     void _s;
     void _fb;
     void _t;
   }
 
-  drawPrompt(state) {
-    const kind = { SPACE: "x", E: "s" }[state.promptKey] || "x",
+  drawPrompt(state: HudPrompt) {
+    const promptGlyph: Record<string, string> = { SPACE: "x", E: "s" };
+    const kind = promptGlyph[state.promptKey] || "x",
       key = state.touch ? "" : state.promptKey || "E"; // on a touch screen: just the button's glyph
     const width =
       14 + state.prompt.length * 8 + (key ? 8 + key.length * 8 + 4 : 0);
@@ -508,7 +603,7 @@ export class Hud {
   }
 
   // a passing remark: a smaller box that goes by itself
-  drawBark(bark, dy) {
+  drawBark(bark: HudBark, dy: number) {
     const lines = wrap(bark.text, 34).slice(0, 2),
       slide = Math.min(1, bark.t / 0.3);
     const y = 188 + dy + Math.round((1 - slide) * 40);
@@ -520,7 +615,7 @@ export class Hud {
   }
 
   // the place's name slides in on a banner card
-  drawAreaCard(area) {
+  drawAreaCard(area: HudAreaCard) {
     const { ctx } = this;
     const slide = Math.min(1, (2.8 - area.t) / 0.3, area.t / 0.4),
       label = this.text(area.text, 8, "#ffe8b0", null, null, "#2a0a10");
@@ -541,7 +636,7 @@ export class Hud {
   }
 
   // the dialogue box: a framed panel with the speaker's name on a tab, a blinking arrow when the line is done
-  dialogBox(dialog, time) {
+  dialogBox(dialog: HudDialog, time: number) {
     const { ctx } = this;
     this.panel(10, 156, 300, 76, { alpha: 0.84 });
     this.tab(18, 156, dialog.name, GOLD);
@@ -559,19 +654,19 @@ export class Hud {
   }
 
   /** Host override: title screen. Kit draws none. */
-  title(_s) {
+  title(_s: HudState) {
     void this;
     void _s;
   }
 
   /** Host override: pause screens. Kit draws none. */
-  pause(_s) {
+  pause(_s: HudState) {
     void this;
     void _s;
   }
 }
 
-export function wrap(str, maxLen) {
+export function wrap(str: string, maxLen: number) {
   const words = str.split(" "),
     out: string[] = [];
   let line = "";

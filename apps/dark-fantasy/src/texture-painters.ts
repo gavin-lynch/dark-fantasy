@@ -3,22 +3,32 @@
 // and its rect splits, and the dusk sky — a band that wraps round the dome,
 // with stars, torn clouds, the pale moon and jagged mountains in the haze.
 // The machinery that lays these out and cuts them lives in engine/textures.ts.
-import * as THREE from "three";
-import { rng, ps1Texture, texFromCanvas } from "@df/engine/ps1.ts";
-import { defineSprite } from "@df/engine/textures.ts";
 
-const pick = (rand, options) => options[Math.trunc(rand() * options.length)];
+import { ps1Texture, rng, texFromCanvas } from "@df/engine/ps1.ts";
+import type { AtlasSpec } from "@df/engine/textures.ts";
+import { defineSprite } from "@df/engine/textures.ts";
+import * as THREE from "three";
+
+type Rng = () => number;
+type Ctx = CanvasRenderingContext2D;
+
+const pick = <T>(rand: Rng, options: readonly T[]) =>
+  options[Math.trunc(rand() * options.length)];
 
 // ---------- painting helpers ----------
-const shadeColour = (hex, scale = 1) => {
+const shadeColour = (hex: THREE.ColorRepresentation | undefined, scale = 1) => {
   const color = new THREE.Color(hex).multiplyScalar(scale);
   return `rgb(${Math.trunc(Math.min(255, color.r * 255))},${Math.trunc(Math.min(255, color.g * 255))},${Math.trunc(
     Math.min(255, color.b * 255)
   )})`;
 };
-function wrapPainter(ctx, width, height) {
+function wrapPainter(
+  ctx: Pick<Ctx, "fillStyle" | "fillRect">,
+  width: number,
+  height: number
+) {
   // drawing calls that wrap round the tile edges, so every tile repeats without a seam
-  const wrap = (draw) => {
+  const wrap = (draw: (ox: number, oy: number) => void) => {
     for (const ox of [-width, 0, width]) {
       for (const oy of [-height, 0, height]) {
         draw(ox, oy);
@@ -26,7 +36,13 @@ function wrapPainter(ctx, width, height) {
     }
   };
   return {
-    rect: (x, y, rectWidth, rectHeight, col) => {
+    rect: (
+      x: number,
+      y: number,
+      rectWidth: number,
+      rectHeight: number,
+      col: string
+    ) => {
       ctx.fillStyle = col;
       wrap((ox, oy) =>
         ctx.fillRect(
@@ -37,13 +53,13 @@ function wrapPainter(ctx, width, height) {
         )
       );
     },
-    px: (x, y, col) => {
+    px: (x: number, y: number, col: string) => {
       ctx.fillStyle = col;
       wrap((ox, oy) =>
         ctx.fillRect(Math.trunc(x + ox), Math.trunc(y + oy), 1, 1)
       );
     },
-    disc: (x, y, radius, col) => {
+    disc: (x: number, y: number, radius: number, col: string) => {
       ctx.fillStyle = col;
       wrap((ox, oy) => {
         for (let j = -Math.ceil(radius); j <= Math.ceil(radius); j += 1) {
@@ -60,7 +76,7 @@ function wrapPainter(ctx, width, height) {
         }
       });
     },
-    line: (x0, y0, x1, y1, col) => {
+    line: (x0: number, y0: number, x1: number, y1: number, col: string) => {
       ctx.fillStyle = col;
       const steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1);
       for (let i = 0; i <= steps; i += 1) {
@@ -71,33 +87,41 @@ function wrapPainter(ctx, width, height) {
         );
       }
     },
-    fill: (col) => {
+    fill: (col: string) => {
       ctx.fillStyle = col;
       ctx.fillRect(0, 0, width, height);
     },
   };
 }
+type Pen = ReturnType<typeof wrapPainter>;
 
 // ---------- the tile painters (64x64 unless noted) ----------
 // Hollowmere at dusk: cool, weathered stone and timber, moorland grass, slate roofs, black water; warm colour
 // only where there is fire (windows, lanterns, braziers). Kept in the mid-tones so the night still reads.
-const grain = (pen, width, height, rand, cols, count) => {
+const grain = (
+  pen: Pen,
+  width: number,
+  height: number,
+  rand: Rng,
+  cols: string[],
+  count: number
+) => {
   for (let i = 0; i < count; i += 1) {
     pen.px(rand() * width, rand() * height, pick(rand, cols));
   }
 };
 // a dead, twisted branch (recursive) for the bare trees
 function branch(
-  ctx,
-  rand,
-  startX,
-  startY,
-  startAngle,
-  len,
-  thickness,
-  depth,
-  col,
-  highlight
+  ctx: Pick<Ctx, "fillStyle" | "fillRect">,
+  rand: Rng,
+  startX: number,
+  startY: number,
+  startAngle: number,
+  len: number,
+  thickness: number,
+  depth: number,
+  col: string,
+  highlight: string
 ) {
   const steps = Math.max(2, Math.round(len / 2));
   let x = startX,
@@ -147,7 +171,14 @@ function branch(
   }
 }
 // a gothic lancet: inside the pointed arch?
-const inLancet = (x, y, centreX, top, half, bot) => {
+const inLancet = (
+  x: number,
+  y: number,
+  centreX: number,
+  top: number,
+  half: number,
+  bot: number
+) => {
   if (y > bot || Math.abs(x - centreX) > half) {
     return false;
   }
@@ -162,7 +193,7 @@ const inLancet = (x, y, centreX, top, half, bot) => {
 };
 
 // brightness of one pixel of a slate: a dark top edge, lit left, shaded right and bottom
-function slateShade(i, j) {
+function slateShade(i: number, j: number) {
   if (j < 1) {
     return 0.62;
   }
@@ -175,7 +206,7 @@ function slateShade(i, j) {
   return i > 7 ? 0.84 : 1;
 }
 
-function paintSlate(pen, x, y, col) {
+function paintSlate(pen: Pen, x: number, y: number, col: string) {
   for (let j = 0; j < 7; j += 1) {
     for (let i = 0; i < 9; i += 1) {
       if (j > 4 && (i === 0 || i === 8)) {
@@ -186,7 +217,13 @@ function paintSlate(pen, x, y, col) {
   }
 }
 
-function slate(ctx, width, height, rand, cols) {
+function slate(
+  ctx: Ctx,
+  width: number,
+  height: number,
+  rand: Rng,
+  cols: string[]
+) {
   // overlapping rows of slates or tiles, a little moss
   const pen = wrapPainter(ctx, width, height);
   pen.fill(shadeColour(cols[0], 0.4));
@@ -203,7 +240,7 @@ function slate(ctx, width, height, rand, cols) {
   }
 }
 // the colour of one pixel of a rock lump: a dark rim, a lit top-left, a shaded bottom-right
-function lumpColour(col, dist, lit) {
+function lumpColour(col: string, dist: number, lit: number) {
   if (dist > 0.8) {
     return shadeColour(col, 0.74);
   }
@@ -213,7 +250,14 @@ function lumpColour(col, dist, lit) {
   return lit < -0.45 ? shadeColour(col, 0.84) : col;
 }
 
-function paintRockLump(pen, cx, cy, rx, ry, col) {
+function paintRockLump(
+  pen: Pen,
+  cx: number,
+  cy: number,
+  rx: number,
+  ry: number,
+  col: string
+) {
   for (let j = -Math.ceil(ry); j <= Math.ceil(ry); j += 1) {
     for (let i2 = -Math.ceil(rx); i2 <= Math.ceil(rx); i2 += 1) {
       const dist = (i2 / rx) ** 2 + (j / ry) ** 2;
@@ -226,7 +270,7 @@ function paintRockLump(pen, cx, cy, rx, ry, col) {
 }
 
 // brightness of one pixel of a castle block: lit top and left edges, shaded bottom and right
-function castleShade(i, j, blockWidth) {
+function castleShade(i: number, j: number, blockWidth: number) {
   if (j === 1) {
     return 1.22;
   }
@@ -239,7 +283,13 @@ function castleShade(i, j, blockWidth) {
   return i === blockWidth - 2 ? 0.8 : 1;
 }
 
-function paintCastleBlock(pen, x, y, blockWidth, col) {
+function paintCastleBlock(
+  pen: Pen,
+  x: number,
+  y: number,
+  blockWidth: number,
+  col: string
+) {
   for (let j = 1; j < 15; j += 1) {
     for (let i = 1; i < blockWidth - 1; i += 1) {
       const shade = castleShade(i, j, blockWidth);
@@ -253,7 +303,14 @@ function paintCastleBlock(pen, x, y, blockWidth, col) {
 }
 
 // a rain streak down a block (now and then)
-function castleStreak(pen, rand, x, y, blockWidth, col) {
+function castleStreak(
+  pen: Pen,
+  rand: Rng,
+  x: number,
+  y: number,
+  blockWidth: number,
+  col: string
+) {
   if (rand() >= 0.5) {
     return;
   }
@@ -266,7 +323,7 @@ function castleStreak(pen, rand, x, y, blockWidth, col) {
 }
 
 // the rug's diamond medallion: rings out from the middle
-function medallionPixel(pen, x, y) {
+function medallionPixel(pen: Pen, x: number, y: number) {
   const dist = Math.abs(x - 31.5) + Math.abs(y - 31.5);
   if (dist >= 16) {
     return;
@@ -283,7 +340,7 @@ function medallionPixel(pen, x, y) {
 }
 
 // one pixel of the fire-lit lancet window and its stone frame
-function castleWinPixel(pen, x, y) {
+function castleWinPixel(pen: Pen, x: number, y: number) {
   if (inLancet(x, y, 16, 6, 8, 56)) {
     const dist = Math.abs(x - 16) / 8 + Math.abs(y - 36) / 40;
     pen.px(
@@ -299,7 +356,7 @@ function castleWinPixel(pen, x, y) {
 }
 
 // one pixel of the stained-glass rose window: rings of coloured petals between lead lines
-function glassPixel(pen, x, y) {
+function glassPixel(pen: Pen, x: number, y: number) {
   const dx = x - 31.5,
     dy = y - 31.5,
     dist = Math.hypot(dx, dy),
@@ -341,7 +398,7 @@ const SMOKE_BLOBS = [
 ];
 
 // which shade (0 light .. 3 dark) one pixel of a smoke frame f gets, or null where there is no smoke
-function smokeShade(frame, x, y, puffRadius) {
+function smokeShade(frame: number, x: number, y: number, puffRadius: number) {
   let best = 9,
     lit = 0;
   for (const [blobX, blobY, blobRadius] of SMOKE_BLOBS) {
@@ -372,7 +429,7 @@ function smokeShade(frame, x, y, puffRadius) {
 }
 
 const PAINT = {
-  grass(ctx, width, height, rand) {
+  grass(ctx: Ctx, width: number, height: number, rand: Rng) {
     // moorland moss: rich teal-green tufts, a little heather
     const pen = wrapPainter(ctx, width, height);
     pen.fill("#4e8a52");
@@ -403,7 +460,7 @@ const PAINT = {
     }
   },
 
-  grassDark(ctx, width, height, rand) {
+  grassDark(ctx: Ctx, width: number, height: number, rand: Rng) {
     PAINT.grass(ctx, width, height, rand);
     ctx.globalCompositeOperation = "multiply";
     ctx.fillStyle = "#b8c8d8";
@@ -411,7 +468,7 @@ const PAINT = {
     ctx.globalCompositeOperation = "source-over";
   },
 
-  flowers(ctx, width, height, rand) {
+  flowers(ctx: Ctx, width: number, height: number, rand: Rng) {
     // wild nightshade, foxglove, bone-white campion
     PAINT.grass(ctx, width, height, rand);
     const pen = wrapPainter(ctx, width, height);
@@ -434,7 +491,7 @@ const PAINT = {
     }
   },
 
-  dirt(ctx, width, height, rand) {
+  dirt(ctx: Ctx, width: number, height: number, rand: Rng) {
     // the road: warm trodden earth, soft patches, pebbles, grit, the odd tuft
     const pen = wrapPainter(ctx, width, height); // (kept calm: no long streaks, nothing that lines up into rows as it repeats)
     pen.fill("#8e6e4e");
@@ -467,7 +524,7 @@ const PAINT = {
     grain(pen, width, height, rand, ["#7a5e40", "#a08466"], 80);
   },
 
-  cobble(ctx, width, height, rand) {
+  cobble(ctx: Ctx, width: number, height: number, rand: Rng) {
     // wet setts, lavender-grey with bright tops. Big stones and soft, mid-tone
     const pen = wrapPainter(ctx, width, height); // joints: fine dark joints break into rows of noise across the ground at
     pen.fill("#5e5660"); // a distance (the PS1 had no mipmaps; its games used calm textures instead)
@@ -523,7 +580,7 @@ const PAINT = {
     }
   },
 
-  sand(ctx, width, height, rand) {
+  sand(ctx: Ctx, width: number, height: number, rand: Rng) {
     // the lake shore: grey-violet shingle
     const pen = wrapPainter(ctx, width, height);
     pen.fill("#7a7470");
@@ -546,7 +603,7 @@ const PAINT = {
     grain(pen, width, height, rand, ["#5e566a", "#968ca0"], 100);
   },
 
-  mud(ctx, width, height, rand) {
+  mud(ctx: Ctx, width: number, height: number, rand: Rng) {
     // the low road near the water: the same earth, darker and wetter, a few small dark puddles
     PAINT.dirt(ctx, width, height, rand);
     const pen = wrapPainter(ctx, width, height);
@@ -570,7 +627,7 @@ const PAINT = {
     }
   },
 
-  rock(ctx, width, height, rand) {
+  rock(ctx: Ctx, width: number, height: number, rand: Rng) {
     // crag rock: cool lavender-grey lumps, bright tops, moss in the seams
     const pen = wrapPainter(ctx, width, height);
     pen.fill("#55545e");
@@ -603,7 +660,7 @@ const PAINT = {
     }
   },
 
-  rockGrass(ctx, width, height, rand) {
+  rockGrass(ctx: Ctx, width: number, height: number, rand: Rng) {
     PAINT.rock(ctx, width, height, rand);
     const pen = wrapPainter(ctx, width, height);
     for (let x = 0; x < width; x += 1) {
@@ -619,7 +676,7 @@ const PAINT = {
     }
   },
 
-  stone(ctx, width, height, rand) {
+  stone(ctx: Ctx, width: number, height: number, rand: Rng) {
     // dressed stone (plinths, steps, the well, the fountain)
     const pen = wrapPainter(ctx, width, height);
     pen.fill("#4a4850");
@@ -652,7 +709,7 @@ const PAINT = {
     }
   },
 
-  castle(ctx, width, height, rand) {
+  castle(ctx: Ctx, width: number, height: number, rand: Rng) {
     // the keep's great blocks: violet-grey, rain-streaked, mossy joints
     const pen = wrapPainter(ctx, width, height);
     pen.fill("#363a50");
@@ -681,7 +738,7 @@ const PAINT = {
     }
   },
 
-  castleTop(ctx, width, height, rand) {
+  castleTop(ctx: Ctx, width: number, height: number, rand: Rng) {
     // wall-walk flagstones
     const pen = wrapPainter(ctx, width, height);
     pen.fill("#363a50");
@@ -704,7 +761,7 @@ const PAINT = {
     }
   },
 
-  plaster(ctx, width, height, rand) {
+  plaster(ctx: Ctx, width: number, height: number, rand: Rng) {
     // half-timbering: damp, dirty plaster panels between black oak beams (2 m square)
     const pen = wrapPainter(ctx, width, height);
     pen.fill("#e8dcb8");
@@ -732,7 +789,12 @@ const PAINT = {
         y += rand() < 0.5 ? 1 : 0;
       }
     }
-    const beam = (x, y, beamWidth, beamHeight) => {
+    const beam = (
+      x: number,
+      y: number,
+      beamWidth: number,
+      beamHeight: number
+    ) => {
       pen.rect(x, y, beamWidth, beamHeight, "#5a3226");
       for (let i = 0; i < Math.max(beamWidth, beamHeight); i += 5) {
         pen.px(
@@ -766,7 +828,7 @@ const PAINT = {
       pen.px(x, y, "#7a6a5a");
     }
   },
-  window(ctx, width, height, rand) {
+  window(ctx: Ctx, width: number, height: number, rand: Rng) {
     // a leaded window, lit from inside (drawn full-bright)
     const pen = wrapPainter(ctx, width, height);
     pen.fill("#2e241c");
@@ -794,7 +856,7 @@ const PAINT = {
       pen.px(10 + rand() * 44, 10 + rand() * 44, "#fff0c8");
     }
   },
-  windowIn(ctx, width, height, rand) {
+  windowIn(ctx: Ctx, width: number, height: number, rand: Rng) {
     // the same window from inside: night outside
     const pen = wrapPainter(ctx, width, height);
     pen.fill("#4a3424");
@@ -819,11 +881,11 @@ const PAINT = {
     pen.rect(30, 7, 4, 50, "#4a3424");
     pen.rect(7, 30, 50, 4, "#4a3424");
   },
-  door(ctx, width, height, rand) {
+  door(ctx: Ctx, width: number, height: number, rand: Rng) {
     // 32x64 (a 1.25 x 2.5 m cell): black oak, iron straps, a ring
     PAINT.plaster(ctx, width, height, rand);
     const pen = wrapPainter(ctx, width, height);
-    const inDoor = (x, y, pad) => {
+    const inDoor = (x: number, y: number, pad: number) => {
       const cx = 16,
         cy = 18,
         radius = 12 + pad;
@@ -866,7 +928,7 @@ const PAINT = {
     pen.px(21, 34, "#9a9aa6");
     pen.rect(2, 62, 28, 2, "#5a5862");
   },
-  doorArch(ctx, width, height, rand) {
+  doorArch(ctx: Ctx, width: number, height: number, rand: Rng) {
     // the same door with nothing round its arch, so a stone wall shows through
     PAINT.door(ctx, width, height, rand);
     const cx = 16,
@@ -884,7 +946,7 @@ const PAINT = {
       }
     }
   },
-  gate(ctx, width, height, rand) {
+  gate(ctx: Ctx, width: number, height: number, rand: Rng) {
     // the castle's great doors: studded oak under a pointed arch
     const pen = wrapPainter(ctx, width, height);
     PAINT.castle(ctx, width, height, rand);
@@ -912,7 +974,7 @@ const PAINT = {
       pen.px(x - 1, 39, "#9a9aa6");
     }
   },
-  portcullis(ctx, width, _height, _rand) {
+  portcullis(ctx: Ctx, width: number, _height: number, _rand: Rng) {
     // cut out: an iron grid with spikes at the foot
     for (let x = 2; x < width; x += 10) {
       ctx.fillStyle = "#2e2e34";
@@ -932,10 +994,10 @@ const PAINT = {
       ctx.fillRect(0, y, width, 1);
     }
   },
-  window_(_ctx) {
+  window_(_ctx: Ctx) {
     /* no-op */
   },
-  roof(ctx, width, height, rand) {
+  roof(ctx: Ctx, width: number, height: number, rand: Rng) {
     slate(ctx, width, height, rand, [
       "#3e7aa0",
       "#346c92",
@@ -945,7 +1007,7 @@ const PAINT = {
     ]);
   }, // blue slate
 
-  roofRed(ctx, width, height, rand) {
+  roofRed(ctx: Ctx, width: number, height: number, rand: Rng) {
     slate(ctx, width, height, rand, [
       "#b0343c",
       "#9e2c36",
@@ -954,7 +1016,7 @@ const PAINT = {
       "#ba3c40",
     ]);
   }, // crimson clay tiles
-  roofPlum(ctx, width, height, rand) {
+  roofPlum(ctx: Ctx, width: number, height: number, rand: Rng) {
     slate(ctx, width, height, rand, [
       "#7a4aa0",
       "#6c4090",
@@ -963,7 +1025,7 @@ const PAINT = {
       "#8a5cb0",
     ]);
   }, // plum slate
-  roofTeal(ctx, width, height, rand) {
+  roofTeal(ctx: Ctx, width: number, height: number, rand: Rng) {
     slate(ctx, width, height, rand, [
       "#3aa896",
       "#309686",
@@ -972,7 +1034,7 @@ const PAINT = {
       "#4ab8a0",
     ]);
   }, // verdigris copper
-  planks(ctx, width, height, rand) {
+  planks(ctx: Ctx, width: number, height: number, rand: Rng) {
     const pen = wrapPainter(ctx, width, height);
     pen.fill("#3a2818");
     for (let row = 0; row < 8; row += 1) {
@@ -996,7 +1058,7 @@ const PAINT = {
       pen.px(cut - 3, y + 5, "#18181c");
     }
   },
-  crate(ctx, width, height, _rand) {
+  crate(ctx: Ctx, width: number, height: number, _rand: Rng) {
     const pen = wrapPainter(ctx, width, height);
     pen.fill("#b08a5a");
     for (let y = 8; y < 56; y += 12) {
@@ -1037,7 +1099,7 @@ const PAINT = {
       pen.px(x - 1, y - 1, "#a8a8b0");
     }
   },
-  bark(ctx, width, height, rand) {
+  bark(ctx: Ctx, width: number, height: number, rand: Rng) {
     // grey dead bark
     const pen = wrapPainter(ctx, width, height);
     pen.fill("#6a5e58");
@@ -1057,7 +1119,7 @@ const PAINT = {
     }
   },
 
-  barrel(ctx, width, height, rand) {
+  barrel(ctx: Ctx, width: number, height: number, rand: Rng) {
     const pen = wrapPainter(ctx, width, height);
     for (let x = 0; x < width; x += 8) {
       const col = pick(rand, ["#9a6a3e", "#8c6038", "#a67446", "#94663c"]);
@@ -1074,7 +1136,7 @@ const PAINT = {
       }
     }
   },
-  leaves(ctx, _width, _height, rand) {
+  leaves(ctx: Ctx, _width: number, _height: number, rand: Rng) {
     // cut out: a dead crown, bare twisted branches
     for (let k = 0; k < 6; k += 1) {
       branch(
@@ -1093,7 +1155,7 @@ const PAINT = {
     ctx.fillStyle = "#4a3e3a";
     ctx.fillRect(29, 50, 6, 14);
   },
-  deadTree(ctx, _width, _height, rand) {
+  deadTree(ctx: Ctx, _width: number, _height: number, rand: Rng) {
     // cut out: a whole gnarled dead tree, for the far cards
     branch(ctx, rand, 32, 64, -Math.PI / 2, 16, 6, 0, "#4a3e3a", "#8a7a70");
     for (let k = 0; k < 5; k += 1) {
@@ -1111,7 +1173,7 @@ const PAINT = {
       );
     }
   },
-  bush(ctx, _width, _height, rand) {
+  bush(ctx: Ctx, _width: number, _height: number, rand: Rng) {
     // cut out: a dark thorn bush with red berries
     for (let i = 0; i < 70; i += 1) {
       const angle = Math.PI + rand() * Math.PI,
@@ -1144,7 +1206,7 @@ const PAINT = {
       ctx.fillRect(Math.trunc(x), Math.trunc(y), 3, 1);
     }
   },
-  reeds(ctx, _width, _height, rand) {
+  reeds(ctx: Ctx, _width: number, _height: number, rand: Rng) {
     // cut out: reeds and bulrushes at the water's edge
     for (let k = 0; k < 22; k += 1) {
       const x0 = 4 + rand() * 56,
@@ -1176,7 +1238,7 @@ const PAINT = {
       }
     }
   },
-  frond(ctx, _width, _height, _rand) {
+  frond(ctx: Ctx, _width: number, _height: number, _rand: Rng) {
     for (let x = 0; x < 62; x += 1) {
       const t = x / 62,
         cy = 32 + Math.sin(t * 2.2) * 3;
@@ -1184,10 +1246,10 @@ const PAINT = {
       ctx.fillRect(x, Math.round(cy), 1, 2);
     }
   },
-  palmTrunk(ctx, width, height, rand) {
+  palmTrunk(ctx: Ctx, width: number, height: number, rand: Rng) {
     PAINT.bark(ctx, width, height, rand);
   },
-  water(ctx, width, height, rand) {
+  water(ctx: Ctx, width: number, height: number, rand: Rng) {
     // the mere: deep teal, moonlight glinting on the ripples
     const pen = wrapPainter(ctx, width, height);
     pen.fill("#1e5a74");
@@ -1218,7 +1280,7 @@ const PAINT = {
     }
   },
 
-  awning(ctx, width, _height, rand) {
+  awning(ctx: Ctx, width: number, _height: number, rand: Rng) {
     // cut out: faded red and black stripes, a ragged edge
     for (let x = 0; x < width; x += 1) {
       const red = Math.floor(x / 8) % 2 === 0,
@@ -1252,7 +1314,7 @@ const PAINT = {
       );
     }
   },
-  sail(ctx, width, height, _rand) {
+  sail(ctx: Ctx, width: number, height: number, _rand: Rng) {
     // linen (pillows, candles)
     const pen = wrapPainter(ctx, width, height);
     pen.fill("#cfc6b0");
@@ -1263,7 +1325,7 @@ const PAINT = {
       pen.rect(0, y, width, 2, "#a89e88");
     }
   },
-  tatter(ctx, width, height, rand) {
+  tatter(ctx: Ctx, width: number, height: number, rand: Rng) {
     // cut out: torn grey sailcloth for the windmill
     const pen = wrapPainter(ctx, width, height);
     pen.fill("#d8ccb0");
@@ -1294,7 +1356,7 @@ const PAINT = {
       ctx.clearRect(x, 64 - notch, 1, notch);
     }
   },
-  hull(ctx, width, height, rand) {
+  hull(ctx: Ctx, width: number, height: number, rand: Rng) {
     // tarred black boat, a dark red strake
     const pen = wrapPainter(ctx, width, height);
     pen.rect(0, 48, width, 16, "#a82a30");
@@ -1310,7 +1372,7 @@ const PAINT = {
     pen.rect(0, 0, width, 1, "#5a4430");
     pen.rect(0, 9, width, 1, "#1e140c");
   },
-  iron(ctx, width, height, _rand) {
+  iron(ctx: Ctx, width: number, height: number, _rand: Rng) {
     const pen = wrapPainter(ctx, width, height);
     pen.fill("#4a4a58");
     for (let x = 0; x < width; x += 8) {
@@ -1318,7 +1380,7 @@ const PAINT = {
       pen.rect(x + 5, 0, 1, height, "#2a2a34");
     }
   },
-  fence(ctx, width, _height, _rand) {
+  fence(ctx: Ctx, width: number, _height: number, _rand: Rng) {
     // cut out: iron railings with spear tips
     for (let x = 3; x < width; x += 8) {
       ctx.fillStyle = "#3a3448";
@@ -1338,7 +1400,7 @@ const PAINT = {
       ctx.fillRect(0, y, width, 1);
     }
   },
-  lamp(ctx, width, height, _rand) {
+  lamp(ctx: Ctx, width: number, height: number, _rand: Rng) {
     // lantern glass with a flame behind it
     const pen = wrapPainter(ctx, width, height);
     pen.fill("#ffa040");
@@ -1350,7 +1412,7 @@ const PAINT = {
     pen.rect(30, 0, 4, height, "#1e1c1e");
     pen.rect(0, 0, 4, height, "#1e1c1e");
   },
-  wood(ctx, width, height, rand) {
+  wood(ctx: Ctx, width: number, height: number, rand: Rng) {
     const pen = wrapPainter(ctx, width, height);
     pen.fill("#7a5236");
     for (let k = 0; k < 16; k += 1) {
@@ -1364,7 +1426,7 @@ const PAINT = {
       pen.rect(rand() * width, rand() * height, 6, 1, "#9a6e4a");
     }
   },
-  pine(ctx, _width, _height, rand) {
+  pine(ctx: Ctx, _width: number, _height: number, rand: Rng) {
     // cut out: a black-green fir
     for (let y = 2; y < 60; y += 1) {
       const t = (y - 2) / 58,
@@ -1390,7 +1452,7 @@ const PAINT = {
     ctx.fillStyle = "#2a201a";
     ctx.fillRect(30, 58, 4, 6);
   },
-  seaRock(ctx, width, height, rand) {
+  seaRock(ctx: Ctx, width: number, height: number, rand: Rng) {
     PAINT.rock(ctx, width, height, rand);
     const pen = wrapPainter(ctx, width, height);
     for (let y = 44; y < 64; y += 1) {
@@ -1401,7 +1463,7 @@ const PAINT = {
       }
     }
   },
-  clay(ctx, width, height, rand) {
+  clay(ctx: Ctx, width: number, height: number, rand: Rng) {
     // an earthenware pot with a black band
     const pen = wrapPainter(ctx, width, height);
     pen.fill("#c06a3e");
@@ -1424,13 +1486,13 @@ const PAINT = {
       pen.rect(x, y, 1, 2, "#a08a6a");
     }
   },
-  ball(ctx, width, height) {
+  ball(ctx: Ctx, width: number, height: number) {
     for (let x = 0; x < width; x += 1) {
       ctx.fillStyle = Math.floor(x / 4) % 2 ? "#5a3e28" : "#6a4a30";
       ctx.fillRect(x, 0, 1, height);
     }
   },
-  ball2(ctx, width, height) {
+  ball2(ctx: Ctx, width: number, height: number) {
     // a stitched leather ball
     for (let x = 0; x < width; x += 1) {
       let col = "#7a5636";
@@ -1443,7 +1505,7 @@ const PAINT = {
       ctx.fillRect(x, 0, 1, height);
     }
   },
-  brick(ctx, width, height, rand) {
+  brick(ctx: Ctx, width: number, height: number, rand: Rng) {
     // oven and hearth bricks, sooty toward the top
     const pen = wrapPainter(ctx, width, height);
     pen.fill("#4a3e38");
@@ -1465,7 +1527,7 @@ const PAINT = {
       }
     }
   },
-  rug(ctx, width, height, rand) {
+  rug(ctx: Ctx, width: number, height: number, rand: Rng) {
     // a worn rug: black border, blood-red field, a pale medallion
     const pen = wrapPainter(ctx, width, height);
     pen.fill("#6a1a22");
@@ -1490,7 +1552,7 @@ const PAINT = {
       pen.px(rand() * width, rand() * height, "#521820");
     }
   },
-  sack(ctx, width, height, _rand) {
+  sack(ctx: Ctx, width: number, height: number, _rand: Rng) {
     const pen = wrapPainter(ctx, width, height);
     pen.fill("#9a8a6c");
     for (let y = 0; y < height; y += 1) {
@@ -1512,7 +1574,7 @@ const PAINT = {
     }
     pen.rect(24, 40, 16, 2, "#3a2a2a");
   },
-  quilt(ctx, width, height, rand) {
+  quilt(ctx: Ctx, width: number, height: number, rand: Rng) {
     const pen = wrapPainter(ctx, width, height);
     for (let y = 0; y < 4; y += 1) {
       for (let x = 0; x < 4; x += 1) {
@@ -1538,7 +1600,7 @@ const PAINT = {
       }
     }
   },
-  books(ctx, width, height, rand) {
+  books(ctx: Ctx, width: number, height: number, rand: Rng) {
     const pen = wrapPainter(ctx, width, height);
     pen.fill("#2a1c12");
     for (const shelfY of [0, 32]) {
@@ -1569,7 +1631,7 @@ const PAINT = {
       pen.rect(0, shelfY + 30, width, 2, "#4a3424");
     }
   },
-  fire(ctx, _width, height, rand) {
+  fire(ctx: Ctx, _width: number, height: number, rand: Rng) {
     // flames (cut out, drawn added on top)
     for (let k = 0; k < 7; k += 1) {
       const cx = 6 + k * 9 + rand() * 4,
@@ -1598,7 +1660,7 @@ const PAINT = {
       }
     }
   },
-  plasterIn(ctx, width, height, rand) {
+  plasterIn(ctx: Ctx, width: number, height: number, rand: Rng) {
     const pen = wrapPainter(ctx, width, height);
     pen.fill("#c8b898");
     for (let i = 0; i < 18; i += 1) {
@@ -1617,7 +1679,7 @@ const PAINT = {
       );
     }
   },
-  wainscot(ctx, width, height, _rand) {
+  wainscot(ctx: Ctx, width: number, height: number, _rand: Rng) {
     const pen = wrapPainter(ctx, width, height);
     pen.fill("#5a3e28");
     for (let x = 0; x < width; x += 16) {
@@ -1631,7 +1693,7 @@ const PAINT = {
     pen.rect(0, 0, width, 2, "#7a5838");
     pen.rect(0, 6, width, 1, "#2a1c10");
   },
-  castleWin(ctx, width, height, _rand) {
+  castleWin(ctx: Ctx, width: number, height: number, _rand: Rng) {
     // 32x64, cut out: a lancet window, fire-lit from within (drawn full-bright), in a thin stone frame
     const pen = wrapPainter(ctx, width, height);
     for (let y = 0; y < height; y += 1) {
@@ -1640,7 +1702,7 @@ const PAINT = {
       }
     }
   },
-  slit(ctx, width, height, _rand) {
+  slit(ctx: Ctx, width: number, height: number, _rand: Rng) {
     // 32x64, cut out: an arrow slit in a stone surround
     const pen = wrapPainter(ctx, width, height);
     pen.rect(11, 9, 10, 48, "#6a6a82");
@@ -1651,7 +1713,7 @@ const PAINT = {
     pen.rect(13, 11, 6, 1, "#6a6872");
     pen.rect(13, 54, 6, 1, "#6a6872");
   },
-  glass(ctx, width, height, _rand) {
+  glass(ctx: Ctx, width: number, height: number, _rand: Rng) {
     // cut out: a rose window of stained glass, glowing (drawn full-bright)
     const pen = wrapPainter(ctx, width, height);
     for (let y = 0; y < height; y += 1) {
@@ -1660,7 +1722,7 @@ const PAINT = {
       }
     }
   },
-  banner(ctx, width, height, _rand) {
+  banner(ctx: Ctx, width: number, height: number, _rand: Rng) {
     // cut out: a crimson banner, gold border, the black tower and the pale moon; swallowtail foot
     for (let y = 0; y < height; y += 1) {
       for (let x = 0; x < width; x += 1) {
@@ -1677,7 +1739,13 @@ const PAINT = {
         ctx.fillRect(x, y, 1, 1);
       }
     }
-    const block = (x0, y0, blockWidth, blockHeight, col) => {
+    const block = (
+      x0: number,
+      y0: number,
+      blockWidth: number,
+      blockHeight: number,
+      col: string
+    ) => {
       ctx.fillStyle = col;
       ctx.fillRect(x0, y0, blockWidth, blockHeight);
     };
@@ -1700,7 +1768,7 @@ const PAINT = {
     }
     block(31, 5, 3, 3, "#e8e0c8");
   },
-  grave(ctx, width, height, rand) {
+  grave(ctx: Ctx, width: number, height: number, rand: Rng) {
     // a headstone face: worn, engraved, lichen at the foot
     const pen = wrapPainter(ctx, width, height);
     pen.fill("#aaa6b8");
@@ -1735,7 +1803,7 @@ const PAINT = {
       }
     }
   },
-  skulls(ctx, width, height, _rand) {
+  skulls(ctx: Ctx, width: number, height: number, _rand: Rng) {
     // an ossuary niche: stacked skulls
     const pen = wrapPainter(ctx, width, height);
     pen.fill("#1a181e");
@@ -1752,7 +1820,7 @@ const PAINT = {
       }
     }
   },
-  signFish(ctx, width, height, _rand) {
+  signFish(ctx: Ctx, width: number, height: number, _rand: Rng) {
     // 32x32
     const pen = wrapPainter(ctx, width, height);
     pen.fill("#5a4028");
@@ -1778,7 +1846,7 @@ const PAINT = {
     pen.px(9, 14, "#e8e0c8");
     pen.px(9, 15, "#101018");
   },
-  signBread(ctx, width, height, _rand) {
+  signBread(ctx: Ctx, width: number, height: number, _rand: Rng) {
     // 32x32
     const pen = wrapPainter(ctx, width, height);
     pen.fill("#5a4028");
@@ -1802,7 +1870,7 @@ const PAINT = {
       }
     }
   },
-  doorLeaf(ctx, width, height, _rand) {
+  doorLeaf(ctx: Ctx, width: number, height: number, _rand: Rng) {
     // 32x64, cut out: a house door leaf, arched at the top, oak planks and iron straps
     for (let y = 0; y < height; y += 1) {
       for (let x = 0; x < width; x += 1) {
@@ -1844,7 +1912,7 @@ const PAINT = {
     ctx.fillStyle = "#c8b040";
     ctx.fillRect(22, 33, 2, 2);
   },
-  gateLeaf(ctx, width, height, _rand) {
+  gateLeaf(ctx: Ctx, width: number, height: number, _rand: Rng) {
     // 32x64, cut out: one leaf of the keep's great door (the left one; the right is mirrored)
     for (let y = 0; y < height; y += 1) {
       for (let x = 0; x < width; x += 1) {
@@ -1886,7 +1954,7 @@ const PAINT = {
       );
     }
   },
-  smoke(ctx, _width, _height, _rand) {
+  smoke(ctx: Ctx, _width: number, _height: number, _rand: Rng) {
     // four 32x32 frames of a chunky smoke puff: dense, billowing, thinning, breaking up
     const shades = ["#e8e0ec", "#b8b0c8", "#8a84a0", "#625e7a"];
     for (let frame = 0; frame < 4; frame += 1) {
@@ -1904,7 +1972,7 @@ const PAINT = {
       }
     }
   },
-  bronze(ctx, width, height, rand) {
+  bronze(ctx: Ctx, width: number, height: number, rand: Rng) {
     // polished bronze and gold: the bell, the throne, finials
     const pen = wrapPainter(ctx, width, height);
     for (let x = 0; x < width; x += 1) {
@@ -1922,7 +1990,7 @@ const PAINT = {
       pen.rect(rand() * width, rand() * height, 3, 1, "#4a9a7a");
     }
   },
-  pumpkin(ctx, width, height, rand) {
+  pumpkin(ctx: Ctx, width: number, height: number, rand: Rng) {
     // a pumpkin's skin: orange ribs, a green crown (wrapped round the gourd)
     const pen = wrapPainter(ctx, width, height);
     for (let x = 0; x < width; x += 1) {
@@ -1944,7 +2012,7 @@ const PAINT = {
       pen.px(rand() * width, 12 + rand() * 50, "#ffb46a");
     }
   },
-  urn(ctx, width, height, rand) {
+  urn(ctx: Ctx, width: number, height: number, rand: Rng) {
     // a glazed urn: deep blue, gold bands, a gold meander
     const pen = wrapPainter(ctx, width, height);
     for (let x = 0; x < width; x += 1) {
@@ -1973,7 +2041,7 @@ const PAINT = {
       pen.px(rand() * width, rand() * height, "#a8c0ff");
     }
   },
-  snow(ctx, width, height, rand) {
+  snow(ctx: Ctx, width: number, height: number, rand: Rng) {
     // the far peaks: wind-packed snow, blue in the hollows, rock showing through
     const pen = wrapPainter(ctx, width, height);
     pen.fill("#dcdcf0");
@@ -1999,7 +2067,7 @@ const PAINT = {
     }
     grain(pen, width, height, rand, ["#ffffff", "#b8c0e8"], 70);
   },
-  canopy(ctx, width, height, rand) {
+  canopy(ctx: Ctx, width: number, height: number, rand: Rng) {
     // a forest seen from afar: fir crowns packed tight, lit tips, dark gaps
     const pen = wrapPainter(ctx, width, height);
     pen.fill("#163e34");
@@ -2026,7 +2094,7 @@ const PAINT = {
     }
     grain(pen, width, height, rand, ["#5aa87a", "#0e2c26"], 50);
   },
-  fields(ctx, width, height, rand) {
+  fields(ctx: Ctx, width: number, height: number, rand: Rng) {
     // farm country from afar: four strips (wheat, green crop, plough, lavender) with hedges
     const pen = wrapPainter(ctx, width, height);
     const crops = [
@@ -2055,7 +2123,7 @@ const PAINT = {
       pen.disc(rand() * 64, pick(rand, [0, 32, 63]), 1.5, "#3e7244");
     }
   },
-  blade(ctx, width, height, rand) {
+  blade(ctx: Ctx, width: number, height: number, rand: Rng) {
     // steel: a bright edge, a fuller down the middle
     const pen = wrapPainter(ctx, width, height);
     for (let y = 0; y < height; y += 1) {
@@ -2072,7 +2140,7 @@ const PAINT = {
       pen.rect(rand() * width, 10 + rand() * 44, 4, 1, "#ffffff");
     }
   },
-  hay(ctx, width, height, rand) {
+  hay(ctx: Ctx, width: number, height: number, rand: Rng) {
     // straw bales
     const pen = wrapPainter(ctx, width, height);
     pen.fill("#d8b04a");
@@ -2086,7 +2154,7 @@ const PAINT = {
       pen.rect(0, y, width, 2, "#7a5a2a");
     }
   },
-  net(ctx, _width, _height, rand) {
+  net(ctx: Ctx, _width: number, _height: number, rand: Rng) {
     // cut out: a fishing net hung to dry
     ctx.fillStyle = "#8a6a48";
     for (let k = -64; k < 64; k += 8) {
@@ -2103,7 +2171,7 @@ const PAINT = {
     ctx.fillStyle = "#5a4430";
     ctx.fillRect(0, 0, 64, 2);
   },
-  signTankard(ctx, width, height, _rand) {
+  signTankard(ctx: Ctx, width: number, height: number, _rand: Rng) {
     // 32x32
     const pen = wrapPainter(ctx, width, height);
     pen.fill("#5a4028");
@@ -2125,7 +2193,7 @@ const PAINT = {
     pen.px(10, 6, "#e8e0c8");
     pen.px(16, 6, "#e8e0c8");
   },
-  signSkull(ctx, width, height, _rand) {
+  signSkull(ctx: Ctx, width: number, height: number, _rand: Rng) {
     // 32x32: a warning board
     const pen = wrapPainter(ctx, width, height);
     pen.fill("#4a3826");
@@ -2140,21 +2208,21 @@ const PAINT = {
       pen.px(24 - i, 24 + (i % 2), "#c8c0a8");
     }
   },
-  candle(ctx, width, height, _rand) {
+  candle(ctx: Ctx, width: number, height: number, _rand: Rng) {
     // 32x32: wax and a flame (full-bright)
     const pen = wrapPainter(ctx, width, height);
     pen.fill("#d8d0b0");
     pen.rect(0, 0, width, 10, "#ffd070");
     pen.rect(12, 0, 8, 6, "#fff4c0");
   },
-  ember(ctx, width, height, _rand) {
+  ember(ctx: Ctx, width: number, height: number, _rand: Rng) {
     // 32x32: the soul shards' cold glow
     const pen = wrapPainter(ctx, width, height);
     pen.fill("#8ad8ff");
     pen.disc(16, 16, 10, "#c8f0ff");
     pen.disc(16, 16, 5, "#ffffff");
   },
-  shadow(ctx, width, height) {
+  shadow(ctx: Ctx, width: number, height: number) {
     // blob shadow (used with B - F)
     for (let y = 0; y < height; y += 1) {
       for (let x = 0; x < width; x += 1) {
@@ -2170,7 +2238,7 @@ const PAINT = {
     }
   },
 };
-PAINT.window_ = undefined;
+(PAINT as Partial<typeof PAINT>).window_ = undefined;
 const CUT = new Set([
   "doorArch",
   "leaves",
@@ -2196,8 +2264,17 @@ const CUT = new Set([
 ]);
 const NO_QUANT = new Set(["shadow", "ball", "ball2", "fire", "ember"]);
 
-export function atlasSpec() {
-  const tiles: Record<string, [number, number, number, number]> = {};
+export function atlasSpec(): AtlasSpec {
+  const tiles: AtlasSpec["tiles"] = {};
+  // a placeholder rect, read once and cleared so it is split into smaller tiles instead of painted
+  const takePlaceholder = (name: string) => {
+    const rect = tiles[name];
+    if (!rect) {
+      throw new Error(`atlasSpec: no placeholder tile ${name}`);
+    }
+    tiles[name] = undefined;
+    return rect;
+  };
   const order = [
     "grass",
     "dirt",
@@ -2274,27 +2351,21 @@ export function atlasSpec() {
   order.forEach((tileName, i) => {
     tiles[tileName] = [(i % 8) * 64, Math.floor(i / 8) * 64, 64, 64];
   });
-  const doorSigns = tiles._doorSigns;
-  tiles._doorSigns = undefined;
-  const doorArch = tiles._doorArch;
-  tiles._doorArch = undefined;
+  const doorSigns = takePlaceholder("_doorSigns");
+  const doorArch = takePlaceholder("_doorArch");
   tiles.doorArch = [doorArch[0], doorArch[1], 32, 64]; // the door alone, see-through round its arch (for stone walls)
   tiles.door = [doorSigns[0], doorSigns[1], 32, 64];
   tiles.signFish = [doorSigns[0] + 32, doorSigns[1], 32, 32];
   tiles.signBread = [doorSigns[0] + 32, doorSigns[1] + 32, 32, 32];
-  const small = tiles._small;
-  tiles._small = undefined;
+  const small = takePlaceholder("_small");
   tiles.shadow = [small[0], small[1], 32, 32];
   tiles.ball = [small[0] + 32, small[1], 32, 32];
   tiles.ball2 = [small[0], small[1] + 32, 32, 32];
-  const lancets = tiles._lancets;
-  tiles._lancets = undefined;
+  const lancets = takePlaceholder("_lancets");
   tiles.castleWin = [lancets[0], lancets[1], 32, 64];
   tiles.slit = [lancets[0] + 32, lancets[1], 32, 64];
-  const signs2 = tiles._signs2;
-  tiles._signs2 = undefined;
-  const leaves2 = tiles._leaves2;
-  tiles._leaves2 = undefined;
+  const signs2 = takePlaceholder("_signs2");
+  const leaves2 = takePlaceholder("_leaves2");
   tiles.doorLeaf = [leaves2[0], leaves2[1], 32, 64];
   tiles.gateLeaf = [leaves2[0] + 32, leaves2[1], 32, 64];
   tiles.signTankard = [signs2[0], signs2[1], 32, 32];
@@ -2314,11 +2385,19 @@ export const FOG_COLOR = "#7a5a9a",
   DAWN_FOG = "#f0c8b0";
 const SKY_W = 256,
   SKY_H = 128;
-const skyElevRow = (elev) =>
+const skyElevRow = (elev: number) =>
   Math.round(SKY_H * (1 - (elev - SKY_EL0) / (SKY_EL1 - SKY_EL0)));
 
+interface SkyColours {
+  top: THREE.Color;
+  mid: THREE.Color;
+  low: THREE.Color;
+  glow: THREE.Color;
+  fog: THREE.Color;
+}
+
 // the sky's colour at row y: indigo overhead down through violet to a glow at the horizon, then fog below it
-function skyRowColour(y, horizon, cols) {
+function skyRowColour(y: number, horizon: number, cols: SkyColours) {
   const { top, mid, low, glow, fog } = cols;
   if (y >= horizon) {
     return fog.clone();
@@ -2333,8 +2412,8 @@ function skyRowColour(y, horizon, cols) {
   return low.clone().lerp(glow, (t - 0.9) / 0.1);
 }
 
-function paintSkyGradient(ctx, horizon, dawn) {
-  const cols = {
+function paintSkyGradient(ctx: Ctx, horizon: number, dawn: boolean) {
+  const cols: SkyColours = {
     top: new THREE.Color(dawn ? "#3a78d8" : "#1a2468"),
     mid: new THREE.Color(dawn ? "#86b0f0" : "#4a3a96"),
     low: new THREE.Color(dawn ? "#ffc0a0" : "#c45a8a"),
@@ -2348,7 +2427,7 @@ function paintSkyGradient(ctx, horizon, dawn) {
 }
 
 // stars, thicker toward the zenith
-function paintSkyStars(ctx, rand, horizon, dawn) {
+function paintSkyStars(ctx: Ctx, rand: Rng, horizon: number, dawn: boolean) {
   for (let i = 0; i < (dawn ? 0 : 260); i += 1) {
     const y = Math.floor(rand() ** 1.6 * (horizon - 10)),
       x = Math.floor(rand() * SKY_W);
@@ -2358,7 +2437,7 @@ function paintSkyStars(ctx, rand, horizon, dawn) {
 }
 
 // the moon's face colour at an offset (x, y) from its centre
-function moonFaceColour(x, y, dist, dawn) {
+function moonFaceColour(x: number, y: number, dist: number, dawn: boolean) {
   const crater =
     !dawn &&
     (Math.sin(x * 1.7 + y * 2.3) > 0.6 || Math.hypot(x + 2, y * 1.6 - 1) < 2.2);
@@ -2371,7 +2450,7 @@ function moonFaceColour(x, y, dist, dawn) {
   return dawn ? "#fff4b0" : "#eef0ff";
 }
 
-function moonHaloColour(dist, dawn) {
+function moonHaloColour(dist: number, dawn: boolean) {
   if (dawn) {
     return dist < 11 ? "rgba(255,240,170,0.6)" : "rgba(255,220,150,0.3)";
   }
@@ -2379,7 +2458,7 @@ function moonHaloColour(dist, dawn) {
 }
 
 // the moon, where the light comes from
-function paintSkyMoon(ctx, moonDir, dawn) {
+function paintSkyMoon(ctx: Ctx, moonDir: THREE.Vector3, dawn: boolean) {
   const azimuth = Math.atan2(moonDir.z, moonDir.x),
     moonEl = (Math.asin(moonDir.y / moonDir.length()) * 180) / Math.PI;
   const moonX = ((((azimuth / (Math.PI * 2)) % 1) + 1) % 1) * SKY_W,
@@ -2401,7 +2480,7 @@ function paintSkyMoon(ctx, moonDir, dawn) {
 }
 
 // a cloud pixel: pale on top, dark underneath
-function cloudColour(j, rad, dawn) {
+function cloudColour(j: number, rad: number, dawn: boolean) {
   if (dawn) {
     if (j < -rad * 0.6) {
       return "#ffffff";
@@ -2415,7 +2494,7 @@ function cloudColour(j, rad, dawn) {
 }
 
 // a puff of cloud: rows of pixels in a flattened ellipse
-function cloudPuff(ctx, x, y, rad, dawn) {
+function cloudPuff(ctx: Ctx, x: number, y: number, rad: number, dawn: boolean) {
   for (let j = -Math.ceil(rad); j <= 0; j += 1) {
     for (let k = -Math.ceil(rad * 1.8); k <= Math.ceil(rad * 1.8); k += 1) {
       if ((k / 1.8) ** 2 + j * j <= rad * rad) {
@@ -2432,7 +2511,14 @@ function cloudPuff(ctx, x, y, rad, dawn) {
 }
 
 // torn clouds: dark bodies, moonlit rims
-function paintCloud(ctx, rand, cx, cy, spread, dawn) {
+function paintCloud(
+  ctx: Ctx,
+  rand: Rng,
+  cx: number,
+  cy: number,
+  spread: number,
+  dawn: boolean
+) {
   for (let i = 0; i < spread * 1.6; i += 1) {
     const x = cx + (rand() - 0.5) * spread,
       rad = 1.5 + rand() * 2.6 * (1 - Math.abs(x - cx) / spread),
@@ -2442,7 +2528,12 @@ function paintCloud(ctx, rand, cx, cy, spread, dawn) {
 }
 
 // jagged mountains in the haze, two ranges
-function paintSkyMountains(ctx, rand, horizon, dawn) {
+function paintSkyMountains(
+  ctx: Ctx,
+  rand: Rng,
+  horizon: number,
+  dawn: boolean
+) {
   const ranges: [number, string, number][] = dawn
     ? [
         [0, "#a890c0", 12],
@@ -2470,13 +2561,16 @@ function paintSkyMountains(ctx, rand, horizon, dawn) {
   }
 }
 
-export function makeSky(moonDir, dawn = false) {
+export function makeSky(moonDir: THREE.Vector3, dawn = false) {
   const width = SKY_W,
     height = SKY_H;
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  if (ctx === null) {
+    throw new Error("makeSky: no 2d context");
+  }
   const rand = rng(77);
   const horizon = skyElevRow(0);
   paintSkyGradient(ctx, horizon, dawn);
@@ -2512,8 +2606,8 @@ export function makeSky(moonDir, dawn = false) {
 // the rune circle: violet-magenta lines inked over a dark indigo outline, so
 // it reads on the pale paving. A registered sprite (main.ts binds it to the
 // plaza decal; tools/bake-textures.ts files it as a PNG).
-export function paintRune(ctx) {
-  const draw = (col, lineWidth, grow) => {
+export function paintRune(ctx: Ctx) {
+  const draw = (col: string, lineWidth: number, grow: number) => {
     ctx.strokeStyle = col;
     ctx.fillStyle = col;
     ctx.lineWidth = lineWidth;

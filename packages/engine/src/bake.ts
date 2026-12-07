@@ -3,14 +3,32 @@
 // candles, a little moonlight through the windows; corners darken with ambient occlusion; the mere's
 // bed fades green with depth. bake() walks a finished Builder and multiplies its vertex colours by all
 // of that.
-import { clamp, dot, len, mul, smoothstep, sub, norm, add } from "./v3.ts";
+
+import type { Vector3, Vector3Like } from "three";
+import type { Builder } from "./builder.ts";
+import { add, clamp, dot, len, mul, norm, smoothstep, sub } from "./v3.ts";
+import type { Rgb, Room, World } from "./world.ts";
+
+type Vec = readonly number[];
+/** the dusk the bake lights by: moon (sun), sky, the violet fill and the ground bounce */
+export interface BakeLight {
+  sun: Rgb;
+  sunK: number;
+  sky: Rgb;
+  skyK: number;
+  fillDir: Vector3Like;
+  fill: Rgb;
+  fillK: number;
+  bounce: Rgb;
+  bounceK: number;
+}
 
 // ---------- baking: light per vertex ----------
 // Moonlight (with shadows), the night sky, a violet fill from the south, and the warm pools round every
 // lantern, brazier and torch (W.lights). Indoors: the room's own fires and candles, a little moonlight
 // through the windows.
 // ambient occlusion from the boxes the point sits on top of: the ground gets darker against walls
-function boxAo(ao0, world, pos) {
+function boxAo(ao0: number, world: Pick<World, "boxes">, pos: Vec) {
   let occlusion = ao0;
   for (const box of world.boxes) {
     if (box.y1 < pos[1] + 0.3 || box.y0 > pos[1] + 0.2) {
@@ -29,7 +47,12 @@ function boxAo(ao0, world, pos) {
   return occlusion;
 }
 // walls get darker toward the ground, the ground darker against walls, foliage darker low down
-function vertexAo(world, pos, normal, mode) {
+function vertexAo(
+  world: Pick<World, "H" | "boxes">,
+  pos: Vec,
+  normal: Vec,
+  mode: number
+) {
   let occlusion = 1;
   if (Math.abs(normal[1]) < 0.6) {
     occlusion *=
@@ -45,7 +68,7 @@ function vertexAo(world, pos, normal, mode) {
   return occlusion;
 }
 // the room the point is inside, if any
-function roomAt(world, pos) {
+function roomAt(world: Pick<World, "rooms">, pos: Vec) {
   return world.rooms.find(
     (room) =>
       pos[0] > room.x0 - 0.06 &&
@@ -57,7 +80,14 @@ function roomAt(world, pos) {
   );
 }
 // light indoors: the room's ambient, its fires and candles, a little moonlight through the windows, the sun
-function roomLight(room, pos, normal, occlusion, sunAmt, light) {
+function roomLight(
+  room: Room,
+  pos: Vec,
+  normal: Vec,
+  occlusion: number,
+  sunAmt: number,
+  light: BakeLight
+) {
   const color = [room.amb.r, room.amb.g, room.amb.b].map(
     (chan) => chan * (0.8 + 0.2 * normal[1]) * occlusion
   );
@@ -85,11 +115,17 @@ function roomLight(room, pos, normal, occlusion, sunAmt, light) {
     color[2] += 0.95 * winK;
   }
   return color.map(
-    (chan, chanIdx) => chan + light.sun[["r", "g", "b"][chanIdx]] * sunAmt * 0.9
+    (chan, chanIdx) =>
+      chan + light.sun[(["r", "g", "b"] as const)[chanIdx]] * sunAmt * 0.9
   );
 }
 // the warm pools round the lanterns, braziers and torches
-function addPointLights(color, world, pos, normal) {
+function addPointLights(
+  color: number[],
+  world: Pick<World, "lights">,
+  pos: Vec,
+  normal: Vec
+) {
   for (const lamp of world.lights) {
     const dx = lamp.p[0] - pos[0],
       dy = lamp.p[1] - pos[1],
@@ -112,7 +148,15 @@ function addPointLights(color, world, pos, normal) {
   }
 }
 // light outdoors: sky, sun, the violet fill, the bounce, and the lantern pools
-function openLight(world, pos, normal, amb, occlusion, sunAmt, light) {
+function openLight(
+  world: Pick<World, "lights">,
+  pos: Vec,
+  normal: Vec,
+  amb: number,
+  occlusion: number,
+  sunAmt: number,
+  light: BakeLight
+) {
   const { sky } = light;
   const fill =
     Math.max(
@@ -123,7 +167,7 @@ function openLight(world, pos, normal, amb, occlusion, sunAmt, light) {
     Math.max(0, -normal[1]) * light.bounceK +
     Math.max(0, 1 - Math.abs(normal[1])) * light.bounceK * 0.5;
   const color = [0, 1, 2].map((chanIdx) => {
-    const chan = ["r", "g", "b"][chanIdx];
+    const chan = (["r", "g", "b"] as const)[chanIdx];
     return (
       sky[chan] * amb +
       light.sun[chan] * sunAmt * (0.75 + 0.25 * occlusion) +
@@ -135,7 +179,14 @@ function openLight(world, pos, normal, amb, occlusion, sunAmt, light) {
   return color;
 }
 // the baked light at one (position, normal, mode)
-function lightAt(world, pos, normal, mode, light, sun) {
+function lightAt(
+  world: World,
+  pos: Vec,
+  normal: Vec,
+  mode: number,
+  light: BakeLight,
+  sun: Vector3Like
+) {
   const ndl = Math.max(0, dot(normal, [sun.x, sun.y, sun.z]));
   const lit = ndl > 0 && world.sunlit(add(pos, mul(normal, 0.06)));
   const sunAmt = ndl * (lit ? 1 : 0) * light.sunK;
@@ -148,10 +199,15 @@ function lightAt(world, pos, normal, mode, light, sun) {
 }
 // light and sun come in from the caller (the game's dusk), so the engine
 // doesn't import the game's lights
-export function bake(builder, world, light, sun) {
+export function bake(
+  builder: Builder,
+  world: World,
+  light: BakeLight,
+  sun: Vector3
+): Float32Array {
   const { positions, normals, hints } = builder,
     out = new Float32Array(positions.length);
-  const cache = new Map();
+  const cache = new Map<string, number[]>();
   for (let v = 0; v < positions.length / 3; v += 1) {
     const pos = [positions[v * 3], positions[v * 3 + 1], positions[v * 3 + 2]];
     let normal = [normals[v * 3], normals[v * 3 + 1], normals[v * 3 + 2]];

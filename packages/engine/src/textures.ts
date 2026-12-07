@@ -4,7 +4,7 @@
 // in as a spec (from game/texture-painters.ts); this file only knows how to
 // lay out, paint and quantize a grid of tiles.
 import * as THREE from "three";
-import { rng, ps1Texture, canvasTex, texFromCanvas } from "./ps1.ts";
+import { canvasTex, ps1Texture, rng, texFromCanvas } from "./ps1.ts";
 
 const ATLAS_W = 512,
   ATLAS_H = 576;
@@ -12,7 +12,7 @@ const ATLAS_W = 512,
 export const TILES: Record<string, [number, number, number, number]> = {};
 
 // the rect of a tile in uv space (canvas textures are flipped, so v runs up from the tile's bottom row)
-export function tileUV(name) {
+export function tileUV(name: string) {
   const rect = TILES[name];
   if (!rect) {
     throw new Error(`no tile ${name}`);
@@ -78,6 +78,9 @@ export function makeAtlas({
   canvas.width = ATLAS_W;
   canvas.height = ATLAS_H;
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  if (ctx === null) {
+    throw new Error("makeAtlas: no 2d context");
+  }
   let seed = 11;
   for (const [name, rect] of Object.entries(tiles)) {
     if (!rect) {
@@ -88,6 +91,9 @@ export function makeAtlas({
     tileCanvas.width = w;
     tileCanvas.height = h;
     const tileCtx = tileCanvas.getContext("2d", { willReadFrequently: true });
+    if (tileCtx === null) {
+      throw new Error(`makeAtlas: no 2d context for tile "${name}"`);
+    }
     seed += 101;
     paint[name](tileCtx, w, h, rng(seed));
     if (!noQuant.has(name)) {

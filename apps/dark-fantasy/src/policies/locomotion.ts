@@ -2,9 +2,7 @@
 // variable height), dash-rolls, skids, climbs onto ledges, pushes and knocks rigid bodies about, and swims: in
 // deep water a buoyancy force floats the knight with the head out, strokes push through the water against drag,
 // waves lift and drop, and holding dive goes under. Plus footsteps, the lean and the bank.
-import * as THREE from "three";
-import type { RigidBody } from "@dimforge/rapier3d-compat";
-import { GROUP, groups, flags, GRAVITY, waveY } from "@df/engine/physics.ts";
+
 import type {
   Contact,
   LocomotionPolicy,
@@ -17,9 +15,12 @@ import {
   turnToward,
 } from "@df/engine/locomotion.ts";
 import { damp, wrapA } from "@df/engine/motion.ts";
+import { flags, GRAVITY, GROUP, groups, waveY } from "@df/engine/physics.ts";
 import { clamp } from "@df/engine/v3.ts";
 import type { MoverSpec } from "@df/kit/mover.ts";
-import type { Player, StepCtx, StepInput } from "../player.ts";
+import type { RigidBody } from "@dimforge/rapier3d-compat";
+import * as THREE from "three";
+import type { Mantle, Player, Prop, StepCtx, StepInput } from "../player.ts";
 
 const JUMP_V = 7.8,
   RUN = 6.6,
@@ -46,8 +47,24 @@ export const KNIGHT_MOVER: MoverSpec = {
   press: 0.8,
 };
 
+// this frame's intent: `before` sets it, and the mover only calls the other hooks after `before` returns true
+function stepOf(knight: Player): StepCtx {
+  if (!knight.step) {
+    throw new Error(
+      "knight.step is read before the locomotion `before` hook ran"
+    );
+  }
+  return knight.step;
+}
+
 // climb onto a ledge in front: find its top with a ray from above, take it if it's within reach
-function tryMantle(knight: Player, lo, hi, minTop = -99, check = false) {
+function tryMantle(
+  knight: Player,
+  lo: number,
+  hi: number,
+  minTop = -99,
+  check = false
+) {
   const fwdX = Math.sin(knight.facing),
     fwdZ = Math.cos(knight.facing);
   for (const reach of [0.5, 0.75]) {
@@ -95,13 +112,12 @@ function tryMantle(knight: Player, lo, hi, minTop = -99, check = false) {
 }
 
 // climbing onto a ledge: a short scripted move (up, then over), then back to normal
-function mantleStep(knight: Player, dt: number) {
-  const { mantle } = knight;
+function mantleStep(knight: Player, mantle: Mantle, dt: number) {
   mantle.t += dt / mantle.dur;
   const prog = Math.min(1, mantle.t),
     up = Math.min(1, prog / 0.6),
     over = Math.max(0, (prog - 0.55) / 0.45),
-    smooth = (x) => x * x * (3 - 2 * x);
+    smooth = (x: number) => x * x * (3 - 2 * x);
   knight.pos.set(
     mantle.from.x + (mantle.to.x - mantle.from.x) * smooth(over),
     mantle.from.y + (mantle.to.y - mantle.from.y) * smooth(up),
@@ -222,7 +238,14 @@ function walkStep(knight: Player, ctx: StepCtx) {
 }
 
 // dash roll: a burst along the way you face; once more in the air before you land
-function startDash(knight: Player, ctrl: StepInput, wishX, wishZ, mag, dt) {
+function startDash(
+  knight: Player,
+  ctrl: StepInput,
+  wishX: number,
+  wishZ: number,
+  mag: number,
+  dt: number
+) {
   knight.dashCD -= dt;
   if (
     ctrl.dash &&
@@ -316,11 +339,12 @@ function jumpStep(knight: Player, ctrl: StepInput, dt: number) {
 function push(
   knight: Player,
   contact: Contact<RigidBody>,
-  prop,
+  prop: Prop | undefined,
   frame: MoveFrame<RigidBody>
 ) {
   const { body, point } = contact;
-  if (!contact.dynamic || frame.touched.has(body)) {
+  // a dynamic contact always has its body
+  if (!(contact.dynamic && body) || frame.touched.has(body)) {
     return;
   }
   let dx = point.x - knight.pos.x,
@@ -333,7 +357,8 @@ function push(
     return;
   }
   frame.touched.add(body);
-  knight.pushing = knight.grounded && knight.step.mag > 0.3 && knight.dashT < 0;
+  knight.pushing =
+    knight.grounded && stepOf(knight).mag > 0.3 && knight.dashT < 0;
   if (prop?.kind === "pot" && (knight.dashT >= 0 || frame.horizSpeed > 5.2)) {
     knight.phys.breakPot(prop);
     return;
@@ -460,7 +485,7 @@ export const KNIGHT_LOCOMOTION: LocomotionPolicy<Player, StepInput, RigidBody> =
       const wish = stickWish(ctrl.x, ctrl.y, camYaw);
       knight.events.length = 0;
       if (knight.mantle) {
-        mantleStep(knight, dt);
+        mantleStep(knight, knight.mantle, dt);
         return false;
       }
       const surf = waveY(knight.pos.x, knight.pos.z, knight.t, knight.w.waterY),
@@ -483,7 +508,7 @@ export const KNIGHT_LOCOMOTION: LocomotionPolicy<Player, StepInput, RigidBody> =
         walkStep(knight, ctx);
       }
       if (knight.attack) {
-        knight.updateAttack(dt);
+        knight.updateAttack(knight.attack, dt);
       }
       knight.drawnT = Math.max(0, knight.drawnT - dt);
       if (knight.drawnT === 0 && knight.sheathe) {
@@ -503,7 +528,8 @@ export const KNIGHT_LOCOMOTION: LocomotionPolicy<Player, StepInput, RigidBody> =
       }
       push(knight, contact, prop, frame);
     },
-    moved: (knight, frame) => climbStep(knight, knight.step, frame.wallAhead),
+    moved: (knight, frame) =>
+      climbStep(knight, stepOf(knight), frame.wallAhead),
     stand: (knight, fall, frame) => {
       // touching down: the landing squash, dust, how far you fell
       if (fall !== null) {
@@ -526,7 +552,7 @@ export const KNIGHT_LOCOMOTION: LocomotionPolicy<Player, StepInput, RigidBody> =
         knight.grounded &&
         !knight.groundBody &&
         !knight.swim &&
-        knight.step.depth < 0 &&
+        stepOf(knight).depth < 0 &&
         knight.safeT <= 0
       ) {
         knight.safePos.copy(knight.pos);
@@ -535,6 +561,6 @@ export const KNIGHT_LOCOMOTION: LocomotionPolicy<Player, StepInput, RigidBody> =
       if (knight.pos.y < -30) {
         knight.respawn(knight.safePos);
       }
-      gait(knight, knight.step, speed);
+      gait(knight, stepOf(knight), speed);
     },
   };

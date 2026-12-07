@@ -123,7 +123,8 @@ writeFileSync(
 );
 
 // ---------- collector: the page POSTs the glb bytes here ----------
-let glb: Uint8Array | null = null;
+// assigned from a request handler, so keep the declared type wide
+let glb = null as Uint8Array | null;
 startCollector(COLLECT, {
   "/glb": async (req) => {
     glb = new Uint8Array(await req.arrayBuffer());

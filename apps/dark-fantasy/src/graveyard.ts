@@ -1,17 +1,27 @@
 // The graveyard on the west hill: iron railings, leaning headstones and low tombs, and the stone crypt
 // at the back (it returns the crypt door's spot, where the grave thrall rises). Plus a gibbet by the
 // keep road: a post, an arm and a hanging iron cage.
+import type { Builder } from "@df/engine/builder.ts";
+import type { World } from "@df/engine/world.ts";
 import * as THREE from "three";
+import type { FireSpot, Rng } from "./structures.ts";
 import { decal, gable, rbox } from "./structures.ts";
 
 // ---------- the graveyard on the west hill ----------
-export function graveyard(builder, twoSided, decals, world, _fires, rand) {
+export function graveyard(
+  builder: Builder,
+  twoSided: Builder,
+  decals: Builder,
+  world: World,
+  _fires: FireSpot[],
+  rand: Rng
+) {
   const yardX0 = -39,
     yardX1 = -30.5,
     yardZ0 = -14,
     yardZ1 = -1;
   // iron railings all round, with a gate on the east side
-  const fence = (fromX, fromZ, toX, toZ) => {
+  const fence = (fromX: number, fromZ: number, toX: number, toZ: number) => {
     const groundFrom = world.H(fromX, fromZ),
       groundTo = world.H(toX, toZ),
       len = Math.hypot(toX - fromX, toZ - fromZ);
@@ -231,7 +241,13 @@ export function graveyard(builder, twoSided, decals, world, _fires, rand) {
 }
 
 // a gibbet by the keep road: a post, an arm and a hanging iron cage
-export function gibbet(builder, twoSided, world, x, z) {
+export function gibbet(
+  builder: Builder,
+  twoSided: Builder,
+  world: World,
+  x: number,
+  z: number
+) {
   const ground = world.H(x, z);
   builder.box(
     x - 0.14,

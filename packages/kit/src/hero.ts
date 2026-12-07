@@ -8,12 +8,14 @@
 // below are the atlas contract a head painter must honour (2 columns x
 // 3 rows of 64x32 on the head page).
 // landings, skids, banking, the roll, pushing, swimming, diving, climbing out and cheering.
-import * as THREE from "three";
-import { mat } from "@df/engine/ps1.ts";
-import { cycle, ease, mixPose, sampleClip } from "@df/engine/pose.ts";
-import type { Clip, CycleKeys, PoseMap } from "@df/engine/pose.ts";
-import { clamp } from "@df/engine/v3.ts";
+
 import { damp } from "@df/engine/motion.ts";
+import type { Clip, CycleKeys, PoseMap } from "@df/engine/pose.ts";
+import { cycle, ease, mixPose, sampleClip } from "@df/engine/pose.ts";
+import type { Mat } from "@df/engine/ps1.ts";
+import { mat } from "@df/engine/ps1.ts";
+import { clamp } from "@df/engine/v3.ts";
+import * as THREE from "three";
 
 /** the biped rig's joint channels: every pose this rig mixes names these */
 export const CHANNELS = [
@@ -80,6 +82,13 @@ export interface HeroClips {
 export type Vec3 = [number, number, number];
 export type BoneDef = [string, number, Vec3];
 export type SideLR = "L" | "R";
+/** a skinned mesh's raw data: p positions, uv, b the bone per vertex, s the smoothing group per vertex (0 = flat) */
+export interface HeroMesh {
+  p: number[];
+  uv: number[];
+  b: number[];
+  s: number[];
+}
 const SIDES: [number, SideLR][] = [
   [1, "L"],
   [-1, "R"],
@@ -96,7 +105,7 @@ interface Skinned {
   update: (rootInv: THREE.Matrix4) => void;
 }
 interface RibbonCloth {
-  bone: string;
+  bone: keyof HeroBones;
   anchor: THREE.Vector3;
   pts: THREE.Vector3[];
   prev: THREE.Vector3[];
@@ -107,7 +116,7 @@ interface RibbonCloth {
   init: boolean;
   grav: number;
   wind: number;
-  dir: THREE.Vector3 | null | false;
+  dir: THREE.Vector3 | null;
   stiff: number;
 }
 interface GridCloth {
@@ -151,8 +160,10 @@ interface Hero {
   headMat: ReturnType<typeof mat>;
   mats: ReturnType<typeof mat>[];
   rootInv: THREE.Matrix4;
-  anim?: HeroAnim;
+  anim: HeroAnim;
 }
+/** the hero before its animation is attached (what HeroAnim drives) */
+type HeroRig = Omit<Hero, "anim">;
 type HeroBones = Pick<
   Hero,
   | "hips"
@@ -190,13 +201,13 @@ interface AnimState {
   hurt: number;
   down: number;
   lookYaw: number | null;
-  lookPitch?: number;
+  lookPitch?: number | null;
   drawn?: boolean;
   attack?: { step: number; f: number; w: number } | null;
   dive?: boolean;
   divePitch?: number;
   strokePhase?: number;
-  surprise?: number;
+  surprise: number;
 }
 type HeroIdleAction = "stretch" | "shade" | "tap" | "gauntlet" | "shrug" | null;
 
@@ -210,7 +221,7 @@ export const EXPR = {
 };
 
 /** the blend-rate switch by state (swim/dash/run/walk) — pure rig law */
-const animFast = (state, speed) => {
+const animFast = (state: AnimState, speed: number) => {
   if (state.swim) {
     return 10;
   }
@@ -224,7 +235,11 @@ const animFast = (state, speed) => {
 };
 
 // ---------- CPU skinning (each vertex follows its one bone), with smoothing groups ----------
-function makeSkinned(model, bones, material): Skinned {
+function makeSkinned(
+  model: HeroMesh,
+  bones: THREE.Object3D[],
+  material: Mat
+): Skinned {
   const vertCount = model.p.length / 3;
   const local = new Float32Array(model.p.length);
   const boneIndex = new Uint8Array(model.b);
@@ -247,7 +262,12 @@ function makeSkinned(model, bones, material): Skinned {
       Math.round(model.p[i * 3 + 1] * 2000) +
       "," +
       Math.round(model.p[i * 3 + 2] * 2000);
-    (groupMap.get(key) || groupMap.set(key, []).get(key)).push(i);
+    let members = groupMap.get(key);
+    if (!members) {
+      members = [];
+      groupMap.set(key, members);
+    }
+    members.push(i);
   }
   const groups = [...groupMap.values()].filter((members) => members.length > 1);
   const geo = new THREE.BufferGeometry();
@@ -316,9 +336,22 @@ function makeSkinned(model, bones, material): Skinned {
 }
 
 // cloth helpers: a ribbon (a rope drawn as a strip) and a grid (the cloak)
+interface RibbonOptions {
+  bone: keyof HeroBones;
+  anchor: Vec3;
+  n: number;
+  seg: number;
+  w: number;
+  reg: number[];
+  ts: number;
+  dir?: Vec3 | null;
+  stiff?: number;
+  grav?: number;
+  wind?: number;
+}
 function makeRibbon(
-  scene,
-  material,
+  scene: THREE.Object3D,
+  material: Mat,
   {
     bone,
     anchor,
@@ -331,8 +364,8 @@ function makeRibbon(
     wind = 0.5,
     dir = null,
     stiff = 0,
-  }
-) {
+  }: RibbonOptions
+): RibbonCloth {
   const pts = Array.from({ length: count }, () => new THREE.Vector3()),
     prev = pts.map((p) => p.clone());
   const geo = new THREE.BufferGeometry();
@@ -368,11 +401,19 @@ function makeRibbon(
     stiff,
   };
 }
+interface GridOptions {
+  cols: number;
+  rows: number;
+  width: number;
+  seg: number;
+  reg: number[];
+  ts: number;
+}
 function makeCloth(
-  scene,
-  material,
-  { cols, rows, width, seg, reg, ts: texSize }
-) {
+  scene: THREE.Object3D,
+  material: Mat,
+  { cols, rows, width, seg, reg, ts: texSize }: GridOptions
+): GridCloth {
   const count = cols * rows,
     pts = Array.from({ length: count }, () => new THREE.Vector3()),
     prev = pts.map((p) => p.clone());
@@ -383,7 +424,7 @@ function makeCloth(
   let quad = 0;
   for (let row = 0; row < rows - 1; row += 1) {
     for (let col = 0; col < cols - 1; col += 1) {
-      const uvAt = (gridCol, gridRow) => [
+      const uvAt = (gridCol: number, gridRow: number) => [
         (reg[0] + (gridCol / (cols - 1)) * reg[2]) / texSize,
         1 - (reg[1] + (gridRow / (rows - 1)) * reg[3]) / texSize,
       ];
@@ -423,10 +464,10 @@ export interface HeroShape {
   bones: BoneDef[];
   sword: { base: number[]; tip: number[] };
   buildModel: () => {
-    body: { p: number[]; b: number[] };
-    head: { p: number[]; b: number[] };
-    glow: { p: number[]; b: number[] };
-    hilt: { p: number[]; b: number[] };
+    body: HeroMesh;
+    head: HeroMesh;
+    glow: HeroMesh;
+    hilt: HeroMesh;
   };
   swordGeometry: () => THREE.BufferGeometry;
   paintBody: () => THREE.Texture;
@@ -441,7 +482,7 @@ interface SharedPaint {
 }
 const SHARED_BY = new Map<HeroShape, SharedPaint>();
 export function makeHero(
-  scene,
+  scene: THREE.Scene,
   shape: HeroShape,
   { sunK = { value: 1 }, amb = 0.34 } = {}
 ) {
@@ -565,7 +606,7 @@ export function makeHero(
   const sword = new THREE.Mesh(SHARED.sword, bodyMat);
   sword.visible = false;
   boneByName.wrR.add(sword);
-  const hero = {
+  const rig: HeroRig = {
     shape,
     root,
     body,
@@ -579,13 +620,13 @@ export function makeHero(
     headMat: glowMat,
     mats: [bodyMat, headMat, cloakMat, scarfMat, plumeMat],
     rootInv: new THREE.Matrix4(),
-  } as Hero;
-  hero.anim = new HeroAnim(hero);
+  };
+  const hero: Hero = Object.assign(rig, { anim: new HeroAnim(rig) });
   tintHero(hero, 1.03, 1.0, 0.97);
   return hero;
 }
 // after posing: skin the meshes
-export function skinHero(hero) {
+export function skinHero(hero: Hero) {
   hero.root.updateMatrixWorld(true);
   hero.rootInv.copy(hero.root.matrixWorld).invert();
   for (const part of hero.parts) {
@@ -593,7 +634,7 @@ export function skinHero(hero) {
   }
 }
 // tint (warmer and dimmer indoors); the glowing eyes are left alone
-export function tintHero(hero, r, g, b) {
+export function tintHero(hero: Hero, r: number, g: number, b: number) {
   for (const material of hero.mats) {
     material.uniforms.uColor.value.set(r, g, b);
   }
@@ -614,8 +655,11 @@ function locoPose(
   move: number,
   accel: number
 ) {
-  const limbCycle = (side, tbl, key) =>
-    cycle(tbl[key], phase + (side > 0 ? 0 : 0.5));
+  const limbCycle = <K extends keyof Gait>(
+    side: number,
+    tbl: Record<NoInfer<K>, CycleKeys>,
+    key: K
+  ) => cycle(tbl[key], phase + (side > 0 ? 0 : 0.5));
   const loco = zero();
   for (const [side, sideKey] of SIDES) {
     loco[`th${sideKey}.x`] =
@@ -841,7 +885,7 @@ export class HeroAnim {
   current: PoseMap;
   first: boolean;
   forceExpr: number | null;
-  h: Hero;
+  h: HeroRig;
   headVel: THREE.Vector3;
   idleT: number;
   leadLeg: number;
@@ -856,7 +900,7 @@ export class HeroAnim {
   trail: boolean;
   wasGrounded: boolean;
 
-  constructor(hero: Hero) {
+  constructor(hero: HeroRig) {
     this.h = hero;
     this.phase = 0;
     this.current = zero();
@@ -1087,7 +1131,7 @@ export class HeroAnim {
     if (state.attack) {
       const clip = this.h.shape.clips.attacks[state.attack.step],
         pose = sampleClip(clip, state.attack.f);
-      for (const chan of clip.chans) {
+      for (const chan of clip.chans ?? []) {
         this.current[chan] +=
           (pose[chan] - this.current[chan]) * state.attack.w;
       }
@@ -1180,7 +1224,7 @@ export class HeroAnim {
     }
     return mix(tread, paddle, moving);
   }
-  mantlePose(progress) {
+  mantlePose(progress: number) {
     void this.h;
     const pose = zero(),
       up = Math.min(1, progress * 1.6),
@@ -1199,7 +1243,7 @@ export class HeroAnim {
     pose["head.x"] = -0.3 + 0.3 * over;
     return pose;
   }
-  apply(dt) {
+  apply(dt: number) {
     const { h: hero, current: pose } = this;
     hero.hips.rotation.set(pose["hips.x"], pose["hips.y"], pose["hips.z"]);
     hero.torso.rotation.set(pose["torso.x"], pose["torso.y"], pose["torso.z"]);
@@ -1335,7 +1379,13 @@ interface ClothEnv {
   front: Sphere[];
   collide: (point: THREE.Vector3, list?: Sphere[]) => void;
 }
-export function updateScarf(hero, dt, time, groundY, inWater = false) {
+export function updateScarf(
+  hero: Hero,
+  dt: number,
+  time: number,
+  groundY: number,
+  inWater = false
+) {
   hero.root.updateMatrixWorld(true);
   const bodies: Sphere[] = [
     [hero.torso.localToWorld(new THREE.Vector3(0, 0.2, -0.01)), 0.2],
@@ -1375,7 +1425,7 @@ export function updateScarf(hero, dt, time, groundY, inWater = false) {
   }
   updateCloak(hero, env);
 }
-function updateTail(hero, tail, env: ClothEnv) {
+function updateTail(hero: Hero, tail: RibbonCloth, env: ClothEnv) {
   const bone = hero[tail.bone],
     anchor = bone.localToWorld(_tmpA.copy(tail.anchor));
   if (!tail.init) {
@@ -1401,6 +1451,9 @@ function updateTail(hero, tail, env: ClothEnv) {
   for (let pass = 0; pass < 4; pass += 1) {
     // stiff hanks (the plume) keep their curve: each point is pulled toward where the segment before it points
     if (tail.stiff) {
+      if (!dirW) {
+        throw new Error(`stiff ribbon on ${tail.bone} has no dir`);
+      }
       stiffPull(tail, dirW);
     }
     tailLinks(tail);
@@ -1410,7 +1463,10 @@ function updateTail(hero, tail, env: ClothEnv) {
   }
   tailMesh(hero, tail);
 }
-function tailVerlet(tail, env: ClothEnv) {
+function tailVerlet(
+  tail: Pick<RibbonCloth, "pts" | "prev" | "grav" | "wind">,
+  env: ClothEnv
+) {
   const { dt, windV, keep, inWater } = env;
   for (let i = 1; i < tail.pts.length; i += 1) {
     const point = tail.pts[i],
@@ -1427,7 +1483,10 @@ function tailVerlet(tail, env: ClothEnv) {
       );
   }
 }
-function stiffPull(tail, dirW) {
+function stiffPull(
+  tail: Pick<RibbonCloth, "pts" | "seg" | "stiff">,
+  dirW: THREE.Vector3Like
+) {
   for (let i = 1; i < tail.pts.length; i += 1) {
     const a = tail.pts[i - 1],
       want =
@@ -1441,7 +1500,7 @@ function stiffPull(tail, dirW) {
     );
   }
 }
-function tailLinks(tail) {
+function tailLinks(tail: Pick<RibbonCloth, "pts" | "seg">) {
   for (let i = 1; i < tail.pts.length; i += 1) {
     const a = tail.pts[i - 1],
       b = tail.pts[i];
@@ -1457,7 +1516,10 @@ function tailLinks(tail) {
   }
 }
 // the ribbon's quads, facing the way the knight faces
-function tailMesh(hero, tail) {
+function tailMesh(
+  hero: Pick<Hero, "torso">,
+  tail: Pick<RibbonCloth, "geo" | "pts" | "w">
+) {
   const positions = tail.geo.attributes.position.array,
     normals = tail.geo.attributes.normal.array;
   const fwd = hero.torso.getWorldDirection(new THREE.Vector3());
@@ -1503,24 +1565,33 @@ function tailMesh(hero, tail) {
   tail.geo.attributes.normal.needsUpdate = true;
 }
 // the cloak: pinned across the back of the shoulders, under the pauldrons, falling to the backs of the knees
-function cloakPin(hero, cloak, col) {
+function cloakPin(
+  hero: Pick<Hero, "torso">,
+  cloak: Pick<GridCloth, "cols" | "width">,
+  col: number
+) {
   const u = (2 * col) / (cloak.cols - 1) - 1,
     x = (u * cloak.width) / 2,
     z = -0.135 - 0.04 * (1 - u * u);
   return hero.torso.localToWorld(_tmpA.set(x, 0.37, z)).clone();
 }
-function clothLink(a, b, restLen, weightA = 0.5) {
+function clothLink(
+  a: THREE.Vector3,
+  b: THREE.Vector3,
+  restLen: number,
+  weightA = 0.5
+) {
   _delta.subVectors(b, a);
   const dist = _delta.length() || 1e-6,
     stretch = (dist - restLen) / dist;
   a.addScaledVector(_delta, stretch * weightA);
   b.addScaledVector(_delta, -stretch * (1 - weightA));
 }
-function updateCloak(hero, env: ClothEnv) {
+function updateCloak(hero: Pick<Hero, "cloak" | "torso">, env: ClothEnv) {
   const { collide } = env;
   const { cloak } = hero,
     { cols, rows } = cloak,
-    idx = (row, col) => row * cols + col;
+    idx = (row: number, col: number) => row * cols + col;
   if (!cloak.init) {
     cloakInit(hero, cloak);
   }
@@ -1540,7 +1611,7 @@ function updateCloak(hero, env: ClothEnv) {
   }
   cloakMesh(cloak);
 }
-function cloakInit(hero, cloak) {
+function cloakInit(hero: Pick<Hero, "torso">, cloak: GridCloth) {
   const { cols, rows, seg } = cloak;
   for (let row = 0; row < rows; row += 1) {
     for (let col = 0; col < cols; col += 1) {
@@ -1553,7 +1624,10 @@ function cloakInit(hero, cloak) {
   }
   cloak.init = true;
 }
-function cloakVerlet(cloak, env: ClothEnv) {
+function cloakVerlet(
+  cloak: Pick<GridCloth, "pts" | "prev" | "cols" | "rows">,
+  env: ClothEnv
+) {
   const { dt, windV, keep, inWater } = env;
   const { cols, rows } = cloak;
   for (let row = 1; row < rows; row += 1) {
@@ -1574,9 +1648,11 @@ function cloakVerlet(cloak, env: ClothEnv) {
   }
 }
 // one pass over every link in the grid: down, across, and the two diagonals
-function clothRelax(cloak) {
+function clothRelax(
+  cloak: Pick<GridCloth, "width" | "pts" | "cols" | "rows" | "seg">
+) {
   const { cols, rows, seg } = cloak;
-  const idx = (row, col) => row * cols + col;
+  const idx = (row: number, col: number) => row * cols + col;
   const hseg = cloak.width / (cols - 1),
     diag = Math.hypot(hseg, seg);
   for (let row = 0; row < rows; row += 1) {
@@ -1615,9 +1691,9 @@ function clothRelax(cloak) {
     }
   }
 }
-function cloakMesh(cloak) {
+function cloakMesh(cloak: Pick<GridCloth, "geo" | "pts" | "cols" | "rows">) {
   const { cols, rows } = cloak;
-  const idx = (row, col) => row * cols + col;
+  const idx = (row: number, col: number) => row * cols + col;
   const positions = cloak.geo.attributes.position.array,
     normals = cloak.geo.attributes.normal.array,
     vertNormals = cloak.pts.map(() => new THREE.Vector3());

@@ -3,31 +3,28 @@
 // turns to dawn; then the camera cuts into the courtyard as the great doors of the keep swing open; then back
 // to the knight. Afterwards it stays dawn, the beam stands over the keep, and Lord Corvane's ghost waits on his
 // throne in the great hall.
-import * as THREE from "three";
-import { mat, setFog } from "@df/engine/ps1.ts";
+
 import type { MatMesh } from "@df/engine/ps1.ts";
+import { mat, setFog } from "@df/engine/ps1.ts";
+import { Timeline } from "@df/engine/timeline.ts";
 import { applyEnv, fogHex } from "@df/kit/env.ts";
+import * as THREE from "three";
+import type { Enemies } from "./enemies.ts";
 import type { buildLevel } from "./level.ts";
 import { CY } from "./level.ts";
-import { HOLLOWMERE_CLIMATE } from "./policies/climate.ts";
-import type { ChaseInput, FollowCam } from "./policies/camera.ts";
 import type { Player } from "./player.ts";
+import type { ChaseInput, FollowCam } from "./policies/camera.ts";
+import { HOLLOWMERE_CLIMATE } from "./policies/climate.ts";
 import type { Sfx } from "./sfx.ts";
-import type { Enemies } from "./enemies.ts";
-import { Timeline } from "@df/engine/timeline.ts";
+import type { GameState } from "./types.ts";
 
 type Level = Awaited<ReturnType<typeof buildLevel>>;
 
 /** The slice of game state the finale reads and writes. */
-export interface FinaleGameStatus {
-  mode: string;
-  flash: number;
-  allDone: number;
-  dialog: unknown;
-  prompt: unknown;
-  caption?: string | null;
-  area?: { text: string; t: number } | null;
-}
+export type FinaleGameStatus = Pick<
+  GameState,
+  "mode" | "flash" | "allDone" | "dialog" | "prompt" | "caption" | "area"
+>;
 
 export interface FinaleSpark {
   m: THREE.Mesh;
@@ -37,7 +34,7 @@ export interface FinaleSpark {
 }
 
 /** Smoothstep, the easing every camera and dawn move uses. */
-export const ease = (x) => {
+export const ease = (x: number) => {
   const t = Math.max(0, Math.min(1, x));
   return t * t * (3 - 2 * t);
 };
@@ -73,7 +70,7 @@ export interface FinaleDeps {
   gemCount: number;
   gemGeo: THREE.BufferGeometry;
   gemCols: string[];
-  fog: [string, number, number, unknown];
+  fog: Parameters<typeof setFog>;
   under: () => boolean;
   burst: (pos: THREE.Vector3, color: string) => void;
   beam: MatMesh;
@@ -178,12 +175,12 @@ export function createFinale(deps: FinaleDeps) {
     }
   }
 
-  function applyDawn(amount) {
+  function applyDawn(amount: number) {
     const env = HOLLOWMERE_CLIMATE({ dawnK: amount });
     fog[0] = fogHex(env);
     fog[2] = env.fogFar;
     if (!deps.under()) {
-      setFog(...(fog as Parameters<typeof setFog>));
+      setFog(...fog);
     }
     applyEnv(env);
     for (const name of ["level", "foliage", "decals"]) {
@@ -202,7 +199,7 @@ export function createFinale(deps: FinaleDeps) {
 
   // dawn arrives over the three seconds after the flash; everything that reads
   // `dawnK` (the wisps' fade, the sky) follows the same ramp
-  function stepDawn(dt) {
+  function stepDawn(dt: number) {
     if (dawnT >= 0 && dawnK < 1) {
       dawnT += dt;
       dawnK = Math.min(1, dawnT / 3);
@@ -210,7 +207,7 @@ export function createFinale(deps: FinaleDeps) {
     }
   }
 
-  function runFinale(dt) {
+  function runFinale(dt: number) {
     timeline.update(dt);
   }
 
@@ -251,7 +248,7 @@ export function createFinale(deps: FinaleDeps) {
   }
 
   // the captions across the top of the screen as the set pieces play out
-  function finaleCaptions(t) {
+  function finaleCaptions(t: number) {
     if (t > 2.2 && t < 6.4) {
       state.caption = "THE BELLS OF BLACKSPIRE RING AGAIN";
     } else if (t > 6.6 && t < 9.5) {
@@ -272,7 +269,7 @@ export function createFinale(deps: FinaleDeps) {
     timeline.t = 1e9;
   }
 
-  function finaleSpark(spark, i, t, dt) {
+  function finaleSpark(spark: FinaleSpark, i: number, t: number, dt: number) {
     const elapsed = t - spark.i * 0.06;
     if (elapsed < 1.7) {
       const a = elapsed * 5 + spark.i * 0.42,

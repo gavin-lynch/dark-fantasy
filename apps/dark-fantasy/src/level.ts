@@ -1,30 +1,34 @@
 // Hollowmere and Blackspire Keep: the playing area. Built the way PS1 levels were: quads that each pick one tile
 // of a shared texture page, light baked into the vertex colours (moon, night sky, shadows, lantern and fire
 // light, a little ambient occlusion), and a collision world of boxes, cylinders and a height field.
-import * as THREE from "three";
-import { mat, rng } from "@df/engine/ps1.ts";
-import type { MatMesh } from "@df/engine/ps1.ts";
-import { loadWorld } from "@df/engine/load-world.ts";
+
+import { bake } from "@df/engine/bake.ts";
+import { Builder } from "@df/engine/builder.ts";
+import type { LevelContent } from "@df/engine/load-compiled.ts";
 import {
   loadCompiledMeshes,
   parseWorldState,
 } from "@df/engine/load-compiled.ts";
-import type { LevelContent } from "@df/engine/load-compiled.ts";
+import { loadWorld } from "@df/engine/load-world.ts";
+import type { MooringLine } from "@df/engine/physics.ts";
+import type { MatMesh } from "@df/engine/ps1.ts";
+import { mat, rng } from "@df/engine/ps1.ts";
 import { World } from "@df/engine/world.ts";
 import type { WorldSpec } from "@df/engine/world-spec.ts";
+import * as THREE from "three";
+import { bridge } from "./bridge.ts";
+import { castle } from "./castle.ts";
+import { gibbet, graveyard } from "./graveyard.ts";
+import { HALL, keepHall } from "./hall.ts";
+import { enterable, furnishBakery, furnishCottage } from "./houses.ts";
+import { DAWN_SUN, LIGHT, SUN } from "./lights.ts";
+import { grandStair } from "./stair.ts";
+import type { FireSpot } from "./structures.ts";
+import { cart, mushrooms, netRack } from "./structures.ts";
+import { buildTerrain, FLIGHTS, KEEP_Y, STAIR_TOP } from "./terrain.ts";
 import { makeSky, SKY_EL0, SKY_EL1 } from "./texture-painters.ts";
 import { wizardTower } from "./tower.ts";
-import { Builder } from "@df/engine/builder.ts";
-import { SUN, LIGHT, DAWN_SUN } from "./lights.ts";
-import { cart, mushrooms, netRack } from "./structures.ts";
-import { KEEP_Y, FLIGHTS, STAIR_TOP, buildTerrain } from "./terrain.ts";
-import { gibbet, graveyard } from "./graveyard.ts";
-import { grandStair } from "./stair.ts";
-import { castle } from "./castle.ts";
-import { HALL, keepHall } from "./hall.ts";
-import { bridge } from "./bridge.ts";
-import { bake } from "@df/engine/bake.ts";
-import { enterable, furnishBakery, furnishCottage } from "./houses.ts";
+
 import {
   CHIMNEYS,
   GLOW,
@@ -43,38 +47,46 @@ import {
   rbox,
   rock,
 } from "./structures.ts";
+
 import { add, mul, norm } from "@df/engine/v3.ts";
+
+export type { Hint, OpenSlot, PropDef } from "./structures.ts";
 export {
-  CHIMNEYS,
-  GLOW,
   _deadTree,
   _pine,
   _tree,
   barrel,
   brazier,
   bush,
+  CHIMNEYS,
+  chimney,
   crate,
   decal,
   doorLamp,
+  GLOW,
   gable,
-  chimney,
   halfTurn,
   house,
   lamp,
   noticeRoof,
-  reeds,
   rbox,
+  reeds,
   rock,
   timbers,
   walls,
 } from "./structures.ts";
-export type { OpenSlot, PropDef, Hint } from "./structures.ts";
 
 type Vec3 = number[];
+// the code path's fires: every build pass gives its flame a facing vector
+interface BuiltFire extends FireSpot {
+  dir?: Vec3;
+}
+// a gem's x, y (null: on the ground there) and z
+type GemSpot = [number, number | null, number];
 
 // ---------- light ----------
 // the light constants live in lights.ts; the collision world in world.ts
-export { SUN, LIGHT, DAWN_SUN, DAWN } from "./lights.ts";
+export { DAWN, DAWN_SUN, LIGHT, SUN } from "./lights.ts";
 export const WATER_Y = 0;
 // the four named places people stand, and the ghost's haunt — the record
 // carries them concretely, so both build paths must shape them the same
@@ -183,19 +195,20 @@ const BUSH_SPOTS: [number, number, number][] = [
   [15.5, 3.5, 0.9],
   [-30, -3.5, 0.9],
 ];
+
+export { bake } from "@df/engine/bake.ts";
+export type { CollBox, CollCyl, CollSphere } from "@df/engine/world.ts";
 export { STEP, World } from "@df/engine/world.ts";
+export { KEEP } from "./castle.ts";
+export { HALL, keepHall } from "./hall.ts";
 export {
-  KEEP_Y as CY,
-  STAIR,
-  FLIGHTS,
-  STAIR_TOP,
   bedK,
   buildTerrain,
+  FLIGHTS,
+  KEEP_Y as CY,
+  STAIR,
+  STAIR_TOP,
 } from "./terrain.ts";
-export { KEEP } from "./castle.ts";
-export { bake } from "@df/engine/bake.ts";
-export { HALL, keepHall } from "./hall.ts";
-export type { CollBox, CollCyl, CollSphere } from "@df/engine/world.ts";
 
 // ---------- small vector helpers: they live in v3.ts ----------
 
@@ -203,11 +216,18 @@ export type { CollBox, CollCyl, CollSphere } from "@df/engine/world.ts";
 export { Builder } from "@df/engine/builder.ts";
 
 // a sign hung on a bracket beside a door
-function hangSign(decals, x, y, z, name, axis) {
+function hangSign(
+  decals: Builder,
+  x: number,
+  y: number,
+  z: number,
+  name: string,
+  axis: string
+) {
   const size = 0.75,
     base =
       axis === "x" ? [x - 0.03, y, z - size / 2] : [x - size / 2, y, z + 0.03];
-  const quad = (offset) => {
+  const quad = (offset: number) => {
     const farCorner =
       axis === "x"
         ? add(base, [offset, 0, size])
@@ -309,7 +329,7 @@ function boatGeometry() {
 
 // ---------- the whole place ----------
 export async function buildLevel(
-  scene,
+  scene: THREE.Scene,
   spec: WorldSpec,
   compiled: "auto" | "never" = "auto"
 ) {
@@ -350,14 +370,7 @@ export async function buildLevel(
   // the shared dynamic consumers: the live extras that sit ON the static
   // layer — flames, sails, the boat, the sky dome. Both paths call them;
   // they consume placements, never builder state.
-  const makeFlames = (
-    list: {
-      p: number[];
-      dir?: number[] | false | null;
-      w?: number;
-      h?: number;
-    }[]
-  ) => {
+  const makeFlames = (list: FireSpot[]) => {
     // --- flames in the oven, the fireplace, the braziers and the torches: crossed cards of the fire tile, added on, scrolling up ---
     const fireMat = mat({
       map: atlas,
@@ -369,10 +382,15 @@ export async function buildLevel(
       alphaTest: 0.5,
     });
     const fireMeshes = list.map((flame) => {
+      const { dir, w, h } = flame;
+      // every fire the build passes (and so the bake) file faces a way and has a size
+      if (!dir || w === undefined || h === undefined) {
+        throw new Error("a flame needs a facing and a size");
+      }
       const flameBuilder = new Builder();
-      flameBuilder.cards(0, 0, 0, flame.w, flame.h, "fire", {
+      flameBuilder.cards(0, 0, 0, w, h, "fire", {
         n: 2,
-        a0: Math.atan2(flame.dir[2], flame.dir[0]) + Math.PI / 2,
+        a0: Math.atan2(dir[2], dir[0]) + Math.PI / 2,
         hint: {},
       });
       const mesh = new THREE.Mesh(flameBuilder.geometry(), fireMat);
@@ -394,7 +412,7 @@ export async function buildLevel(
         const angle = (k * Math.PI) / 2,
           dir = [Math.cos(angle), Math.sin(angle), 0],
           perp = [-Math.sin(angle), Math.cos(angle), 0];
-        const point = (along, across) =>
+        const point = (along: number, across: number) =>
           add(mul(dir, along), mul(perp, across));
         sailBuilder.patch(
           point(0.3, -0.06),
@@ -472,12 +490,7 @@ export async function buildLevel(
 
     const villageHouses = () => {
       // --- the village round the square ---
-      const fires: Array<{
-        p: number[];
-        dir?: number[] | false | null;
-        w?: number;
-        h?: number;
-      }> = [];
+      const fires: BuiltFire[] = [];
       const cottage = enterable(level, world, {
         hi: 0,
         name: "TAM'S COTTAGE",
@@ -601,8 +614,13 @@ export async function buildLevel(
     const { fires, cottage, bakery, tavern } = villageHouses();
     const villageSigns = () => {
       // signs hung on brackets beside the doors
-      const sign = (x, y, z, name, axis) =>
-        hangSign(decals, x, y, z, name, axis);
+      const sign = (
+        x: number,
+        y: number,
+        z: number,
+        name: string,
+        axis: string
+      ) => hangSign(decals, x, y, z, name, axis);
       level.box(-4.46, 4.25, 6.28, -4.38, 4.33, 6.95, { tile: "iron" });
       level.box(-4.84, 4.21, 6.32, -4.0, 4.25, 6.36, { tile: "iron" });
       const signY = tavern.y0 + 2.55;
@@ -634,13 +652,13 @@ export async function buildLevel(
         );
         for (const fire of fires.slice(fireCount)) {
           fire.p = turn.P(fire.p);
-          fire.dir = turn.V(fire.dir);
+          fire.dir = turn.V<undefined>(fire.dir);
         }
         for (const prop of allProps().slice(propCount)) {
           prop.x = turn.X(prop.x);
           prop.z = turn.Z(prop.z);
           if (prop.rot !== null) {
-            prop.rot += Math.PI;
+            prop.rot = (prop.rot ?? Number.NaN) + Math.PI;
           }
         }
         for (const light of bakery.lights.slice(lightCount)) {
@@ -690,7 +708,7 @@ export async function buildLevel(
       for (let k = 0; k < 8; k += 1) {
         const angle0 = Math.PI / 8 + (k / 8) * Math.PI * 2,
           angle1 = Math.PI / 8 + ((k + 1) / 8) * Math.PI * 2;
-        const rimPoint = (angle, radius) => [
+        const rimPoint = (angle: number, radius: number) => [
           fountainX + Math.cos(angle) * radius,
           1.62,
           fountainZ + Math.sin(angle) * radius,
@@ -986,7 +1004,7 @@ export async function buildLevel(
         const midA = (edgeA + edgeB) / 2,
           out = [Math.cos(midA), 0, Math.sin(midA)],
           side = [-out[2], 0, out[0]];
-        const apothem = (y) =>
+        const apothem = (y: number) =>
           (2.6 - (0.75 * (y - millBase)) / 7.2) * Math.cos(Math.PI / 8) + 0.03;
         const y0 = millBase + 0.32,
           y1 = y0 + 2.2;
@@ -1395,7 +1413,12 @@ export async function buildLevel(
       // --- the mere ---
       // one sheet out to the horizon: 4 m cells round the valley, each further one a little bigger (so the texture
       // never jumps from fine to smeared at a seam); the bed under it is the valley's ground, then far.js's
-      const graded = (lo, hi, fineFrom, fineTo) => {
+      const graded = (
+        lo: number,
+        hi: number,
+        fineFrom: number,
+        fineTo: number
+      ) => {
         const out: number[] = [];
         for (let v = fineFrom; v <= fineTo + 1e-6; v += 4) {
           out.push(v);
@@ -1704,23 +1727,25 @@ export async function buildLevel(
     const { dawnSky, sky } = skyPart();
     const spots = () => {
       // --- where things go: the fifteen soul shards ---
-      const gemSpots = [
-        [0, 3.3, fountainZ],
-        [8.5, 4.9, -12],
-        [4.75, deck + 1.7 + 0.85, 25.0],
-        [-5.6, 1.35, 25.0],
-        [-18.8, 2.85 + 0.85, 23.6],
-        [28.8, null, -12.5],
-        [stair.landing2[0], stair.landing2[1] + 0.85, stair.landing2[2]],
-        [graveyardParts.crypt[0] + 0.4, null, graveyardParts.crypt[2]],
-        [tower.bridge.x, tower.bridge.y + 0.85, tower.bridge.z],
-        [-61.6, null, -33],
-        [bridgeParts.mid[0], KEEP_Y + 0.85, bridgeParts.mid[2]],
-        [-40.5, null, -31.5],
-        [keep.wellTop[0], KEEP_Y + 3.1, keep.wellTop[2]],
-        [0, keep.wallTop + 0.85, -67.5],
-        [22.5, keep.wallTop + 0.85, -106.5],
-      ].map(
+      const gemSpots = (
+        [
+          [0, 3.3, fountainZ],
+          [8.5, 4.9, -12],
+          [4.75, deck + 1.7 + 0.85, 25.0],
+          [-5.6, 1.35, 25.0],
+          [-18.8, 2.85 + 0.85, 23.6],
+          [28.8, null, -12.5],
+          [stair.landing2[0], stair.landing2[1] + 0.85, stair.landing2[2]],
+          [graveyardParts.crypt[0] + 0.4, null, graveyardParts.crypt[2]],
+          [tower.bridge.x, tower.bridge.y + 0.85, tower.bridge.z],
+          [-61.6, null, -33],
+          [bridgeParts.mid[0], KEEP_Y + 0.85, bridgeParts.mid[2]],
+          [-40.5, null, -31.5],
+          [keep.wellTop[0], KEEP_Y + 3.1, keep.wellTop[2]],
+          [0, keep.wallTop + 0.85, -67.5],
+          [22.5, keep.wallTop + 0.85, -106.5],
+        ] satisfies GemSpot[]
+      ).map(
         ([x, y, z]) =>
           new THREE.Vector3(x, y ?? world.ground(x, z, 99).y + 0.85, z)
       );
@@ -1926,7 +1951,7 @@ export async function buildLevel(
       moor: [
         [[-3.4, 1.4, 27.5], [0.6, 0.7, 2.2], 2.4],
         [[-3.4, 1.4, 24.1], [0.6, 0.7, -2.1], 2.4],
-      ],
+      ] satisfies MooringLine[],
     },
     spawn: new THREE.Vector3(...spec.spawn),
     spawnYaw: spec.spawnYaw,
@@ -1942,7 +1967,7 @@ function skyDome() {
     segs = 16,
     rings = [SKY_EL0, -8, 0, 8, 20, 36, 56, 76, 90],
     radius = 300;
-  const domePoint = (az, el) => {
+  const domePoint = (az: number, el: number) => {
     const elevRad = (el * Math.PI) / 180;
     return [
       Math.cos(az) * Math.cos(elevRad) * radius,
@@ -1950,7 +1975,7 @@ function skyDome() {
       Math.sin(az) * Math.cos(elevRad) * radius,
     ];
   };
-  const vCoord = (el) => (el - SKY_EL0) / (SKY_EL1 - SKY_EL0);
+  const vCoord = (el: number) => (el - SKY_EL0) / (SKY_EL1 - SKY_EL0);
   const positions: number[] = [],
     uv: number[] = [];
   for (let j = 0; j < rings.length - 1; j += 1) {

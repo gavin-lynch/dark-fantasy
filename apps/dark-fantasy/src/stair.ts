@@ -2,14 +2,29 @@
 // the ends of every flight, braziers burning on the landings' corner pillars, banners on poles, stone knights
 // at the top looking down, a paved forecourt at the foot behind the bakery, and an arched gate in the alley
 // that leads to it. (The stair's own geometry — the flights it climbs — is terrain.ts's STAIR.)
+import type { Builder } from "@df/engine/builder.ts";
+import type { World } from "@df/engine/world.ts";
 import * as THREE from "three";
-import { KEEP_Y, FLIGHTS, STAIR, STAIR_TOP } from "./terrain.ts";
 import { brazier, decal, lamp, statue } from "./structures.ts";
+import { FLIGHTS, KEEP_Y, STAIR, STAIR_TOP } from "./terrain.ts";
 
 type Vec3 = number[];
+type Flight = (typeof FLIGHTS)[number];
+interface FireSpot {
+  p: number[];
+  dir?: number[] | false | null;
+  w?: number;
+  h?: number;
+}
 
 // ---------- the Grand Stair ----------
-export function grandStair(builder, twoSided, _decals, world, fires) {
+export function grandStair(
+  builder: Builder,
+  twoSided: Builder,
+  _decals: Builder,
+  world: World,
+  fires: FireSpot[]
+) {
   const { hw: halfW } = STAIR,
     tiles = { top: "castleTop", side: "stone" };
   for (const flight of FLIGHTS) {
@@ -102,7 +117,12 @@ export function grandStair(builder, twoSided, _decals, world, fires) {
   pilgrimGate(builder, twoSided, world, fires);
   return { landing2: [0, FLIGHTS[1].y1, (FLIGHTS[1].z1 + FLIGHTS[2].z0) / 2] };
 }
-export function pilgrimGate(builder, twoSided, world, fires) {
+export function pilgrimGate(
+  builder: Builder,
+  twoSided: Builder,
+  world: World,
+  fires: FireSpot[]
+) {
   // the avenue from the square to the foot of the stair, where the bakery used to stand; the Pilgrim Gate at its end
   // (its flags are the ground itself, see paved()); a low stone kerb down either side
   for (const side of [-1, 1]) {
@@ -128,7 +148,15 @@ export function pilgrimGate(builder, twoSided, world, fires) {
   }
   const gz0 = -26.3,
     gz1 = -25.1,
-    cast2 = (x0, y0, z0, x1, y1, z1, scale = 2) => {
+    cast2 = (
+      x0: number,
+      y0: number,
+      z0: number,
+      x1: number,
+      y1: number,
+      z1: number,
+      scale = 2
+    ) => {
       builder.box(x0, y0, z0, x1, y1, z1, {
         tiles: { side: "castle", top: "castleTop" },
         scale,
@@ -220,7 +248,12 @@ export function pilgrimGate(builder, twoSided, world, fires) {
   }
 }
 // the solid steps of one flight, each with its nosing
-export function stairFlight(builder, world, flight, tiles) {
+export function stairFlight(
+  builder: Builder,
+  world: World,
+  flight: Flight,
+  tiles: { top: string; side: string }
+) {
   const { hw: halfW, steps, run, rise } = STAIR;
   for (let k = 0; k < steps; k += 1) {
     const za = flight.z0 - (k + 1) * run,
@@ -240,15 +273,20 @@ export function stairFlight(builder, world, flight, tiles) {
   }
 }
 // a sloping wall with a coping down one side of a flight, its pedestals at both ends
-export function balustrade(builder, world, flight, side) {
+export function balustrade(
+  builder: Builder,
+  world: World,
+  flight: Flight,
+  side: number
+) {
   const { hw: halfW, steps, run, rise } = STAIR,
     wallW = 0.55;
-  const slopeY = (z) =>
+  const slopeY = (z: number) =>
     flight.y0 +
     ((flight.y1 - flight.y0) * (flight.z0 - z)) / (flight.z0 - flight.z1);
   const innerX = side * halfW,
     outerX = side * (halfW + wallW),
-    at = (x, z, dy) => [x, slopeY(z) + dy, z];
+    at = (x: number, z: number, dy: number) => [x, slopeY(z) + dy, z];
   const { z0, z1 } = flight;
   builder.patch(
     at(innerX, z0, -0.9),
