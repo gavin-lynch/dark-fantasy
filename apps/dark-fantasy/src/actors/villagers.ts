@@ -5,26 +5,23 @@
 // you come near, waving from a distance, Tam's nodding rod, Osric's casting
 // pose, and the cheer each calls out the first time you pass once the bells
 // have rung. (Osric himself is staged with his magic, world/tower/magic.ts.)
+import * as THREE from "three";
 import { damp, wrapA } from "@df/core/math/scalar.ts";
 import { Waypath } from "@df/core/motion/paths.ts";
 import { mat } from "@df/render/material/material.ts";
 import type { Physics } from "@df/sim/physics.ts";
 import { GROUP, groups, RAPIER } from "@df/sim/rapier.ts";
 import type { World } from "@df/sim/world.ts";
-import * as THREE from "three";
 import { SCRIPTS } from "../content/dialogue.ts";
+import { villager } from "../content/villagers.ts";
 import { WALKS } from "../content/walks.ts";
 import type { Sfx } from "../presentation/sfx.ts";
 import type { GameState, Npc } from "../shell/types.ts";
 import type { Level } from "../world/level.ts";
 import { WATER_Y } from "../world/level.ts";
 import { placeAt } from "../world/shared/mesh.ts";
-import {
-  animate as animatePerson,
-  makePerson,
-  seat,
-  villager,
-} from "./people/people.ts";
+import { animate as animatePerson } from "./people/animate.ts";
+import { makePerson, seat } from "./people/people.ts";
 import type { Player } from "./player/player.ts";
 
 type Person = Npc["p"];

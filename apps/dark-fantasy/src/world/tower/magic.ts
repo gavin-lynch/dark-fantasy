@@ -4,16 +4,17 @@
 // him: the rune circle, three orbiting orbs, books afloat, the orrery, the
 // cauldron's glow, potions, the crystal ball, candles under the ceiling, the
 // crystals and round windows outside, and the moon on the vane.
+import * as THREE from "three";
 import { uniforms } from "@df/render/material/uniforms.ts";
 import { mat } from "@df/render/material/material.ts";
 import { spriteTex } from "@df/render/texture/textures.ts";
 import type { createFx } from "@df/runtime/fx/particles.ts";
 import type { Feedback } from "@df/runtime/fx/feedback.ts";
 import type { World } from "@df/sim/world.ts";
-import * as THREE from "three";
+import { makePerson } from "../../actors/people/people.ts";
 import type { Player } from "../../actors/player/player.ts";
-import { makePerson, villager } from "../../actors/people/people.ts";
 import { SCRIPTS } from "../../content/dialogue.ts";
+import { villager } from "../../content/villagers.ts";
 import type { Sfx } from "../../presentation/sfx.ts";
 import type { GameState, Npc } from "../../shell/types.ts";
 import type { Level } from "../level.ts";

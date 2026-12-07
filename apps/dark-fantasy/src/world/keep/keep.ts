@@ -2,17 +2,17 @@
 // full swing when it rings), the keep's great doors (they swing open in the
 // finale, their collider removed), the beam of light that climbs from the spire
 // at dawn, and Lord Corvane's ghost waiting on his throne in the great hall.
-
+import * as THREE from "three";
 import type { Collider } from "@dimforge/rapier3d-compat";
 import { Builder } from "@df/render/mesh/builder.ts";
 import type { Physics } from "@df/sim/physics.ts";
 import { RAPIER } from "@df/sim/rapier.ts";
 import type { MatMesh } from "@df/render/material/material.ts";
 import { mat } from "@df/render/material/material.ts";
-import * as THREE from "three";
+import { makePerson, seat } from "../../actors/people/people.ts";
+import { villager } from "../../content/villagers.ts";
 import { KEEP_Y } from "../hollowmere/terrain.ts";
 import { HALL } from "./hall.ts";
-import { makePerson, seat, villager } from "../../actors/people/people.ts";
 
 export interface GhostNpc {
   p: ReturnType<typeof makePerson>;
