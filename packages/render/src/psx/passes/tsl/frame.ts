@@ -47,6 +47,8 @@ import {
   viewportSize,
 } from "../../compose/tsl/nodes.ts";
 import type { TslNode } from "../../compose/tsl/nodes.ts";
+import type { CrtLook } from "../../presets/looks.ts";
+import { CRT_UNIFORMS, DITHER_MATRIX, GLOW_BLUR } from "../constants.ts";
 
 /** A { value } box, so the frame's uniform writes (`state.uQuant.value
  * = …`) work unchanged on both backends: classic hands out
@@ -59,9 +61,6 @@ export type TslPassState = Record<string, { value: unknown }>;
 /** A state slot is a live uniform/texture node; the frame types
  * boxes structurally, the emitter knows them as nodes. */
 const asNode = (v: { value: unknown }): TslNode => v as unknown as TslNode;
-
-/** The quantise pass's dither table, the GLSL `const float DM[16]`. */
-const DITHER_MATRIX = [-4, 0, -3, 1, 2, -2, 3, -1, -3, 1, -4, 0, 3, -1, 2, -2];
 
 /** A 1x1 transparent stand-in for a sampler until its texture lands —
  * the gates never sample it, but WebGPU bind groups want a real
@@ -305,7 +304,7 @@ export const tslBlurPass = (
     const uv = fragYUp(uRes.y).div(uRes).toVar("buv");
     let sum = vec3(0.0) as TslNode;
     let weightSum = float(0.0) as TslNode;
-    for (let i = -4; i <= 4; i += 1) {
+    for (let i = -GLOW_BLUR.radius; i <= GLOW_BLUR.radius; i += 1) {
       const distSq = float(i * i);
       const weight = exp(
         distSq
@@ -330,16 +329,7 @@ export const tslBlitPass = (
   glowTex: THREE.Texture,
   size: THREE.Vector2,
   gameSize: THREE.Vector2,
-  crt: {
-    lines: number;
-    glow: number;
-    knee: number;
-    white: number;
-    vig: number;
-    sat: number;
-    smear: number;
-    curve: number;
-  },
+  crt: CrtLook,
   tube = true,
   flip = false
 ): { material: THREE.Material; state: TslPassState } => {
@@ -351,14 +341,9 @@ export const tslBlitPass = (
     uOut: uniform(new THREE.Vector2(1, 1)),
     uOff: uniform(new THREE.Vector2()),
     uCrt: uniform(1, "float"),
-    uLines: uniform(crt.lines, "float"),
-    uGlow: uniform(crt.glow, "float"),
-    uKnee: uniform(crt.knee, "float"),
-    uWhite: uniform(crt.white, "float"),
-    uVig: uniform(crt.vig, "float"),
-    uSat: uniform(crt.sat, "float"),
-    uSmear: uniform(crt.smear, "float"),
-    uCurve: uniform(crt.curve, "float"),
+    ...Object.fromEntries(
+      CRT_UNIFORMS.map(([name, key]) => [name, uniform(crt[key], "float")])
+    ),
   };
   return pass(state, () => {
     const uSrc = asNode(state.uSrc);

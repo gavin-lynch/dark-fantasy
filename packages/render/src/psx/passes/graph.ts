@@ -3,19 +3,27 @@
 // (bright-pass, two-blur at half size) -> CRT blit (sharp-bilinear scale,
 // scanlines, smear, curvature, vignette, white knee) -> viewport.
 //
-// Ported from src/engine/ps1.ts's Frame — the GLSL is kept verbatim on
-// purpose: the golden harness compares its output against the game's,
-// pixel for pixel, so the maths must agree to the last bit-quantise step.
-// What the port does change is the skeleton: the renderer may be borrowed
-// (as in PSXContext), the resize/window coupling is the caller's, an
-// optional context link propagates the display resolution to materials the
-// way the game's single shared uniform table used to, and `backend: "tsl"`
-// swaps every pass program for its @psx/tsl-frame node-graph twin
-// (roadmap item 10; renderAsync is the entry point there).
+// PSXFrame owns the targets, the sizing and the scheduling of the passes;
+// the pass programs themselves are built per backend — GLSL text in
+// gl/frame.ts (kept verbatim from the game's original Frame: the golden
+// harness compares it pixel for pixel), node graphs in tsl/frame.ts — from
+// the shared constants.ts. The renderer may be borrowed, the
+// resize/window coupling is the caller's, and an optional context link
+// propagates the display resolution to materials. `backend: "tsl"` builds
+// the node-graph passes on the first awaited frame (renderAsync).
 import * as THREE from "three";
 import { WebGPURenderer } from "three/webgpu";
 import type { Look } from "../presets/looks.ts";
 import { CRT, LOOKS } from "../presets/looks.ts";
+import { CRT_UNIFORMS, GLOW_BLUR } from "./constants.ts";
+import { dialectFlip } from "./dialect.ts";
+import { fullTri } from "./fullscreen.ts";
+import {
+  glBlitPass,
+  glBlurPass,
+  glBrightPass,
+  glQuantPass,
+} from "./gl/frame.ts";
 import {
   tslBlitPass,
   tslBlurPass,
@@ -26,98 +34,6 @@ import {
 
 /** The hardware's internal picture: 320 wide, 4:3. */
 export const RES = new THREE.Vector2(320, 240);
-
-const FULL_VS = "void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }";
-
-// one big triangle over the whole clip space, cheaper than a quad
-function fullTri(material: THREE.Material): THREE.Scene {
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute(
-    "position",
-    new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)
-  );
-  const mesh = new THREE.Mesh(geometry, material);
-  mesh.frustumCulled = false;
-  const scene = new THREE.Scene();
-  scene.add(mesh);
-  return scene;
-}
-
-const QUANT_FS = /* glsl */ `
-uniform sampler2D tScene; uniform sampler2D tHud; uniform float uHud; uniform vec2 uRes; uniform float uQuant; uniform float uUnder; uniform float uTime;
-// the PS1 GPU's dither table (added to 8-bit colour before it is cut to 5 bits)
-const float DM[16] = float[16](-4.0, 0.0, -3.0, 1.0,  2.0, -2.0, 3.0, -1.0,  -3.0, 1.0, -4.0, 0.0,  3.0, -1.0, 2.0, -2.0);
-void main() {
-  vec2 uv = gl_FragCoord.xy / uRes;
-  vec2 suv = uv;
-  if (uUnder > 0.5) suv.x += sin(uv.y * 26.0 + uTime * 2.3) * 0.0045 + sin(uv.y * 9.0 - uTime * 1.1) * 0.002;   // under water the picture sways
-  vec3 c = texture2D(tScene, suv).rgb;
-  if (uUnder > 0.5) c = c * vec3(0.5, 0.82, 0.95) + vec3(0.0, 0.035, 0.06);
-  if (uQuant > 0.5) {
-    ivec2 p = ivec2(gl_FragCoord.xy);
-    int py = (int(uRes.y) - 1 - p.y) & 3;
-    vec3 c8 = floor(c * 255.0 + 0.5) + DM[py * 4 + (p.x & 3)];
-    c = clamp(floor(c8 / 8.0), 0.0, 31.0) / 31.0;
-  }
-  if (uHud > 0.5) { vec4 h = texture2D(tHud, uv); c = mix(c, h.rgb, h.a); }
-  gl_FragColor = vec4(c, 1.0);
-}`;
-
-const BRIGHT_FS = /* glsl */ `
-uniform sampler2D tSrc; uniform vec2 uRes; uniform float uThr;
-void main() { vec3 c = texture2D(tSrc, gl_FragCoord.xy / uRes).rgb; gl_FragColor = vec4(max(c - uThr, 0.0) / (1.0 - uThr), 1.0); }`;
-
-const BLUR_FS = /* glsl */ `
-uniform sampler2D tSrc; uniform vec2 uRes; uniform vec2 uDir; uniform float uSig;
-void main() {
-  vec2 uv = gl_FragCoord.xy / uRes; vec3 s = vec3(0.0); float ws = 0.0;
-  for (int i = -4; i <= 4; i += 1) { float w = exp(-float(i * i) / (2.0 * uSig * uSig)); s += texture2D(tSrc, uv + uDir * float(i) / uRes).rgb * w; ws += w; }
-  gl_FragColor = vec4(s / ws, 1.0);
-}`;
-
-const BLIT_FS = /* glsl */ `
-uniform sampler2D tSrc; uniform sampler2D tGlow; uniform vec2 uSrc; uniform vec2 uGame; uniform vec2 uOut; uniform vec2 uOff; uniform float uCrt;
-uniform float uLines; uniform float uGlow; uniform float uKnee; uniform float uWhite; uniform float uVig; uniform float uSat; uniform float uSmear; uniform float uCurve;
-// "sharp bilinear": whole-pixel blocks, with a one-pixel blend only at block edges, so a
-// non-integer scale still gives evenly sized pixels (q: 0..1 across the picture)
-vec3 sharp(vec2 q) {
-  vec2 texel = q * uSrc;
-  vec2 sc = max(floor(uOut / uSrc), vec2(1.0));
-  vec2 tf = floor(texel), s = fract(texel) - 0.5;
-  vec2 rr = 0.5 - 0.5 / sc;
-  vec2 f = (s - clamp(s, -rr, rr)) * sc + 0.5;
-  return texture2D(tSrc, (tf + f) / uSrc).rgb;
-}
-float luma(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
-void main() {
-  vec2 q = (gl_FragCoord.xy - uOff) / uOut;
-  if (uCrt < 0.5) { gl_FragColor = vec4(sharp(q), 1.0); return; }
-  // the tube bulges, so the picture (scanlines and all) bows in toward its edges. Scaled so the middle of each
-  // edge stays put (nothing the HUD draws by an edge is lost): only the corners roll off, softly
-  vec2 uv = q * 2.0 - 1.0;
-  float A = uOut.x / uOut.y, r2 = uv.x * uv.x * A * A + uv.y * uv.y;
-  vec2 cv = uv * (1.0 + uCurve * 0.5 * r2) / vec2(1.0 + uCurve * 0.5 * A * A, 1.0 + uCurve * 0.5);
-  vec2 soft = max(vec2(0.006, 0.008), 2.5 / uOut);
-  float edge = (1.0 - smoothstep(1.0 - soft.x, 1.0, abs(cv.x))) * (1.0 - smoothstep(1.0 - soft.y, 1.0, abs(cv.y)));
-  if (edge <= 0.0) { gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
-  q = cv * 0.5 + 0.5;
-  vec3 c = sharp(q);
-  // composite smear: the colour (not the brightness) runs sideways over about a pixel, landing a hair right,
-  // and runs a little hot
-  vec3 sm = vec3(0.0); float ws = 0.0;
-  for (int i = -2; i <= 2; i += 1) { float w = exp(-float(i * i) / (2.0 * uSmear * uSmear)); sm += texture2D(tSrc, q + vec2((float(i) - 0.44) / uGame.x, 0.0)).rgb * w; ws += w; }
-  sm /= ws;
-  c = vec3(luma(c)) + (sm - vec3(luma(sm))) * uSat;
-  c += uGlow * texture2D(tGlow, q).rgb;                          // the lights glow
-  // a scanline for each of the game's rows, a bright row swelling over its gap; faded out where the rows are
-  // too few pixels tall to hold one cleanly
-  float lines = uLines * smoothstep(1.6, 3.0, uOut.y / uGame.y);
-  float depth = lines * (1.0 - 0.55 * clamp(luma(c), 0.0, 1.0));
-  c *= (1.0 - depth * (0.5 + 0.5 * cos(6.2831853 * fract(q.y * uGame.y)))) / (1.0 - lines * 0.30);
-  c *= clamp(1.0 - uVig * (cv.x * cv.x * cv.y * cv.y * 0.6 + dot(cv, cv) * 0.25), 0.0, 1.0);   // darker corners
-  float sh = uWhite - uKnee; c = mix(c, uKnee + sh * tanh((c - uKnee) / sh), step(uKnee, c));      // whites ease off, never clip
-  gl_FragColor = vec4(c * edge, 1.0);
-}`;
 
 export interface FrameOptions {
   /** Borrow a renderer (the game's, an R3F one); PSXFrame then never owns
@@ -160,76 +76,6 @@ export interface FrameView {
 /** Live picture switches the frame owns (docs D6); context owns snap/affine. */
 export type FrameFeatureName = "quantize" | "lowRes" | "crt";
 export type FrameFeatures = Record<FrameFeatureName, boolean>;
-
-/** The pair-eleven v-flip law, per DAWN BACKEND DIALECT — measured, then
- * corrected, by two machines: attachments store TOP-DOWN on Metal
- * (40 px when flipped, 140,826 mirror-class when not), and the first
- * Linux CI run (Dawn/SwiftShader-**Vulkan**) mirrored 149,812 under the
- * Metal law — the Vulkan dialect stores bottom-up like GL, so it needs
- * NO flip. The earlier attempt MEASURED the store order at boot with a
- * scissor-cleared 1x2 target; that probe got Metal wrong: three
- * normalises the scissor rect AND the readback's row order away from
- * raw texture storage, so it measured two conventions I had to assume
- * instead of the one thing I wanted to know. The adapter's own
- * description is the ground truth (Dawn names its backend there:
- * "Metal"/"D3D12" for the top-down dialects, "Vulkan" for bottom-up);
- * unknown descriptions keep the Metal-era law, the one with a golden
- * pair behind it. */
-/** adapter, patiently: loaded SwiftShader runners answer requestAdapter
- * with null INTERMITTENTLY (the CI pair-eleven skipped while its own
- * adapter print succeeded minutes earlier), and a null here would
- * silently default the flip law to Metal's — recursion because the
- * harness lint (noAwaitInLoops) shaped every wait in this codebase */
-async function retryAdapter(
-  gpu:
-    | {
-        requestAdapter?: () => Promise<unknown>;
-      }
-    | undefined,
-  tries: number
-): Promise<{ info?: Record<string, string> } | null> {
-  const adapter = (await gpu?.requestAdapter?.()) as {
-    info?: Record<string, string>;
-  } | null;
-  if (adapter || tries <= 0) {
-    return adapter;
-  }
-  await new Promise((resolve) => {
-    setTimeout(resolve, 200);
-  });
-  return retryAdapter(gpu, tries - 1);
-}
-
-async function dialectFlip(): Promise<boolean> {
-  const gpu = (
-    globalThis as unknown as {
-      navigator?: {
-        gpu?: {
-          requestAdapter?: () => Promise<{
-            info?: {
-              description?: string;
-              vendor?: string;
-              architecture?: string;
-              device?: string;
-            };
-          } | null>;
-        };
-      };
-    }
-  ).navigator?.gpu;
-  // the adapter is intermittently NULL on loaded SwiftShader runners
-  // (the CI's pair-eleven skip despite the same browser printing its
-  // info moments before), and a null here would silently default the
-  // law to Metal's — retry like the pages do, and only then decide
-  const adapter = await retryAdapter(gpu, 5);
-  // every field, not just description: Dawn often leaves description
-  // empty and states the truth in vendor/architecture/device (the
-  // runner's adapter POST shows which field SwiftShader lands in)
-  const info = adapter?.info;
-  const desc =
-    `${info?.description ?? ""} ${info?.vendor ?? ""} ${info?.architecture ?? ""} ${info?.device ?? ""}`.toLowerCase();
-  return !/vulkan|swiftshader|llvmpipe/.test(desc);
-}
 
 export class PSXFrame {
   readonly renderer: THREE.WebGLRenderer;
@@ -368,23 +214,9 @@ export class PSXFrame {
     this.rtOut = makeTarget(THREE.LinearFilter, false);
     this.lastLook = look;
     if (backend !== "tsl") {
-      const quantMat = new THREE.ShaderMaterial({
-        uniforms: {
-          tScene: { value: this.rtScene.texture },
-          tHud: { value: null },
-          uHud: { value: 0 },
-          uRes: { value: this.size },
-          uQuant: { value: 1 },
-          uUnder: { value: 0 },
-          uTime: { value: 0 },
-        },
-        vertexShader: FULL_VS,
-        fragmentShader: QUANT_FS,
-        depthTest: false,
-        depthWrite: false,
-      });
-      this.quantMat = quantMat;
-      this.quantState = quantMat.uniforms;
+      const quant = glQuantPass(this.size, this.rtScene.texture);
+      this.quantMat = quant.material;
+      this.quantState = quant.state;
       this.quantScene = fullTri(this.quantMat);
     }
 
@@ -407,58 +239,21 @@ export class PSXFrame {
       // the CRT constants from the look (when the look wears no CRT, the
       // defaults ride in the uniforms inert: the uCrt flag gates them)
       const crt = look.crt ?? CRT;
-      const brightMat = new THREE.ShaderMaterial({
-        uniforms: {
-          tSrc: { value: this.rtOut.texture },
-          uRes: { value: this.glowSize },
-          uThr: { value: crt.thr },
-        },
-        vertexShader: FULL_VS,
-        fragmentShader: BRIGHT_FS,
-        depthTest: false,
-        depthWrite: false,
-      });
-      this.brightMat = brightMat;
-      this.brightState = brightMat.uniforms;
-      const blurMat = new THREE.ShaderMaterial({
-        uniforms: {
-          tSrc: { value: null },
-          uRes: { value: this.glowSize },
-          uDir: { value: new THREE.Vector2(1, 0) },
-          uSig: { value: 1.8 },
-        },
-        vertexShader: FULL_VS,
-        fragmentShader: BLUR_FS,
-        depthTest: false,
-        depthWrite: false,
-      });
-      this.blurMat = blurMat;
-      this.blurState = blurMat.uniforms;
-      const blitMat = new THREE.ShaderMaterial({
-        uniforms: {
-          tSrc: { value: this.rtOut.texture },
-          tGlow: { value: this.glowA.texture },
-          uSrc: { value: this.size },
-          uGame: { value: this.gameSize },
-          uOut: { value: new THREE.Vector2(1, 1) },
-          uOff: { value: new THREE.Vector2() },
-          uCrt: { value: 1 },
-          uLines: { value: crt.lines },
-          uGlow: { value: crt.glow },
-          uKnee: { value: crt.knee },
-          uWhite: { value: crt.white },
-          uVig: { value: crt.vig },
-          uSat: { value: crt.sat },
-          uSmear: { value: crt.smear },
-          uCurve: { value: crt.curve },
-        },
-        vertexShader: FULL_VS,
-        fragmentShader: BLIT_FS,
-        depthTest: false,
-        depthWrite: false,
-      });
-      this.blitMat = blitMat;
-      this.blitState = blitMat.uniforms;
+      const bright = glBrightPass(this.glowSize, this.rtOut.texture, crt.thr);
+      this.brightMat = bright.material;
+      this.brightState = bright.state;
+      const blur = glBlurPass(this.glowSize);
+      this.blurMat = blur.material;
+      this.blurState = blur.state;
+      const blit = glBlitPass(
+        this.rtOut.texture,
+        this.glowA.texture,
+        this.size,
+        this.gameSize,
+        crt
+      );
+      this.blitMat = blit.material;
+      this.blitState = blit.state;
     }
     if (backend !== "tsl") {
       this.brightScene = fullTri(this.brightMat);
@@ -515,7 +310,7 @@ export class PSXFrame {
       this.glowA.texture,
       1,
       0,
-      1.8,
+      GLOW_BLUR.across,
       flip
     );
     this.blurMat = blurH.material;
@@ -525,7 +320,7 @@ export class PSXFrame {
       this.glowB.texture,
       0,
       1,
-      1.35,
+      GLOW_BLUR.down,
       flip
     );
     (this as unknown as { blurVScene: THREE.Scene }).blurVScene = fullTri(
@@ -641,14 +436,9 @@ export class PSXFrame {
     const quant = this.quantState;
     quant.uQuant.value = this.quantize ? 1 : 0;
     const blit = this.blitState;
-    blit.uLines.value = crt.lines;
-    blit.uGlow.value = crt.glow;
-    blit.uKnee.value = crt.knee;
-    blit.uWhite.value = crt.white;
-    blit.uVig.value = crt.vig;
-    blit.uSat.value = crt.sat;
-    blit.uSmear.value = crt.smear;
-    blit.uCurve.value = crt.curve;
+    for (const [name, key] of CRT_UNIFORMS) {
+      blit[name].value = crt[key];
+    }
     this.brightState.uThr.value = crt.thr;
     return this.setLow(look.lowRes !== null);
   }
@@ -888,12 +678,12 @@ export class PSXFrame {
     await renderer.renderAsync(this.brightScene, this.blitCamera);
     blur.tSrc.value = this.glowA.texture;
     blur.uDir.value.set(1, 0);
-    blur.uSig.value = 1.8;
+    blur.uSig.value = GLOW_BLUR.across;
     renderer.setRenderTarget(this.glowB);
     await renderer.renderAsync(this.blurScene, this.blitCamera);
     blur.tSrc.value = this.glowB.texture;
     blur.uDir.value.set(0, 1);
-    blur.uSig.value = 1.35;
+    blur.uSig.value = GLOW_BLUR.down;
     renderer.setRenderTarget(this.glowA);
     await renderer.renderAsync(this.blurScene, this.blitCamera);
   }
@@ -906,12 +696,12 @@ export class PSXFrame {
     renderer.render(this.brightScene, this.blitCamera);
     blur.tSrc.value = this.glowA.texture;
     blur.uDir.value.set(1, 0);
-    blur.uSig.value = 1.8;
+    blur.uSig.value = GLOW_BLUR.across;
     renderer.setRenderTarget(this.glowB);
     renderer.render(this.blurScene, this.blitCamera);
     blur.tSrc.value = this.glowB.texture;
     blur.uDir.value.set(0, 1);
-    blur.uSig.value = 1.35;
+    blur.uSig.value = GLOW_BLUR.down;
     renderer.setRenderTarget(this.glowA);
     renderer.render(this.blurScene, this.blitCamera);
   }
