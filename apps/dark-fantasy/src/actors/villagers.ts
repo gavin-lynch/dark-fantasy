@@ -6,11 +6,12 @@
 // pose, and the cheer each calls out the first time you pass once the bells
 // have rung. (Osric himself is staged with his magic, world/tower/magic.ts.)
 import * as THREE from "three";
+import { kinematicCapsule } from "@df/sim/mover.ts";
 import { damp, wrapA } from "@df/core/math/scalar.ts";
 import { Waypath } from "@df/core/motion/paths.ts";
 import { mat } from "@df/render/material/material.ts";
 import type { Physics } from "@df/sim/physics.ts";
-import { GROUP, groups, RAPIER } from "@df/sim/rapier.ts";
+import { GROUP, groups } from "@df/sim/rapier.ts";
 import type { World } from "@df/sim/world.ts";
 import { SCRIPTS } from "../content/dialogue.ts";
 import { villager } from "../content/villagers.ts";
@@ -225,19 +226,13 @@ export function giveWalks(npcs: Npc[], phys: Physics) {
     }
     const pos = npc.p.root.position;
     npc.walk = new Waypath(pts);
-    npc.body = phys.world.createRigidBody(
-      RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(
-        pos.x,
-        pos.y + 0.9,
-        pos.z
-      )
-    );
-    phys.world.createCollider(
-      RAPIER.ColliderDesc.capsule(0.55, 0.32).setCollisionGroups(
-        groups(GROUP.STATIC, 0xff_ff)
-      ),
-      npc.body
-    );
+    npc.body = kinematicCapsule(
+      phys.world,
+      { x: pos.x, y: pos.y + 0.9, z: pos.z },
+      0.55,
+      0.32,
+      groups(GROUP.STATIC, 0xff_ff)
+    ).body;
   }
 }
 

@@ -1,5 +1,6 @@
 // The kinds of the dead as numbers: each kind's stats, the leash round home, and the pose targets
 // of the attack states (joint.axis: angle), blended in over the walk cycle.
+import type { WalkRules } from "@df/sim/mover.ts";
 import type { BatStats, Pose, WalkerStats } from "../actors/enemies/types.ts";
 
 export const KIND: { thrall: WalkerStats; brute: WalkerStats; bat: BatStats } =
@@ -45,6 +46,13 @@ export const KIND: { thrall: WalkerStats; brute: WalkerStats; bat: BatStats } =
     bat: { hp: 1, h: 0.4, r: 0.6, sight: 13, eye: "#ff4060" },
   };
 export const LEASH = 24;
+/** how the walkers climb: slope limits in degrees, the autostep and the ground snap */
+export const FOE_WALK: WalkRules = {
+  maxClimb: 48,
+  minSlide: 55,
+  step: { height: 0.42, width: 0.12 },
+  snap: 0.4,
+};
 
 // pose targets for the attack states (joint.axis: angle), blended in over the walk cycle
 export const BRUTE_WINDUP: Pose = {

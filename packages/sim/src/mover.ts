@@ -33,6 +33,53 @@ export interface MoverSpec {
   press: number;
 }
 
+/** how a walker's controller climbs: slope limits in degrees, the autostep and the ground snap */
+export type WalkRules = Pick<
+  MoverSpec,
+  "maxClimb" | "minSlide" | "step" | "snap"
+>;
+
+/** Rapier's character controller set up for walking, up +y; it never pushes dynamic bodies
+ * itself (pushing is the caller's, with its own strength) */
+export function walkController(world: R.World, rules: WalkRules) {
+  const controller = world.createCharacterController(0.02);
+  controller.setUp({ x: 0, y: 1, z: 0 });
+  controller.setMaxSlopeClimbAngle((rules.maxClimb * Math.PI) / 180);
+  controller.setMinSlopeSlideAngle((rules.minSlide * Math.PI) / 180);
+  controller.enableAutostep(rules.step.height, rules.step.width, true);
+  controller.enableSnapToGround(rules.snap);
+  controller.setApplyImpulsesToDynamicBodies(false);
+  controller.setSlideEnabled(true);
+  return controller;
+}
+
+/** a kinematic body centred at `center` with its capsule collider (friction left at Rapier's
+ * default unless given) */
+export function kinematicCapsule(
+  world: R.World,
+  center: Vec3,
+  half: number,
+  radius: number,
+  filter: number,
+  friction?: number
+) {
+  const body = world.createRigidBody(
+    RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(
+      center.x,
+      center.y,
+      center.z
+    )
+  );
+  let desc = RAPIER.ColliderDesc.capsule(half, radius).setCollisionGroups(
+    filter
+  );
+  if (friction !== undefined) {
+    desc = desc.setFriction(friction);
+  }
+  const collider = world.createCollider(desc, body);
+  return { body, collider };
+}
+
 /** metres: a controller nudge this small, standing still, is solver noise */
 const REST = 1e-3;
 
@@ -70,28 +117,17 @@ export class KinematicMover<
     this.policy = policy;
     this.lift = spec.half + spec.radius;
     this.height = 2 * this.lift;
-    this.body = world.createRigidBody(
-      RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(
-        spawn.x,
-        spawn.y + this.lift,
-        spawn.z
-      )
+    const { body, collider } = kinematicCapsule(
+      world,
+      { x: spawn.x, y: spawn.y + this.lift, z: spawn.z },
+      spec.half,
+      spec.radius,
+      spec.filter,
+      0
     );
-    this.collider = world.createCollider(
-      RAPIER.ColliderDesc.capsule(spec.half, spec.radius)
-        .setCollisionGroups(spec.filter)
-        .setFriction(0),
-      this.body
-    );
-    const controller = world.createCharacterController(0.02);
-    controller.setUp({ x: 0, y: 1, z: 0 });
-    controller.setMaxSlopeClimbAngle((spec.maxClimb * Math.PI) / 180);
-    controller.setMinSlopeSlideAngle((spec.minSlide * Math.PI) / 180);
-    controller.enableAutostep(spec.step.height, spec.step.width, true);
-    controller.enableSnapToGround(spec.snap);
-    controller.setApplyImpulsesToDynamicBodies(false); // pushing is the policy's, with its own strength
-    controller.setSlideEnabled(true);
-    this.controller = controller;
+    this.body = body;
+    this.collider = collider;
+    this.controller = walkController(world, spec);
     this.frame = {
       dt: 0,
       wasGrounded: false,

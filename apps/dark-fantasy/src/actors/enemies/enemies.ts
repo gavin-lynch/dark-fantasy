@@ -21,7 +21,8 @@ import { mat } from "@df/render/material/material.ts";
 import { rng } from "@df/render/material/psx.ts";
 import type { World } from "@df/sim/world.ts";
 import { blobShadow } from "@df/runtime/fx/shadow.ts";
-import { KIND, LEASH } from "../../content/foe-kinds.ts";
+import { kinematicCapsule, walkController } from "@df/sim/mover.ts";
+import { FOE_WALK, KIND, LEASH } from "../../content/foe-kinds.ts";
 import type { Sfx } from "../../presentation/sfx.ts";
 import type { Player } from "../player/player.ts";
 import { geo, WING_TRIS } from "./geo.ts";
@@ -86,15 +87,7 @@ export class Enemies {
     this.debris = [];
     this.events = [];
     this.ended = false;
-    const controller = phys.world.createCharacterController(0.02);
-    controller.setUp({ x: 0, y: 1, z: 0 });
-    controller.setMaxSlopeClimbAngle((48 * Math.PI) / 180);
-    controller.setMinSlopeSlideAngle((55 * Math.PI) / 180);
-    controller.enableAutostep(0.42, 0.12, true);
-    controller.enableSnapToGround(0.4);
-    controller.setApplyImpulsesToDynamicBodies(false);
-    controller.setSlideEnabled(true);
-    this.controller = controller;
+    this.controller = walkController(phys.world, FOE_WALK);
     this.filter = groups(
       GROUP.ENEMY,
       flags(GROUP.STATIC, GROUP.PROP, GROUP.PLANK, GROUP.CHAR, GROUP.ENEMY)
@@ -183,20 +176,16 @@ export class Enemies {
       this.scene.add(foe.shadow);
     }
     if (foe.kind !== "bat") {
-      const physWorld = this.phys.world;
-      foe.body = physWorld.createRigidBody(
-        RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(
-          foe.pos.x,
-          foe.pos.y + foe.K.half + foe.K.rad,
-          foe.pos.z
-        )
+      const { body, collider } = kinematicCapsule(
+        this.phys.world,
+        { x: foe.pos.x, y: foe.pos.y + foe.K.half + foe.K.rad, z: foe.pos.z },
+        foe.K.half,
+        foe.K.rad,
+        this.filter,
+        0
       );
-      foe.col = physWorld.createCollider(
-        RAPIER.ColliderDesc.capsule(foe.K.half, foe.K.rad)
-          .setCollisionGroups(this.filter)
-          .setFriction(0),
-        foe.body
-      );
+      foe.body = body;
+      foe.col = collider;
       if (foe.state === "buried") {
         foe.col.setEnabled(false);
       }
