@@ -14,6 +14,8 @@ export const LIGHT = {
   fillK: 0.42,
   bounce: new THREE.Color("#7a6a7a"),
   bounceK: 0.2,
+  // moonlight through a window: a cool blue that reaches 4 units in
+  window: { col: { r: 0.55, g: 0.62, b: 0.95 }, k: 0.2, r: 4 },
 };
 // dawn, once the bells ring again: a low sun in the east, a clear blue sky light, a warm fill
 export const DAWN_SUN = new THREE.Vector3(0.78, 0.3, 0.32).normalize();

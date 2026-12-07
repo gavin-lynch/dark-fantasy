@@ -66,6 +66,7 @@ const LIGHT = {
   fillK: 0.2,
   bounceK: 0.12,
   bounce: { r: 0.54, g: 0.35, b: 0.23 },
+  window: { col: { r: 0.55, g: 0.62, b: 0.95 }, k: 0.2, r: 4 },
 };
 
 // one painted tile is enough: a plain noisy meadow green

@@ -20,7 +20,8 @@
     "./time/scheduler.ts": "./src/time/scheduler.ts",
     "./time/timeline.ts": "./src/time/timeline.ts",
     "./time/timer.ts": "./src/time/timer.ts",
-    "./volumes/volumes.ts": "./src/volumes/volumes.ts"
+    "./volumes/volumes.ts": "./src/volumes/volumes.ts",
+    "./world/data.ts": "./src/world/data.ts"
   },
   "files": [
     "src",

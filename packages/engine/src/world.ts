@@ -3,103 +3,24 @@
 // camera clearance — plus STEP, the highest ledge you walk up without jumping.
 import * as THREE from "three";
 import { clamp } from "@df/core/math/scalar.ts";
-import type { RGB } from "@df/core/env/env.ts";
 import type { Vec3 } from "@df/core/math/vec3.ts";
+import type {
+  CollBox,
+  CollCyl,
+  CollSphere,
+  GroundHit,
+  OrientedBox,
+  PointLight,
+  Room,
+} from "@df/core/world/data.ts";
 
 export const STEP = 0.48;
 
-/** a baked point light: a lantern, brazier, torch or candle */
-export interface PointLight {
-  p: number[];
-  col: RGB;
-  k: number;
-  r: number;
-}
-export interface RoomWindow {
-  p: number[];
-  n: number[];
-}
-export interface RoomDoor {
-  center: number[];
-  w: number;
-  h: number;
-  u: number[];
-  out: number[];
-  y0: number;
-  /** the fade id of the wall it stands in */
-  fade?: number;
-  /** a doorway with no swinging door body */
-  noPhys?: boolean;
-}
-/** one inner face of a round room: the camera is beyond it past distance d along n (x, z) */
-export interface RoomPlane {
-  f: string;
-  n: number[];
-  d: number;
-}
-/** an enterable room: its floor plan and height, the walls and roof that fade, its own light */
-export interface Room {
-  hi: number;
-  name: string;
-  x0: number;
-  z0: number;
-  x1: number;
-  z1: number;
-  y0: number;
-  y1: number;
-  yaw: number;
-  /** the fade id of each wall face (s, n, e, w) and the roof */
-  ids: Record<string, number>;
-  round?: { x: number; z: number; r: number };
-  planes?: RoomPlane[];
-  windows: RoomWindow[];
-  doors: RoomDoor[];
-  lights: PointLight[];
-  amb: RGB;
-  outer: { x0: number; z0: number; x1: number; z1: number; top: number };
-  w: number;
-}
-/** a turned box: centre, half extents, yaw (a physics collider only) */
-export interface OrientedBox {
-  c: [number, number, number];
-  h: [number, number, number];
-  yaw: number;
-}
-/** where the feet stand: the terrain, or the box or cylinder top under them */
-export interface GroundHit {
-  y: number;
-  what: "terrain" | CollBox | CollCyl;
-}
 interface FootPos {
   x: number;
   z: number;
 }
 
-export interface CollBox {
-  x0: number;
-  y0: number;
-  z0: number;
-  x1: number;
-  y1: number;
-  z1: number;
-  house?: unknown;
-}
-export interface CollCyl {
-  x: number;
-  z: number;
-  r: number;
-  y0: number;
-  y1: number;
-  ri: number;
-  innerTop: number;
-  house: unknown;
-}
-export interface CollSphere {
-  x: number;
-  y: number;
-  z: number;
-  r: number;
-}
 export interface WorldBoxOpts {
   solid?: boolean;
   cast?: boolean;

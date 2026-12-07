@@ -4,11 +4,9 @@
 
 import { bake } from "@df/engine/bake.ts";
 import { Builder } from "@df/engine/builder.ts";
-import type { LevelContent } from "@df/engine/load-compiled.ts";
-import {
-  loadCompiledMeshes,
-  parseWorldState,
-} from "@df/engine/load-compiled.ts";
+import type { LevelContent } from "@df/core/world/data.ts";
+import { loadCompiledMeshes } from "@df/engine/load-compiled.ts";
+import { parseWorldState } from "@df/engine/load-level.ts";
 import { loadWorld } from "@df/engine/load-world.ts";
 import type { MooringLine } from "@df/engine/physics.ts";
 import type { MatMesh } from "@df/engine/ps1.ts";
@@ -197,7 +195,7 @@ const BUSH_SPOTS: [number, number, number][] = [
 ];
 
 export { bake } from "@df/engine/bake.ts";
-export type { CollBox, CollCyl, CollSphere } from "@df/engine/world.ts";
+export type { CollBox, CollCyl, CollSphere } from "@df/core/world/data.ts";
 export { STEP, World } from "@df/engine/world.ts";
 export { KEEP } from "./castle.ts";
 export { HALL, keepHall } from "./hall.ts";

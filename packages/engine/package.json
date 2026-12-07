@@ -10,6 +10,7 @@
     "./cloth.ts": "./src/cloth.ts",
     "./input.ts": "./src/input.ts",
     "./load-compiled.ts": "./src/load-compiled.ts",
+    "./load-level.ts": "./src/load-level.ts",
     "./load-world.ts": "./src/load-world.ts",
     "./physics.ts": "./src/physics.ts",
     "./ps1.ts": "./src/ps1.ts",

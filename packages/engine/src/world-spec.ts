@@ -6,7 +6,7 @@
 // what this boots.
 
 import type { AtlasSpec } from "./textures.ts";
-import type { LevelFiles } from "./load-compiled.ts";
+import type { LevelFiles } from "@df/core/world/data.ts";
 
 export interface WorldSpec {
   /** the sun's direction, for shadow queries and the light bake */
