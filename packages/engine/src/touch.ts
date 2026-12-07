@@ -2,24 +2,25 @@
 // address, to try them with a mouse):
 //  - a stick on the left: put a thumb down anywhere on the left of the screen and the stick centres under it; push to
 //    walk, further to run. If the thumb slides past the rim, the stick follows it.
-//  - drag anywhere on the right to turn the camera; a quick tap there talks, or turns to the next line.
-//  - four face buttons in the PlayStation diamond: ✕ jump / climb, △ sword, ○ roll (hold it in the water to dive),
-//    □ talk. The button you need blinks gold (✕ for a climb or the next line, □ when someone's there to talk to).
+//  - drag anywhere on the right to turn the camera; a quick tap there fires the title's tap press.
+//  - four face buttons in the PlayStation diamond, ✕ ○ △ □. What each means, its legend label and when it
+//    blinks gold are the title's (TouchMap in intents.ts); this file only knows glyphs.
 //    The whole diamond is live: a touch between buttons goes to the nearest one, and a thumb can slide from one
-//    button onto another (roll, then slide onto ✕ to jump). About 60 px across on a typical phone.
+//    button onto another. About 60 px across on a typical phone.
 //  - START at the top right pauses and resumes; while paused, SELECT flips the pages.
 // They're drawn the way the HUD is: hard-edged pixel art in its palette (bevelled grey rims, the face-button glyphs
 // in their colours, grey key caps, a dithered stick well, a cream-bordered panel), drawn small and scaled up with no
 // smoothing, so they sit with the 320x240 picture instead of over it. The title screen shows a small legend of what
 // each button does; in play the glyphs speak for themselves (the HUD's prompts use the same ones).
 // In landscape the 4:3 picture leaves bars at the sides, so the stick and the buttons mostly sit on the bars.
+import type { TouchButton, TouchMap, TouchRead } from "./intents.ts";
+
 const BONE = "#f0e6d0",
   BONE_D = "#8a7a66",
   INK = "#120a10",
   GOLD = "#ffd070",
   FONT = '"Press Start 2P", monospace';
 const COL = { x: "#7ab4ff", o: "#ff6a6a", t: "#6ae09a", s: "#ff8ad8" };
-const NAME = { x: "JUMP", t: "SWORD", o: "ROLL", s: "TALK" };
 
 // ---- pixel art: drawn at its own small resolution, shown scaled up without smoothing ----
 function art(w, h, draw) {
@@ -425,7 +426,7 @@ interface TouchHandlers {
   tap?: () => void;
 }
 
-type FaceBtn = "x" | "o" | "t" | "s";
+type FaceBtn = TouchButton;
 type BtnId = FaceBtn | "start" | "select";
 
 interface PtrState {
@@ -443,6 +444,7 @@ export class Touch {
   lookDX: number;
   lookDY: number;
   h: TouchHandlers;
+  readonly map: TouchMap;
   held: Record<FaceBtn, boolean>;
   knob: HTMLElement;
   look: Record<string, string>;
@@ -457,9 +459,11 @@ export class Touch {
   x: number;
   y: number;
 
-  // h: what the buttons that aren't held do (start, pause, resume, page, tap)
-  constructor(h) {
+  // h: what the buttons that aren't held do (start, pause, resume, page, tap);
+  // map: the title's face-button labels and blink rule
+  constructor(h: TouchHandlers, map: TouchMap) {
     this.h = h;
+    this.map = map;
     this.on = false;
     this.mode = null;
     this.x = 0;
@@ -592,7 +596,12 @@ export class Touch {
       show(this.knob.firstChild, knobArt(), p);
       show(
         this.root.querySelector(".legend"),
-        panelArt(["x", "t", "o", "s"].map((g) => ({ g, text: NAME[g] }))),
+        panelArt(
+          (["x", "t", "o", "s"] as const).map((g) => ({
+            g,
+            text: this.map.buttons[g].label,
+          }))
+        ),
         this.hudPx
       );
     }
@@ -802,18 +811,14 @@ export class Touch {
     this.y = L ? (-oy / L) * live : 0;
   }
   // what the touch controls add to this step's input (the presses count once)
-  read() {
-    const r = {
+  read(): TouchRead {
+    const r: TouchRead = {
       x: this.x,
       y: this.y,
       lookDX: this.lookDX,
       lookDY: this.lookDY,
-      jump: this.press.x,
-      jumpHeld: this.held.x,
-      attack: this.press.t,
-      dash: this.press.o,
-      diveHeld: this.held.o,
-      use: this.press.s,
+      press: { ...this.press },
+      held: { ...this.held },
     };
     this.lookDX = 0;
     this.lookDY = 0;
@@ -841,11 +846,8 @@ export class Touch {
       }
     }
     const blink = Math.floor((S.t || 0) * 3) % 2 === 0;
-    const lit = {
-      s: S.prompt === "TALK" && !S.dialog,
-      x: S.prompt === "CLIMB" || !!S.dialog,
-    };
-    for (const b of ["s", "x"]) {
+    const lit = this.map.lit?.(S) ?? {};
+    for (const b of ["x", "o", "t", "s"] as const) {
       this.buttons[b].dataset.lit = lit[b] && blink ? "1" : "0";
     }
     this.paint();

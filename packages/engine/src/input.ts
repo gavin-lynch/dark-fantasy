@@ -1,13 +1,14 @@
 // Input: the keyboard, the mouse (pointer lock, or drag to look round), the
-// gamepad and the touch controls, all merged into one readInput() the game step
-// calls each frame. Also the title/pause flow (start, pause, the pause pages)
-// and the PS1 feature toggles (1-6).
+// gamepad and the touch controls, folded through the title's InputMap into one
+// IntentFrame the game step reads each frame (intents.ts). Also the title/pause
+// flow (start, pause, the pause pages) and the PS1 feature toggles (1-6).
 import { features, setFeature } from "./ps1.ts";
 import type { Frame } from "./ps1.ts";
 import { Touch } from "./touch.ts";
-import { DEFAULT_KEYS, KeyActions } from "./bindings.ts";
-import type { Bindings } from "./bindings.ts";
+import { KeyActions } from "./bindings.ts";
 import type { Audio } from "./audio.ts";
+import type { IntentFrame, InputMap, PadState } from "./intents.ts";
+import { composeIntents } from "./intents.ts";
 
 // what input needs of the camera, the HUD and the player, typed structurally so
 // the engine doesn't reach into the std tier
@@ -27,21 +28,6 @@ export interface InputGameStatus {
   touch?: unknown;
 }
 
-export interface RawInput {
-  x: number;
-  y: number;
-  camX: number;
-  camY: number;
-  jumpHeld: boolean;
-  jump: boolean;
-  use: boolean;
-  dash: boolean;
-  attack: boolean;
-  start: boolean;
-  diveHeld: boolean;
-  shoulder: boolean;
-}
-
 /** Everything in main.ts the input system needs, passed in explicitly. */
 export interface InputDeps<P = unknown> {
   state: InputGameStatus;
@@ -57,13 +43,13 @@ export interface InputDeps<P = unknown> {
     get: () => boolean;
     set: (v: boolean) => void;
   };
-  /** the key map, if the game's differs from the third-person defaults */
-  bindings?: Bindings;
+  /** the title's input table: keys, pad, touch and what they mean */
+  map: InputMap;
 }
 
 export function createInput<P>(deps: InputDeps<P>) {
-  const { state, sfx, cam, player, frame, hud, canvas } = deps;
-  const keys = new KeyActions(deps.bindings ?? DEFAULT_KEYS);
+  const { state, sfx, cam, player, frame, hud, canvas, map } = deps;
+  const keys = new KeyActions(map.keys);
   let mdx = 0,
     mdy = 0,
     dragging = false;
@@ -92,7 +78,11 @@ export function createInput<P>(deps: InputDeps<P>) {
       state.mode = "play";
       sfx.blip();
     }
-    keys.drop(["jump", "use", "dash"]);
+    if (map.pauseDrops) {
+      keys.drop(map.pauseDrops);
+    } else {
+      keys.clearHits();
+    }
   }
 
   function flipPage() {
@@ -102,33 +92,36 @@ export function createInput<P>(deps: InputDeps<P>) {
 
   // touch controls (phones and tablets): touch.js. Starting from a tap also goes full screen where the browser allows
   // it, turned sideways on a phone
-  const touch = new Touch({
-    start: () => {
-      startGame();
-      fullScreen();
+  const touch = new Touch(
+    {
+      start: () => {
+        startGame();
+        fullScreen();
+      },
+      pause: () => {
+        if (state.mode === "play") {
+          togglePause();
+        }
+      },
+      resume: () => {
+        if (state.mode === "paused") {
+          togglePause();
+        }
+      },
+      page: () => {
+        if (state.mode === "paused") {
+          flipPage();
+        }
+      },
+      tap: () => {
+        if (state.mode === "play" && map.touch.tap) {
+          keys.tap(map.touch.tap);
+        }
+      },
+      layout: () => layout(),
     },
-    pause: () => {
-      if (state.mode === "play") {
-        togglePause();
-      }
-    },
-    resume: () => {
-      if (state.mode === "paused") {
-        togglePause();
-      }
-    },
-    page: () => {
-      if (state.mode === "paused") {
-        flipPage();
-      }
-    },
-    tap: () => {
-      if (state.mode === "play") {
-        keys.tap("use");
-      }
-    },
-    layout: () => layout(),
-  });
+    map.touch
+  );
 
   function fullScreen() {
     const el = document.documentElement,
@@ -259,8 +252,8 @@ export function createInput<P>(deps: InputDeps<P>) {
       togglePause();
       return;
     }
-    if (e.button === 0) {
-      keys.tap("attack"); // left click swings the sword
+    if (e.button === 0 && map.click) {
+      keys.tap(map.click);
     }
     dragging = e.button !== 0 || !document.pointerLockElement;
     if (!document.pointerLockElement && canvas.requestPointerLock) {
@@ -295,160 +288,34 @@ export function createInput<P>(deps: InputDeps<P>) {
   layout();
   addEventListener("resize", layout);
 
-  // the held keys on the keyboard fill the base input, read as actions
-  function readKeys(r: RawInput) {
-    r.x = keys.axis("x");
-    r.y = keys.axis("y");
-    r.camX = keys.axis("camX");
-    r.camY = keys.axis("camY");
-    r.jumpHeld = keys.held("jump");
-    r.jump = keys.hit("jump");
-    r.use = keys.hit("use");
-    r.dash = keys.hit("dash");
-    r.attack = keys.hit("attack");
-    r.start = false;
-    r.diveHeld = keys.held("dive");
-    r.shoulder = false;
-  }
-
-  // clear the edge-triggered presses and fold the mouse look into one frame's worth
-  function endFrame(r: RawInput) {
-    keys.clearHits();
-    const l = Math.hypot(r.x, r.y);
-    if (l > 1) {
-      r.x /= l;
-      r.y /= l;
-    }
-    const mouseX = mdx,
-      mouseY = mdy;
-    mdx = 0;
-    mdy = 0;
-    return { mouseX, mouseY };
-  }
-
-  function readInput() {
-    const r: RawInput = {
-      x: 0,
-      y: 0,
-      camX: 0,
-      camY: 0,
-      jumpHeld: false,
-      jump: false,
-      use: false,
-      dash: false,
-      attack: false,
-      start: false,
-      diveHeld: false,
-      shoulder: false,
-    };
-    readKeys(r);
+  function readPadState(): PadState | null {
     const pad = navigator.getGamepads
       ? [...navigator.getGamepads()].find((p) => p)
       : null;
-    if (pad) {
-      readPad(pad, r);
-    }
-    if (touch.on) {
-      readTouch(r);
-    }
+    return pad
+      ? { axes: pad.axes, pressed: pad.buttons.map((b) => !!b?.pressed) }
+      : null;
+  }
+
+  // every device through the title's map, then the edge presses and the
+  // mouse look start the next frame fresh
+  function readIntents(): IntentFrame {
+    const f = composeIntents(map, {
+      keys,
+      pad: readPadState(),
+      padPrev,
+      touch: touch.on ? touch.read() : null,
+      mouseX: mdx,
+      mouseY: mdy,
+    });
     state.touch = touch.on;
     touch.sync(state);
     sfx.ambientGain = touch.on ? 0.45 : 1; // the sea and wind, softer on a phone's speaker
-    const { mouseX, mouseY } = endFrame(r);
-    return {
-      x: r.x,
-      y: r.y,
-      camX: Math.max(-1, Math.min(1, r.camX)),
-      camY: r.camY,
-      jump: r.jump,
-      jumpHeld: r.jumpHeld,
-      use: r.use,
-      dash: r.dash,
-      diveHeld: r.diveHeld,
-      start: r.start,
-      mouseX,
-      mouseY,
-      shoulder: r.shoulder,
-      attack: r.attack,
-    };
+    keys.clearHits();
+    mdx = 0;
+    mdy = 0;
+    return f;
   }
 
-  // the gamepad: sticks and d-pad (movement and camera)
-  function readPadSticks(pad, r: RawInput) {
-    const dz = (v) => (Math.abs(v) < 0.18 ? 0 : v);
-    r.x += dz(pad.axes[0]);
-    r.y -= dz(pad.axes[1]);
-    r.camX += dz(pad.axes[2] ?? 0);
-    r.camY += dz(pad.axes[3] ?? 0);
-    const b = (i) => !!pad.buttons[i]?.pressed;
-    if (b(14)) {
-      r.x -= 1;
-    }
-    if (b(15)) {
-      r.x += 1;
-    }
-    if (b(12)) {
-      r.y += 1;
-    }
-    if (b(13)) {
-      r.y -= 1;
-    }
-    if (b(4)) {
-      r.camX -= 1;
-    }
-    if (b(5)) {
-      r.camX += 1;
-    }
-  }
-
-  // the gamepad: shoulders (camera), face buttons and start (edge-triggered against last frame)
-  function readPadButtons(pad, r: RawInput) {
-    const b = (i) => !!pad.buttons[i]?.pressed;
-    if ((b(4) && !padPrev[4]) || (b(5) && !padPrev[5])) {
-      r.shoulder = true;
-    }
-    r.jumpHeld = r.jumpHeld || b(0);
-    const edge = (i) => b(i) && !padPrev[i];
-    if (edge(0)) {
-      r.jump = true;
-    }
-    if (edge(2)) {
-      r.use = true;
-    }
-    if (edge(3)) {
-      r.attack = true;
-    }
-    if (edge(1)) {
-      r.dash = true;
-    }
-    r.diveHeld = r.diveHeld || b(1);
-    if (edge(9)) {
-      r.start = true;
-    }
-    for (let i = 0; i < pad.buttons.length; i += 1) {
-      padPrev[i] = b(i);
-    }
-  }
-
-  // the gamepad: sticks, d-pad, shoulders (camera), face buttons (edge-triggered against last frame)
-  function readPad(pad, r: RawInput) {
-    readPadSticks(pad, r);
-    readPadButtons(pad, r);
-  }
-
-  function readTouch(r: RawInput) {
-    const T = touch.read();
-    r.x += T.x;
-    r.y += T.y;
-    mdx += T.lookDX * 1.6;
-    mdy += T.lookDY * 1.6;
-    r.jump ||= T.jump;
-    r.jumpHeld ||= T.jumpHeld;
-    r.attack ||= T.attack;
-    r.dash ||= T.dash;
-    r.diveHeld ||= T.diveHeld;
-    r.use ||= T.use;
-  }
-
-  return { readInput, startGame, togglePause, flipPage, toggle, touch };
+  return { readIntents, startGame, togglePause, flipPage, toggle, touch };
 }

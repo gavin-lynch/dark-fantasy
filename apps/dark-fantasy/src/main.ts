@@ -17,6 +17,7 @@ import { FOG_COLOR } from "./texture-painters.ts";
 import type { PlayerEvent } from "@df/kit/player.ts";
 import { Player } from "@df/kit/player.ts";
 import { createFollowCam } from "./policies/camera.ts";
+import { HOLLOWMERE_INPUT, knightInput } from "./policies/input.ts";
 import {
   makePerson,
   seat,
@@ -1287,8 +1288,10 @@ const input = createInput({
       fps30 = v;
     },
   },
+  map: HOLLOWMERE_INPUT,
 });
-const { readInput, startGame, togglePause, flipPage, toggle } = input;
+const { startGame, togglePause, flipPage, toggle } = input;
+const readInput = () => knightInput(input.readIntents());
 
 let moveYaw = 0,
   moveSig = "";

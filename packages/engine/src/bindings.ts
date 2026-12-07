@@ -2,7 +2,7 @@
 // Each key says everything it can do — push an axis, hold a named state,
 // press a named action, command the menus per mode — and the game consumes
 // only named actions. Key codes live nowhere else, so rebinding is editing
-// this table (createInput takes an optional one).
+// the title's table (InputMap.keys, intents.ts); the engine ships none.
 export interface KeyBind {
   /** push the named axis this direction while held */
   axis?: [axis: string, dir: number];
@@ -17,32 +17,6 @@ export interface KeyBind {
 }
 
 export type Bindings = Record<string, KeyBind>;
-
-// the third-person defaults: WASD moves, the arrows nudge the camera, space
-// jumps, E/Enter interacts, shift dashes (and dives), F/J swing; the menus
-// take start on the title, pause anywhere, and a page flip while paused
-export const DEFAULT_KEYS: Bindings = {
-  KeyW: { axis: ["y", 1] },
-  KeyS: { axis: ["y", -1] },
-  KeyD: { axis: ["x", 1], menu: { paused: "page" } },
-  KeyA: { axis: ["x", -1], menu: { paused: "page" } },
-  ArrowUp: { axis: ["camY", -1] },
-  ArrowDown: { axis: ["camY", 1] },
-  ArrowLeft: { axis: ["camX", -1], menu: { paused: "page" } },
-  ArrowRight: { axis: ["camX", 1], menu: { paused: "page" } },
-  Space: { press: "jump", hold: "jump", stop: true, menu: { title: "start" } },
-  KeyE: { press: "use", menu: { title: "start", paused: "page" } },
-  Enter: { press: "use", menu: { title: "start" } },
-  ShiftLeft: { press: "dash", hold: "dive" },
-  ShiftRight: { press: "dash", hold: "dive" },
-  KeyK: { press: "dash", hold: "dive" },
-  KeyC: { hold: "dive" },
-  KeyF: { press: "attack" },
-  KeyJ: { press: "attack" },
-  KeyQ: { menu: { paused: "page" } },
-  Escape: { menu: { "*": "pause" } },
-  KeyP: { menu: { "*": "pause" } },
-};
 
 // tracks a bindings table against key events: the holds down, the axes they
 // push, the presses that fired since the last frame
