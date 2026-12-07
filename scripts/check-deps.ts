@@ -7,6 +7,7 @@
 //   engine         three + lopoly via ps1.ts ONLY    (systems, content-free)
 //   kit            three + engine + kit              (mechanics, no content)
 //   src/game       anything                          (the content)
+//   engine contracts  other contracts only            (three-free, portable)
 //
 // Kit types what it needs of the game structurally (sword.ts, rooms.ts: the
 // game satisfies the shape), so no kit file reaches into a title, statically
@@ -116,6 +117,39 @@ for (const [name, rule] of Object.entries(MATRIX)) {
       } else if (name === "lopoly") {
         violation(f, "lopoly may not leave the package", s);
       }
+    }
+  }
+}
+
+// the engine's contracts: the shared shapes and maths any title (or a host
+// with no three.js at all) can adopt. A contract imports only other
+// contracts: no three, no lopoly, no physics, no kit, no title.
+const CONTRACTS = new Set(
+  [
+    "bindings",
+    "camera",
+    "env",
+    "events",
+    "feel",
+    "intents",
+    "locomotion",
+    "motion",
+    "particles",
+    "paths",
+    "pose",
+    "scheduler",
+    "timeline",
+    "v3",
+    "volumes",
+  ].map((n) => join(ENGINE, "src", `${n}.ts`))
+);
+for (const f of CONTRACTS) {
+  for (const s of statics(readFileSync(f, "utf8"))) {
+    const t = resolved(f, s);
+    if (t === null) {
+      violation(f, "a contract imports no package", s);
+    } else if (!CONTRACTS.has(t)) {
+      violation(f, "a contract imports only other contracts", s);
     }
   }
 }
