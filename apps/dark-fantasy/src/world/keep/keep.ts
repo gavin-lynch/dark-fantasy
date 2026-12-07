@@ -10,7 +10,8 @@ import { RAPIER } from "@df/sim/rapier.ts";
 import type { MatMesh } from "@df/render/material/material.ts";
 import { mat } from "@df/render/material/material.ts";
 import * as THREE from "three";
-import { CY, HALL } from "../level.ts";
+import { KEEP_Y } from "../hollowmere/terrain.ts";
+import { HALL } from "./hall.ts";
 import { makePerson, seat, villager } from "../../actors/people/people.ts";
 
 export interface GhostNpc {
@@ -98,7 +99,7 @@ export function createKeep(deps: KeepDeps) {
       });
     for (const side of [-1, 1]) {
       const pivot = new THREE.Group();
-      pivot.position.set(side * HALL.door, CY, HALL.z1 - 0.45);
+      pivot.position.set(side * HALL.door, KEEP_Y, HALL.z1 - 0.45);
       const leaf = new THREE.Mesh(leafGeo, leafMat);
       if (side > 0) {
         leaf.scale.x = -1;
@@ -112,7 +113,7 @@ export function createKeep(deps: KeepDeps) {
   let doorCol: Collider | null = phys.staticCol(
     RAPIER.ColliderDesc.cuboid(HALL.door, 3.1, 0.35).setTranslation(
       0,
-      CY + 3.1,
+      KEEP_Y + 3.1,
       HALL.z1 - 0.5
     )
   );
@@ -156,7 +157,7 @@ export function createKeep(deps: KeepDeps) {
     seat(person, { legs: -1.45, knees: 1.45, arms: [-0.5, -0.9] });
     person.root.position.set(
       spot.pos.x,
-      CY + 1.25 - 0.94 * person.scale,
+      KEEP_Y + 1.25 - 0.94 * person.scale,
       spot.pos.z
     );
     person.root.rotation.y = spot.yaw;

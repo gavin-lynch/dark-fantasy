@@ -1279,7 +1279,8 @@ import { Frame } from "/packages/render/src/material/frame.ts";
 import { setAmbient, setFog, setLight } from "/packages/render/src/material/context.ts";
 import { uniforms } from "/packages/render/src/material/uniforms.ts";
 import { HOLLOWMERE_LOOK } from "/apps/dark-fantasy/src/presentation/look.ts";
-import { buildLevel, LIGHT, SUN } from "/apps/dark-fantasy/src/world/level.ts";
+import { buildLevel } from "/apps/dark-fantasy/src/world/level.ts";
+import { LIGHT, SUN } from "/apps/dark-fantasy/src/content/lights.ts";
 import { HOLLOWMERE } from "/apps/dark-fantasy/src/content/level-spec.ts";
 import { FOG_COLOR } from "/apps/dark-fantasy/src/presentation/texture-painters.ts";
 

@@ -58,32 +58,6 @@ import {
 
 import { add, mul, norm } from "@df/core/math/vec3.ts";
 
-export type { Hint, OpenSlot, PropDef } from "./shared/structures.ts";
-export {
-  _deadTree,
-  _pine,
-  _tree,
-  barrel,
-  brazier,
-  bush,
-  CHIMNEYS,
-  chimney,
-  crate,
-  decal,
-  doorLamp,
-  GLOW,
-  gable,
-  halfTurn,
-  house,
-  lamp,
-  noticeRoof,
-  rbox,
-  reeds,
-  rock,
-  timbers,
-  walls,
-} from "./shared/structures.ts";
-
 type Vec3 = number[];
 // the code path's fires: every build pass gives its flame a facing vector
 interface BuiltFire extends FireSpot {
@@ -92,9 +66,6 @@ interface BuiltFire extends FireSpot {
 // a gem's x, y (null: on the ground there) and z
 type GemSpot = [number, number | null, number];
 
-// ---------- light ----------
-// the light constants live in lights.ts; the collision world in world.ts
-export { DAWN, DAWN_SUN, LIGHT, SUN } from "../content/lights.ts";
 export const WATER_Y = 0;
 // the four named places people stand, and the ghost's haunt — the record
 // carries them concretely, so both build paths must shape them the same
@@ -203,25 +174,6 @@ const BUSH_SPOTS: [number, number, number][] = [
   [15.5, 3.5, 0.9],
   [-30, -3.5, 0.9],
 ];
-
-export { bake } from "@df/render/bake/bake.ts";
-export type { CollBox, CollCyl, CollSphere } from "@df/core/world/data.ts";
-export { STEP, World } from "@df/sim/world.ts";
-export { KEEP } from "./keep/castle.ts";
-export { HALL, keepHall } from "./keep/hall.ts";
-export {
-  bedK,
-  buildTerrain,
-  FLIGHTS,
-  KEEP_Y as CY,
-  STAIR,
-  STAIR_TOP,
-} from "./hollowmere/terrain.ts";
-
-// ---------- small vector helpers: they live in v3.ts ----------
-
-// ---------- geometry builder (class lives in builder.ts) ----------
-export { Builder } from "@df/render/mesh/builder.ts";
 
 // a sign hung on a bracket beside a door
 function hangSign(

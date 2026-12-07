@@ -12,7 +12,7 @@ import { applyEnv, fogHex } from "@df/runtime/env/env.ts";
 import * as THREE from "three";
 import type { Enemies } from "../actors/enemies/enemies.ts";
 import type { buildLevel } from "../world/level.ts";
-import { CY } from "../world/level.ts";
+import { KEEP_Y } from "../world/hollowmere/terrain.ts";
 import type { Player } from "../actors/player/player.ts";
 import type { ChaseInput, FollowCam } from "../presentation/policies/camera.ts";
 import { HOLLOWMERE_CLIMATE } from "../presentation/policies/climate.ts";
@@ -48,15 +48,15 @@ interface Shot {
 }
 /** the keep from the terrace as the bell rings */
 const TERRACE: Shot = {
-  a: new THREE.Vector3(22, CY + 8, -18),
-  b: new THREE.Vector3(12, CY + 12, -28),
-  look: new THREE.Vector3(0, CY + 30, -94),
+  a: new THREE.Vector3(22, KEEP_Y + 8, -18),
+  b: new THREE.Vector3(12, KEEP_Y + 12, -28),
+  look: new THREE.Vector3(0, KEEP_Y + 30, -94),
 };
 /** into the courtyard as the great doors swing */
 const COURTYARD: Shot = {
-  a: new THREE.Vector3(3.5, CY + 3.0, -72),
-  b: new THREE.Vector3(0.6, CY + 3.3, -76.5),
-  look: new THREE.Vector3(0, CY + 3.2, -85),
+  a: new THREE.Vector3(3.5, KEEP_Y + 3.0, -72),
+  b: new THREE.Vector3(0.6, KEEP_Y + 3.3, -76.5),
+  look: new THREE.Vector3(0, KEEP_Y + 3.2, -85),
 };
 
 /** Everything in main.ts the finale needs, passed in explicitly. */

@@ -14,7 +14,8 @@ import * as THREE from "three";
 import { talkStep } from "../presentation/dialog-runtime.ts";
 import type { PartToggle } from "../presentation/hud-screens.ts";
 import { HollowmereHud } from "../presentation/hud-screens.ts";
-import { buildLevel, CY, WATER_Y } from "../world/level.ts";
+import { buildLevel, WATER_Y } from "../world/level.ts";
+import { KEEP_Y } from "../world/hollowmere/terrain.ts";
 import { pickLook } from "../presentation/look.ts";
 import {
   animate as animatePerson,
@@ -1084,7 +1085,7 @@ const banners = [
     (side) =>
       new Banner(scene, phys, {
         texture: bannerTexture(),
-        pos: new THREE.Vector3(side * 4.9, CY, -72.0),
+        pos: new THREE.Vector3(side * 4.9, KEEP_Y, -72.0),
         yaw: 0,
         sfx,
       })
@@ -1136,11 +1137,11 @@ const FOES: FoeEntry[] = [
   ["bat", 2, -36, { alt: 4 }],
   ["bat", -3, -47, { alt: 4 }],
   // the courtyard, and a brute before the great hall's doors
-  ["thrall", -12, -76, { feet: CY + 0.3 }],
-  ["thrall", 12.5, -78, { feet: CY + 0.3, shield: true }],
-  ["thrall", -14, -94, { feet: CY + 0.3, helm: true }],
-  ["brute", 0, -79, { feet: CY + 0.3, yaw: 0 }],
-  ["bat", 8, -90, { alt: 6, feet: CY + 0.3 }],
+  ["thrall", -12, -76, { feet: KEEP_Y + 0.3 }],
+  ["thrall", 12.5, -78, { feet: KEEP_Y + 0.3, shield: true }],
+  ["thrall", -14, -94, { feet: KEEP_Y + 0.3, helm: true }],
+  ["brute", 0, -79, { feet: KEEP_Y + 0.3, yaw: 0 }],
+  ["bat", 8, -90, { alt: 6, feet: KEEP_Y + 0.3 }],
   // the wooded ridge east of the hill
   ["thrall", 36, -42, { helm: true }],
 ];

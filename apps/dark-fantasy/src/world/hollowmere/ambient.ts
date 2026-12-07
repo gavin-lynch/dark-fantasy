@@ -5,8 +5,9 @@
 
 import { mat } from "@df/render/material/material.ts";
 import * as THREE from "three";
-import type { World } from "../level.ts";
-import { Builder, WATER_Y } from "../level.ts";
+import type { World } from "@df/sim/world.ts";
+import { Builder } from "@df/render/mesh/builder.ts";
+import { WATER_Y } from "../level.ts";
 
 /** Everything in main.ts the ambient life needs, passed in explicitly. */
 export interface AmbientDeps {

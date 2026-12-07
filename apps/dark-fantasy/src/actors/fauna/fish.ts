@@ -9,7 +9,7 @@ import { mat } from "@df/render/material/material.ts";
 import { ps1Texture } from "@df/render/material/psx.ts";
 import { defineSprite, spriteTex } from "@df/render/texture/textures.ts";
 import * as THREE from "three";
-import type { World } from "../../world/level.ts";
+import type { World } from "@df/sim/world.ts";
 import type { Player } from "../player/player.ts";
 import type { Sfx } from "../../presentation/sfx.ts";
 

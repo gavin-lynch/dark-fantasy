@@ -11,7 +11,8 @@ import type { Mat } from "@df/render/material/material.ts";
 import { mat } from "@df/render/material/material.ts";
 import type { World } from "@df/sim/world.ts";
 import * as THREE from "three";
-import { Builder, bake } from "../../world/level.ts";
+import { bake } from "@df/render/bake/bake.ts";
+import { Builder } from "@df/render/mesh/builder.ts";
 import { LIGHT, SUN } from "../../content/lights.ts";
 import type { Sfx } from "../../presentation/sfx.ts";
 
