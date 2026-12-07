@@ -22,7 +22,8 @@ import {
   animate as animatePerson,
   villager,
 } from "./people.ts";
-import { Hud, wrap } from "@df/kit/hud.ts";
+import { HollowmereHud } from "./hud-screens.ts";
+import { talkStep } from "./dialog-runtime.ts";
 import { Sfx } from "./sfx.ts";
 import {
   initPhysics,
@@ -102,7 +103,7 @@ const level = await buildLevel(
 const { world } = level;
 const far = buildFar(scene, level); // the lands beyond the valley, out to the horizon
 const sfx = new Sfx();
-const hud = new Hud();
+const hud = new HollowmereHud();
 // the camera's fov is always set as it would be for a 4:3 picture; a taller picture (a phone held upright) keeps the
 // same view across and widens the vertical angle to match, so it sees more above and below (applied in render())
 const vfov = (f) =>
@@ -144,17 +145,6 @@ const { gems, GEM_COLS, update: updateSkulls, returnSkulls } = skulls;
 
 // ---------- villagers ----------
 const npcs: Npc[] = [];
-// the dialogue box holds four rows of 34; a longer line goes over as many pages as it needs, shared out evenly
-const pages = (lines) =>
-  lines.flatMap((ln) => {
-    const r = wrap(ln, 34),
-      per = Math.ceil(r.length / Math.ceil(r.length / 4)),
-      out: string[] = [];
-    for (let i = 0; i < r.length; i += per) {
-      out.push(r.slice(i, i + per).join(" "));
-    }
-    return out;
-  });
 const at = (m, x, y, z) => {
   m.position.set(x, y, z);
   return m;
@@ -1433,7 +1423,12 @@ function step(dt) {
   // talk
   state.prompt = null;
   const near = nearestNpc();
-  const talked = talkStep(dt, inp, playing, near);
+  const talked = talkStep(dt, inp, playing, near, {
+    state,
+    player,
+    sfx,
+    finaleT: () => finale.t(),
+  });
   if (playing && !near && inp.use && navigator.getGamepads?.()[0]) {
     inp.attack = true;
   }
@@ -1490,67 +1485,6 @@ function nearestNpc() {
     }
   }
   return near;
-}
-// the dialog box and the TALK/CLIMB prompts; true while the knight is busy talking
-function talkStep(dt, inp, playing, near) {
-  let talked = false;
-  if (playing && state.dialog) {
-    talked = true;
-    advanceDialog(dt, inp);
-  } else if (playing && player.canClimb) {
-    state.prompt = "CLIMB";
-    state.promptKey = "SPACE";
-  } else if (playing && near) {
-    state.prompt = "TALK";
-    state.promptKey = "E";
-    if (inp.use) {
-      state.dialog = {
-        npc: near,
-        name: near.name,
-        lines: pages(finale.t() >= 0 && near.happy ? near.happy : near.lines),
-        i: 0,
-        chars: 0,
-        done: false,
-        shown: "",
-      };
-      sfx.select();
-      talked = true;
-      near.onTalk?.();
-    }
-  }
-  return talked;
-}
-function advanceDialog(dt, inp) {
-  const d = state.dialog,
-    line = d.lines[d.i];
-  if (!d.done) {
-    const before = Math.floor(d.chars);
-    d.chars += dt * 42;
-    const now = Math.floor(d.chars);
-    if (now !== before && now % 2 === 0) {
-      sfx.blip();
-    }
-    d.shown = line.slice(0, now);
-    if (now >= line.length) {
-      d.done = true;
-      d.shown = line;
-    }
-  }
-  if (inp.use || inp.jump || inp.attack) {
-    if (!d.done) {
-      d.done = true;
-      d.shown = line;
-      d.chars = line.length;
-    } else if (d.i + 1 < d.lines.length) {
-      d.i += 1;
-      d.chars = 0;
-      d.done = false;
-      d.shown = "";
-      sfx.blip();
-    } else {
-      state.dialog = null;
-    }
-  }
 }
 // paused: the knight keeps breathing on the condition screen (standing, whatever he was doing)
 function pausedPose(dt) {

@@ -266,7 +266,7 @@ export class Frame extends PSXFrame {
    * render targets (the bind-at-first-use laws) */
   private inflight = 0;
 
-  constructor(canvas: HTMLCanvasElement, look: Look = LOOKS.hollowmere) {
+  constructor(canvas: HTMLCanvasElement, look: Look = LOOKS.period) {
     const context = core();
     context.setLook(look);
     super({ canvas, context, look, backend: context.backend });

@@ -491,8 +491,8 @@ function windowBox(): [number, number] {
 writeFileSync(
   join(golden, "page-fpsx.ts"),
   `${frameScene}
-import { Frame } from "/packages/engine/src/ps1.ts";
-const frame = new Frame(document.createElement("canvas"));
+import { Frame, LOOKS } from "/packages/engine/src/ps1.ts";
+const frame = new Frame(document.createElement("canvas"), LOOKS.hollowmere);
 // the game's Frame exposes its renderer directly (no domElement getter)
 document.body.appendChild(frame.renderer.domElement);
 frame.resize();
@@ -505,8 +505,8 @@ shoot(frame, "fpsx");
 writeFileSync(
   join(golden, "page-fpsm.ts"),
   `${frameScene}
-import { PSXFrame } from "/packages/lopoly/src/index.ts";
-const frame = new PSXFrame({ canvas: undefined });
+import { LOOKS, PSXFrame } from "/packages/lopoly/src/index.ts";
+const frame = new PSXFrame({ canvas: undefined, look: LOOKS.hollowmere });
 document.body.appendChild(frame.domElement);
 // match the game's resize(): window-driven box, same canvas, same view math
 const [ow, oh] = windowBox();
@@ -521,12 +521,12 @@ shoot(frame, "fpsm");
 writeFileSync(
   join(golden, "page-fpgame.ts"),
   `${frameScene}
-import { PSXFrame } from "/packages/lopoly/src/index.ts";
+import { LOOKS, PSXFrame } from "/packages/lopoly/src/index.ts";
 // every runtime switch of lopoly's own frame, one GPU: 15-bit path OFF (the
 // blit-only variant), low-res OFF (window-sized internals), CRT OFF — plus
 // the full chain on, in one page each is a different frame; this one is the
 // switch-off combo no oracle exists for, and it must still draw
-const frame = new PSXFrame({ canvas: undefined });
+const frame = new PSXFrame({ canvas: undefined, look: LOOKS.hollowmere });
 document.body.appendChild(frame.domElement);
 const [ow, oh] = windowBox();
 frame.renderer.setSize(ow, oh, false);
@@ -550,8 +550,8 @@ shoot(frame, "fpgame");
 writeFileSync(
   join(golden, "page-glframe.ts"),
   `${frameScene}
-import { PSXFrame } from "/packages/lopoly/src/index.ts";
-const frame = new PSXFrame({ canvas: undefined });
+import { LOOKS, PSXFrame } from "/packages/lopoly/src/index.ts";
+const frame = new PSXFrame({ canvas: undefined, look: LOOKS.hollowmere });
 document.body.appendChild(frame.domElement);
 const [ow, oh] = windowBox();
 frame.renderer.setSize(ow, oh, false);
@@ -571,7 +571,7 @@ await fetch("http://localhost:${COLLECT}/pix?key=qref&w=320&h=240", {
 writeFileSync(
   join(golden, "page-tslframe.ts"),
   `${frameScene}
-import { PSXFrame } from "/packages/lopoly/src/index.ts";
+import { LOOKS, PSXFrame } from "/packages/lopoly/src/index.ts";
 import { WebGPURenderer } from "three/webgpu";
 const say = (m: string) =>
   fetch("http://localhost:${COLLECT}/err?k=tslframe", {
@@ -607,7 +607,11 @@ const renderer2 = new WebGPURenderer({
   stencil: false,
 });
 await renderer2.init();
-const frame = new PSXFrame({ renderer: renderer2, backend: "tsl" });
+const frame = new PSXFrame({
+  renderer: renderer2,
+  backend: "tsl",
+  look: LOOKS.hollowmere,
+});
 const [ow, oh] = windowBox();
 frame.renderer.setSize(ow, oh, false);
 frame.setSize(ow, oh);
@@ -672,7 +676,7 @@ fetch(
 writeFileSync(
   join(golden, "page-tslgpu.ts"),
   `${frameScene}
-import { PSXFrame } from "/packages/lopoly/src/index.ts";
+import { LOOKS, PSXFrame } from "/packages/lopoly/src/index.ts";
 import { WebGPURenderer } from "three/webgpu";
 const say = (m: string) =>
   fetch("http://localhost:${COLLECT}/err?k=tslgpu", {
@@ -722,7 +726,11 @@ if (!adapter) {
 } else {
   const renderer2 = new WebGPURenderer({ canvas, antialias: false });
   await renderer2.init();
-  const frame = new PSXFrame({ renderer: renderer2, backend: "tsl" });
+  const frame = new PSXFrame({
+    renderer: renderer2,
+    backend: "tsl",
+    look: LOOKS.hollowmere,
+  });
   const [ow, oh] = windowBox();
   frame.renderer.setSize(ow, oh, false);
   frame.setSize(ow, oh);
@@ -949,13 +957,13 @@ if (!adapter) {
 // game's pre-adapter engine (vendored from git) and through the adapter.
 // readFrame() compares the internal 320x240 picture, so window, letterbox
 // and dpr cannot wiggle the verdict.
-const pair3Page = (key: string, imp: string) => /* ts */ `
+const pair3Page = (key: string, imp: string, withLook: boolean) => /* ts */ `
 import * as THREE from "three";
-import { canvasTex, Frame, mat, ps1Texture, setAmbient, setFog, setLight, U } from "${imp}";
+import { canvasTex, Frame${withLook ? ", LOOKS" : ""}, mat, ps1Texture, setAmbient, setFog, setLight, U } from "${imp}";
 
 const canvas = document.createElement("canvas");
 document.body.appendChild(canvas);
-const frame = new Frame(canvas);
+const frame = new Frame(canvas${withLook ? ", LOOKS.hollowmere" : ""});
 
 setAmbient("#6a7090");
 setLight(0, new THREE.Vector3(-0.5, -1, -0.3).normalize(), "#fff0d0", 1);
@@ -1093,11 +1101,12 @@ fetch(
 if (haveLegacy) {
   writeFileSync(
     join(golden, "page-p3old.ts"),
-    pair3Page("p3old", "./legacy/ps1.ts")
+    // legacy Frame had no look arg (Hollowmere was the only picture)
+    pair3Page("p3old", "./legacy/ps1.ts", false)
   );
   writeFileSync(
     join(golden, "page-p3new.ts"),
-    pair3Page("p3new", "/packages/engine/src/ps1.ts")
+    pair3Page("p3new", "/packages/engine/src/ps1.ts", true)
   );
 }
 
@@ -1109,12 +1118,12 @@ if (haveLegacy) {
 // all the way through upload and sampling.
 const atlasPair = (key: string, tex: string) => /* ts */ `
 import * as THREE from "three";
-import { Frame, mat } from "/packages/engine/src/ps1.ts";
+import { Frame, LOOKS, mat } from "/packages/engine/src/ps1.ts";
 ${tex}
 
 const canvas = document.createElement("canvas");
 document.body.appendChild(canvas);
-const frame = new Frame(canvas);
+const frame = new Frame(canvas, LOOKS.hollowmere);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x101018);
 // an unlit wall: straight texels, the sampling path with nothing else in it
@@ -1175,13 +1184,13 @@ atlas.colorSpace = THREE.NoColorSpace;`
 // conventions intact through float32 and back.
 const glbPair = (key: string, subject: string) => /* ts */ `
 import * as THREE from "three";
-import { PSXContext, PSXFrame } from "/packages/lopoly/src/index.ts";
+import { LOOKS, PSXContext, PSXFrame } from "/packages/lopoly/src/index.ts";
 import { authored, pageTex } from "/packages/lopoly/test/golden/glb-scene.ts";
 
 const canvas = document.createElement("canvas");
 document.body.appendChild(canvas);
-const ctx = new PSXContext({ width: 320, height: 240 });
-const frame = new PSXFrame({ canvas, context: ctx });
+const ctx = new PSXContext({ width: 320, height: 240, look: LOOKS.hollowmere });
+const frame = new PSXFrame({ canvas, context: ctx, look: LOOKS.hollowmere });
 
 const tex = pageTex();
 ctx.shared.fade.value[1] = 0.5; // the ghost's group, mid-fade
@@ -1247,14 +1256,14 @@ scene.add(gltf.scene);`
 // of it, materials shared by identity as the code shares them.
 const lvlPair = (key: string, mode: string) => /* ts */ `
 import * as THREE from "three";
-import { Frame, setAmbient, setFog, setLight, U } from "/packages/engine/src/ps1.ts";
+import { Frame, LOOKS, setAmbient, setFog, setLight, U } from "/packages/engine/src/ps1.ts";
 import { buildLevel, LIGHT, SUN } from "/apps/dark-fantasy/src/level.ts";
 import { HOLLOWMERE } from "/apps/dark-fantasy/src/level-spec.ts";
 import { FOG_COLOR } from "/apps/dark-fantasy/src/texture-painters.ts";
 
 const canvas = document.createElement("canvas");
 document.body.appendChild(canvas);
-const frame = new Frame(canvas);
+const frame = new Frame(canvas, LOOKS.hollowmere);
 setLight(0, SUN, LIGHT.sun, LIGHT.sunK);
 setLight(1, LIGHT.fillDir, LIGHT.fill, LIGHT.fillK + 0.08);
 setLight(2, new THREE.Vector3(0, -1, 0), new THREE.Color("#8a5a3a"), 0.16);
@@ -1334,7 +1343,7 @@ window.addEventListener("unhandledrejection", (e) =>
   report("rejected: " + e.reason)
 );
 import * as THREE from "three";
-import { Frame, mat } from "/packages/engine/src/ps1.ts";
+import { Frame, LOOKS, mat } from "/packages/engine/src/ps1.ts";
 import {
   loadBakedSprites,
   spriteIsBaked,
@@ -1351,7 +1360,7 @@ if (${load}) {
 }
 const canvas = document.createElement("canvas");
 document.body.appendChild(canvas);
-const frame = new Frame(canvas);
+const frame = new Frame(canvas, LOOKS.hollowmere);
 const scene = new THREE.Scene();
 const names = ${JSON.stringify(spriteList7)};
 // a 5-wide grid: the row of 19 quads marched out of the camera's view
@@ -1404,7 +1413,7 @@ writeFileSync(join(golden, "page-spritesb.ts"), spritePair("spritesb", true));
 const matPair = (key: string, mode: "gl" | "tsl") => {
   const imports =
     mode === "tsl"
-      ? `import { WebGPURenderer } from "three/webgpu";\nimport { psxTslMaterial } from "/packages/lopoly/src/backends/tsl.ts";`
+      ? `import { WebGPURenderer } from "three/webgpu";\nimport { psxTslMaterial } from "/packages/lopoly/src/compose/tsl/material.ts";`
       : "";
   const mint =
     mode === "tsl"
@@ -1671,7 +1680,7 @@ writeFileSync(join(golden, "page-tslmat.ts"), matPair("tslmat", "tsl"));
 const classicPair = (key: string, mode: "gl" | "tsl") => {
   const imports =
     mode === "tsl"
-      ? `import { WebGPURenderer } from "three/webgpu";\nimport { psxTslMaterial } from "/packages/lopoly/src/backends/tsl.ts";`
+      ? `import { WebGPURenderer } from "three/webgpu";\nimport { psxTslMaterial } from "/packages/lopoly/src/compose/tsl/material.ts";`
       : "";
   const mint =
     mode === "tsl"

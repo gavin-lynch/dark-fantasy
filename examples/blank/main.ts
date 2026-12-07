@@ -5,7 +5,14 @@
 // import here that resolves is a piece of machinery that survived being pulled
 // out of Hollowmere. If this boots and plays, the boundary is real.
 import * as THREE from "three";
-import { Frame, mat, setLight, setAmbient, setFog } from "@df/engine/ps1.ts";
+import {
+  Frame,
+  LOOKS,
+  mat,
+  setLight,
+  setAmbient,
+  setFog,
+} from "@df/engine/ps1.ts";
 import { Builder } from "@df/engine/builder.ts";
 import { World } from "@df/engine/world.ts";
 import { makeAtlas } from "@df/engine/textures.ts";
@@ -52,7 +59,7 @@ const atlas = makeAtlas(atlasSpec);
 
 // ---------- the scene ----------
 const canvas = document.querySelector<HTMLCanvasElement>("#c");
-const frame = new Frame(canvas);
+const frame = new Frame(canvas, LOOKS.period);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(56, 4 / 3, 0.15, 400);
 setLight(

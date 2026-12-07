@@ -1,15 +1,15 @@
 // The 2D layer, drawn at the same 320x240 as the 3D picture so its pixels line up. Styled after the late-90s
 // PlayStation RPG and action menus: framed panels with a bone-white bevelled border over a dark half-clear fill,
-// tabs that sit on top of a panel ("Profile"), PlayStation button glyphs in the prompts, and a MediEvil-like
-// soul meter (a skull, an ornate bar that fills with cold light, the count). The pause screen is a "Knight's
-// Condition" page with the knight himself turning slowly on the right (main.js renders him on a backdrop) and a
-// second page for controls and the PS1 switches, flipped with L1 / R1.
+// tabs that sit on top of a panel, PlayStation button glyphs in the prompts, and a MediEvil-like soul meter
+// (skull + ornate bar + count). Title / pause / victory chrome is host content — subclass Hud (see
+// apps/dark-fantasy/src/hud-screens.ts) the same way HeroShape injects the knight.
 import { texFromCanvas } from "@df/engine/ps1.ts";
 
 const W = 320,
   H = 240;
 const FONT = '"Press Start 2P", monospace';
-const BONE = "#f0e6d0",
+/** Kit HUD palette — hosts reuse these when painting title/pause screens. */
+export const BONE = "#f0e6d0",
   BONE_D = "#8a7a66",
   INK = "#120a10",
   GOLD = "#ffd070",
@@ -569,27 +569,22 @@ export class Hud {
       g.fillStyle = `rgba(30,4,10,${Math.min(1, s.downFade)})`;
       g.fillRect(0, 0, W, hudH);
       if (s.downFade > 0.6) {
-        this.put("YOU HAVE FALLEN", 160, 108 + cy, {
-          center: true,
-          grad: ["#ffb0b0", "#d8303c", "#6a0a14"],
-          outline: INK,
-        });
+        this.drawFallen(108 + cy);
       }
     }
   }
 
-  drawAllDone(t, cy) {
-    const y = 66 + cy + Math.round(Math.sin(t * 3) * 2);
-    this.panel(40, y - 10, 240, 46, { alpha: 0.86 });
-    this.put("THE BELLS RING AGAIN", 160, y, {
-      center: true,
-      grad: ["#ffffff", "#ffe08a", "#ff9a3a", "#c83a20"],
-      outline: INK,
-    });
-    this.put("DAWN RETURNS TO HOLLOWMERE", 160, y + 16, {
-      center: true,
-      color: "#c8f0ff",
-    });
+  /** Host override: caption when the player is down. Kit draws none. */
+  drawFallen(_y) {
+    void this;
+    void _y;
+  }
+
+  /** Host override: victory banner when the finale clears. Kit draws none. */
+  drawAllDone(_t, _cy) {
+    void this;
+    void _t;
+    void _cy;
   }
 
   drawPrompt(s) {
@@ -657,151 +652,16 @@ export class Hud {
     this.glyph("x", 280, 222);
   }
 
-  title(s) {
-    const { t } = s;
-    const { ctx: g } = this;
-    // a dark band behind the name, so it reads over the moving picture
-    for (let y = 30; y < 110; y += 1) {
-      const k = 1 - Math.abs(y - 70) / 40;
-      g.fillStyle = `rgba(14,6,20,${0.55 * k})`;
-      g.fillRect(0, y, W, 1);
-    }
-    const y = 44 + Math.round(Math.sin(t * 1.4) * 2);
-    this.put("HOLLOWMERE", 160, y, {
-      size: 24,
-      center: true,
-      grad: ["#ffffff", "#f0e0c0", "#ff8a5a", "#c82838", "#5a0a20"],
-      outline: "#12040c",
-    });
-    // an ornamental rule with a diamond, then the subtitle
-    this.px(70, y + 34, 180, 1, GOLD);
-    this.px(70, y + 35, 180, 1, "#8a5a20");
-    for (let i = -3; i <= 3; i += 1) {
-      this.px(
-        160 - (3 - Math.abs(i)),
-        y + 31 + i + 3,
-        (3 - Math.abs(i)) * 2 + 1,
-        1,
-        BLOOD
-      );
-    }
-    this.put("THE LONG DUSK", 160, y + 42, {
-      center: true,
-      color: "#c8b8f0",
-      outline: INK,
-    });
-    if (Math.floor(t * 2.2) % 2 === 0) {
-      this.put(s.touch ? "TAP TO START" : "PRESS START", 160, 152, {
-        center: true,
-        color: "#ffffff",
-        outline: "#1a0a20",
-      });
-    }
-    if (!s.touch) {
-      // the ✕ button and "/ ENTER / CLICK", centred together under PRESS START
-      const c = this.text("/ ENTER / CLICK", 8, "#d8cce8", INK, undefined, INK),
-        cx = Math.round(160 - (3 + c.width) / 2);
-      this.glyph("x", cx, 175);
-      g.drawImage(c, cx + 10, 171);
-    }
-    this.put("A PS1-STYLE DARK FANTASY", 160, 216, {
-      center: true,
-      color: "#f0e6d0",
-      outline: INK,
-    });
+  /** Host override: title screen. Kit draws none. */
+  title(_s) {
+    void this;
+    void _s;
   }
 
-  // the pause screen. Page 0: the knight's condition (stats and profile; he turns on the right). Page 1: system.
-  pause(s) {
-    const { t } = s;
-    const fmt = (sec) => {
-      const h = Math.floor(sec / 3600),
-        m = Math.floor(sec / 60) % 60,
-        q = Math.floor(sec) % 60;
-      return `${String(h).padStart(3, "0")}:${String(m).padStart(2, "0")}:${String(q).padStart(2, "0")}`;
-    };
-    this.put(s.page === 0 ? "Knight's Condition" : "System", 312, 6, {
-      right: true,
-      color: BONE,
-      size: 8,
-    });
-    const tw = (s.page === 0 ? 18 : 6) * 8;
-    this.px(312 - tw, 16, tw, 1, BONE);
-    if (s.page === 0) {
-      this.pauseStats(s);
-      this.pauseProfile();
-    } else {
-      this.pauseControls(s);
-      this.pauseParts(s);
-    }
-    // the bottom line: shards, play time, the page tabs, how to go back
-    this.put("*", 12, 216, { color: GOLD, outline: INK });
-    this.put(`${s.gems}/ ${s.total}`, 24, 216, { color: BONE, outline: INK });
-    this.put("Time", 70, 216, { color: BONE, outline: INK });
-    this.put(fmt(s.playT || 0), 106, 216, { color: BONE, outline: INK });
-    if (!s.touch) {
-      this.shoulder("L1", 196, 214);
-      this.shoulder("R1", 290, 214);
-    }
-    this.put(s.page === 0 ? "SYSTEM" : "KNIGHT", 256, 215, {
-      center: true,
-      color: "#c8b8f0",
-      outline: INK,
-    });
-    if (!s.touch && Math.floor(t * 2) % 2 === 0) {
-      this.put("START / ESC", 312, 226, {
-        right: true,
-        color: "#ffffff",
-        outline: INK,
-      });
-    }
-  }
-  // the stats panel
-  pauseStats(s) {
-    const { ctx: g } = this;
-    // the stats panel
-    this.panel(10, 22, 172, 74, { alpha: 0.8 });
-    this.put("SIR ALDRIC", 18, 28, { color: BONE });
-    this.px(18, 38, 80, 1, BONE);
-    this.px(140, 26, 36, 14, "#0e0a14");
-    this.px(140, 26, 36, 1, BONE_D);
-    this.px(140, 39, 36, 1, BONE_D);
-    for (let i = 0; i < 3; i += 1) {
-      this.px(146 + i * 9, 30 + (i % 2) * 3, 5, 5, ["#d8303c", GOLD, SOUL][i]);
-    }
-    const hp = 120;
-    this.put("HP", 18, 44, { color: GOLD });
-    this.put(`${hp}/ ${hp}`, 52, 44, { color: BONE });
-    this.put("OATH", 132, 44, { color: "#c8b8f0" });
-    g.fillStyle = "#3a7aff";
-    g.fillRect(168, 46, 5, 5);
-    this.put("STR 14 DEF 22 AGI 8", 18, 58, { color: BONE });
-    this.put("RES  9 WIL 17 LCK 5", 18, 70, { color: BONE });
-    this.put("SKULLS", 18, 82, { color: SOUL });
-    this.put(`${String(s.gems).padStart(2, "0")} / ${s.total}`, 96, 82, {
-      color: BONE,
-    });
-  }
-
-  // the profile, under its tab
-  pauseProfile() {
-    this.panel(10, 114, 172, 94, { alpha: 0.8 });
-    this.tab(16, 114, "Profile");
-    const rows = [
-      "Oathsworn Knight",
-      "Age: 31 (M)",
-      "Origin: Ashen Order",
-      "Height: 6'0\"",
-      "Weight: 268lbs",
-      "Build: Broad",
-      "Right-handed",
-    ];
-    for (let i = 0; i < rows.length; i += 1) {
-      const r = rows[i];
-      this.put(r.length > 20 ? r.slice(0, 20) : r, 18, 120 + i * 12, {
-        color: i === 0 ? GOLD : BONE,
-      });
-    }
+  /** Host override: pause screens. Kit still exposes pauseControls / pauseParts. */
+  pause(_s) {
+    void this;
+    void _s;
   }
 
   // the controls list
