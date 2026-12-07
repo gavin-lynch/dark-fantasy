@@ -664,10 +664,11 @@ fetch(
 // Item 11's eye. Pair ten proved the node graph on the WebGL2 fallback at
 // the ±1 tolerance; this page runs the SAME frame on Dawn (no forceWebGL),
 // the backend the game's ?gpu= door actually gets. Byte identity is not
-// the bar here — the rasterisers tiebreak differently (the material spike
-// measured 55 px on this machine) and the blit's ~60 float ops of CRT
-// maths add the scheduler's own ties — so the verdict is the documented
-// envelope of the delta, and a machine without an adapter skips honestly.
+// the bar here — the rasterisers tiebreak differently (the retired D2
+// gate spike measured 55 px on this machine) and the blit's ~60 float
+// ops of CRT maths add the scheduler's own ties — so the verdict is the
+// documented envelope of the delta, and a machine without an adapter
+// skips honestly.
 writeFileSync(
   join(golden, "page-tslgpu.ts"),
   `${frameScene}
@@ -1387,19 +1388,19 @@ writeFileSync(join(golden, "page-spritesc.ts"), spritePair("spritesc", false));
 writeFileSync(join(golden, "page-spritesb.ts"), spritePair("spritesb", true));
 
 // ---------- golden pair eight: the TSL backend, game model ----------
-// The spike (lopoly/spike/tsl) becomes a permanent eye. One fixed
-// game-model scene — affine uv·w over a grazing floor, per-vertex GTE
-// with three dir lights, FADE's flat dither on a panel and two cube
-// faces, the atlas tile window on two quads, a prelit gradient grid, a
+// Permanent eye that replaced the D2 gate spike. One fixed game-model
+// scene — affine uv·w over a grazing floor, per-vertex GTE with three
+// dir lights, FADE's flat dither on a panel and two cube faces, the
+// atlas tile window on two quads, a prelit gradient grid, a
 // wobble-and-wave-swollen sea plane, an InstancedMesh of tilted rocks
-// (the modelMatrix alias), the binary snap — rendered
-// once through the GLSL composer on the classic WebGLRenderer and once
-// through the TSL emitter on WebGPURenderer's forced-WebGL2 backend: same GPU, byte identity is
-// the bar. The meta reports which material class actually drew, so a
-// silent fallback on either side cannot pass. The shared FEAT literal
-// switches the model on (affineLight) and the hold-frame wobble on
-// with a live amp, so every vertex in the scene carries the hash
-// displacement through the snap and the clip chain.
+// (the modelMatrix alias), the binary snap — rendered once through the
+// GLSL composer on the classic WebGLRenderer and once through the TSL
+// emitter on WebGPURenderer's forced-WebGL2 backend: same GPU, byte
+// identity is the bar. The meta reports which material class actually
+// drew, so a silent fallback on either side cannot pass. The shared
+// FEAT literal switches the model on (affineLight) and the hold-frame
+// wobble on with a live amp, so every vertex in the scene carries the
+// hash displacement through the snap and the clip chain.
 const matPair = (key: string, mode: "gl" | "tsl") => {
   const imports =
     mode === "tsl"
@@ -2166,7 +2167,7 @@ function nearIdentical(
 // reference. Measured on this machine: rtScene and rtOut byte-identical
 // under the row-flip convention, the final frame 40 px of 215680 at
 // delta 1 — Dawn/Metal's own scheduling ties (the same class as
-// pair-ten's ANGLE residue and the material spike's 55 px native
+// pair-ten's ANGLE residue and the D2 gate spike's 55 px native
 // raster ties), so the documented bar is 64 px / delta 1. No adapter or
 // no canvas readback skips honestly rather than failing
 function nativeVs(

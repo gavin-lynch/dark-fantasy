@@ -4,11 +4,11 @@
 // `effectiveFeatures`/`gateOn` predicates choose the same fragments in
 // the same order; only the emission differs. The arithmetic mirrors the
 // GLSL chunks statement for statement and in operation order, because
-// the acceptance bar is byte-identical pixels (the golden pair eight
-// scene proves it for the game model; the spike in lopoly/spike/tsl
-// proved the hardest chunks first).
+// the acceptance bar is byte-identical pixels (golden pairs eight and
+// nine own the eye; the retired D2 gate spike proved the hardest
+// chunks first).
 //
-// Scope of this module today: both material paths. The game model —
+// Scope of this module: both material paths. The game model —
 // affineLight (affine uv·w + per-vertex GTE + two-band fog packed with
 // w), the binary snap, FADE's flat dither, scroll/uvOff, alphaTest, the
 // blend output values, the atlas tile window, prelit vertex colours,
@@ -16,8 +16,8 @@
 // three-psx path — the plain gouraud directional and its point-light
 // branch, the gte3 trio, radial and tail-band fog, the soft jitter
 // snap, the uRepeat'd affine uv chain with its nudge variant, the
-// blend modes and their draw states (item 9). What remains un-ported
-// is the frame-pass graph (item 10).
+// blend modes and their draw states (item 9). Frame passes live in
+// tsl-frame.ts (item 10).
 import * as THREE from "three/webgpu";
 import {
   Fn,
