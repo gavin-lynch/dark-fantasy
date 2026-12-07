@@ -15,15 +15,31 @@ Every feature is assembled once and emitted twice:
   pipeline). The baseline everything is proven against.
 - **`tsl`** — a TSL/`NodeMaterial` emitter on `WebGPURenderer`, native
   WebGPU with a WebGL2 fallback, mirroring the same chunk table
-  (`src/backends/`). The three-psx path (gouraud, pointLight, gte3, both
+  (`src/compose/tsl/`). The three-psx path (gouraud, pointLight, gte3, both
   fogs, soft snap, the uRepeat affine chain, the blend modes with their
   draw states) and the game model (prelit, tile, fade, wobble, wave,
   instancing) both port byte-identical to the GLSL composer.
 
 Select at construction or boot: `new PSXFrame({ canvas, context, look,
-backend: "tsl" })`, or `?gpu=tsl` in a host URL. A `core()` context picks
-the backend from the machine and the look presets (`LOOKS`) ride as data
-(`?look=` switches live).
+backend: "tsl" })`, or `?gpu=tsl` in a host URL. Default look is
+`LOOKS.period` (hardware-faithful); hosts pass `LOOKS.hollowmere` (or
+another named look) explicitly. `?look=` switches live.
+
+## Layout
+
+```
+src/core/          features + shared uniforms (D3)
+src/context/       PSXContext + glTF helpers (D1/D5)
+src/compose/glsl/  GLSL chunk composer
+src/compose/tsl/   TSL material emitter
+src/passes/        PSXFrame graph + TSL post passes (D4)
+src/authoring/     CLUT / bits (D5)
+src/presets/       hardware tables + LOOKS
+src/adapters/      gui (optional lil-gui), png (Node bake)
+```
+
+Named package exports: `lopoly`, `lopoly/gui`, `lopoly/png`,
+`lopoly/backends/tsl`. No wide `./*` surface.
 
 ## The frame graph
 
@@ -68,8 +84,8 @@ otherwise:
 import { PSXContext, PSXFrame, LOOKS } from "lopoly";
 ```
 
-`three` is a peer (`>=0.150.0`); subpath entry for the PNG encoder:
-`lopoly/png.ts`.
+`three` is a peer (`>=0.150.0`); optional peer `lil-gui` for `lopoly/gui`.
+PNG encoder: `import { encodePng } from "lopoly/png"`.
 
 ## License
 

@@ -10,14 +10,14 @@ export {
   type PSXMaterialOptions,
   type PSXOptions,
   type PSXSharedUniforms,
-} from "./context.ts";
-export { rng, ps1Texture, type Ps1TextureOptions } from "./clut.ts";
+} from "./context/context.ts";
+export { rng, ps1Texture, type Ps1TextureOptions } from "./authoring/clut.ts";
 export {
   PSXFrame,
   RES,
   type FrameOptions,
   type FrameView,
-} from "./frame.ts";
+} from "./passes/graph.ts";
 export {
   COLOR_DEPTHS,
   CRT,
@@ -30,7 +30,7 @@ export {
   type FogShape,
   type Look,
   type ScaleMode,
-} from "./presets.ts";
+} from "./presets/looks.ts";
 export {
   DEFAULT_BLIT,
   DEFAULT_FEATURES,
@@ -40,4 +40,6 @@ export {
   composeVertex,
   type BlitFeatures,
   type Features,
-} from "./shaders.ts";
+} from "./compose/glsl/compose.ts";
+export type { Gate } from "./core/features.ts";
+export { effectiveFeatures, gateOn } from "./core/features.ts";

@@ -20,7 +20,7 @@ import { join } from "node:path";
 import { runPage } from "@df/harness/chrome.ts";
 import { startCollector } from "@df/harness/collector.ts";
 import { startRepoServer } from "@df/harness/serve.ts";
-import { encodePng } from "lopoly/png.ts";
+import { encodePng } from "lopoly/png";
 
 const repo = join(import.meta.dir, "..");
 const bake = join(import.meta.dir, ".bake");
