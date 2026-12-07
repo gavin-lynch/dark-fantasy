@@ -13,6 +13,7 @@ import { mat } from "@df/engine/ps1.ts";
 import { ATTACKS, CH, DOWN, GUARD, HURT, RUN, WALK } from "./hero-poses.ts";
 import type { PoseMap } from "./hero-poses.ts";
 import { clamp } from "@df/engine/v3.ts";
+import { damp } from "@df/engine/motion.ts";
 export { ATTACKS } from "./hero-poses.ts";
 
 export type Vec3 = [number, number, number];
@@ -1011,7 +1012,7 @@ export class HeroAnim {
       }
     }
     const fast = animFast(st, sp),
-      k = 1 - Math.exp(-fast * dt);
+      k = damp(fast, dt);
     for (const c of CH) {
       if (c === "spin.x" && (st.dash >= 0 || this.current["spin.x"] > 3)) {
         this.current[c] = base[c];

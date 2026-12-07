@@ -60,7 +60,7 @@ import { createBloom } from "./crystal.ts";
 import { createAmbient } from "./ambient.ts";
 import { createKeep } from "./keep.ts";
 import type { GameState, Npc, FoeEntry } from "./types.ts";
-import { wrapA } from "@df/engine/motion.ts";
+import { damp, wrapA } from "@df/engine/motion.ts";
 
 interface FogTail {
   a: number;
@@ -1000,8 +1000,7 @@ function walkNpc(n, dt, d) {
     (x, z, y) => world.ground(x, z, y).y
   );
   if (sp > 0) {
-    n.p.root.rotation.y +=
-      wrapA(heading - n.p.root.rotation.y) * (1 - Math.exp(-dt * 6));
+    n.p.root.rotation.y += wrapA(heading - n.p.root.rotation.y) * damp(6, dt);
     n.body.setNextKinematicTranslation({ x: pos.x, y: pos.y + 0.9, z: pos.z });
   }
   return sp;
@@ -1788,12 +1787,7 @@ function updateVillager(n, dt) {
     } else {
       want = n.home;
     }
-    p.root.rotation.y +=
-      Math.atan2(
-        Math.sin(want - p.root.rotation.y),
-        Math.cos(want - p.root.rotation.y)
-      ) *
-      (1 - Math.exp(-dt * 4));
+    p.root.rotation.y += wrapA(want - p.root.rotation.y) * damp(4, dt);
   }
   animatePerson(p, speed, dt, state.t);
   if (n.wizard) {

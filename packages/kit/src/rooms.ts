@@ -11,6 +11,7 @@ import { tintHero } from "./hero.ts";
 import type { Player } from "./player.ts";
 import { sm as smooth } from "@df/engine/v3.ts";
 import { VolumeTracker } from "@df/engine/volumes.ts";
+import { damp } from "@df/engine/motion.ts";
 
 // the slice of the level rooms reads, typed structurally (the game's buildLevel
 // result satisfies it)
@@ -52,7 +53,7 @@ export function createRooms(deps: RoomsDeps) {
 
   function fadeTo(id, target, dt) {
     const v = U.uFade.value,
-      k = 1 - Math.exp(-dt * (target > v[id] ? 7 : 4));
+      k = damp(target > v[id] ? 7 : 4, dt);
     v[id] += (target - v[id]) * k;
     if (v[id] < 0.01) {
       v[id] = 0;
@@ -145,7 +146,7 @@ export function createRooms(deps: RoomsDeps) {
 
   function updateRooms(dt) {
     const p = player.pos,
-      k = 1 - Math.exp(-dt * 3.5),
+      k = damp(3.5, dt),
       head = p.clone().add(new THREE.Vector3(0, 1.1, 0)),
       c = camera.position;
     let best: (typeof level.rooms)[number] | null = null,
