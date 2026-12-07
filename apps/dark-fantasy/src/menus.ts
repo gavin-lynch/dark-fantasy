@@ -9,6 +9,7 @@ import type { Frame } from "@df/render/material/frame.ts";
 import type { Audio } from "@df/runtime/audio/audio.ts";
 import { InputDevices } from "@df/runtime/input/devices.ts";
 import type { ModeStack } from "@df/runtime/shell/modes.ts";
+import type { UiTheme } from "@df/runtime/ui/theme.ts";
 import type { GameMode } from "./types.ts";
 
 // what the menus need of the camera, the HUD and the player, typed structurally
@@ -17,6 +18,8 @@ export interface InputCam<P = unknown> {
 }
 export interface InputHud {
   resize: (width: number) => void;
+  /** the HUD's theme, which the touch controls share */
+  theme: UiTheme;
 }
 
 /** The slice of game state the menus read and write. */
@@ -137,73 +140,78 @@ export function createInput<P>(deps: InputDeps<P>) {
 
   // touch controls (phones and tablets). Starting from a tap also goes full screen where the browser allows it,
   // turned sideways on a phone
-  const devices = new InputDevices(canvas, map, {
-    touch: {
-      start: () => {
-        startGame();
-        fullScreen();
+  const devices = new InputDevices(
+    canvas,
+    map,
+    {
+      touch: {
+        start: () => {
+          startGame();
+          fullScreen();
+        },
+        pause: () => {
+          if (state.mode === "play") {
+            togglePause();
+          }
+        },
+        resume: () => {
+          if (state.mode === "paused") {
+            togglePause();
+          }
+        },
+        page: () => {
+          if (state.mode === "paused") {
+            flipPage();
+          }
+        },
+        tap: () => {
+          if (state.mode === "play" && map.touch.tap) {
+            devices.keys.tap(map.touch.tap);
+          }
+        },
+        layout: () => layout(),
       },
-      pause: () => {
-        if (state.mode === "play") {
-          togglePause();
+      // the menu keys (title start, pause, the pause pages) come off the bindings table; true when the key was for the menus
+      menuKey: (e) => {
+        const cmd = devices.keys.menuCmd(e.code, state.mode);
+        if (cmd === "start") {
+          startGame();
+          return true;
         }
-      },
-      resume: () => {
-        if (state.mode === "paused") {
-          togglePause();
-        }
-      },
-      page: () => {
-        if (state.mode === "paused") {
+        if (cmd === "page") {
           flipPage();
+          return true;
+        }
+        if (cmd === "pause") {
+          togglePause();
+        }
+        return false;
+      },
+      // the keys that mean a command the instant they go down: music, the toggles
+      commandKey: (e) => {
+        if (e.code === "KeyM") {
+          state.music = sfx.toggleMusic();
+          deps.toast(`MUSIC ${state.music ? "ON" : "OFF"}`);
+        }
+        const digit = /^Digit(?<n>[1-6])$/.exec(e.code);
+        if (digit?.groups) {
+          toggle(Number(digit.groups.n));
         }
       },
-      tap: () => {
-        if (state.mode === "play" && map.touch.tap) {
-          devices.keys.tap(map.touch.tap);
+      pointerMenu: () => {
+        if (state.mode === "title") {
+          startGame();
+          return true;
         }
+        if (state.mode === "paused") {
+          togglePause();
+          return true;
+        }
+        return false;
       },
-      layout: () => layout(),
     },
-    // the menu keys (title start, pause, the pause pages) come off the bindings table; true when the key was for the menus
-    menuKey: (e) => {
-      const cmd = devices.keys.menuCmd(e.code, state.mode);
-      if (cmd === "start") {
-        startGame();
-        return true;
-      }
-      if (cmd === "page") {
-        flipPage();
-        return true;
-      }
-      if (cmd === "pause") {
-        togglePause();
-      }
-      return false;
-    },
-    // the keys that mean a command the instant they go down: music, the toggles
-    commandKey: (e) => {
-      if (e.code === "KeyM") {
-        state.music = sfx.toggleMusic();
-        deps.toast(`MUSIC ${state.music ? "ON" : "OFF"}`);
-      }
-      const digit = /^Digit(?<n>[1-6])$/.exec(e.code);
-      if (digit?.groups) {
-        toggle(Number(digit.groups.n));
-      }
-    },
-    pointerMenu: () => {
-      if (state.mode === "title") {
-        startGame();
-        return true;
-      }
-      if (state.mode === "paused") {
-        togglePause();
-        return true;
-      }
-      return false;
-    },
-  });
+    hud.theme
+  );
   const { touch } = devices;
 
   addEventListener("visibilitychange", () => {

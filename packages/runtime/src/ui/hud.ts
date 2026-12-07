@@ -4,17 +4,11 @@
 // subclass Hud (see apps/dark-fantasy/src/hud-screens.ts) the same way HeroShape injects the knight.
 import { texFromCanvas } from "@df/render/texture/canvas.ts";
 import type { Feedback } from "../fx/feedback.ts";
+import type { UiTheme } from "./theme.ts";
+import { PERIOD_THEME } from "./theme.ts";
 
 const WIDTH = 320,
   HEIGHT = 240;
-const FONT = '"Press Start 2P", monospace';
-/** Kit HUD palette — hosts reuse these when painting title/pause screens. */
-export const BONE = "#f0e6d0",
-  BONE_D = "#8a7a66",
-  INK = "#120a10",
-  GOLD = "#ffd070",
-  BLOOD = "#d8303c",
-  SOUL = "#7ae0ff";
 
 export interface HudBoss {
   name: string;
@@ -87,13 +81,15 @@ interface PutOpts {
 }
 
 export class Hud {
+  readonly theme: UiTheme;
   canvas: HTMLCanvasElement;
   cache: Map<string, HTMLCanvasElement>;
   ctx: CanvasRenderingContext2D;
   height: number;
   tex: ReturnType<typeof texFromCanvas>;
 
-  constructor() {
+  constructor(theme: UiTheme = PERIOD_THEME) {
+    this.theme = theme;
     this.canvas = document.createElement("canvas");
     this.canvas.width = WIDTH;
     this.canvas.height = HEIGHT;
@@ -128,8 +124,8 @@ export class Hud {
   text(
     str: string,
     size = 8,
-    color = BONE,
-    shadow: string | null = INK,
+    color = this.theme.bone,
+    shadow: string | null = this.theme.ink,
     grad: string[] | null = null,
     outline: string | null = null
   ) {
@@ -139,14 +135,14 @@ export class Hud {
       return bitmap;
     }
     const measure = context2d(document.createElement("canvas"));
-    measure.font = `${size}px ${FONT}`;
+    measure.font = `${size}px ${this.theme.font}`;
     const width = Math.ceil(measure.measureText(str).width) + 4,
       height = size + 4;
     bitmap = document.createElement("canvas");
     bitmap.width = width;
     bitmap.height = height;
     const ctx = context2d(bitmap, { willReadFrequently: true });
-    ctx.font = `${size}px ${FONT}`;
+    ctx.font = `${size}px ${this.theme.font}`;
     ctx.textBaseline = "top";
     const fill = (
       col: string | CanvasGradient | CanvasPattern,
@@ -204,8 +200,8 @@ export class Hud {
     const bitmap = this.text(
       str,
       opts.size ?? 8,
-      opts.color ?? BONE,
-      opts.shadow === undefined ? INK : opts.shadow,
+      opts.color ?? this.theme.bone,
+      opts.shadow === undefined ? this.theme.ink : opts.shadow,
       opts.grad,
       opts.outline
     );
@@ -237,7 +233,7 @@ export class Hud {
     y: number,
     w: number,
     h: number,
-    { alpha = 0.78, fill = [22, 14, 26], accent = BONE_D } = {}
+    { alpha = 0.78, fill = [22, 14, 26], accent = this.theme.boneDim } = {}
   ) {
     const { ctx } = this;
     this.px(x + 2, y + h, w, 2, "rgba(0,0,0,0.55)");
@@ -249,22 +245,22 @@ export class Hud {
       )},${alpha})`;
       ctx.fillRect(x + 1, y + i, w - 2, 1);
     }
-    this.px(x + 1, y, w - 2, 1, BONE);
-    this.px(x + 1, y + h - 1, w - 2, 1, BONE);
-    this.px(x, y + 1, 1, h - 2, BONE);
-    this.px(x + w - 1, y + 1, 1, h - 2, BONE);
+    this.px(x + 1, y, w - 2, 1, this.theme.bone);
+    this.px(x + 1, y + h - 1, w - 2, 1, this.theme.bone);
+    this.px(x, y + 1, 1, h - 2, this.theme.bone);
+    this.px(x + w - 1, y + 1, 1, h - 2, this.theme.bone);
     this.px(x + 2, y + 2, w - 4, 1, accent);
     this.px(x + 2, y + h - 3, w - 4, 1, accent);
     this.px(x + 2, y + 2, 1, h - 4, accent);
     this.px(x + w - 3, y + 2, 1, h - 4, accent);
   }
   // a tab sitting on a panel's top edge, like the "Profile" label on the era's status screens
-  tab(x: number, y: number, label: string, col = BONE) {
+  tab(x: number, y: number, label: string, col = this.theme.bone) {
     const w = label.length * 8 + 12;
     this.px(x, y - 11, w, 12, "#2a1a24");
-    this.px(x + 1, y - 12, w - 2, 1, BONE);
-    this.px(x, y - 11, 1, 11, BONE);
-    this.px(x + w - 1, y - 11, 1, 11, BONE);
+    this.px(x + 1, y - 12, w - 2, 1, this.theme.bone);
+    this.px(x, y - 11, 1, 11, this.theme.bone);
+    this.px(x + w - 1, y - 11, 1, 11, this.theme.bone);
     this.px(x + w, y - 10, 2, 10, "rgba(0,0,0,0.5)");
     this.put(label, x + 6, y - 10, { color: col });
     return w;
@@ -401,7 +397,7 @@ export class Hud {
         if (row[i] !== "X") {
           continue;
         }
-        let col = BLOOD;
+        let col = this.theme.blood;
         if (j < 2 && i < 3) {
           col = "#ff9aa8";
         } else if (j > 3) {
@@ -414,9 +410,9 @@ export class Hud {
   // one iron-framed ember of the life bar, lit or dark
   ember(left: number, y: number, lit: boolean, low: boolean, beat: number) {
     this.px(left, y, 8, 10, "#2a1e18");
-    this.px(left, y, 8, 1, GOLD);
+    this.px(left, y, 8, 1, this.theme.gold);
     this.px(left, y + 9, 8, 1, "#8a5a20");
-    this.px(left, y, 1, 10, GOLD);
+    this.px(left, y, 1, 10, this.theme.gold);
     this.px(left + 7, y, 1, 10, "#8a5a20");
     if (!lit) {
       this.px(left + 2, y + 2, 4, 6, "#140a0e");
@@ -447,7 +443,7 @@ export class Hud {
     this.put(boss.name, 160, y - 11, {
       center: true,
       grad: ["#ffe8b0", "#ff9a3a"],
-      outline: INK,
+      outline: this.theme.ink,
     });
     this.px(x, y + 2, barW, 7, "#0a0408");
     this.px(x, y + 2, Math.round((barW * boss.hp) / boss.max), 7, "#c8283a");
@@ -520,7 +516,7 @@ export class Hud {
       this.drawBark(state.bark, dy);
     }
     if (state.toast && state.toastT > 0) {
-      const toastImg = this.text(state.toast, 8, "#c8f0ff", INK);
+      const toastImg = this.text(state.toast, 8, "#c8f0ff", this.theme.ink);
       this.panel(312 - toastImg.width - 6, 6, toastImg.width + 10, 16, {
         alpha: 0.7,
       });
@@ -540,7 +536,7 @@ export class Hud {
       this.put(state.caption, 160, hudH - 19, {
         center: true,
         grad: ["#ffffff", "#ffe8a0", "#ffb050"],
-        outline: INK,
+        outline: this.theme.ink,
       });
     }
   }
@@ -596,7 +592,7 @@ export class Hud {
       y = this.height - 32;
     this.panel(x - 6, y - 5, width + 12, 21, { alpha: 0.7 });
     this.glyph(kind, x + 5, y + 5);
-    this.put(state.prompt, x + 14, y + 1, { color: BONE });
+    this.put(state.prompt, x + 14, y + 1, { color: this.theme.bone });
     if (key) {
       this.keycap(key, x + 14 + state.prompt.length * 8 + 6, y);
     }
@@ -608,9 +604,9 @@ export class Hud {
       slide = Math.min(1, bark.t / 0.3);
     const y = 188 + dy + Math.round((1 - slide) * 40);
     this.panel(14, y, 292, 14 + lines.length * 12, { alpha: 0.78 });
-    this.tab(20, y, bark.name, GOLD);
+    this.tab(20, y, bark.name, this.theme.gold);
     for (let i = 0; i < lines.length; i += 1) {
-      this.put(lines[i], 22, y + 6 + i * 12, { color: BONE });
+      this.put(lines[i], 22, y + 6 + i * 12, { color: this.theme.bone });
     }
   }
 
@@ -628,9 +624,9 @@ export class Hud {
       accent: "#a83040",
     });
     for (const markX of [x + 8, x + width - 14]) {
-      this.px(markX + 2, y + 7, 2, 8, BLOOD);
-      this.px(markX, y + 9, 6, 4, BLOOD);
-      this.px(markX + 2, y + 9, 2, 4, GOLD);
+      this.px(markX + 2, y + 7, 2, 8, this.theme.blood);
+      this.px(markX, y + 9, 6, 4, this.theme.blood);
+      this.px(markX + 2, y + 9, 2, 4, this.theme.gold);
     }
     ctx.drawImage(label, x + 22, y + 6);
   }
@@ -639,13 +635,13 @@ export class Hud {
   dialogBox(dialog: HudDialog, time: number) {
     const { ctx } = this;
     this.panel(10, 156, 300, 76, { alpha: 0.84 });
-    this.tab(18, 156, dialog.name, GOLD);
+    this.tab(18, 156, dialog.name, this.theme.gold);
     const lines = wrap(dialog.shown, 34).slice(0, 4);
     for (let i = 0; i < lines.length; i += 1) {
-      this.put(lines[i], 20, 166 + i * 14, { color: BONE });
+      this.put(lines[i], 20, 166 + i * 14, { color: this.theme.bone });
     }
     if (dialog.done && Math.floor(time * 3) % 2 === 0) {
-      ctx.fillStyle = GOLD;
+      ctx.fillStyle = this.theme.gold;
       for (let i = 0; i < 4; i += 1) {
         ctx.fillRect(292 + i, 218 + i, 7 - i * 2, 1);
       }

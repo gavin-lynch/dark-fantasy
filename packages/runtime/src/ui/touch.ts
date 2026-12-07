@@ -18,12 +18,9 @@ import type {
   TouchMap,
   TouchRead,
 } from "@df/core/input/intents.ts";
+import type { UiTheme } from "./theme.ts";
+import { PERIOD_THEME } from "./theme.ts";
 
-const BONE = "#f0e6d0",
-  BONE_D = "#8a7a66",
-  INK = "#120a10",
-  GOLD = "#ffd070",
-  FONT = '"Press Start 2P", monospace';
 const COL: Record<FaceBtn, string> = {
   x: "#7ab4ff",
   o: "#ff6a6a",
@@ -94,11 +91,16 @@ function show(
   ctx.drawImage(image, 0, 0, pixelW, pixelH);
 }
 // a line of text as a hard-edged bitmap with the HUD's ink shadow
-function textArt(str: string, col: string, shadow: string | null = INK) {
+function textArt(
+  theme: UiTheme,
+  str: string,
+  col: string,
+  shadow: string | null = theme.ink
+) {
   const width = str.length * 8 + 2,
     height = 10;
   return art(width, height, (_plot, ctx) => {
-    ctx.font = `8px ${FONT}`;
+    ctx.font = `8px ${theme.font}`;
     ctx.textBaseline = "top";
     if (shadow) {
       ctx.fillStyle = shadow;
@@ -138,6 +140,7 @@ const SHAPE: Record<FaceBtn, GlyphShape> = {
 };
 // one pixel of a face button: the rim ring, bevel and cap
 function buttonPixel(
+  theme: UiTheme,
   plot: Plot,
   i: number,
   j: number,
@@ -153,11 +156,11 @@ function buttonPixel(
     return;
   }
   if (dist > 9.4) {
-    plot(i, j, lit ? GOLD : "#0c0a10");
+    plot(i, j, lit ? theme.gold : "#0c0a10");
     return;
   }
   if (dist > 8.2) {
-    plot(i, j, buttonRim(diag, down, lit));
+    plot(i, j, buttonRim(theme, diag, down, lit));
     return;
   }
   let color = down ? "#1c1a24" : "#2a2733";
@@ -170,10 +173,10 @@ function buttonPixel(
   plot(i, j, color);
 }
 // the bevelled rim colour: lit on one side, shaded on the other (flipped when pressed)
-function buttonRim(diag: number, down: boolean, lit: boolean) {
+function buttonRim(theme: UiTheme, diag: number, down: boolean, lit: boolean) {
   const hiC = lit ? "#fff0b0" : "#c8c4d4",
     loC = lit ? "#b8801e" : "#4a4658",
-    midC = lit ? GOLD : "#8a8698";
+    midC = lit ? theme.gold : "#8a8698";
   const hi = down ? diag > 2 : diag < -2,
     lo = down ? diag < -2 : diag > 2;
   if (hi) {
@@ -198,13 +201,13 @@ function stampShape(
 }
 // a face button: a dark convex cap in a bevelled grey rim, its glyph in colour with an ink shadow. 'down' sinks it
 // (the bevel flips, the glyph drops a pixel); 'lit' is the gold blink frame for the button you need
-function buttonArt(kind: FaceBtn, state: string) {
+function buttonArt(theme: UiTheme, kind: FaceBtn, state: string) {
   const down = state === "down",
     lit = state === "lit";
   return art(22, 22, (plot) => {
     for (let j = 0; j < 22; j += 1) {
       for (let i = 0; i < 22; i += 1) {
-        buttonPixel(plot, i, j, down, lit);
+        buttonPixel(theme, plot, i, j, down, lit);
       }
     }
     const shape = SHAPE[kind];
@@ -240,7 +243,7 @@ function basePixel(plot: Plot, i: number, j: number) {
   }
 }
 // the analog stick's well: a dithered (see-through) dark disc in a grey rim, with ticks at the four points
-const baseArt = () =>
+const baseArt = (theme: UiTheme) =>
   art(42, 42, (plot) => {
     for (let j = 0; j < 42; j += 1) {
       for (let i = 0; i < 42; i += 1) {
@@ -253,7 +256,7 @@ const baseArt = () =>
       [5, 20],
       [35, 20],
     ]) {
-      plot(x, y, BONE_D, 2, 2);
+      plot(x, y, theme.boneDim, 2, 2);
     }
   });
 // one pixel of the thumbstick's top
@@ -298,9 +301,9 @@ const knobArt = () =>
     }
   });
 // a grey key cap with a label, the HUD's own (as in "SPACE", "E"), sinking a pixel when pressed
-function keyArt(label: string, down: boolean) {
+function keyArt(theme: UiTheme, label: string, down: boolean) {
   const width = label.length * 8 + 4,
-    labelArt = textArt(label, "#241e2c", null);
+    labelArt = textArt(theme, label, "#241e2c", null);
   return art(width + 1, 11, (plot, ctx) => {
     const offset = down ? 1 : 0;
     if (!down) {
@@ -318,7 +321,7 @@ interface PanelRow {
   g?: FaceBtn;
   col?: string;
 }
-function panelArt(rows: PanelRow[]) {
+function panelArt(theme: UiTheme, rows: PanelRow[]) {
   const textWidth = Math.max(
       ...rows.map((r) => r.text.length * 8 + (r.g ? 16 : 0))
     ),
@@ -339,20 +342,24 @@ function panelArt(rows: PanelRow[]) {
         )},0.86)`
       );
     }
-    plot(1, 0, width - 2, 1, BONE);
-    plot(1, height - 1, width - 2, 1, BONE);
-    plot(0, 1, 1, height - 2, BONE);
-    plot(width - 1, 1, 1, height - 2, BONE);
-    plot(2, 2, width - 4, 1, BONE_D);
-    plot(2, height - 3, width - 4, 1, BONE_D);
-    plot(2, 2, 1, height - 4, BONE_D);
-    plot(width - 3, 2, 1, height - 4, BONE_D);
+    plot(1, 0, width - 2, 1, theme.bone);
+    plot(1, height - 1, width - 2, 1, theme.bone);
+    plot(0, 1, 1, height - 2, theme.bone);
+    plot(width - 1, 1, 1, height - 2, theme.bone);
+    plot(2, 2, width - 4, 1, theme.boneDim);
+    plot(2, height - 3, width - 4, 1, theme.boneDim);
+    plot(2, 2, 1, height - 4, theme.boneDim);
+    plot(width - 3, 2, 1, height - 4, theme.boneDim);
     rows.forEach((r, k) => {
       const y = 6 + k * 13;
       if (r.g) {
         hudGlyph(plot, r.g, 13, y + 4);
       }
-      ctx.drawImage(textArt(r.text, r.col || BONE), r.g ? 24 : 8, y);
+      ctx.drawImage(
+        textArt(theme, r.text, r.col || theme.bone),
+        r.g ? 24 : 8,
+        y
+      );
     });
   });
 }
@@ -508,6 +515,7 @@ interface PtrState {
 }
 
 export class Touch {
+  readonly theme: UiTheme;
   buttons: Record<string, HTMLElement>;
   lookDX: number;
   lookDY: number;
@@ -529,7 +537,12 @@ export class Touch {
 
   // h: what the buttons that aren't held do (start, pause, resume, page, tap);
   // map: the title's face-button labels and blink rule
-  constructor(handlers: TouchHandlers, map: TouchMap) {
+  constructor(
+    handlers: TouchHandlers,
+    map: TouchMap,
+    theme: UiTheme = PERIOD_THEME
+  ) {
+    this.theme = theme;
     this.h = handlers;
     this.map = map;
     this.on = false;
@@ -594,7 +607,7 @@ export class Touch {
     root.addEventListener("contextmenu", (e) => e.preventDefault());
     addEventListener("resize", () => this.paint(true));
     document.fonts
-      ?.load(`8px ${FONT}`)
+      ?.load(`8px ${this.theme.font}`)
       .then(() => this.paint(true))
       .catch(() => {
         /* no-op */
@@ -661,11 +674,12 @@ export class Touch {
       keyScale = this.keyPx;
     if (all) {
       this.look = {};
-      show(this.root.querySelector(".base"), baseArt(), artScale);
+      show(this.root.querySelector(".base"), baseArt(this.theme), artScale);
       show(this.knob.firstChild, knobArt(), artScale);
       show(
         this.root.querySelector(".legend"),
         panelArt(
+          this.theme,
           (["x", "t", "o", "s"] as const).map((g) => ({
             g,
             text: this.map.buttons[g].label,
@@ -689,9 +703,13 @@ export class Touch {
       }
       this.look[btn] = state;
       if (isFaceKey(btn)) {
-        show(el.firstChild, buttonArt(btn, state), artScale);
+        show(el.firstChild, buttonArt(this.theme, btn, state), artScale);
       } else {
-        show(el.firstChild, keyArt(btn.toUpperCase(), down), keyScale);
+        show(
+          el.firstChild,
+          keyArt(this.theme, btn.toUpperCase(), down),
+          keyScale
+        );
       }
     }
   }

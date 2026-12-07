@@ -20,6 +20,7 @@
     "./shell/loop.ts": "./src/shell/loop.ts",
     "./shell/modes.ts": "./src/shell/modes.ts",
     "./ui/hud.ts": "./src/ui/hud.ts",
+    "./ui/theme.ts": "./src/ui/theme.ts",
     "./ui/touch.ts": "./src/ui/touch.ts",
     "./world/load-world.ts": "./src/world/load-world.ts",
     "./world/world-spec.ts": "./src/world/world-spec.ts"

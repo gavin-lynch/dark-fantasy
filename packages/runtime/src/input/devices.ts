@@ -13,6 +13,8 @@ import type {
 import { composeIntents } from "@df/core/input/intents.ts";
 import type { TouchHandlers } from "../ui/touch.ts";
 import { Touch } from "../ui/touch.ts";
+import type { UiTheme } from "../ui/theme.ts";
+import { PERIOD_THEME } from "../ui/theme.ts";
 
 export interface DeviceHooks {
   /** what the touch controls' non-held buttons do (start, pause, resume, page, tap, layout) */
@@ -35,10 +37,15 @@ export class InputDevices {
   private wheel = 0;
   private dragging = false;
 
-  constructor(canvas: HTMLCanvasElement, map: InputMap, hooks: DeviceHooks) {
+  constructor(
+    canvas: HTMLCanvasElement,
+    map: InputMap,
+    hooks: DeviceHooks,
+    theme: UiTheme = PERIOD_THEME
+  ) {
     this.map = map;
     this.keys = new KeyActions(map.keys);
-    this.touch = new Touch(hooks.touch, map.touch);
+    this.touch = new Touch(hooks.touch, map.touch, theme);
     const { keys } = this;
 
     addEventListener("keydown", (e) => {
