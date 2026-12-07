@@ -46,7 +46,6 @@ import { Banner } from "@df/runtime/props/banner.ts";
 import { EventRouter } from "@df/core/time/events.ts";
 import { createInput } from "./menus.ts";
 import { damp, wrapA } from "@df/core/math/scalar.ts";
-import type { Waypoint } from "@df/core/motion/paths.ts";
 import { Waypath } from "@df/core/motion/paths.ts";
 import { Scheduler } from "@df/core/time/scheduler.ts";
 import { Feedback } from "@df/runtime/fx/feedback.ts";
@@ -57,7 +56,10 @@ import { createSword, HIT_COL } from "../actors/player/sword.ts";
 import { createAmbient } from "../world/hollowmere/ambient.ts";
 import { bannerTexture } from "../presentation/banner-art.ts";
 import { createBloom } from "../world/hollowmere/crystal.ts";
-import { SCRIPTS } from "../content/dialogue.ts";
+import { SCRIPTS, SWORD_OUCH, SWORD_OUCH_DAWN } from "../content/dialogue.ts";
+import { FOES } from "../content/foes.ts";
+import { WALKS } from "../content/walks.ts";
+import { readFlags } from "./flags.ts";
 import type { EnemyEvent, Foe } from "../actors/enemies/enemies.ts";
 import { Enemies } from "../actors/enemies/enemies.ts";
 import { buildFar } from "../world/far/far.ts";
@@ -72,7 +74,7 @@ import { createSkulls } from "../actors/fauna/skulls.ts";
 import type { TreeEvent, TreeItem } from "../actors/fauna/trees.ts";
 import { Trees } from "../actors/fauna/trees.ts";
 import { HollowmereProps } from "../world/shared/props.ts";
-import type { FoeEntry, GameMode, GameState, Npc } from "./types.ts";
+import type { GameMode, GameState, Npc } from "./types.ts";
 import { Clock } from "@df/core/time/clock.ts";
 import { boot } from "@df/runtime/shell/boot.ts";
 import { startLoop } from "@df/runtime/shell/loop.ts";
@@ -97,12 +99,8 @@ interface Ember {
   pull?: { t: number; p: THREE.Vector3; v: THREE.Vector3 };
 }
 
-const params = new URLSearchParams(location.search);
-// ?gpu=tsl boots the valley through lopoly's TSL backend on native
-// WebGPU (roadmap item 11); the door lives in render/material/context.ts, where the
-// context mints — absent or gpu=gl is the classic WebGL path
-// this title's picture: ?look= picks a named Look; absent/unknown → hollowmere
-const look = pickLook(params.get("look"));
+const flags = readFlags(location.search);
+const look = pickLook(flags.look);
 const { canvas, frame, scene, camera, ready } = await boot({ look });
 
 // the GTE lights for everything that moves: the moon, a violet fill from the south, a little warm bounce
@@ -113,14 +111,7 @@ setLight(2, new THREE.Vector3(0, -1, 0), new THREE.Color("#8a5a3a"), 0.16);
 const FOG: FogArgs = [FOG_COLOR, look.fog.near, look.fog.far, look.fog.tail];
 setFog(...FOG);
 
-// ?lvl=code forces the old path: the builders paint the static layer and
-// the compiled files are never fetched (the debug switch for telling a
-// file-side artefact from an engine-side one)
-const level = await buildLevel(
-  scene,
-  HOLLOWMERE,
-  params.get("lvl") === "code" ? "never" : "auto"
-);
+const level = await buildLevel(scene, HOLLOWMERE, flags.levelFiles);
 const { world } = level;
 const far = buildFar(scene, level); // the lands beyond the valley, out to the horizon
 const sfx = new Sfx();
@@ -989,29 +980,8 @@ const player = new Player(
 );
 const cam = createFollowCam(camera, world);
 
-// ---------- villagers stroll a little ----------
-// Between a few spots each, pausing a while (some turning to face their stall or the stair); they stop and turn
-// to you when you come near. They're moving capsules, so you bump into them rather than walk through.
-const WALKS: Record<string, Waypoint[]> = {
-  "MIRA THE BAKER": [
-    { x: -7.0, z: -7.2, face: 0, wait: 6 },
-    { x: -9.8, z: -8.4 },
-    { x: -10.0, z: -3.6, face: 0.5, wait: 3 },
-    { x: -9.8, z: -8.4 },
-    { x: -4.0, z: -9.2, face: 2.6, wait: 2.5 },
-  ],
-  "BRAM THE DIGGER": [
-    { x: -29.0, z: -10.6, face: 1.97, wait: 5 },
-    { x: -29.4, z: -8.0 },
-    { x: -32.6, z: -8.0, face: -1.4, wait: 4 },
-    { x: -29.4, z: -8.0 },
-    { x: -28.2, z: -5.2, face: 0.6, wait: 3 },
-  ],
-  "THE LAST WARDEN": [
-    { x: 3.0, z: -55.6, face: 0, wait: 5 },
-    { x: -3.0, z: -55.6, face: 0, wait: 5 },
-  ],
-};
+// ---------- villagers stroll a little (content/walks.ts) ----------
+// They're moving capsules, so you bump into them rather than walk through.
 for (const npc of npcs) {
   const pts = WALKS[npc.name];
   if (!pts) {
@@ -1119,32 +1089,6 @@ player.foeHit = (foe, dir, power, dmg, hitStep) =>
   foe.tree
     ? trees.hit(foe as TreeItem, dir, power, dmg)
     : enemies.hurt(foe as Foe, dir, power, dmg, hitStep);
-const FOES: FoeEntry[] = [
-  // the graveyard: three lie under the turf, and claw their way up when you come near
-  ["thrall", -35.5, -11.6, { buried: true, feet: 5 }],
-  ["thrall", -32.2, -8.5, { buried: true, helm: true, feet: 5 }],
-  ["thrall", -35.0, -3.5, { buried: true, shield: true, feet: 5 }],
-  // the bluff road, and a brute barring the way onto the great bridge
-  ["thrall", -59.5, -40, { shield: true }],
-  ["thrall", -61.5, -60, { helm: true }],
-  ["bat", -56, -50, { alt: 4 }],
-  ["brute", -56.5, -88, { yaw: 0 }],
-  // down in the gorge
-  ["thrall", -40, -48],
-  ["thrall", -38.5, -74, { helm: true, shield: true }],
-  ["bat", -40, -62, { alt: 5 }],
-  // round the Grand Stair
-  ["bat", 2, -36, { alt: 4 }],
-  ["bat", -3, -47, { alt: 4 }],
-  // the courtyard, and a brute before the great hall's doors
-  ["thrall", -12, -76, { feet: KEEP_Y + 0.3 }],
-  ["thrall", 12.5, -78, { feet: KEEP_Y + 0.3, shield: true }],
-  ["thrall", -14, -94, { feet: KEEP_Y + 0.3, helm: true }],
-  ["brute", 0, -79, { feet: KEEP_Y + 0.3, yaw: 0 }],
-  ["bat", 8, -90, { alt: 6, feet: KEEP_Y + 0.3 }],
-  // the wooded ridge east of the hill
-  ["thrall", 36, -42, { helm: true }],
-];
 for (const [kind, x, z, spawnOpts = {}] of FOES) {
   enemies.spawn(
     kind,
@@ -1217,7 +1161,7 @@ function spawnEmber(pos: THREE.Vector3Like) {
 
 // ---------- state ----------
 const state: GameState = {
-  mode: params.has("play") ? "play" : "title",
+  mode: flags.play ? "play" : "title",
   t: 0,
   gems: 0,
   total: gems.length,
@@ -1242,7 +1186,7 @@ const state: GameState = {
 const modes = new ModeStack<GameMode>(state.mode, (mode) => {
   state.mode = mode;
 });
-let fps30 = params.get("fps") !== "60";
+let { fps30 } = flags;
 const toggleList = (): PartToggle[] => {
   const contextFeatures = features();
   const frameFeatures = frame.features();
@@ -1287,22 +1231,6 @@ const bloom = createBloom({
 });
 
 // ---------- the sword: its trail, what a hit looks and sounds like, villagers' opinions of it ----------
-// what the villagers cry when a swing comes too close (the dawn table takes
-// over once the bells have rung)
-const SWORD_OUCH = {
-  "MIRA THE BAKER": "Mind that blade, sir knight! I've only the one apron.",
-  "OLD TAM": "Steady on! You'll scare the fish. Not that there are any.",
-  "BRAM THE DIGGER": "Oi! I dig the graves. I don't fill them!",
-  "THE LAST WARDEN": "Ha! A good arm. Save it for the dark.",
-  "LORD CORVANE": "Your blade passes through me. Habit, I suppose.",
-};
-const SWORD_OUCH_DAWN = {
-  "MIRA THE BAKER": "Mind that blade, sir knight! Today of all days!",
-  "OLD TAM": "Steady on! The fish are back. Don't scare them off.",
-  "BRAM THE DIGGER": "Oi! No more graves, remember? We're done with all that.",
-  "THE LAST WARDEN": "Ha! Still a good arm. Rest it now, the dark is gone.",
-};
-
 // the sword now lives in sword.ts (HIT_COL is shared with the enemies' death bursts)
 const {
   updateTrail,
@@ -1327,13 +1255,12 @@ const {
 
 // the finale itself now lives in finale.ts; it is built just below, after NONE
 
-const at = params.get("at");
-if (at !== null) {
-  const [x, z] = at.split(",").map(Number);
+if (flags.at !== null) {
+  const [x, z] = flags.at;
   player.respawn(new THREE.Vector3(x, world.ground(x, z, 99).y, z));
 }
-if (params.has("yaw")) {
-  player.facing = (Number(params.get("yaw")) * Math.PI) / 180;
+if (flags.yawDeg !== null) {
+  player.facing = (flags.yawDeg * Math.PI) / 180;
 }
 cam.snap(player);
 
@@ -2324,8 +2251,7 @@ function render() {
 }
 
 // ---------- the loop: logic at 60 Hz, picture at 30 fps (like most PS1 3D games) ----------
-// ?t= freezes the clock at that time: a still, drawn every frame
-const fixedT = params.has("t") ? Number(params.get("t")) : null;
+const { fixedT } = flags;
 const clock = new Clock(performance.now(), {
   step: 1 / 60,
   renderEvery: fps30 ? 1 / 30 : 0,

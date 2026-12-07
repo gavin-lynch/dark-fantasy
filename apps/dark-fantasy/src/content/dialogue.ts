@@ -80,3 +80,19 @@ export const SCRIPTS: Record<
     cheer: "Splendid! Do go and look at the fountain, sir knight!",
   },
 };
+
+// what the villagers cry when a swing comes too close (the dawn table takes
+// over once the bells have rung)
+export const SWORD_OUCH = {
+  "MIRA THE BAKER": "Mind that blade, sir knight! I've only the one apron.",
+  "OLD TAM": "Steady on! You'll scare the fish. Not that there are any.",
+  "BRAM THE DIGGER": "Oi! I dig the graves. I don't fill them!",
+  "THE LAST WARDEN": "Ha! A good arm. Save it for the dark.",
+  "LORD CORVANE": "Your blade passes through me. Habit, I suppose.",
+};
+export const SWORD_OUCH_DAWN = {
+  "MIRA THE BAKER": "Mind that blade, sir knight! Today of all days!",
+  "OLD TAM": "Steady on! The fish are back. Don't scare them off.",
+  "BRAM THE DIGGER": "Oi! No more graves, remember? We're done with all that.",
+  "THE LAST WARDEN": "Ha! Still a good arm. Rest it now, the dark is gone.",
+};
