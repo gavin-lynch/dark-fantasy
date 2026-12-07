@@ -109,27 +109,45 @@ is the pattern.)
 
 ## Package shape
 
-New repo (both parents are frozen LLM-era projects; this is the successor):
+Single publishable package first (multi-package split only when a second
+consumer needs subset installs). Internal layout — folders + named
+exports, not a wide `./*` surface:
 
 ```
-lopoly/                (working name — see Name)
-  src/context.ts         D1
-  src/features.ts        D3  the typed feature union — the public surface
-  src/compose/           D3  chunk composer + program cache
-    chunks/*.ts          ~15 chunks, ported from ps1.ts VS/FS and shaders.ts
-  src/passes.ts          D4  pass graph, RT pool
-  src/authoring/clut.ts  D5  (from engine/ps1.ts)
-  src/authoring/gltf.ts  D5  (from three-psx)
-  src/presets.ts         D5
-  adapters/gl/           D2  GLSL backend (phase 1)
-  adapters/react/        D5  R3F bindings (from three-psx/react)
-  adapters/gui/          D5  lil-gui panel (optional peer dep)
-  backends/tsl/          D2  gated by the spike
+packages/lopoly/
+  package.json           exports: "." | "./gui" | "./png" | "./backends/tsl"
+  src/
+    index.ts             stable barrel (Context, Frame, Features, LOOKS, …)
+    core/
+      features.ts        D3  typed feature union — the public surface
+      shared.ts          uniforms / MatOpts / deriveFeatures
+    context/
+      context.ts         D1  PSXContext
+      gltf.ts            D5  name flags / applyToGLTF helpers
+    compose/
+      glsl/              D3  chunk tables + compose* (WebGL)
+      tsl/               D2  TSL material emitter (backend)
+    passes/
+      graph.ts           D4  PSXFrame orchestration
+      gl/ · tsl/         post passes (quant / glow / blit / prime)
+      dialect.ts         WebGPU store-order flip
+    authoring/
+      bits.ts, clut.ts   D5  CLUT / rng
+    presets/
+      hardware.ts        resolutions, color bits, dither, scale
+      looks.ts           Look data; default look = period (hosts pass
+                         hollowmere / clean-hd by name)
+    adapters/
+      gui.ts             D5  lil-gui (optional peer)
+      png.ts             Node bake helper
+      # react/ later when a consumer asks
 ```
 
 Bun + biome + golden-image tests: a fixed procedural scene renders through
 the library and must match `readFrame()` baselines within tolerance — the
 same "browser check is the real safety net" role that guard plays here.
+Default look is **`period`** (hardware-faithful); game titles inject their
+own look at construction.
 
 ## Migration of the two consumers
 

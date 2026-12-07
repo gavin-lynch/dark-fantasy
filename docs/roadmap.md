@@ -509,6 +509,32 @@ tools/              stays (repo tooling, neither app nor package)
     Gate: two consecutive GREEN suites (the harness-touch bar from the
     maintenance notes, met attempt-1 twice) + all three bakes + verify.
 
+## Phase 3 — engine library hygiene (active queue)
+
+Boundary hygiene + lopoly layered layout so packages read as reusable
+engine libraries. Package _count_ stays four (`lopoly`, `@df/engine`,
+`@df/kit`, `@df/harness`) until a second consumer forces a split.
+Macro rule unchanged: no `@df/audio` / `@df/physics` / `@df/ai` packages
+without that consumer. Hypervizier re-principling and hon-meo adopt stay
+in On hold below.
+
+1. **Default look → `period`** — `PSXContext` / `PSXFrame` / engine `Frame`
+   default to `LOOKS.period`; Hollowmere passes `LOOKS.hollowmere`
+   explicitly (app, goldens that pin CRT, examples as needed).
+2. **HUD content inversion** — kit keeps draw primitives; Hollowmere
+   title/pause/victory chrome moves to `apps/dark-fantasy` (injected
+   subclass, same pattern as `HeroShape`).
+3. **lopoly layers** — reorganize `packages/lopoly/src` into
+   `core/` / `context/` / `compose/` / `passes/` / `authoring/` /
+   `presets/` / `adapters/` per [psx-engine-design.md](./psx-engine-design.md);
+   one package, named export subpaths (`./gui`, `./png`), drop wide `./*`.
+4. **Macro clarity** — optional engine megafile splits (same package),
+   dialog runtime out of `main.ts`, package README seams; still wait on
+   enemy FSM / registries / SkySpec.
+
+Gate each step: `bun run deps`, `bun run verify`, and two consecutive
+golden greens when the harness is touched.
+
 ## On hold — do not start without an explicit go
 
 - **hon-meo-murders integration** (user instruction, 2026-12-03): keep it
@@ -527,7 +553,7 @@ tools/              stays (repo tooling, neither app nor package)
   codebases eventually reorganize along hypervizier principles is
   UNDECIDED — it waits on further experimentation with hypervizier as a
   game-engine organizing principle, on hon-meo-murders. Surveyed
-  2026-12-04: the experiment is *live* (hon-meo is built on ~13
+  2026-12-04: the experiment is _live_ (hon-meo is built on ~13
   `@hypervizier/*` packages and mid-migration to declared frame phases) —
   see `docs/hypervizier-survey.md` for the mechanism, the evidence, and the
   falsifiable gate. Phase 2's layout is deliberately compatible: strata with

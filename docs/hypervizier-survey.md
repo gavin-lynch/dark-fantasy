@@ -18,22 +18,22 @@ for a game" to "watch this shape work for a game, and record where it binds".
   `trait-story`, …).
 - **The doctrine, written down**: `~/projects/garden-historical/garden-map/docs/
   HYPERVIZIER-GARDEN-CODEGEN-INTEGRATION-PLAN.md`. Three laws:
-  1. **Two trees, never conflated** — the *execution tree* (what runs, in what
-     order, with what dependencies) vs. the *domain tree* (what the thing IS).
+  1. **Two trees, never conflated** — the _execution tree_ (what runs, in what
+     order, with what dependencies) vs. the _domain tree_ (what the thing IS).
   2. **Machinery flows upward, content stays local** — generic orchestration
      becomes product; consumers keep their domain representation and interpret
      data through the product, never re-owning compiler/loader logic.
   3. **Declared boundaries with a status legend** — every file is Active Core /
      Transitional / Consumer / Preserve-and-Mine / Retire. Edges are law.
-  (The garden doc is a third application of the same doctrine — codegen. The
-  games are the fourth.)
+     (The garden doc is a third application of the same doctrine — codegen. The
+     games are the fourth.)
 
 ## The core mechanism, from the source
 
 `@hypervizier/capability` (`hypervizier-capability/src/index.ts`):
 
 > a capability is a named string carrying, as a phantom, the type of what it
-> provides; a *collected* capability is one many drivers provide together —
+> provides; a _collected_ capability is one many drivers provide together —
 > each gives one entry keyed by its `id`, a reader gets them all. The
 > declaration rides on the name … it imports nothing, so any bundle and any
 > project can hold it.
@@ -50,14 +50,14 @@ smarts live in the driver.**
   kernel, node, runner}` and `@trait/{state,story}` — all `file:` links into
   `~/work/midland`. The whole organizing stack, not a helper lib.
 - **Domain tree as graph data**: `GameProgress.campaignStory?: GraphData`
-  (`src/core/types.ts`) — the story *is* a hypervizier graph record in the save.
+  (`src/core/types.ts`) — the story _is_ a hypervizier graph record in the save.
 - **Execution tree as declared capability, in migration right now**:
   `src/core/engine/capabilities/framePhases.ts` —
   `FRAME_PHASES = collected<FramePhaseDeclaration>('game.frame.phases', 'duty')`.
-  Its header: *"Phase 2 of the hypervizier extension roadmap: entity-frame
+  Its header: _"Phase 2 of the hypervizier extension roadmap: entity-frame
   phase membership as declared data. Each P0-D frame owner declares one entry;
   the driver (`engine/drivers/frame.ts`) derives the ordered schedule from the
-  entries."* This is exactly the roadmap's pending re-principling — imperative
+  entries."_ This is exactly the roadmap's pending re-principling — imperative
   frame ownership becoming a collection the kernel interprets.
 - **The seams stay typed**: `src/core/play/visitContracts.ts` — commands in,
   observations out, presentation behind `VisitPresentationPort`, gameplay
@@ -70,14 +70,14 @@ smarts live in the driver.**
 
 Not an invented GameSpec — adoption of the mechanism hon-meo is proving:
 
-| dark-fantasy today | hypervizier-shaped Phase 3 |
-|---|---|
-| lopoly pass graph (D4) | already an execution tree — the most natural fit; pass membership/edges become collected-capability declarations, the frame driver derives the schedule |
-| `main.ts` boot choreography (manual `new Frame/Sfx/Hud/Feedback`) | subsystems contribute capability entries; an engine driver derives boot/frame order |
-| `WorldSpec` (the one declarative island) | the seed — grows as imperative glue becomes declarations |
-| kit rooms/dialogue/hero state machines | the trait family's territory (lifecycle, events, state) |
-| baked level trio (glb/json/heights) | the domain tree — unchanged; already pure data |
-| check-deps DAG | law-3's machinery already exists; capability *names* would join spec *types* as the declared edge |
+| dark-fantasy today                                                | hypervizier-shaped Phase 3                                                                                                                              |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| lopoly pass graph (D4)                                            | already an execution tree — the most natural fit; pass membership/edges become collected-capability declarations, the frame driver derives the schedule |
+| `main.ts` boot choreography (manual `new Frame/Sfx/Hud/Feedback`) | subsystems contribute capability entries; an engine driver derives boot/frame order                                                                     |
+| `WorldSpec` (the one declarative island)                          | the seed — grows as imperative glue becomes declarations                                                                                                |
+| kit rooms/dialogue/hero state machines                            | the trait family's territory (lifecycle, events, state)                                                                                                 |
+| baked level trio (glb/json/heights)                               | the domain tree — unchanged; already pure data                                                                                                          |
+| check-deps DAG                                                    | law-3's machinery already exists; capability _names_ would join spec _types_ as the declared edge                                                       |
 
 The golden suite is the re-principling's oracle: every declaration-ization
 step is judged byte-identical, which is a proof standard neither garden nor
