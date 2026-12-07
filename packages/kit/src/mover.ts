@@ -33,6 +33,9 @@ export interface MoverSpec {
   press: number;
 }
 
+/** metres: a controller nudge this small, standing still, is solver noise */
+const REST = 1e-3;
+
 const PROBE = [
   [0, 0],
   [0.15, 0],
@@ -194,6 +197,20 @@ export class KinematicMover<
     }
     if (s.vel.y > 0 && m.y < want.y - 1e-3 && !s.grounded && !s.floating) {
       s.vel.y = 0;
+    }
+    // Rapier's controller never settles a resting capsule: it hops a tenth of
+    // a millimetre between heights (and creeps on slopes), and the snapped
+    // picture of a camera following that flickers. Standing still holds.
+    if (
+      s.grounded &&
+      f.wasGrounded &&
+      want.x === 0 &&
+      want.z === 0 &&
+      s.carry.y === 0 &&
+      Math.abs(m.x) + Math.abs(m.y) + Math.abs(m.z) < REST
+    ) {
+      this.follow(s.pos);
+      return f;
     }
     s.pos.x += m.x;
     s.pos.y += m.y;
