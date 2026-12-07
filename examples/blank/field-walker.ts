@@ -3,20 +3,20 @@
 // toward the stick, hops a little (not while carrying), and slows under a
 // load. No roll, no sword, no water: the same mover, a different policy.
 import { GROUP, GRAVITY, groups } from "@df/engine/physics.ts";
-import type { Vec3 } from "@df/engine/camera.ts";
+import type { Vec3 } from "@df/core/camera/framing.ts";
 import type {
   JumpGate,
   LocomotionPolicy,
   MoverState,
-} from "@df/engine/locomotion.ts";
+} from "@df/core/motion/locomotion.ts";
 import {
   accelToward,
   jumpGate,
   stickWish,
   turnToward,
-} from "@df/engine/locomotion.ts";
-import type { IntentFrame } from "@df/engine/intents.ts";
-import { axis, held, hit } from "@df/engine/intents.ts";
+} from "@df/core/motion/locomotion.ts";
+import type { IntentFrame } from "@df/core/input/intents.ts";
+import { axis, held, hit } from "@df/core/input/intents.ts";
 import type { MoverSpec } from "@df/kit/mover.ts";
 
 const WALK = 2.6,

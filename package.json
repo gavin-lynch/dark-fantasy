@@ -10,7 +10,7 @@
     "lan": "bun serve.ts --lan",
     "check": "ultracite check",
     "fix": "ultracite fix",
-    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.serve.json && tsc --noEmit -p packages/lopoly/tsconfig.json && tsc --noEmit -p tsconfig.tools.json && tsc --noEmit -p tsconfig.test.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p packages/core/tsconfig.json && tsc --noEmit -p tsconfig.serve.json && tsc --noEmit -p packages/lopoly/tsconfig.json && tsc --noEmit -p tsconfig.tools.json && tsc --noEmit -p tsconfig.test.json",
     "deps": "bun scripts/check-deps.ts",
     "test": "bun test packages",
     "smoke": "bun tools/smoke.ts",
@@ -28,6 +28,7 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.9",
+    "@df/core": "workspace:*",
     "@df/engine": "workspace:*",
     "@df/harness": "workspace:*",
     "@df/kit": "workspace:*",

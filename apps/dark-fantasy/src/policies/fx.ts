@@ -1,7 +1,7 @@
 // Hollowmere's bursts: a gem's dozen glowing sparks, grey-blue spray off the
 // water's surface, and the clay-brown dust a landing or a slam kicks up.
 import * as THREE from "three";
-import type { Spray } from "@df/engine/particles.ts";
+import type { Spray } from "@df/core/fx/particles.ts";
 
 type Fire = (
   pos: THREE.Vector3,

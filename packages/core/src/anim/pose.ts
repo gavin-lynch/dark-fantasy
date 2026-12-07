@@ -5,7 +5,7 @@
 // mix one pose over another by weight. The rig that reads the channels and
 // the clips themselves are the title's; this is the maths both share.
 // Three.js-free.
-import { clamp } from "./v3.ts";
+import { clamp } from "../math/vec3.ts";
 
 export type PoseMap = Record<string, number>;
 /** a looping channel: [phase 0..1, value] keys */

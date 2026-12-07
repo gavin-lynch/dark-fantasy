@@ -4,7 +4,7 @@
 // keep.ts's), and the courtyard with its well, braziers, cart, hay, weapon rack, training dummy and
 // statues. KEEP's coordinates are the keep's footprint; everything else reads them from there.
 
-import { add, cross, norm } from "@df/engine/v3.ts";
+import { add, cross, norm } from "@df/core/math/vec3.ts";
 import * as THREE from "three";
 import type { Builder } from "@df/engine/builder.ts";
 import type { World } from "@df/engine/world.ts";

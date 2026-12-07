@@ -15,7 +15,7 @@ import { bake } from "@df/engine/bake.ts";
 import { Builder } from "@df/engine/builder.ts";
 import type { MatMesh } from "@df/engine/ps1.ts";
 import { mat, rng } from "@df/engine/ps1.ts";
-import { clamp, smoothstep } from "@df/engine/v3.ts";
+import { clamp, smoothstep } from "@df/core/math/vec3.ts";
 import type { World } from "@df/engine/world.ts";
 import * as THREE from "three";
 import type { buildLevel } from "./level.ts";

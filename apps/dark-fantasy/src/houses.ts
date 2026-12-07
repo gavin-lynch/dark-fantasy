@@ -5,7 +5,7 @@
 // furnishCottage dress the inside. enterable() is the shared front door.
 
 import type { Builder } from "@df/engine/builder.ts";
-import { add, dot, len, lerp3, mul, norm, sub } from "@df/engine/v3.ts";
+import { add, dot, len, lerp3, mul, norm, sub } from "@df/core/math/vec3.ts";
 import type { World } from "@df/engine/world.ts";
 import * as THREE from "three";
 import type { Hint, OpenMap, OpenSlot, PropDef } from "./structures.ts";

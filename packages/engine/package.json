@@ -1,36 +1,21 @@
 {
   "name": "@df/engine",
   "version": "0.2.0",
-  "description": "dark-fantasy systems layer: three-free contracts (camera, intents, locomotion, volumes, pose, timeline, env, particles, feel) plus input, physics, audio, world and the lopoly adapter seam.",
+  "description": "dark-fantasy systems layer: input devices, physics, audio, world, mesh building, textures, bake and the lopoly adapter seam, built on @df/core.",
   "type": "module",
   "exports": {
     "./audio.ts": "./src/audio.ts",
     "./bake.ts": "./src/bake.ts",
-    "./bindings.ts": "./src/bindings.ts",
     "./builder.ts": "./src/builder.ts",
-    "./camera.ts": "./src/camera.ts",
     "./cloth.ts": "./src/cloth.ts",
-    "./env.ts": "./src/env.ts",
-    "./events.ts": "./src/events.ts",
-    "./feel.ts": "./src/feel.ts",
     "./input.ts": "./src/input.ts",
-    "./intents.ts": "./src/intents.ts",
     "./load-compiled.ts": "./src/load-compiled.ts",
     "./load-world.ts": "./src/load-world.ts",
-    "./locomotion.ts": "./src/locomotion.ts",
-    "./motion.ts": "./src/motion.ts",
-    "./particles.ts": "./src/particles.ts",
-    "./paths.ts": "./src/paths.ts",
     "./physics.ts": "./src/physics.ts",
-    "./pose.ts": "./src/pose.ts",
     "./ps1.ts": "./src/ps1.ts",
-    "./scheduler.ts": "./src/scheduler.ts",
     "./song.ts": "./src/song.ts",
     "./textures.ts": "./src/textures.ts",
-    "./timeline.ts": "./src/timeline.ts",
     "./touch.ts": "./src/touch.ts",
-    "./v3.ts": "./src/v3.ts",
-    "./volumes.ts": "./src/volumes.ts",
     "./world-spec.ts": "./src/world-spec.ts",
     "./world.ts": "./src/world.ts"
   },
@@ -39,7 +24,8 @@
     "README.md"
   ],
   "dependencies": {
-    "lopoly": "workspace:^"
+    "lopoly": "workspace:^",
+    "@df/core": "workspace:^"
   },
   "peerDependencies": {
     "three": ">=0.150.0",

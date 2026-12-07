@@ -6,7 +6,16 @@
 
 import type { Vector3, Vector3Like } from "three";
 import type { Builder } from "./builder.ts";
-import { add, clamp, dot, len, mul, norm, smoothstep, sub } from "./v3.ts";
+import {
+  add,
+  clamp,
+  dot,
+  len,
+  mul,
+  norm,
+  smoothstep,
+  sub,
+} from "@df/core/math/vec3.ts";
 import type { Rgb, Room, World } from "./world.ts";
 
 type Vec = readonly number[];

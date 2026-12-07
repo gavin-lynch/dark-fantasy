@@ -29,9 +29,9 @@ import {
   initPhysics,
 } from "@df/engine/physics.ts";
 
-import { KeyActions } from "@df/engine/bindings.ts";
-import { composeIntents } from "@df/engine/intents.ts";
-import type { Spray } from "@df/engine/particles.ts";
+import { KeyActions } from "@df/core/input/bindings.ts";
+import { composeIntents } from "@df/core/input/intents.ts";
+import type { Spray } from "@df/core/fx/particles.ts";
 import { CameraRunner, worldCameraEnv } from "@df/kit/camera.ts";
 import { applyEnv, fogHex } from "@df/kit/env.ts";
 import { createFx } from "@df/kit/fx.ts";

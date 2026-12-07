@@ -6,7 +6,7 @@
 // what the water or a room does. Those are a FramingPolicy; the runner that
 // owns the state lives in @df/kit/camera.ts. Nothing here touches three.js, so
 // a headless sim or a different renderer can share it.
-import { damp, wrapA } from "./motion.ts";
+import { damp, wrapA } from "../math/scalar.ts";
 
 export interface Vec3 {
   x: number;

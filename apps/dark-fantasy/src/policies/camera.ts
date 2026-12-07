@@ -14,10 +14,10 @@ import type {
   FramingPolicy,
   Vec3,
   YawPull,
-} from "@df/engine/camera.ts";
-import { wrapA } from "@df/engine/motion.ts";
+} from "@df/core/camera/framing.ts";
+import { wrapA } from "@df/core/math/scalar.ts";
 import { waveY } from "@df/engine/physics.ts";
-import { clamp } from "@df/engine/v3.ts";
+import { clamp } from "@df/core/math/vec3.ts";
 import type { World } from "@df/engine/world.ts";
 import { CameraRunner, worldCameraEnv } from "@df/kit/camera.ts";
 import type { RoomFocus } from "@df/kit/rooms.ts";

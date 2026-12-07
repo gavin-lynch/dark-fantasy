@@ -15,6 +15,7 @@
   "include": [
     "apps/dark-fantasy/**/*.ts",
     "globals.d.ts",
+    "packages/core/**/*.ts",
     "packages/engine/**/*.ts",
     "packages/kit/**/*.ts",
     "examples/**/*.ts"

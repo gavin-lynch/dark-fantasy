@@ -13,7 +13,11 @@
 // smoothing, so they sit with the 320x240 picture instead of over it. The title screen shows a small legend of what
 // each button does; in play the glyphs speak for themselves (the HUD's prompts use the same ones).
 // In landscape the 4:3 picture leaves bars at the sides, so the stick and the buttons mostly sit on the bars.
-import type { TouchButton, TouchMap, TouchRead } from "./intents.ts";
+import type {
+  TouchButton,
+  TouchMap,
+  TouchRead,
+} from "@df/core/input/intents.ts";
 
 const BONE = "#f0e6d0",
   BONE_D = "#8a7a66",

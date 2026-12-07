@@ -1,0 +1,32 @@
+{
+  "name": "@df/core",
+  "version": "0.2.0",
+  "description": "dark-fantasy core: the three-free contracts every title and host shares (maths, time, input intents, camera framing, locomotion, volumes, animation, environment, particles). No three.js, no physics, no DOM.",
+  "type": "module",
+  "exports": {
+    "./anim/feel.ts": "./src/anim/feel.ts",
+    "./anim/pose.ts": "./src/anim/pose.ts",
+    "./camera/framing.ts": "./src/camera/framing.ts",
+    "./env/env.ts": "./src/env/env.ts",
+    "./fx/particles.ts": "./src/fx/particles.ts",
+    "./input/bindings.ts": "./src/input/bindings.ts",
+    "./input/intents.ts": "./src/input/intents.ts",
+    "./math/scalar.ts": "./src/math/scalar.ts",
+    "./math/vec3.ts": "./src/math/vec3.ts",
+    "./motion/locomotion.ts": "./src/motion/locomotion.ts",
+    "./motion/paths.ts": "./src/motion/paths.ts",
+    "./time/events.ts": "./src/time/events.ts",
+    "./time/scheduler.ts": "./src/time/scheduler.ts",
+    "./time/timeline.ts": "./src/time/timeline.ts",
+    "./volumes/volumes.ts": "./src/volumes/volumes.ts"
+  },
+  "files": [
+    "src",
+    "README.md"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gavin-lynch/dark-fantasy.git",
+    "directory": "packages/core"
+  }
+}

@@ -11,7 +11,7 @@
 // the hero LOOKS like. Pass KNIGHT to the kit's makeHero and the rig assembles
 // any such HeroShape definition.
 
-import { lerpV } from "@df/engine/motion.ts";
+import { lerpV } from "@df/core/math/scalar.ts";
 import { ps1Texture, texFromCanvas } from "@df/engine/ps1.ts";
 import {
   add,
@@ -21,7 +21,7 @@ import {
   mul,
   norm as nrm,
   sub,
-} from "@df/engine/v3.ts";
+} from "@df/core/math/vec3.ts";
 import type { BoneDef, HeroMesh, Vec3 } from "@df/kit/hero.ts";
 import * as THREE from "three";
 import { KNIGHT_CLIPS } from "./knight-clips.ts";

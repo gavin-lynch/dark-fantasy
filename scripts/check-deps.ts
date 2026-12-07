@@ -1,176 +1,158 @@
-// Dependency-direction guard for the Phase-2 layout (docs/roadmap.md).
-// Four packages, one matrix, and RESOLVED paths — not pattern guesses:
-// "../src/index.ts" from a nested lopoly folder is internal, the same words
-// elsewhere are an escape; only the resolved target knows the difference.
+// Dependency-direction guard: one table of packages and what each may
+// import, judged on RESOLVED targets, not pattern guesses ("../src/x.ts"
+// from a nested folder is internal; the same words elsewhere are an
+// escape — only the resolved path knows the difference).
 //
-//   packages/lopoly  nothing outside itself          (the publishable package)
-//   engine         three + lopoly via ps1.ts ONLY    (systems, content-free)
-//   kit            three + engine + kit              (mechanics, no content)
-//   src/game       anything                          (the content)
-//   engine contracts  other contracts only            (three-free, portable)
+//   core     nothing outside itself, not even three   (three-free, portable)
+//   lopoly   nothing outside itself but its externals (the publishable renderer)
+//   engine   core, and lopoly through ps1.ts ONLY      (systems, content-free)
+//   kit      core, engine                              (mechanics, no content)
+//   game     core, engine, kit                         (the content)
+//   harness  nothing; and nothing imports it           (tooling only)
 //
-// Kit types what it needs of the game structurally (sword.ts, rooms.ts: the
-// game satisfies the shape), so no kit file reaches into a title, statically
-// or through import(). Run with `bun run deps` (part of `bun run verify`).
+// Core's no-DOM rule is the compiler's: packages/core/tsconfig.json has no
+// DOM lib. Run with `bun run deps` (part of `bun run verify`).
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 
 const HERE = resolve(import.meta.dir, "..");
-const walk = (dir: string): string[] => {
-  const out: string[] = [];
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    if (entry.isDirectory()) {
-      out.push(...walk(join(dir, entry.name)));
-    } else if (entry.name.endsWith(".ts")) {
-      out.push(join(dir, entry.name));
-    }
-  }
-  return out;
+
+interface Rule {
+  /** the package's root, for resolving relative imports */
+  root: string;
+  /** the folders whose files are checked */
+  dirs: string[];
+  /** the bare specifiers that name it */
+  names: string[];
+  /** the other packages it may import */
+  allow: string[];
+  /** bare externals (three, rapier) are allowed unless this is set */
+  noExternals?: boolean;
+}
+
+const pkg = (...parts: string[]) => resolve(HERE, ...parts);
+const RULES: Record<string, Rule> = {
+  core: {
+    root: pkg("packages", "core"),
+    dirs: [pkg("packages", "core", "src")],
+    names: ["@df/core"],
+    allow: [],
+    noExternals: true,
+  },
+  lopoly: {
+    root: pkg("packages", "lopoly"),
+    dirs: [
+      pkg("packages", "lopoly", "src"),
+      pkg("packages", "lopoly", "example"),
+    ],
+    names: ["lopoly"],
+    allow: [],
+  },
+  engine: {
+    root: pkg("packages", "engine"),
+    dirs: [pkg("packages", "engine", "src")],
+    names: ["@df/engine"],
+    allow: ["core", "lopoly"],
+  },
+  kit: {
+    root: pkg("packages", "kit"),
+    dirs: [pkg("packages", "kit", "src")],
+    names: ["@df/kit"],
+    allow: ["core", "engine"],
+  },
+  game: {
+    root: pkg("apps", "dark-fantasy"),
+    dirs: [pkg("apps", "dark-fantasy", "src")],
+    names: ["@df/dark-fantasy"],
+    allow: ["core", "engine", "kit"],
+  },
+  harness: {
+    root: pkg("packages", "harness"),
+    dirs: [pkg("packages", "harness", "src")],
+    names: ["@df/harness"],
+    allow: [],
+  },
 };
-const isUnder = (path: string, ...roots: string[]) =>
-  roots.some((root) => path === root || path.startsWith(`${root}/`));
-const LOPOLY = resolve(HERE, "packages", "lopoly");
-const ENGINE = resolve(HERE, "packages", "engine");
-const KIT = resolve(HERE, "packages", "kit");
-const GAME = resolve(HERE, "apps", "dark-fantasy");
-const HARNESS = resolve(HERE, "packages", "harness");
+
+/** the one file of a package another may enter it through, when narrower than the package */
+const DOORS: Record<string, { from: string; to: string; file: string }> = {
+  "engine->lopoly": {
+    from: "engine",
+    to: "lopoly",
+    file: pkg("packages", "engine", "src", "ps1.ts"),
+  },
+};
+
+const walk = (dir: string): string[] =>
+  readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      return walk(full);
+    }
+    return entry.name.endsWith(".ts") ? [full] : [];
+  });
+const isUnder = (path: string, root: string) =>
+  path === root || path.startsWith(`${root}/`);
+const specifiers = (text: string) =>
+  [...text.matchAll(/(?:from|import)\s*\(?\s*"(?<spec>[^"]+)"/g)].map(
+    (match) => match.groups?.spec ?? ""
+  );
+
+/** which package an import lands in: a name, "external", or "outside" (a path in no package) */
+function targetOf(file: string, spec: string): string {
+  if (spec.startsWith("./") || spec.startsWith("../")) {
+    const path = resolve(dirname(file), spec);
+    const owner = Object.entries(RULES).find(([, rule]) =>
+      isUnder(path, rule.root)
+    );
+    return owner ? owner[0] : "outside";
+  }
+  const named = Object.entries(RULES).find(([, rule]) =>
+    rule.names.some((name) => spec === name || spec.startsWith(`${name}/`))
+  );
+  return named ? named[0] : "external";
+}
 
 let bad = 0;
-const violation = (file: string, why: string, spec: string) => {
-  console.log(`${relative(HERE, file)}: ${why} ("${spec}")`);
-  bad += 1;
-};
-const statics = (text: string) => [
-  ...[...text.matchAll(/from (?<spec>"[^"]+")/g)].map((match) =>
-    match[1].slice(1, -1)
-  ),
-];
-const resolved = (file: string, spec: string) =>
-  spec.startsWith("./") || spec.startsWith("../")
-    ? resolve(dirname(file), spec)
-    : null;
-
-// every package may import itself and any bare external (three, rapier)
-// the matrix says which OTHER resolved roots it may reach
-const MATRIX: Record<string, { dir: string[]; allow: string[] }> = {
-  lopoly: { dir: [join(LOPOLY, "src"), join(LOPOLY, "example")], allow: [] },
-  engine: { dir: [ENGINE], allow: [LOPOLY] },
-  kit: { dir: [KIT], allow: [ENGINE] },
-  game: { dir: [GAME], allow: [ENGINE, KIT] },
-  harness: { dir: [HARNESS], allow: [] },
-};
-
-for (const [name, rule] of Object.entries(MATRIX)) {
-  const SELF = {
-    lopoly: LOPOLY,
-    engine: ENGINE,
-    kit: KIT,
-    game: GAME,
-    harness: HARNESS,
-  }[name];
-  const files = rule.dir.flatMap(walk);
-  for (const file of files) {
-    for (const spec of statics(readFileSync(file, "utf8"))) {
-      const selfTarget = resolved(file, spec);
-      if (selfTarget && isUnder(selfTarget, SELF)) {
-        continue; // internal imports are the package's own business
-      }
-      // the engine door: lopoly is importable ONLY through engine/ps1.ts
-      if (name === "engine" && spec.startsWith("lopoly")) {
-        if (!file.endsWith("ps1.ts")) {
-          violation(
-            file,
-            "only the adapter (engine/ps1.ts) imports lopoly",
-            spec
-          );
-        }
-        continue;
-      }
-      if (spec.startsWith("@df/harness")) {
-        violation(
-          file,
-          "harness is tooling — no package or app imports it",
-          spec
-        );
-        continue;
-      }
-      if (spec.startsWith("@df/kit")) {
-        if (name === "engine" || name === "lopoly") {
-          violation(file, `${name} may not import the kit`, spec);
-        }
-        continue;
-      }
-      if (spec.startsWith("@df/engine")) {
-        if (name === "lopoly") {
-          violation(file, "lopoly may not import the engine", spec);
-        }
-        continue;
-      }
-      if (spec === "lopoly" || spec.startsWith("lopoly/")) {
-        if (name !== "engine") {
-          violation(
-            file,
-            `${name} may not import lopoly (engine/ps1.ts only)`,
-            spec
-          );
-        }
-        continue;
-      }
-      const target = resolved(file, spec);
-      if (target === null) {
-        continue; // bare external
-      }
-      if (isUnder(target, LOPOLY, ENGINE, KIT, GAME)) {
-        if (isUnder(target, LOPOLY) && name !== "engine") {
-          violation(file, "only engine/ps1.ts may reach lopoly", spec);
-        } else if (isUnder(target, ENGINE) && name === "lopoly") {
-          violation(file, "lopoly may not import the engine", spec);
-        } else if (
-          isUnder(target, KIT) &&
-          (name === "lopoly" || name === "engine")
-        ) {
-          violation(file, `${name} may not import the kit`, spec);
-        } else if (isUnder(target, GAME) && name !== "game") {
-          violation(file, `${name} may not import the game`, spec);
-        }
-      } else if (name === "lopoly") {
-        violation(file, "lopoly may not leave the package", spec);
+for (const [name, rule] of Object.entries(RULES)) {
+  for (const file of rule.dirs.flatMap(walk)) {
+    for (const spec of specifiers(readFileSync(file, "utf8"))) {
+      const target = targetOf(file, spec);
+      const why = verdict(name, rule, file, target);
+      if (why) {
+        console.log(`${relative(HERE, file)}: ${why} ("${spec}")`);
+        bad += 1;
       }
     }
   }
 }
 
-// the engine's contracts: the shared shapes and maths any title (or a host
-// with no three.js at all) can adopt. A contract imports only other
-// contracts: no three, no lopoly, no physics, no kit, no title.
-const CONTRACTS = new Set(
-  [
-    "bindings",
-    "camera",
-    "env",
-    "events",
-    "feel",
-    "intents",
-    "locomotion",
-    "motion",
-    "particles",
-    "paths",
-    "pose",
-    "scheduler",
-    "timeline",
-    "v3",
-    "volumes",
-  ].map((contract) => join(ENGINE, "src", `${contract}.ts`))
-);
-for (const file of CONTRACTS) {
-  for (const spec of statics(readFileSync(file, "utf8"))) {
-    const target = resolved(file, spec);
-    if (target === null) {
-      violation(file, "a contract imports no package", spec);
-    } else if (!CONTRACTS.has(target)) {
-      violation(file, "a contract imports only other contracts", spec);
-    }
+function verdict(
+  name: string,
+  rule: Rule,
+  file: string,
+  target: string
+): string | null {
+  if (target === name) {
+    return null;
   }
+  if (target === "external") {
+    return rule.noExternals ? `${name} imports no external package` : null;
+  }
+  if (target === "outside") {
+    return `${name} may not reach outside the packages`;
+  }
+  if (target === "harness") {
+    return "harness is tooling — no package or app imports it";
+  }
+  if (!rule.allow.includes(target)) {
+    return `${name} may not import ${target}`;
+  }
+  const door = DOORS[`${name}->${target}`];
+  if (door && file !== door.file) {
+    return `only ${relative(HERE, door.file)} may import ${target}`;
+  }
+  return null;
 }
 
 if (bad) {

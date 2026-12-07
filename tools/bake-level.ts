@@ -182,6 +182,7 @@ writeFileSync(
     <script type="importmap">
       {
         "imports": {
+          "@df/core/": "/packages/core/src/",
           "@df/engine/": "/packages/engine/src/",
         "lopoly": "/packages/lopoly/src/index.ts",
           "three": "/node_modules/three/build/three.module.js",

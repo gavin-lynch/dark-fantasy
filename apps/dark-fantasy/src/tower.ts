@@ -10,7 +10,7 @@
 // magic (the rune circle, orbiting orbs, floating books, the orrery, the cauldron's glow) is main.js's.
 
 import type { Builder } from "@df/engine/builder.ts";
-import { lerpV } from "@df/engine/motion.ts";
+import { lerpV } from "@df/core/math/scalar.ts";
 import type { World } from "@df/engine/world.ts";
 import * as THREE from "three";
 import type * as Structures from "./structures.ts";

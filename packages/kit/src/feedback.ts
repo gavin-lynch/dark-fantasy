@@ -4,7 +4,7 @@
 // the sword, the enemies' events, a skull coming in — call in; the game step
 // ticks it once per frame; the HUD and the camera read it. How fast each
 // meter falls is the title's (FeelRates).
-import { decay, jolt, kick } from "@df/engine/feel.ts";
+import { decay, jolt, kick } from "@df/core/anim/feel.ts";
 
 /** each meter's fall, per second */
 export interface FeelRates {

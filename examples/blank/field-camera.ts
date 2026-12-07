@@ -13,9 +13,9 @@ import type {
   OrbitInput,
   Vec3,
   YawPull,
-} from "@df/engine/camera.ts";
-import { damp, lerp, wrapA } from "@df/engine/motion.ts";
-import { clamp } from "@df/engine/v3.ts";
+} from "@df/core/camera/framing.ts";
+import { damp, lerp, wrapA } from "@df/core/math/scalar.ts";
+import { clamp } from "@df/core/math/vec3.ts";
 
 export const ZOOM_PRESETS = [
   { name: "Close", t: 0 },

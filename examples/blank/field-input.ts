@@ -6,8 +6,8 @@
 // triangle cycle the zoom presets; R, the right-stick click or the touch
 // square recentre behind the walker; the wheel zooms. The same engine path
 // that reads Hollowmere's jump and sword reads these.
-import type { InputMap, IntentFrame } from "@df/engine/intents.ts";
-import { axis, hit } from "@df/engine/intents.ts";
+import type { InputMap, IntentFrame } from "@df/core/input/intents.ts";
+import { axis, hit } from "@df/core/input/intents.ts";
 import type { FieldInput } from "./field-camera.ts";
 
 export const FIELD_INPUT: InputMap = {

@@ -4,8 +4,8 @@
 // shift / circle rolls (held in the water, dives), F / J / triangle / a left
 // click swing the sword; the menus take start on the title, pause anywhere and
 // flip pages while paused. The engine only sees the names.
-import type { InputMap, IntentFrame } from "@df/engine/intents.ts";
-import { axis, held, hit } from "@df/engine/intents.ts";
+import type { InputMap, IntentFrame } from "@df/core/input/intents.ts";
+import { axis, held, hit } from "@df/core/input/intents.ts";
 
 export const HOLLOWMERE_INPUT: InputMap = {
   keys: {

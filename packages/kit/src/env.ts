@@ -3,7 +3,7 @@
 // range and when it is swapped out (under water, indoors).
 import * as THREE from "three";
 import { setAmbient, setLight } from "@df/engine/ps1.ts";
-import type { EnvState, RGB } from "@df/engine/env.ts";
+import type { EnvState, RGB } from "@df/core/env/env.ts";
 
 const col = (rgb: RGB) => new THREE.Color(rgb.r, rgb.g, rgb.b);
 

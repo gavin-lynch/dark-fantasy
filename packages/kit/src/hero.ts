@@ -9,12 +9,12 @@
 // 3 rows of 64x32 on the head page).
 // landings, skids, banking, the roll, pushing, swimming, diving, climbing out and cheering.
 
-import { damp } from "@df/engine/motion.ts";
-import type { Clip, CycleKeys, PoseMap } from "@df/engine/pose.ts";
-import { cycle, ease, mixPose, sampleClip } from "@df/engine/pose.ts";
+import { damp } from "@df/core/math/scalar.ts";
+import type { Clip, CycleKeys, PoseMap } from "@df/core/anim/pose.ts";
+import { cycle, ease, mixPose, sampleClip } from "@df/core/anim/pose.ts";
 import type { Mat } from "@df/engine/ps1.ts";
 import { mat } from "@df/engine/ps1.ts";
-import { clamp } from "@df/engine/v3.ts";
+import { clamp } from "@df/core/math/vec3.ts";
 import * as THREE from "three";
 
 /** the biped rig's joint channels: every pose this rig mixes names these */

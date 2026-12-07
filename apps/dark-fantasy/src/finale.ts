@@ -6,7 +6,7 @@
 
 import type { MatMesh } from "@df/engine/ps1.ts";
 import { mat, setFog } from "@df/engine/ps1.ts";
-import { Timeline } from "@df/engine/timeline.ts";
+import { Timeline } from "@df/core/time/timeline.ts";
 import { applyEnv, fogHex } from "@df/kit/env.ts";
 import * as THREE from "three";
 import type { Enemies } from "./enemies.ts";

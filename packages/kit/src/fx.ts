@@ -9,8 +9,8 @@ import {
   particleScale,
   ringVelocity,
   stepParticle,
-} from "@df/engine/particles.ts";
-import type { Particle, Spray } from "@df/engine/particles.ts";
+} from "@df/core/fx/particles.ts";
+import type { Particle, Spray } from "@df/core/fx/particles.ts";
 
 export type BitMesh = MatMesh & { userData: Particle };
 

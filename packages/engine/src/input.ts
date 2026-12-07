@@ -4,9 +4,13 @@
 // flow (start, pause, the pause pages) and the PS1 feature toggles (1-6).
 
 import type { Audio } from "./audio.ts";
-import { KeyActions } from "./bindings.ts";
-import type { InputMap, IntentFrame, PadState } from "./intents.ts";
-import { composeIntents } from "./intents.ts";
+import { KeyActions } from "@df/core/input/bindings.ts";
+import type {
+  InputMap,
+  IntentFrame,
+  PadState,
+} from "@df/core/input/intents.ts";
+import { composeIntents } from "@df/core/input/intents.ts";
 import type { Frame } from "./ps1.ts";
 import { features, setFeature } from "./ps1.ts";
 import { Touch } from "./touch.ts";

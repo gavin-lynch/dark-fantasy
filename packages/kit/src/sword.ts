@@ -2,7 +2,7 @@
 // drawn as a ribbon added on that fades behind it), what a hit looks and sounds
 // like, and the villagers' opinions of it.
 
-import type { Spray } from "@df/engine/particles.ts";
+import type { Spray } from "@df/core/fx/particles.ts";
 import { mat } from "@df/engine/ps1.ts";
 import * as THREE from "three";
 // what the sword needs of sound, typed structurally (game/sfx.ts satisfies it)

@@ -1,8 +1,8 @@
 // The field's climate: a day clock keyed across the sun's path (Hon-Meo's
 // time-of-day keyframes, in miniature): a peach morning, a white noon, a gold
 // evening, a blue night, round again. One full day is DAY seconds.
-import type { Climate, EnvState } from "@df/engine/env.ts";
-import { sampleEnv } from "@df/engine/env.ts";
+import type { Climate, EnvState } from "@df/core/env/env.ts";
+import { sampleEnv } from "@df/core/env/env.ts";
 
 export const DAY = 120;
 

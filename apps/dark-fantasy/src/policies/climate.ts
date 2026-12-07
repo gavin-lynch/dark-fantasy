@@ -2,8 +2,8 @@
 // then dawn, the one change of weather the valley ever has. The finale's
 // dawn ramp (0 to 1) is the only clock.
 import * as THREE from "three";
-import { mixEnv } from "@df/engine/env.ts";
-import type { Climate, EnvState } from "@df/engine/env.ts";
+import { mixEnv } from "@df/core/env/env.ts";
+import type { Climate, EnvState } from "@df/core/env/env.ts";
 import { DAWN, DAWN_SUN, LIGHT, SUN } from "../lights.ts";
 import { DAWN_FOG, FOG_COLOR } from "../texture-painters.ts";
 

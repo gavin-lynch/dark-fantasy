@@ -4,7 +4,7 @@
 // keep, the bridge and the houses are assembled from.
 
 import type { Builder } from "@df/engine/builder.ts";
-import { add, cross, len, mul, norm, sub } from "@df/engine/v3.ts";
+import { add, cross, len, mul, norm, sub } from "@df/core/math/vec3.ts";
 import type { World, WorldBoxOpts } from "@df/engine/world.ts";
 import * as THREE from "three";
 

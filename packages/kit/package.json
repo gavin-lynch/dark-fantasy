@@ -20,7 +20,8 @@
     "README.md"
   ],
   "dependencies": {
-    "@df/engine": "workspace:^"
+    "@df/engine": "workspace:^",
+    "@df/core": "workspace:^"
   },
   "peerDependencies": {
     "three": ">=0.150.0"

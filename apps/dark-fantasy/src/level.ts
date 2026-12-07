@@ -48,7 +48,7 @@ import {
   rock,
 } from "./structures.ts";
 
-import { add, mul, norm } from "@df/engine/v3.ts";
+import { add, mul, norm } from "@df/core/math/vec3.ts";
 
 export type { Hint, OpenSlot, PropDef } from "./structures.ts";
 export {

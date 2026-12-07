@@ -2,8 +2,8 @@
 // and run gaits, the sword's ATTACKS choreography, and the hurt / downed /
 // guard reactions. Pure data plus the K key helper; the rig channels it
 // names are @df/kit/hero.ts CH, the sampling maths is @df/engine/pose.ts.
-import { prepareClip } from "@df/engine/pose.ts";
-import type { PoseMap } from "@df/engine/pose.ts";
+import { prepareClip } from "@df/core/anim/pose.ts";
+import type { PoseMap } from "@df/core/anim/pose.ts";
 import type { Gait, HeroClips } from "@df/kit/hero.ts";
 
 export type AttackKey = [number, PoseMap];

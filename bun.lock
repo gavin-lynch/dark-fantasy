@@ -9,6 +9,7 @@
       },
       "devDependencies": {
         "@biomejs/biome": "^2.6.9",
+        "@df/core": "workspace:*",
         "@df/engine": "workspace:*",
         "@df/harness": "workspace:*",
         "@df/kit": "workspace:*",
@@ -24,16 +25,22 @@
       "name": "@df/dark-fantasy",
       "version": "0.1.0",
       "dependencies": {
+        "@df/core": "workspace:*",
         "@df/engine": "workspace:*",
         "@df/kit": "workspace:*",
         "@dimforge/rapier3d-compat": "^0.21.0",
         "three": "^0.180.0",
       },
     },
+    "packages/core": {
+      "name": "@df/core",
+      "version": "0.2.0",
+    },
     "packages/engine": {
       "name": "@df/engine",
       "version": "0.2.0",
       "dependencies": {
+        "@df/core": "workspace:^",
         "lopoly": "workspace:^",
       },
       "peerDependencies": {
@@ -52,6 +59,7 @@
       "name": "@df/kit",
       "version": "0.2.0",
       "dependencies": {
+        "@df/core": "workspace:^",
         "@df/engine": "workspace:^",
       },
       "peerDependencies": {
@@ -104,6 +112,8 @@
     "@clack/core": ["@clack/core@1.6.0", "", { "dependencies": { "fast-string-width": "^3.0.2", "fast-wrap-ansi": "^0.2.0", "sisteransi": "^2.0.0" } }, "sha512-4GZynIB2IIe431odxesswvWTCP6orvqd6e2b07b3VFWBQRqUqIHc/EPIZwFoKS692QBp+ooPuXKaJV8g4kXuYA=="],
 
     "@clack/prompts": ["@clack/prompts@1.9.0", "", { "dependencies": { "@clack/core": "1.6.0", "fast-string-width": "^3.0.2", "fast-wrap-ansi": "^0.2.0", "sisteransi": "^2.0.0" } }, "sha512-tEj8X2No2A1c9NDnZECxiiJ8TP3vmFlN9tLlLeSaMqVW4tUmVG2R4qpv/eP4zymWxnymYLkLcIYVV0VcWj3RCQ=="],
+
+    "@df/core": ["@df/core@workspace:packages/core"],
 
     "@df/dark-fantasy": ["@df/dark-fantasy@workspace:apps/dark-fantasy"],
 

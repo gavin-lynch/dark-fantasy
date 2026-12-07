@@ -5,14 +5,14 @@
 // jumps, modes, what a push does — to the title's LocomotionPolicy.
 import type * as R from "@dimforge/rapier3d-compat";
 import { RAPIER } from "@df/engine/physics.ts";
-import type { Vec3 } from "@df/engine/camera.ts";
+import type { Vec3 } from "@df/core/camera/framing.ts";
 import type {
   Contact,
   LocomotionPolicy,
   MoveFrame,
   MoverState,
-} from "@df/engine/locomotion.ts";
-import { contactBand } from "@df/engine/locomotion.ts";
+} from "@df/core/motion/locomotion.ts";
+import { contactBand } from "@df/core/motion/locomotion.ts";
 
 export interface MoverSpec {
   radius: number;

@@ -2,8 +2,8 @@
 // card shows on the enter edge and fades with the eased weight, and the spots
 // you can act on, found by reach (Hon-Meo's door and examination prompts, in
 // miniature). The overlay is plain DOM: the blank game has no HUD.
-import type { Volume } from "@df/engine/volumes.ts";
-import { VolumeField, nearest } from "@df/engine/volumes.ts";
+import type { Volume } from "@df/core/volumes/volumes.ts";
+import { VolumeField, nearest } from "@df/core/volumes/volumes.ts";
 
 export interface Place extends Volume {
   name: string;

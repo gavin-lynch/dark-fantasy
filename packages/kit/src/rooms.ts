@@ -5,11 +5,11 @@
 // crosses the house), the knight's colours lift out of the gloom, and the
 // room's or valley-place's name shows on a card off the enter edge.
 
-import { damp } from "@df/engine/motion.ts";
+import { damp } from "@df/core/math/scalar.ts";
 import { U } from "@df/engine/ps1.ts";
-import { smoothstep as smooth } from "@df/engine/v3.ts";
-import type { Volume } from "@df/engine/volumes.ts";
-import { crosses, VolumeField } from "@df/engine/volumes.ts";
+import { smoothstep as smooth } from "@df/core/math/vec3.ts";
+import type { Volume } from "@df/core/volumes/volumes.ts";
+import { crosses, VolumeField } from "@df/core/volumes/volumes.ts";
 import type { World } from "@df/engine/world.ts";
 import * as THREE from "three";
 import type { makeHero } from "./hero.ts";

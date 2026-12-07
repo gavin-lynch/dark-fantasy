@@ -5,7 +5,7 @@
 // near a doorway (a camera's way into a room, a light), whether a sight line
 // passes through one (walls that fade), and which target is nearest within
 // reach (talk, examine, a door prompt). Three.js-free.
-import { damp } from "./motion.ts";
+import { damp } from "../math/scalar.ts";
 
 interface Point {
   x: number;

@@ -4,7 +4,7 @@
 // leaving a wake. Swim out near it and it stalks you, then charges and bites, and backs off before it tries again.
 // All low-poly and flat shaded, painted in code, seen through the half-clear water.
 
-import { damp, wrapA } from "@df/engine/motion.ts";
+import { damp, wrapA } from "@df/core/math/scalar.ts";
 import { mat, ps1Texture } from "@df/engine/ps1.ts";
 import { defineSprite, spriteTex } from "@df/engine/textures.ts";
 import * as THREE from "three";

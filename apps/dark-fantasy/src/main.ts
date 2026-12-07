@@ -4,7 +4,7 @@
 import type { MatMesh } from "@df/engine/ps1.ts";
 import { Frame, features, mat, setFog, setLight, U } from "@df/engine/ps1.ts";
 import { spriteTex } from "@df/engine/textures.ts";
-import { nearest } from "@df/engine/volumes.ts";
+import { nearest } from "@df/core/volumes/volumes.ts";
 import { applyEnv } from "@df/kit/env.ts";
 import * as THREE from "three";
 import { talkStep } from "./dialog-runtime.ts";
@@ -40,12 +40,12 @@ import {
 } from "@df/engine/physics.ts";
 
 import { Banner } from "@df/engine/cloth.ts";
-import { EventRouter } from "@df/engine/events.ts";
+import { EventRouter } from "@df/core/time/events.ts";
 import { createInput } from "@df/engine/input.ts";
-import { damp, wrapA } from "@df/engine/motion.ts";
-import type { Waypoint } from "@df/engine/paths.ts";
-import { Waypath } from "@df/engine/paths.ts";
-import { Scheduler } from "@df/engine/scheduler.ts";
+import { damp, wrapA } from "@df/core/math/scalar.ts";
+import type { Waypoint } from "@df/core/motion/paths.ts";
+import { Waypath } from "@df/core/motion/paths.ts";
+import { Scheduler } from "@df/core/time/scheduler.ts";
 import { Feedback } from "@df/kit/feedback.ts";
 import { createFx } from "@df/kit/fx.ts";
 import { createRooms } from "@df/kit/rooms.ts";

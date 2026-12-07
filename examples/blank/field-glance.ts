@@ -3,7 +3,7 @@
 // engine's envelope. The rig keeps running underneath, so the hand-back is
 // seamless; any manual camera input ends it at once.
 import * as THREE from "three";
-import { envelope } from "@df/engine/timeline.ts";
+import { envelope } from "@df/core/time/timeline.ts";
 
 const RISE = 0.45,
   HOLD = 1.1,

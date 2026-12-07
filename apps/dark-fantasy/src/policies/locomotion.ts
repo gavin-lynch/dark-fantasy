@@ -7,16 +7,16 @@ import type {
   Contact,
   LocomotionPolicy,
   MoveFrame,
-} from "@df/engine/locomotion.ts";
+} from "@df/core/motion/locomotion.ts";
 import {
   accelToward,
   jumpGate,
   stickWish,
   turnToward,
-} from "@df/engine/locomotion.ts";
-import { damp, wrapA } from "@df/engine/motion.ts";
+} from "@df/core/motion/locomotion.ts";
+import { damp, wrapA } from "@df/core/math/scalar.ts";
 import { flags, GRAVITY, GROUP, groups, waveY } from "@df/engine/physics.ts";
-import { clamp } from "@df/engine/v3.ts";
+import { clamp } from "@df/core/math/vec3.ts";
 import type { MoverSpec } from "@df/kit/mover.ts";
 import type { RigidBody } from "@dimforge/rapier3d-compat";
 import * as THREE from "three";

@@ -7,16 +7,16 @@ import type {
   CameraState,
   FramingPolicy,
   Vec3,
-} from "@df/engine/camera.ts";
+} from "@df/core/camera/framing.ts";
 import {
   applyYawPull,
   boomStep,
   focusOf,
   followStep,
   orbitDir,
-} from "@df/engine/camera.ts";
-import { damp } from "@df/engine/motion.ts";
-import { clamp } from "@df/engine/v3.ts";
+} from "@df/core/camera/framing.ts";
+import { damp } from "@df/core/math/scalar.ts";
+import { clamp } from "@df/core/math/vec3.ts";
 import type { World } from "@df/engine/world.ts";
 
 export class CameraRunner<

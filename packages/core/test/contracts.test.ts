@@ -2,25 +2,31 @@
 // data in, plain data out. These tests pin their behaviour so the package
 // re-cut can move them without changing what they do.
 import { describe, expect, test } from "bun:test";
-import type { KeyActions } from "../src/bindings.ts";
-import type { EnvState } from "../src/env.ts";
-import { mixEnv, sampleEnv } from "../src/env.ts";
-import { EventRouter } from "../src/events.ts";
-import { decay, jolt, kick } from "../src/feel.ts";
-import type { InputMap } from "../src/intents.ts";
-import { axis, composeIntents, held, hit } from "../src/intents.ts";
+import type { KeyActions } from "../src/input/bindings.ts";
+import type { EnvState } from "../src/env/env.ts";
+import { mixEnv, sampleEnv } from "../src/env/env.ts";
+import { EventRouter } from "../src/time/events.ts";
+import { decay, jolt, kick } from "../src/anim/feel.ts";
+import type { InputMap } from "../src/input/intents.ts";
+import { axis, composeIntents, held, hit } from "../src/input/intents.ts";
 import {
   accelToward,
   contactBand,
   jumpGate,
   stickWish,
   turnToward,
-} from "../src/locomotion.ts";
-import { damp, lerp, lerpV, Timer, wrapA } from "../src/motion.ts";
-import { Waypath } from "../src/paths.ts";
-import { cycle, ease, mixPose, prepareClip, sampleClip } from "../src/pose.ts";
-import { Scheduler } from "../src/scheduler.ts";
-import { envelope, Timeline } from "../src/timeline.ts";
+} from "../src/motion/locomotion.ts";
+import { damp, lerp, lerpV, Timer, wrapA } from "../src/math/scalar.ts";
+import { Waypath } from "../src/motion/paths.ts";
+import {
+  cycle,
+  ease,
+  mixPose,
+  prepareClip,
+  sampleClip,
+} from "../src/anim/pose.ts";
+import { Scheduler } from "../src/time/scheduler.ts";
+import { envelope, Timeline } from "../src/time/timeline.ts";
 import {
   add,
   clamp,
@@ -32,8 +38,13 @@ import {
   norm,
   smoothstep,
   sub,
-} from "../src/v3.ts";
-import { contains, crosses, nearest, VolumeField } from "../src/volumes.ts";
+} from "../src/math/vec3.ts";
+import {
+  contains,
+  crosses,
+  nearest,
+  VolumeField,
+} from "../src/volumes/volumes.ts";
 
 describe("v3 and motion maths", () => {
   test("vector helpers", () => {

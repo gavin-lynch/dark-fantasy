@@ -2,7 +2,7 @@
 // queries everything else uses — ground underfoot, pushing out of walls, ceilings, sun/shadow rays,
 // camera clearance — plus STEP, the highest ledge you walk up without jumping.
 import * as THREE from "three";
-import { clamp } from "./v3.ts";
+import { clamp } from "@df/core/math/vec3.ts";
 
 export const STEP = 0.48;
 
