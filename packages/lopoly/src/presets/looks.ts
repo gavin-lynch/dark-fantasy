@@ -55,8 +55,8 @@ export interface CrtLook {
   white: number;
 }
 
-/** CRT constants tuned for the `hollowmere` named look (not the library
- * default — `LOOKS.period` boots with `crt: null`). */
+/** A tuned CRT dressing a title look can wear (not the library default —
+ * `LOOKS.period` boots with `crt: null`). */
 export const CRT: CrtLook = {
   lines: 0.46,
   glow: 0.34,
@@ -102,9 +102,9 @@ export interface Look {
 }
 
 /**
- * The named looks. Library constructors default to `period`. Title looks
- * (e.g. `hollowmere`) are data hosts pass by name; `hollowmere`'s numbers
- * match the pre-table hardcoded picture (golden pairs prove the move).
+ * The library's named looks. Constructors default to `period`. A title's
+ * own look is a Look record it keeps and passes in (Hollowmere's lives in
+ * apps/dark-fantasy/src/look.ts).
  */
 export const LOOKS: Record<string, Look> = {
   /** library default — hardware faithful: 320x240, 15-bit dither, snap,
@@ -117,16 +117,6 @@ export const LOOKS: Record<string, Look> = {
     affine: true,
     wobble: { amp: [0, 0, 0], holdFps: 15 },
     fog: { near: 4, far: 30, tail: null },
-  },
-  /** Hollowmere's title look: period kit + CRT dressing + layered fog */
-  hollowmere: {
-    crt: CRT,
-    lowRes: [320, 240],
-    quantize: true,
-    snap: true,
-    affine: true,
-    wobble: { amp: [0, 0, 0], holdFps: 15 },
-    fog: { near: 26, far: 170, tail: { a: 0.55, near: 160, far: 1150 } },
   },
   /** nothing on: native resolution, perspective-correct uv, full colour,
    * single-band haze — the same valley without the period */

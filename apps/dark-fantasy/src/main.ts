@@ -1,15 +1,7 @@
 // Hollowmere: a small dark-fantasy PS1-style game. A knight in a village stuck in endless dusk under Blackspire
 // Keep: run, jump, climb, swim, and gather the fifteen soul shards.
 import * as THREE from "three";
-import {
-  Frame,
-  LOOKS,
-  U,
-  features,
-  mat,
-  setLight,
-  setFog,
-} from "@df/engine/ps1.ts";
+import { Frame, U, features, mat, setLight, setFog } from "@df/engine/ps1.ts";
 import { spriteTex } from "@df/engine/textures.ts";
 import { buildLevel, WATER_Y, CY } from "./level.ts";
 import { FOG_COLOR } from "./texture-painters.ts";
@@ -18,6 +10,7 @@ import { Player } from "./player.ts";
 import { createFollowCam } from "./policies/camera.ts";
 import { HOLLOWMERE_INPUT, knightInput } from "./policies/input.ts";
 import { HOLLOWMERE_FEEL } from "./policies/feel.ts";
+import { pickLook } from "./look.ts";
 import { DUSK_ENV } from "./policies/climate.ts";
 import { hollowmereFx } from "./policies/fx.ts";
 import { applyEnv } from "@df/kit/env.ts";
@@ -82,7 +75,7 @@ const params = new URLSearchParams(location.search);
 // WebGPU (roadmap item 11); the door lives in engine/ps1.ts, where the
 // context mints — absent or gpu=gl is the classic WebGL path
 // this title's picture: ?look= picks a named Look; absent/unknown → hollowmere
-const look = LOOKS[params.get("look") ?? "hollowmere"] ?? LOOKS.hollowmere;
+const look = pickLook(params.get("look"));
 const canvas = document.querySelector<HTMLCanvasElement>("#c");
 const frame = new Frame(canvas, look);
 const scene = new THREE.Scene();
