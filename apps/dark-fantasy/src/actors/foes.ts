@@ -10,7 +10,7 @@ import { FOES } from "../content/foes.ts";
 import type { Sfx } from "../presentation/sfx.ts";
 import type { Level } from "../world/level.ts";
 import type { HollowmereProps } from "../world/shared/props.ts";
-import type { Foe } from "./enemies/enemies.ts";
+import type { Foe } from "./enemies/types.ts";
 import { Enemies } from "./enemies/enemies.ts";
 import type { TreeItem } from "./fauna/trees.ts";
 import { Trees } from "./fauna/trees.ts";

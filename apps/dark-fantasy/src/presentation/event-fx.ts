@@ -6,7 +6,7 @@ import { EventRouter } from "@df/core/time/events.ts";
 import type { Feedback } from "@df/runtime/fx/feedback.ts";
 import type { createFx } from "@df/runtime/fx/particles.ts";
 import * as THREE from "three";
-import type { EnemyEvent } from "../actors/enemies/enemies.ts";
+import type { EnemyEvent } from "../actors/enemies/types.ts";
 import type { TreeEvent } from "../actors/fauna/trees.ts";
 import type { PlayerEvent } from "../actors/player/player.ts";
 import type { SwordHitEvent } from "../actors/player/sword.ts";

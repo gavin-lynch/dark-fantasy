@@ -1,0 +1,187 @@
+// The shapes of the dead: what each kind is (its stats), what a foe carries while it is up (state,
+// rig, wander, hit), what it means to do this step (its intent), and what it reports to the shell.
+import type * as THREE from "three";
+import type { Collider, RigidBody } from "@dimforge/rapier3d-compat";
+import type { Physics } from "@df/sim/physics.ts";
+import type { Mat } from "@df/render/material/material.ts";
+import type { FoeOpts } from "../../shell/types.ts";
+
+export type Vec2 = [number, number];
+export type Rng = () => number;
+export type Prop = Physics["props"][number];
+/** joint.axis -> angle (and "body.y" -> height): a pose, or a pose's target */
+export type Pose = Record<string, number>;
+export type Axis = "x" | "y" | "z";
+
+export type FoeKind = "thrall" | "brute" | "bat";
+export type FoeState =
+  | "buried"
+  | "rise"
+  | "idle"
+  | "alert"
+  | "chase"
+  | "windup"
+  | "strike"
+  | "recover"
+  | "stagger"
+  | "return"
+  | "hover"
+  | "circle"
+  | "swoop"
+  | "climb";
+
+/** a thrall's or brute's numbers: capsule, gait, sight and the timing of its blow */
+export interface WalkerStats {
+  hp: number;
+  half: number;
+  rad: number;
+  h: number;
+  walk: number;
+  run: number;
+  sight: number;
+  reach: number;
+  wind: number;
+  strike: number;
+  rec: number;
+  stag: number;
+  turn: number;
+  dmg: number;
+  knock: number;
+  lunge: number;
+  eye: string;
+}
+export interface BatStats {
+  hp: number;
+  h: number;
+  r: number;
+  sight: number;
+  eye: string;
+}
+
+/** spawn options: FoeOpts, plus whether a thrall wears its shroud */
+export interface SpawnOpts extends FoeOpts {
+  shroud?: boolean;
+}
+
+/** a bat's wing: which side (1 left, -1 right) and the geometry rebuilt each frame */
+export interface BatWing {
+  sd: number;
+  g: THREE.BufferGeometry;
+}
+/** a bat wing's frame: arm beat, hand beat, fold and sweep (see wing()) */
+export interface WingPose {
+  a: number;
+  ao: number;
+  fold: number;
+  sweep: number;
+}
+interface Wander {
+  x: number;
+  z: number;
+  t: number;
+}
+export interface Rig {
+  root: THREE.Group;
+  J: Record<string, THREE.Object3D>;
+  parts: THREE.Object3D[];
+}
+/** the push direction of a hit, on the ground plane */
+export interface HitDir {
+  x: number;
+  z: number;
+}
+
+interface FoeBase {
+  kind: FoeKind;
+  home: THREE.Vector3;
+  o: SpawnOpts;
+  seed: number;
+  r: Rng;
+  alive: boolean;
+  hp: number;
+  pos: THREE.Vector3;
+  vel: THREE.Vector3;
+  yaw: number;
+  state: FoeState;
+  st: number;
+  cd: number;
+  flash: number;
+  phase: number;
+  speed: number;
+  hits: number;
+  cur: Pose;
+  wander: Wander | null;
+  deadT: number;
+  grounded: boolean;
+  orbit: number;
+  struck?: boolean;
+  mat: Mat;
+  thin: Mat;
+  eyeMat: Mat;
+  eyeCol: THREE.Color;
+  root: THREE.Object3D;
+  J: Record<string, THREE.Object3D>;
+  parts: THREE.Object3D[];
+  shadow?: THREE.Object3D;
+  // thralls' and brutes' kinematic capsule (null once destroyed)
+  body?: RigidBody | null;
+  col?: Collider | null;
+}
+export interface WalkerFoe<Kind extends "thrall" | "brute" = "thrall" | "brute">
+  extends FoeBase {
+  kind: Kind;
+  K: WalkerStats;
+}
+export interface BatFoe extends FoeBase {
+  kind: "bat";
+  K: BatStats;
+  wings: BatWing[];
+  wp: WingPose;
+  circT: number;
+  prevYaw?: number;
+}
+/** one of the dead: built by Enemies.spawn, run by its state machine */
+export type Foe = WalkerFoe<"thrall"> | WalkerFoe<"brute"> | BatFoe;
+
+/** what a thrall or brute wants this frame: speed, facing, turn rate, and what it knows of the knight */
+export interface WalkerIntent {
+  want: number;
+  face: number | null;
+  turn: number;
+  dy: number;
+  dist: number;
+  toP: number;
+  homeD: number;
+  sees: boolean;
+  able: boolean;
+}
+/** what a bat wants this frame: a point to fly to, a speed and a facing */
+export interface BatIntent {
+  target: THREE.Vector3 | null;
+  sp: number;
+  face: number | null;
+  chest: THREE.Vector3;
+  d3: number;
+  homeD: number;
+  sees: boolean;
+  able: boolean;
+}
+/** a piece of a destroyed foe, flying, bouncing and sinking */
+export interface Bone {
+  m: THREE.Object3D;
+  v: THREE.Vector3;
+  w: THREE.Vector3;
+  gy: number;
+  t: number;
+  f: Foe;
+}
+
+// what the foes report through the horde's event queue (shell/main.ts
+// dispatches these): die carries the foe's kind, slam/rise/drop a point.
+export interface EnemyEvent {
+  die?: THREE.Vector3;
+  slam?: THREE.Vector3;
+  rise?: THREE.Vector3;
+  drop?: THREE.Vector3;
+  kind?: string;
+}
