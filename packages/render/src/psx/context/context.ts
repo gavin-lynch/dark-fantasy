@@ -12,21 +12,14 @@ import * as THREE from "three";
 import { uniform } from "../compose/tsl/nodes.ts";
 import type { PsxNodeMaterial, TslNode } from "../compose/tsl/material.ts";
 import { psxTslMaterial } from "../compose/tsl/material.ts";
-import { deriveFeatures } from "../core/shared.ts";
 import type { PSXMaterialOptions, PSXSharedUniforms } from "../core/shared.ts";
-
 import type { Features } from "../core/features.ts";
-import {
-  composeBlitFragment,
-  composeBlitVertex,
-  composeFragment,
-  composeVertex,
-  DEFAULT_BLIT,
-  DEFAULT_FEATURES,
-} from "../compose/glsl/compose.ts";
 import type { DitherMode, Look, ScaleMode } from "../presets/looks.ts";
 import { DITHER_MODES, LOOKS } from "../presets/looks.ts";
+import { PSXBlit } from "./blit.ts";
 import { applyDrawFlags, blendFlag, renameAuthoredSlots } from "./gltf.ts";
+import { glMaterial } from "./material-gl.ts";
+import { createSharedUniforms } from "./state.ts";
 
 export { deriveFeatures } from "../core/shared.ts";
 export type {
@@ -85,23 +78,10 @@ export class PSXContext {
   /** the material backend the context mints for (PSXOptions.backend) */
   readonly backend: "gl" | "tsl";
   readonly shared: PSXSharedUniforms;
-  readonly target: THREE.WebGLRenderTarget;
-  readonly blitMaterial: THREE.ShaderMaterial;
+  /** the simple pipeline render() draws through (hosts without PSXFrame) */
+  readonly blit: PSXBlit;
 
-  scaleMode: ScaleMode;
   wobbleHoldFps: number;
-
-  private readonly blitScene = new THREE.Scene();
-  private readonly blitCamera = new THREE.OrthographicCamera(
-    -1,
-    1,
-    1,
-    -1,
-    0,
-    1
-  );
-  private outputWidth = 0;
-  private outputHeight = 0;
 
   constructor({
     renderer,
@@ -120,105 +100,60 @@ export class PSXContext {
     saturation = 1.0,
     backend = "gl",
   }: PSXOptions = {}) {
-    this.scaleMode = scaleMode;
     this.wobbleHoldFps = wobbleHoldFps;
     this.backend = backend;
 
+    let outputWidth: number;
+    let outputHeight: number;
     if (renderer) {
       this.renderer = renderer;
       this.ownsRenderer = false;
       const size = renderer.getSize(new THREE.Vector2());
-      this.outputWidth = size.x;
-      this.outputHeight = size.y;
+      outputWidth = size.x;
+      outputHeight = size.y;
     } else {
       this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
       this.renderer.setPixelRatio(1);
       this.ownsRenderer = true;
-      this.outputWidth = this.renderer.domElement.width;
-      this.outputHeight = this.renderer.domElement.height;
+      outputWidth = this.renderer.domElement.width;
+      outputHeight = this.renderer.domElement.height;
     }
 
     // the whole point of D1: this state hangs off the instance, not the module
-    this.shared = {
-      resolution: { value: new THREE.Vector2(width, height) },
-      time: { value: 0 },
-      wobbleTime: { value: 0 },
-      // the look's picture knobs: snap and affine are the runtime 1/0 the
-      // shaders branch on; the wobble amp is the hold-frame crackle
-      wobbleAmp: { value: new THREE.Vector3(...look.wobble.amp) },
-      jitter: { value: look.snap ? 1 : 0 },
-      ambient: { value: new THREE.Color(0x40_40_50) },
-      lightColor: { value: new THREE.Color(0xff_ff_ff) },
-      lightDir: { value: new THREE.Vector3(-0.5, -1, -0.3).normalize() },
-      pointPos: { value: new THREE.Vector3() },
-      pointColor: { value: new THREE.Color(0xff_c3_6a) },
-      pointRange: { value: 0 },
-      fogColor: { value: new THREE.Color(0x00_00_00) },
-      fogNear: { value: 4 },
-      fogFar: { value: 24 },
-      // (share of the near fog, tail start, tail end): with no tail the
-      // near band carries everything, which is the plain three-psx fog
-      fogTail: { value: new THREE.Vector3(1, 1000, 2000) },
-      gteDirs: {
-        value: [
-          new THREE.Vector3(0, 1, 0),
-          new THREE.Vector3(0, 1, 0),
-          new THREE.Vector3(0, 1, 0),
-        ],
-      },
-      gteCols: {
-        value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()],
-      },
-      sunK: { value: 1 },
-      affine: { value: look.affine ? 1 : 0 },
-      fade: { value: new Array<number>(24).fill(0) },
-    };
-    if (backend === "tsl") {
-      // live numeric shared state: a UniformNode IS a { value } box, so
-      // handing out nodes for the number entries lets the game's
-      // per-frame writes (uniforms.uTime.value = t, the input snap/affine
-      // toggles) land on the node the material graph reads. Object and
-      // array entries need nothing: the bindings hold the same objects
-      // and the game mutates them in place.
-      const num = (v: number): { value: number } =>
-        uniform(v, "float") as unknown as { value: number };
-      this.shared.time = num(0);
-      this.shared.wobbleTime = num(0);
-      this.shared.jitter = num(look.snap ? 1 : 0);
-      this.shared.pointRange = num(0);
-      this.shared.fogNear = num(4);
-      this.shared.fogFar = num(24);
-      this.shared.sunK = num(1);
-      this.shared.affine = num(look.affine ? 1 : 0);
-    }
-
-    this.target = new THREE.WebGLRenderTarget(width, height, {
-      magFilter: THREE.NearestFilter,
-      minFilter: THREE.NearestFilter,
-      depthBuffer: true,
+    this.shared = createSharedUniforms(width, height, look, backend);
+    this.blit = new PSXBlit({
+      width,
+      height,
+      resolution: this.shared.resolution,
+      dither,
+      ditherMode,
+      colorBits,
+      bloom,
+      bloomThreshold,
+      contrast,
+      saturation,
+      scaleMode,
+      outputWidth,
+      outputHeight,
     });
+  }
 
-    this.blitMaterial = new THREE.ShaderMaterial({
-      vertexShader: composeBlitVertex(),
-      fragmentShader: composeBlitFragment(DEFAULT_BLIT),
-      uniforms: {
-        uScene: { value: this.target.texture },
-        uResolution: this.shared.resolution,
-        uDither: { value: dither },
-        uDitherScale: { value: 1.0 },
-        uDitherMode: { value: ditherMode },
-        uColorLevels: { value: 2 ** colorBits - 1 },
-        uBloom: { value: bloom },
-        uBloomThreshold: { value: bloomThreshold },
-        uContrast: { value: contrast },
-        uSaturation: { value: saturation },
-      },
-      depthTest: false,
-      depthWrite: false,
-    });
-    this.blitScene.add(
-      new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.blitMaterial)
-    );
+  /** the blit's low-res scene target */
+  get target(): THREE.WebGLRenderTarget {
+    return this.blit.target;
+  }
+
+  /** the blit pass material (dither, colour depth, bloom, grade uniforms) */
+  get blitMaterial(): THREE.ShaderMaterial {
+    return this.blit.material;
+  }
+
+  get scaleMode(): ScaleMode {
+    return this.blit.scaleMode;
+  }
+
+  set scaleMode(mode: ScaleMode) {
+    this.blit.scaleMode = mode;
   }
 
   /** Canvas element (append it yourself when the context created the renderer). */
@@ -232,8 +167,8 @@ export class PSXContext {
 
   /** Set the OUTPUT size in pixels (canvas size, not internal resolution). */
   setSize(width: number, height: number): this {
-    this.outputWidth = width;
-    this.outputHeight = height;
+    this.blit.outputWidth = width;
+    this.blit.outputHeight = height;
     if (this.ownsRenderer) {
       this.renderer.setSize(width, height);
     }
@@ -242,13 +177,13 @@ export class PSXContext {
 
   /** Set the INTERNAL render resolution (e.g. 320x240). */
   setResolution(width: number, height: number): this {
-    this.target.setSize(width, height);
+    this.blit.target.setSize(width, height);
     this.shared.resolution.value.set(width, height);
     return this;
   }
 
   setColorBits(bits: number): this {
-    this.blitMaterial.uniforms.uColorLevels.value = 2 ** bits - 1;
+    this.blit.setColorBits(bits);
     return this;
   }
 
@@ -331,14 +266,7 @@ export class PSXContext {
 
   /** Aspect ratio the scene camera should use for the current scale mode. */
   get viewAspect(): number {
-    const res = this.resolution;
-    if (this.scaleMode === "stretch") {
-      return this.outputWidth / Math.max(1, this.outputHeight);
-    }
-    if (this.scaleMode === "integer") {
-      return res.x / res.y;
-    }
-    return 4 / 3; // 'fit': every PS1 video mode displayed at 4:3
+    return this.blit.viewAspect(this.resolution);
   }
 
   /**
@@ -415,34 +343,6 @@ export class PSXContext {
     };
   }
 
-  /** the context-wide uniforms, handed out by reference: one context update
-   * reaches every material at once (entries whose chunk is compiled out are
-   * simply unused — three drops them at link) */
-  private contextUniforms(): Record<string, THREE.IUniform> {
-    const { shared } = this;
-    return {
-      uTime: shared.time,
-      uResolution: shared.resolution,
-      uJitter: shared.jitter,
-      uWobbleAmp: shared.wobbleAmp,
-      uWobbleTime: shared.wobbleTime,
-      uAmbient: shared.ambient,
-      uLightColor: shared.lightColor,
-      uLightDir: shared.lightDir,
-      uPointPos: shared.pointPos,
-      uPointColor: shared.pointColor,
-      uPointRange: shared.pointRange,
-      uFogColor: shared.fogColor,
-      uFogNear: shared.fogNear,
-      uFogFar: shared.fogFar,
-      uFogTail: shared.fogTail,
-      // the GTE path's state (harmless when the chunk is compiled out)
-      uGteDir: shared.gteDirs,
-      uGteCol: shared.gteCols,
-      uFade: shared.fade,
-    };
-  }
-
   /** Create a PSX material bound to this context, assembled from feature
    * chunks. Each sugar option switches on its gated chunk; explicit
    * `features` entries still win (docs/psx-engine-design.md D3). */
@@ -455,89 +355,7 @@ export class PSXContext {
       applyDrawFlags(mat, opts);
       return mat;
     }
-    const {
-      map = null,
-      color = 0xff_ff_ff,
-      unlit = false,
-      noFog = false,
-      opacity = 1.0,
-      scroll = [0, 0],
-      wave = 0,
-      doubleSide = false,
-      blend = null,
-      amb = 0,
-      prelit = false,
-      vertexColors = false,
-      alphaTest,
-      uvOff,
-      sunK,
-      affine,
-      filter = true,
-    } = opts;
-    if (map && filter) {
-      // the PS1 filtered nothing and did not decode colour: nearest texels,
-      // no mipmaps, no sRGB (the blit pass does no re-encode either)
-      map.magFilter = THREE.NearestFilter;
-      map.minFilter = THREE.NearestFilter;
-      map.generateMipmaps = false;
-      map.wrapS = THREE.RepeatWrapping;
-      map.wrapT = THREE.RepeatWrapping;
-      map.colorSpace = THREE.NoColorSpace;
-      map.needsUpdate = true;
-    }
-
-    const active: Features = { ...DEFAULT_FEATURES, ...deriveFeatures(opts) };
-    const mat = new THREE.ShaderMaterial({
-      vertexShader: composeVertex(active),
-      fragmentShader: composeFragment(active),
-      transparent: opacity < 1 || blend !== null,
-      side: doubleSide ? THREE.DoubleSide : THREE.FrontSide,
-      // the prelit mode reads three's USE_COLOR vertex attribute
-      vertexColors: prelit || vertexColors,
-      uniforms: {
-        uMap: { value: map },
-        uUseMap: { value: !!map },
-        uColor: { value: new THREE.Color(color) },
-        uUnlit: { value: unlit },
-        uNoFog: { value: noFog },
-        uOpacity: { value: opacity },
-        uScroll: { value: new THREE.Vector2(...scroll) },
-        uWave: { value: wave },
-        uRepeat: {
-          value: map ? map.repeat.clone() : new THREE.Vector2(1, 1),
-        },
-        // the blend-mode pair: B/2+F/2 writes 0.5 into the fixed output
-        // alpha; add/sub tint toward black instead of toward the haze
-        uOut: { value: blend === "half" ? 0.5 : 1 },
-        uFogToBlack: { value: blend === "add" || blend === "sub" ? 1 : 0 },
-        uAmbFloor: { value: amb },
-        uPrelit: { value: prelit ? 1 : 0 },
-        uAlphaTest: { value: alphaTest ?? 0.5 },
-        uUvOff: { value: new THREE.Vector2(...(uvOff ?? [0, 0])) },
-        // the game's per-material sun (its own { value } handle, driven by
-        // the day/night cycle) and the runtime affine switch
-        uSunK: sunK ?? this.shared.sunK,
-        uAffine: affine === false ? { value: 0 } : this.shared.affine,
-        // shared by reference — context updates propagate to every material
-        ...this.contextUniforms(),
-      },
-    });
-    if (blend) {
-      // the hardware drew these straight onto the framebuffer: no depth
-      // writes (transparent things never occluded), and B-F as
-      // dst - src — the PS1's own subtraction order
-      mat.depthWrite = false;
-      if (blend === "add") {
-        mat.blending = THREE.AdditiveBlending;
-      } else if (blend === "sub") {
-        mat.blending = THREE.CustomBlending;
-        mat.blendEquation = THREE.ReverseSubtractEquation;
-        mat.blendSrc = THREE.OneFactor;
-        mat.blendDst = THREE.OneFactor;
-      }
-    }
-    applyDrawFlags(mat, opts);
-    return mat;
+    return glMaterial(this.shared, opts);
   }
 
   /**
@@ -604,33 +422,6 @@ export class PSXContext {
     return this;
   }
 
-  private viewport(): [number, number, number, number] {
-    const outW = this.outputWidth;
-    const outH = this.outputHeight;
-    const res = this.resolution;
-
-    if (this.scaleMode === "integer") {
-      const scale = Math.max(
-        1,
-        Math.floor(Math.min(outW / res.x, outH / res.y))
-      );
-      const w = res.x * scale;
-      const h = res.y * scale;
-      return [(outW - w) / 2, (outH - h) / 2, w, h];
-    }
-    if (this.scaleMode === "fit") {
-      const aspect = 4 / 3;
-      let w = outW;
-      let h = w / aspect;
-      if (h > outH) {
-        h = outH;
-        w = h * aspect;
-      }
-      return [(outW - w) / 2, (outH - h) / 2, w, h];
-    }
-    return [0, 0, outW, outH];
-  }
-
   /** Render one frame. `time` (seconds) drives scroll/wobble animation. */
   render(scene: THREE.Scene, camera: THREE.Camera, time = 0): this {
     this.sync();
@@ -638,25 +429,12 @@ export class PSXContext {
     this.shared.wobbleTime.value =
       Math.floor(time * this.wobbleHoldFps) / this.wobbleHoldFps;
 
-    const { renderer } = this;
-    // setRenderTarget applies the target's own viewport in raw texels;
-    // setViewport would take CSS pixels and scale by pixelRatio, which under
-    // a borrowed renderer (dpr > 1, say R3F's) overshoots the target and
-    // captures only its lower-left corner
-    renderer.setRenderTarget(this.target);
-    renderer.render(scene, camera);
-
-    renderer.setRenderTarget(null);
-    renderer.setViewport(0, 0, this.outputWidth, this.outputHeight);
-    renderer.clear();
-    renderer.setViewport(...this.viewport());
-    renderer.render(this.blitScene, this.blitCamera);
+    this.blit.draw(this.renderer, scene, camera, this.resolution);
     return this;
   }
 
   dispose(): void {
-    this.target.dispose();
-    this.blitMaterial.dispose();
+    this.blit.dispose();
     if (this.ownsRenderer) {
       this.renderer.dispose();
     }
