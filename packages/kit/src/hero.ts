@@ -13,8 +13,8 @@ import { damp } from "@df/core/math/scalar.ts";
 import type { Clip, CycleKeys, PoseMap } from "@df/core/anim/pose.ts";
 import { cycle, mixPose, sampleClip } from "@df/core/anim/pose.ts";
 import { ease } from "@df/core/math/scalar.ts";
-import type { Mat } from "@df/engine/ps1.ts";
-import { mat } from "@df/engine/ps1.ts";
+import type { Mat } from "@df/render/material/ps1.ts";
+import { mat } from "@df/render/material/ps1.ts";
 import { clamp } from "@df/core/math/scalar.ts";
 import * as THREE from "three";
 

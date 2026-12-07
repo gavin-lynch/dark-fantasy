@@ -2,15 +2,15 @@
 // of a shared texture page, light baked into the vertex colours (moon, night sky, shadows, lantern and fire
 // light, a little ambient occlusion), and a collision world of boxes, cylinders and a height field.
 
-import { bake } from "@df/engine/bake.ts";
-import { Builder } from "@df/engine/builder.ts";
+import { bake } from "@df/render/bake/bake.ts";
+import { Builder } from "@df/render/mesh/builder.ts";
 import type { LevelContent } from "@df/core/world/data.ts";
-import { loadCompiledMeshes } from "@df/engine/load-compiled.ts";
+import { loadCompiledMeshes } from "@df/render/load/load-compiled.ts";
 import { parseWorldState } from "@df/engine/load-level.ts";
 import { loadWorld } from "@df/engine/load-world.ts";
 import type { MooringLine } from "@df/engine/physics.ts";
-import type { MatMesh } from "@df/engine/ps1.ts";
-import { mat, rng } from "@df/engine/ps1.ts";
+import type { MatMesh } from "@df/render/material/ps1.ts";
+import { mat, rng } from "@df/render/material/ps1.ts";
 import { World } from "@df/engine/world.ts";
 import type { WorldSpec } from "@df/engine/world-spec.ts";
 import * as THREE from "three";
@@ -194,7 +194,7 @@ const BUSH_SPOTS: [number, number, number][] = [
   [-30, -3.5, 0.9],
 ];
 
-export { bake } from "@df/engine/bake.ts";
+export { bake } from "@df/render/bake/bake.ts";
 export type { CollBox, CollCyl, CollSphere } from "@df/core/world/data.ts";
 export { STEP, World } from "@df/engine/world.ts";
 export { KEEP } from "./castle.ts";
@@ -211,7 +211,7 @@ export {
 // ---------- small vector helpers: they live in v3.ts ----------
 
 // ---------- geometry builder (class lives in builder.ts) ----------
-export { Builder } from "@df/engine/builder.ts";
+export { Builder } from "@df/render/mesh/builder.ts";
 
 // a sign hung on a bracket beside a door
 function hangSign(

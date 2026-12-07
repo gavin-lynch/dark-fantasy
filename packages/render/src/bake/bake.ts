@@ -5,7 +5,7 @@
 // BakeLight; the world is anything that answers the few queries below.
 
 import type { Vector3, Vector3Like } from "three";
-import type { Builder } from "./builder.ts";
+import type { Builder } from "../mesh/builder.ts";
 import { add, dot, len, mul, norm, sub } from "@df/core/math/vec3.ts";
 import { smoothstep } from "@df/core/math/scalar.ts";
 import { clamp } from "@df/core/math/scalar.ts";

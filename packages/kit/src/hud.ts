@@ -2,7 +2,7 @@
 // PlayStation RPG and action menus: framed panels with a bone-white bevelled border over a dark half-clear fill,
 // tabs, glyphs, prompts, life/boss bars. Title / pause / victory / collectable chrome is host content —
 // subclass Hud (see apps/dark-fantasy/src/hud-screens.ts) the same way HeroShape injects the knight.
-import { texFromCanvas } from "@df/engine/ps1.ts";
+import { texFromCanvas } from "@df/render/material/ps1.ts";
 import type { Feedback } from "./feedback.ts";
 
 const WIDTH = 320,

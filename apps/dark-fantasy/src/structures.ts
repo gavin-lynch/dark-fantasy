@@ -3,7 +3,7 @@
 // trees, bushes and rocks, wall decals, and the tilted-box builder rbox. Everything the graveyard, the
 // keep, the bridge and the houses are assembled from.
 
-import type { Builder } from "@df/engine/builder.ts";
+import type { Builder } from "@df/render/mesh/builder.ts";
 import { add, cross, len, mul, norm, sub } from "@df/core/math/vec3.ts";
 import type { World, WorldBoxOpts } from "@df/engine/world.ts";
 import * as THREE from "three";

@@ -1,9 +1,16 @@
 // Hollowmere: a small dark-fantasy PS1-style game. A knight in a village stuck in endless dusk under Blackspire
 // Keep: run, jump, climb, swim, and gather the fifteen soul shards.
 
-import type { MatMesh } from "@df/engine/ps1.ts";
-import { Frame, features, mat, setFog, setLight, U } from "@df/engine/ps1.ts";
-import { spriteTex } from "@df/engine/textures.ts";
+import type { MatMesh } from "@df/render/material/ps1.ts";
+import {
+  Frame,
+  features,
+  mat,
+  setFog,
+  setLight,
+  U,
+} from "@df/render/material/ps1.ts";
+import { spriteTex } from "@df/render/texture/textures.ts";
 import { nearest } from "@df/core/volumes/volumes.ts";
 import { applyEnv } from "@df/kit/env.ts";
 import * as THREE from "three";
@@ -93,7 +100,7 @@ await initPhysics();
 
 const params = new URLSearchParams(location.search);
 // ?gpu=tsl boots the valley through lopoly's TSL backend on native
-// WebGPU (roadmap item 11); the door lives in engine/ps1.ts, where the
+// WebGPU (roadmap item 11); the door lives in render/material/ps1.ts, where the
 // context mints — absent or gpu=gl is the classic WebGL path
 // this title's picture: ?look= picks a named Look; absent/unknown → hollowmere
 const look = pickLook(params.get("look"));

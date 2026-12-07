@@ -4,8 +4,8 @@
 // to the knight. Afterwards it stays dawn, the beam stands over the keep, and Lord Corvane's ghost waits on his
 // throne in the great hall.
 
-import type { MatMesh } from "@df/engine/ps1.ts";
-import { mat, setFog } from "@df/engine/ps1.ts";
+import type { MatMesh } from "@df/render/material/ps1.ts";
+import { mat, setFog } from "@df/render/material/ps1.ts";
 import { Timeline } from "@df/core/time/timeline.ts";
 import { applyEnv, fogHex } from "@df/kit/env.ts";
 import * as THREE from "three";

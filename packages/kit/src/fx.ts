@@ -3,8 +3,8 @@
 // specs; which sprays a title has (a gem's sparkle, a splash, dust off a
 // landing) is its own policy.
 import * as THREE from "three";
-import { mat } from "@df/engine/ps1.ts";
-import type { MatMesh } from "@df/engine/ps1.ts";
+import { mat } from "@df/render/material/ps1.ts";
+import type { MatMesh } from "@df/render/material/ps1.ts";
 import {
   particleScale,
   ringVelocity,

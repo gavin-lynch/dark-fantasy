@@ -67,16 +67,16 @@ jobs:
         run: bun run smoke
 
       - name: golden
-        run: bun run lopoly:golden
+        run: bun run render:golden
 
       - name: golden again (two consecutive greens, machine-enforced)
-        run: bun run lopoly:golden
+        run: bun run render:golden
 
       - name: harness artifacts on failure
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: golden-pages
-          path: packages/lopoly/test/golden/.golden/
+          path: packages/render/test/golden/.golden/
           if-no-files-found: ignore
           retention-days: 5

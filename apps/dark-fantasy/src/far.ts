@@ -11,10 +11,10 @@
 // The ground is a ring mesh round the valley's own height field (World in level.js: x -72..112, z -120..64): the
 // first ring tucks just under the valley's edge, then it blends out into the far landscape over 70 m.
 
-import { bake } from "@df/engine/bake.ts";
-import { Builder } from "@df/engine/builder.ts";
-import type { MatMesh } from "@df/engine/ps1.ts";
-import { mat, rng } from "@df/engine/ps1.ts";
+import { bake } from "@df/render/bake/bake.ts";
+import { Builder } from "@df/render/mesh/builder.ts";
+import type { MatMesh } from "@df/render/material/ps1.ts";
+import { mat, rng } from "@df/render/material/ps1.ts";
 import { smoothstep } from "@df/core/math/scalar.ts";
 import { clamp } from "@df/core/math/scalar.ts";
 import type { World } from "@df/engine/world.ts";

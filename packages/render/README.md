@@ -72,20 +72,21 @@ repo.
 - Design: [`docs/psx-engine-design.md`](../../docs/psx-engine-design.md)
   (decisions D1–D6, the feature matrix, the dogfood plan).
 - Demos: `bun serve.ts` from the repo root, then
-  `/packages/lopoly/example/cube.html` (and busstop, pool, rooftop).
-- Tests: `bun run lopoly:test`; the golden suite: `bun run lopoly:golden`.
+  `/packages/render/example/cube.html` (and busstop, pool, rooftop).
+- Tests: `bun run render:test`; the golden suite: `bun run render:golden`.
 
 ## Install
 
-Bun workspace in-repo today (`"lopoly": "workspace:*"`); publish-ready
-otherwise:
+Bun workspace in-repo (`"@df/render": "workspace:*"`); the psx renderer is
+`src/psx/`:
 
 ```ts
-import { PSXContext, PSXFrame, LOOKS } from "lopoly";
+import { PSXContext, PSXFrame, LOOKS } from "@df/render/psx/index.ts";
 ```
 
-`three` is a peer (`>=0.150.0`); optional peer `lil-gui` for `lopoly/gui`.
-PNG encoder: `import { encodePng } from "lopoly/png"`.
+`three` is a peer (`>=0.150.0`); optional peer `lil-gui` for
+`@df/render/psx/adapters/gui.ts`.
+PNG encoder: `import { encodePng } from "@df/render/psx/adapters/png.ts"`.
 
 ## License
 

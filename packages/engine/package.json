@@ -1,21 +1,16 @@
 {
   "name": "@df/engine",
   "version": "0.2.0",
-  "description": "dark-fantasy systems layer: input devices, physics, audio, world, mesh building, textures, bake and the lopoly adapter seam, built on @df/core.",
+  "description": "dark-fantasy systems layer: input devices, physics, audio and the heightfield world, built on @df/core and @df/render.",
   "type": "module",
   "exports": {
     "./audio.ts": "./src/audio.ts",
-    "./bake.ts": "./src/bake.ts",
-    "./builder.ts": "./src/builder.ts",
     "./cloth.ts": "./src/cloth.ts",
     "./input.ts": "./src/input.ts",
-    "./load-compiled.ts": "./src/load-compiled.ts",
     "./load-level.ts": "./src/load-level.ts",
     "./load-world.ts": "./src/load-world.ts",
     "./physics.ts": "./src/physics.ts",
-    "./ps1.ts": "./src/ps1.ts",
     "./song.ts": "./src/song.ts",
-    "./textures.ts": "./src/textures.ts",
     "./touch.ts": "./src/touch.ts",
     "./world-spec.ts": "./src/world-spec.ts",
     "./world.ts": "./src/world.ts"
@@ -25,8 +20,8 @@
     "README.md"
   ],
   "dependencies": {
-    "lopoly": "workspace:^",
-    "@df/core": "workspace:^"
+    "@df/core": "workspace:^",
+    "@df/render": "workspace:^"
   },
   "peerDependencies": {
     "three": ">=0.150.0",

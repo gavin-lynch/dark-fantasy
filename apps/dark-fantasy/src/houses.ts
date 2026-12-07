@@ -4,7 +4,7 @@
 // doorArch/doorOpening), the roof is gabled over the room (houseRoof), and furnishBakery /
 // furnishCottage dress the inside. enterable() is the shared front door.
 
-import type { Builder } from "@df/engine/builder.ts";
+import type { Builder } from "@df/render/mesh/builder.ts";
 import { add, dot, len, lerp3, mul, norm, sub } from "@df/core/math/vec3.ts";
 import type { World } from "@df/engine/world.ts";
 import * as THREE from "three";

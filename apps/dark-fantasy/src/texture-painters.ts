@@ -2,11 +2,11 @@
 // atlas (grass, slate, castle block, the signs and leaves...), the tile list
 // and its rect splits, and the dusk sky — a band that wraps round the dome,
 // with stars, torn clouds, the pale moon and jagged mountains in the haze.
-// The machinery that lays these out and cuts them lives in engine/textures.ts.
+// The machinery that lays these out and cuts them lives in render/texture/textures.ts.
 
-import { ps1Texture, rng, texFromCanvas } from "@df/engine/ps1.ts";
-import type { AtlasSpec } from "@df/engine/textures.ts";
-import { defineSprite } from "@df/engine/textures.ts";
+import { ps1Texture, rng, texFromCanvas } from "@df/render/material/ps1.ts";
+import type { AtlasSpec } from "@df/render/texture/textures.ts";
+import { defineSprite } from "@df/render/texture/textures.ts";
 import * as THREE from "three";
 
 type Rng = () => number;

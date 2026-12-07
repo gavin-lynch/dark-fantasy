@@ -1,6 +1,6 @@
 // Geometry builder for PS1-style tiled meshes (extracted so level.ts keeps a single class).
 import * as THREE from "three";
-import { tileUV } from "./textures.ts";
+import { tileUV } from "../texture/textures.ts";
 
 type Vec3 = readonly number[];
 type Vec2 = readonly number[];

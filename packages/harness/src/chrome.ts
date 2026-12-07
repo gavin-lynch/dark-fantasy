@@ -1,6 +1,6 @@
 // Launching one headless-Chrome page and reaping it: the dance the golden
 // suite and all three bakes used to each carry their own copy of, learned
-// the hard way across the CI flake hunt (lopoly/test/golden, item 12's
+// the hard way across the CI flake hunt (render/test/golden, item 12's
 // Linux hunt). One kernel now; the callers keep their verdicts.
 //
 // The laws this encodes, all of them paid for in silent no-shows:

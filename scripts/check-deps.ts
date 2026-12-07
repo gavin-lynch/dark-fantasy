@@ -4,11 +4,14 @@
 // escape — only the resolved path knows the difference).
 //
 //   core     nothing outside itself, not even three   (three-free, portable)
-//   lopoly   nothing outside itself but its externals (the publishable renderer)
-//   engine   core, and lopoly through ps1.ts ONLY      (systems, content-free)
-//   kit      core, engine                              (mechanics, no content)
-//   game     core, engine, kit                         (the content)
+//   render   core                                      (drawing: psx, material, mesh, texture, bake)
+//   engine   core, render                              (systems, content-free)
+//   kit      core, engine, render                      (mechanics, no content)
+//   game     core, engine, kit, render                 (the content)
 //   harness  nothing; and nothing imports it           (tooling only)
+//
+// Inside render, the psx renderer is walled: only material/ (and psx's own
+// demos) enter it, so every other drawer goes through the one material door.
 //
 // Core's no-DOM rule is the compiler's: packages/core/tsconfig.json has no
 // DOM lib. The served pages' import maps must equal importmap.json. Run with `bun run deps` (part of `bun run verify`).
@@ -40,32 +43,32 @@ const RULES: Record<string, Rule> = {
     allow: [],
     noExternals: true,
   },
-  lopoly: {
-    root: pkg("packages", "lopoly"),
+  render: {
+    root: pkg("packages", "render"),
     dirs: [
-      pkg("packages", "lopoly", "src"),
-      pkg("packages", "lopoly", "example"),
+      pkg("packages", "render", "src"),
+      pkg("packages", "render", "example"),
     ],
-    names: ["lopoly"],
-    allow: [],
+    names: ["@df/render"],
+    allow: ["core"],
   },
   engine: {
     root: pkg("packages", "engine"),
     dirs: [pkg("packages", "engine", "src")],
     names: ["@df/engine"],
-    allow: ["core", "lopoly"],
+    allow: ["core", "render"],
   },
   kit: {
     root: pkg("packages", "kit"),
     dirs: [pkg("packages", "kit", "src")],
     names: ["@df/kit"],
-    allow: ["core", "engine"],
+    allow: ["core", "engine", "render"],
   },
   game: {
     root: pkg("apps", "dark-fantasy"),
     dirs: [pkg("apps", "dark-fantasy", "src")],
     names: ["@df/dark-fantasy"],
-    allow: ["core", "engine", "kit"],
+    allow: ["core", "engine", "kit", "render"],
   },
   harness: {
     root: pkg("packages", "harness"),
@@ -75,14 +78,16 @@ const RULES: Record<string, Rule> = {
   },
 };
 
-/** the one file of a package another may enter it through, when narrower than the package */
-const DOORS: Record<string, { from: string; to: string; file: string }> = {
-  "engine->lopoly": {
-    from: "engine",
-    to: "lopoly",
-    file: pkg("packages", "engine", "src", "ps1.ts"),
+/** a folder only its gate folders (and itself) may import from, whoever is asking */
+const WALLS: { dir: string; gates: string[] }[] = [
+  {
+    dir: pkg("packages", "render", "src", "psx"),
+    gates: [
+      pkg("packages", "render", "src", "material"),
+      pkg("packages", "render", "example"),
+    ],
   },
-};
+];
 
 const walk = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -99,19 +104,41 @@ const specifiers = (text: string) =>
     (match) => match.groups?.spec ?? ""
   );
 
-/** which package an import lands in: a name, "external", or "outside" (a path in no package) */
-function targetOf(file: string, spec: string): string {
+/** where an import lands: its package (a name, "external", or "outside": a path in no package) and, inside a package, the file */
+function targetOf(file: string, spec: string): { pkg: string; path?: string } {
   if (spec.startsWith("./") || spec.startsWith("../")) {
     const path = resolve(dirname(file), spec);
     const owner = Object.entries(RULES).find(([, rule]) =>
       isUnder(path, rule.root)
     );
-    return owner ? owner[0] : "outside";
+    return { pkg: owner ? owner[0] : "outside", path };
   }
-  const named = Object.entries(RULES).find(([, rule]) =>
-    rule.names.some((name) => spec === name || spec.startsWith(`${name}/`))
+  const names = (candidate: string) =>
+    spec === candidate || spec.startsWith(`${candidate}/`);
+  for (const [pkgName, rule] of Object.entries(RULES)) {
+    const bare = rule.names.find(names);
+    if (bare !== undefined) {
+      const sub = spec.slice(bare.length + 1);
+      return {
+        pkg: pkgName,
+        path: sub ? join(rule.root, "src", sub) : undefined,
+      };
+    }
+  }
+  return { pkg: "external" };
+}
+
+function wallBreach(file: string, path: string | undefined): string | null {
+  if (!path) {
+    return null;
+  }
+  const wall = WALLS.find(
+    (candidate) => isUnder(path, candidate.dir) && !isUnder(file, candidate.dir)
   );
-  return named ? named[0] : "external";
+  if (!wall || wall.gates.some((gate) => isUnder(file, gate))) {
+    return null;
+  }
+  return `only ${wall.gates.map((gate) => relative(HERE, gate)).join(", ")} may enter ${relative(HERE, wall.dir)}`;
 }
 
 let bad = 0;
@@ -119,7 +146,8 @@ for (const [name, rule] of Object.entries(RULES)) {
   for (const file of rule.dirs.flatMap(walk)) {
     for (const spec of specifiers(readFileSync(file, "utf8"))) {
       const target = targetOf(file, spec);
-      const why = verdict(name, rule, file, target);
+      const why =
+        verdict(name, rule, target.pkg) ?? wallBreach(file, target.path);
       if (why) {
         console.log(`${relative(HERE, file)}: ${why} ("${spec}")`);
         bad += 1;
@@ -128,12 +156,7 @@ for (const [name, rule] of Object.entries(RULES)) {
   }
 }
 
-function verdict(
-  name: string,
-  rule: Rule,
-  file: string,
-  target: string
-): string | null {
+function verdict(name: string, rule: Rule, target: string): string | null {
   if (target === name) {
     return null;
   }
@@ -148,10 +171,6 @@ function verdict(
   }
   if (!rule.allow.includes(target)) {
     return `${name} may not import ${target}`;
-  }
-  const door = DOORS[`${name}->${target}`];
-  if (door && file !== door.file) {
-    return `only ${relative(HERE, door.file)} may import ${target}`;
   }
   return null;
 }

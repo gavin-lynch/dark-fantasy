@@ -1,0 +1,51 @@
+{
+  "name": "@df/render",
+  "version": "0.2.0",
+  "description": "dark-fantasy rendering: the PSX renderer (psx/, ex-lopoly: lo-fi + low-poly, a hardware-faithful PS1 feature model over an instance-based pipeline), the material door over it, mesh building, canvas textures, vertex-light baking and the compiled-level mesh loader. Built on @df/core.",
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    "./bake/bake.ts": "./src/bake/bake.ts",
+    "./load/load-compiled.ts": "./src/load/load-compiled.ts",
+    "./material/ps1.ts": "./src/material/ps1.ts",
+    "./mesh/builder.ts": "./src/mesh/builder.ts",
+    "./psx/adapters/gui.ts": "./src/psx/adapters/gui.ts",
+    "./psx/adapters/png.ts": "./src/psx/adapters/png.ts",
+    "./psx/compose/tsl/material.ts": "./src/psx/compose/tsl/material.ts",
+    "./psx/index.ts": "./src/psx/index.ts",
+    "./texture/textures.ts": "./src/texture/textures.ts"
+  },
+  "dependencies": {
+    "@df/core": "workspace:^"
+  },
+  "peerDependencies": {
+    "three": ">=0.150.0",
+    "lil-gui": ">=0.19.0"
+  },
+  "peerDependenciesMeta": {
+    "lil-gui": {
+      "optional": true
+    }
+  },
+  "files": [
+    "src",
+    "example",
+    "README.md",
+    "LICENSE"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gavin-lynch/dark-fantasy.git",
+    "directory": "packages/render"
+  },
+  "keywords": [
+    "three.js",
+    "webgpu",
+    "ps1",
+    "retro",
+    "renderer",
+    "low-poly",
+    "dither",
+    "clut"
+  ]
+}

@@ -6,8 +6,8 @@
 // in load-level.ts.
 import type * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { mat, renameAuthoredSlots } from "./ps1.ts";
-import type { Mat, MatMesh, MatOpts } from "./ps1.ts";
+import { mat, renameAuthoredSlots } from "../material/ps1.ts";
+import type { Mat, MatMesh, MatOpts } from "../material/ps1.ts";
 import type { LevelFiles } from "@df/core/world/data.ts";
 
 /** The static layer, or null when no compiled level is served (then the

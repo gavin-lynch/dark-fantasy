@@ -4,7 +4,7 @@
 // check; here a minimal decoder proves our own writer is honest.
 import { describe, expect, test } from "bun:test";
 import { crc32, inflateSync } from "node:zlib";
-import { encodePng } from "../src/adapters/png.ts";
+import { encodePng } from "../../src/psx/adapters/png.ts";
 
 function pixels(rgba: number[][], rows: number[]): Uint8Array {
   const out: number[] = [];

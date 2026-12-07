@@ -6,8 +6,8 @@
 // import here that resolves is a piece of machinery that survived being pulled
 // out of Hollowmere. If this boots and plays, the boundary is real.
 
-import { bake } from "@df/engine/bake.ts";
-import { Builder } from "@df/engine/builder.ts";
+import { bake } from "@df/render/bake/bake.ts";
+import { Builder } from "@df/render/mesh/builder.ts";
 import {
   Frame,
   LOOKS,
@@ -15,9 +15,9 @@ import {
   setAmbient,
   setFog,
   setLight,
-} from "@df/engine/ps1.ts";
-import type { AtlasSpec } from "@df/engine/textures.ts";
-import { makeAtlas } from "@df/engine/textures.ts";
+} from "@df/render/material/ps1.ts";
+import type { AtlasSpec } from "@df/render/texture/textures.ts";
+import { makeAtlas } from "@df/render/texture/textures.ts";
 import { World } from "@df/engine/world.ts";
 import * as THREE from "three";
 

@@ -10,7 +10,7 @@ import {
   loadBakedAtlas,
   loadBakedSprites,
   makeAtlas,
-} from "./textures.ts";
+} from "@df/render/texture/textures.ts";
 import type { WorldSpec } from "./world-spec.ts";
 
 export async function loadWorld(spec: WorldSpec) {

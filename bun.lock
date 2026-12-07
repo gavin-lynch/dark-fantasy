@@ -13,10 +13,10 @@
         "@df/engine": "workspace:*",
         "@df/harness": "workspace:*",
         "@df/kit": "workspace:*",
+        "@df/render": "workspace:*",
         "@types/bun": "^1.4.5",
         "@types/three": "0.180.0",
         "lil-gui": "^0.21.0",
-        "lopoly": "workspace:*",
         "typescript": "^7.0.2",
         "ultracite": "^8.3.2",
       },
@@ -28,6 +28,7 @@
         "@df/core": "workspace:*",
         "@df/engine": "workspace:*",
         "@df/kit": "workspace:*",
+        "@df/render": "workspace:*",
         "@dimforge/rapier3d-compat": "^0.21.0",
         "three": "^0.180.0",
       },
@@ -41,7 +42,7 @@
       "version": "0.2.0",
       "dependencies": {
         "@df/core": "workspace:^",
-        "lopoly": "workspace:^",
+        "@df/render": "workspace:^",
       },
       "peerDependencies": {
         "@dimforge/rapier3d-compat": "^0.21.0",
@@ -61,14 +62,18 @@
       "dependencies": {
         "@df/core": "workspace:^",
         "@df/engine": "workspace:^",
+        "@df/render": "workspace:^",
       },
       "peerDependencies": {
         "three": ">=0.150.0",
       },
     },
-    "packages/lopoly": {
-      "name": "lopoly",
+    "packages/render": {
+      "name": "@df/render",
       "version": "0.2.0",
+      "dependencies": {
+        "@df/core": "workspace:^",
+      },
       "peerDependencies": {
         "lil-gui": ">=0.19.0",
         "three": ">=0.150.0",
@@ -122,6 +127,8 @@
     "@df/harness": ["@df/harness@workspace:packages/harness"],
 
     "@df/kit": ["@df/kit@workspace:packages/kit"],
+
+    "@df/render": ["@df/render@workspace:packages/render"],
 
     "@dimforge/rapier3d-compat": ["@dimforge/rapier3d-compat@0.21.0", "", {}, "sha512-tCl1HPGwOhn5aCQbgqWbOH+Nx/5fnr3IPAnzQuR7zIhC/raqi2yxC6LhvZqjdI2El5hQgY5RDAwDrAjAi2FdPA=="],
 
@@ -264,8 +271,6 @@
     "lil-gui": ["lil-gui@0.21.0", "", {}, "sha512-tpvxN7v1GvE/Tv+GRopfOp0W7fVEjF4PltkuX8vOCIfim22rD1ztvfkoEMcv9lzQeuNUSeIrUmUjBwmlW/oUew=="],
 
     "log-update": ["log-update@8.0.0", "", { "dependencies": { "ansi-escapes": "^7.3.0", "cli-cursor": "^5.0.0", "slice-ansi": "^9.0.0", "string-width": "^8.2.0", "strip-ansi": "^7.2.0", "wrap-ansi": "^10.0.0" } }, "sha512-lddSgOt3bPASrylL54ZSpy8nBHns+vBVSoILlVOx+dei300pnLRN958rj/EdlVLKuWlSESU3qdnDZdAI7FXYGg=="],
-
-    "lopoly": ["lopoly@workspace:packages/lopoly"],
 
     "magicast": ["magicast@0.5.5", "", { "dependencies": { "@babel/parser": "^7.29.7", "@babel/types": "^7.29.7", "source-map-js": "^1.2.1" } }, "sha512-UicdXN8zQ3JHlxVq+28afMXPr1z7WNY6+7EJnzTdQWkTAlMLF5fNCCKxJHBQwGaNGR11581EiQmQzx73+MvszA=="],
 

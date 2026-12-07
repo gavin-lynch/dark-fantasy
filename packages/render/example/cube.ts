@@ -2,7 +2,7 @@
 // a checkerboard cube over a checkerboard floor, orbiting camera, through
 // the context. If this renders, phase 0 works.
 import * as THREE from "three";
-import { PSXContext } from "../src/index.ts";
+import { PSXContext } from "../src/psx/index.ts";
 
 function checkerTexture(colorA: string, colorB: string): THREE.Texture {
   const canvas = document.createElement("canvas");

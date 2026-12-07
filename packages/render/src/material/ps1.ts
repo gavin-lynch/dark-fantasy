@@ -11,8 +11,12 @@
 // shaders, the CLUT maths and the pass graph are each proven byte-identical
 // to what this file used to contain (lopoly/test: parity, clut, golden).
 import * as THREE from "three";
-import { PSXContext, PSXFrame, RES, LOOKS } from "lopoly";
-import type { ContextFeatureName, ContextFeatures, Look } from "lopoly";
+import { PSXContext, PSXFrame, RES, LOOKS } from "../psx/index.ts";
+import type {
+  ContextFeatureName,
+  ContextFeatures,
+  Look,
+} from "../psx/index.ts";
 
 THREE.ColorManagement.enabled = false; // work in plain 0..1 display values, like the hardware
 
@@ -22,11 +26,15 @@ export {
   LOOKS,
   ps1Texture,
   rng,
-} from "lopoly";
-export type { ContextFeatureName, ContextFeatures, Look } from "lopoly";
+} from "../psx/index.ts";
+export type {
+  ContextFeatureName,
+  ContextFeatures,
+  Look,
+} from "../psx/index.ts";
 // lopoly's glTF-slot renamer, bridged for the level loader (the one auditable
 // src→lopoly door stays this file)
-export { renameAuthoredSlots } from "lopoly";
+export { renameAuthoredSlots } from "../psx/index.ts";
 
 export function hash(n: number) {
   const s = Math.sin(n * 127.1 + 311.7) * 43_758.5453;

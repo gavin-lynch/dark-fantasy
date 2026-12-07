@@ -13,7 +13,7 @@
 // sites keep painting (the registry is silent about them), and the bake
 // says which and why.
 //
-// Same headless-Chrome dance as the golden harness (lopoly/test/golden).
+// Same headless-Chrome dance as the golden harness (render/test/golden).
 // Run with `bun run bake`.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -21,7 +21,7 @@ import { runPage } from "@df/harness/chrome.ts";
 import { startCollector } from "@df/harness/collector.ts";
 import { startRepoServer } from "@df/harness/serve.ts";
 import { importMapJson } from "@df/harness/importmap.ts";
-import { encodePng } from "lopoly/png";
+import { encodePng } from "@df/render/psx/adapters/png.ts";
 
 const repo = join(import.meta.dir, "..");
 const bake = join(import.meta.dir, ".bake");
@@ -57,7 +57,7 @@ writeFileSync(
   join(bake, "page-paint.ts"),
   `
 import { atlasSpec } from "/apps/dark-fantasy/src/texture-painters.ts";
-import { makeAtlas } from "/packages/engine/src/textures.ts";
+import { makeAtlas } from "/packages/render/src/texture/textures.ts";
 
 const tex = makeAtlas(atlasSpec());
 const c = tex.image;
@@ -89,7 +89,7 @@ window.addEventListener("unhandledrejection", (e) =>
     body: "sprites: rejected: " + e.reason,
   })
 );
-import { paintSprite, spriteNames, spriteEntry } from "/packages/engine/src/textures.ts";
+import { paintSprite, spriteNames, spriteEntry } from "/packages/render/src/texture/textures.ts";
 import "/apps/dark-fantasy/src/texture-painters.ts";
 import "/apps/dark-fantasy/src/enemies.ts";
 import "/apps/dark-fantasy/src/fish.ts";

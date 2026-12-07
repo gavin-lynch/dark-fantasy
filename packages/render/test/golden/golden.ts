@@ -2,7 +2,7 @@
 // test proves lopoly compiles the same GLSL as three-psx; this proves it
 // draws the same picture: one fixed scene, rendered at one fixed time
 // through both libraries in headless Chrome, canvas pixels read back and
-// demanded identical. Run with `bun run lopoly:golden`. No three-psx
+// demanded identical. Run with `bun run render:golden`. No three-psx
 // sibling checkout: skips (exit 0). No Chrome: FAILS — CI must never
 // lose the suite silently to a missing browser.
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
@@ -170,12 +170,12 @@ writeFileSync(
   page(
     "psx",
     "PSX",
-    "/packages/lopoly/test/golden/.golden/three-psx/src/PSX.ts"
+    "/packages/render/test/golden/.golden/three-psx/src/PSX.ts"
   )
 );
 writeFileSync(
   join(golden, "page-lopoly.ts"),
-  page("lopoly", "PSXContext", "/packages/lopoly/src/index.ts")
+  page("lopoly", "PSXContext", "/packages/render/src/psx/index.ts")
 );
 
 // ---------- the game-model smoke: every gated chunk, one real GPU ----------
@@ -186,7 +186,7 @@ writeFileSync(
 // at runtime leaves black — the census verdict below catches both.
 const gamePage = /* ts */ `
 import * as THREE from "three";
-import { PSXContext } from "/packages/lopoly/src/index.ts";
+import { PSXContext } from "/packages/render/src/psx/index.ts";
 
 // anything the GPU or runtime complains about goes to the collector: a
 // single failed chunk must not hide behind the meshes that did draw
@@ -481,7 +481,7 @@ function windowBox(): [number, number] {
 writeFileSync(
   join(golden, "page-fpsx.ts"),
   `${frameScene}
-import { Frame } from "/packages/engine/src/ps1.ts";
+import { Frame } from "/packages/render/src/material/ps1.ts";
 import { HOLLOWMERE_LOOK } from "/apps/dark-fantasy/src/look.ts";
 const frame = new Frame(document.createElement("canvas"), HOLLOWMERE_LOOK);
 // the game's Frame exposes its renderer directly (no domElement getter)
@@ -496,7 +496,7 @@ shoot(frame, "fpsx");
 writeFileSync(
   join(golden, "page-fpsm.ts"),
   `${frameScene}
-import { PSXFrame } from "/packages/lopoly/src/index.ts";
+import { PSXFrame } from "/packages/render/src/psx/index.ts";
 import { HOLLOWMERE_LOOK } from "/apps/dark-fantasy/src/look.ts";
 const frame = new PSXFrame({ canvas: undefined, look: HOLLOWMERE_LOOK });
 document.body.appendChild(frame.domElement);
@@ -513,7 +513,7 @@ shoot(frame, "fpsm");
 writeFileSync(
   join(golden, "page-fpgame.ts"),
   `${frameScene}
-import { PSXFrame } from "/packages/lopoly/src/index.ts";
+import { PSXFrame } from "/packages/render/src/psx/index.ts";
 import { HOLLOWMERE_LOOK } from "/apps/dark-fantasy/src/look.ts";
 // every runtime switch of lopoly's own frame, one GPU: 15-bit path OFF (the
 // blit-only variant), low-res OFF (window-sized internals), CRT OFF — plus
@@ -543,7 +543,7 @@ shoot(frame, "fpgame");
 writeFileSync(
   join(golden, "page-glframe.ts"),
   `${frameScene}
-import { PSXFrame } from "/packages/lopoly/src/index.ts";
+import { PSXFrame } from "/packages/render/src/psx/index.ts";
 import { HOLLOWMERE_LOOK } from "/apps/dark-fantasy/src/look.ts";
 const frame = new PSXFrame({ canvas: undefined, look: HOLLOWMERE_LOOK });
 document.body.appendChild(frame.domElement);
@@ -565,7 +565,7 @@ await fetch("http://localhost:${COLLECT}/pix?key=qref&w=320&h=240", {
 writeFileSync(
   join(golden, "page-tslframe.ts"),
   `${frameScene}
-import { PSXFrame } from "/packages/lopoly/src/index.ts";
+import { PSXFrame } from "/packages/render/src/psx/index.ts";
 import { HOLLOWMERE_LOOK } from "/apps/dark-fantasy/src/look.ts";
 import { WebGPURenderer } from "three/webgpu";
 const say = (m: string) =>
@@ -671,7 +671,7 @@ fetch(
 writeFileSync(
   join(golden, "page-tslgpu.ts"),
   `${frameScene}
-import { PSXFrame } from "/packages/lopoly/src/index.ts";
+import { PSXFrame } from "/packages/render/src/psx/index.ts";
 import { HOLLOWMERE_LOOK } from "/apps/dark-fantasy/src/look.ts";
 import { WebGPURenderer } from "three/webgpu";
 const say = (m: string) =>
@@ -903,7 +903,7 @@ if (!adapter) {
   let oh = canvas.height;
   if (!out) {
     try {
-      const m2 = await import("/packages/engine/src/ps1.ts");
+      const m2 = await import("/packages/render/src/material/ps1.ts");
       const f = m2.lastFrame as unknown as {
         renderer: {
           readRenderTargetPixelsAsync: (
@@ -1103,7 +1103,7 @@ if (haveLegacy) {
   );
   writeFileSync(
     join(golden, "page-p3new.ts"),
-    pair3Page("p3new", "/packages/engine/src/ps1.ts", true)
+    pair3Page("p3new", "/packages/render/src/material/ps1.ts", true)
   );
 }
 
@@ -1115,7 +1115,7 @@ if (haveLegacy) {
 // all the way through upload and sampling.
 const atlasPair = (key: string, tex: string) => /* ts */ `
 import * as THREE from "three";
-import { Frame, mat } from "/packages/engine/src/ps1.ts";
+import { Frame, mat } from "/packages/render/src/material/ps1.ts";
 import { HOLLOWMERE_LOOK } from "/apps/dark-fantasy/src/look.ts";
 ${tex}
 
@@ -1156,7 +1156,7 @@ writeFileSync(
   atlasPair(
     "atlascode",
     `import { atlasSpec } from "/apps/dark-fantasy/src/texture-painters.ts";
-import { makeAtlas } from "/packages/engine/src/textures.ts";
+import { makeAtlas } from "/packages/render/src/texture/textures.ts";
 const atlas = makeAtlas(atlasSpec());`
   )
 );
@@ -1173,7 +1173,7 @@ atlas.colorSpace = THREE.NoColorSpace;`
 );
 
 // ---------- golden pair five: the glb round-trip ----------
-// roadmap item 2's proof: the authored scene (lopoly/test/golden/glb-scene)
+// roadmap item 2's proof: the authored scene (render/test/golden/glb-scene)
 // rendered twice — once built by code with explicit material options (the
 // oracle), once loaded from assets/glbpair.glb (tools/bake-gltf.ts) and
 // recovered through applyToGLTF's name flags and slot renames alone. Same
@@ -1182,9 +1182,9 @@ atlas.colorSpace = THREE.NoColorSpace;`
 // conventions intact through float32 and back.
 const glbPair = (key: string, subject: string) => /* ts */ `
 import * as THREE from "three";
-import { PSXContext, PSXFrame } from "/packages/lopoly/src/index.ts";
+import { PSXContext, PSXFrame } from "/packages/render/src/psx/index.ts";
 import { HOLLOWMERE_LOOK } from "/apps/dark-fantasy/src/look.ts";
-import { authored, pageTex } from "/packages/lopoly/test/golden/glb-scene.ts";
+import { authored, pageTex } from "/packages/render/test/golden/glb-scene.ts";
 
 const canvas = document.createElement("canvas");
 document.body.appendChild(canvas);
@@ -1239,7 +1239,7 @@ writeFileSync(
     "glbload",
     `import { GLTFLoader } from "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/loaders/GLTFLoader.js";
 const gltf = await new GLTFLoader().loadAsync(
-  "/packages/lopoly/test/golden/assets/glbpair.glb"
+  "/packages/render/test/golden/assets/glbpair.glb"
 );
 ctx.applyToGLTF(gltf.scene, { map: tex, features: { affineLight: true } });
 scene.add(gltf.scene);`
@@ -1255,7 +1255,7 @@ scene.add(gltf.scene);`
 // of it, materials shared by identity as the code shares them.
 const lvlPair = (key: string, mode: string) => /* ts */ `
 import * as THREE from "three";
-import { Frame, setAmbient, setFog, setLight, U } from "/packages/engine/src/ps1.ts";
+import { Frame, setAmbient, setFog, setLight, U } from "/packages/render/src/material/ps1.ts";
 import { HOLLOWMERE_LOOK } from "/apps/dark-fantasy/src/look.ts";
 import { buildLevel, LIGHT, SUN } from "/apps/dark-fantasy/src/level.ts";
 import { HOLLOWMERE } from "/apps/dark-fantasy/src/level-spec.ts";
@@ -1343,13 +1343,13 @@ window.addEventListener("unhandledrejection", (e) =>
   report("rejected: " + e.reason)
 );
 import * as THREE from "three";
-import { Frame, mat } from "/packages/engine/src/ps1.ts";
+import { Frame, mat } from "/packages/render/src/material/ps1.ts";
 import { HOLLOWMERE_LOOK } from "/apps/dark-fantasy/src/look.ts";
 import {
   loadBakedSprites,
   spriteIsBaked,
   spriteTex,
-} from "/packages/engine/src/textures.ts";
+} from "/packages/render/src/texture/textures.ts";
 import "/apps/dark-fantasy/src/texture-painters.ts";
 import "/apps/dark-fantasy/src/enemies.ts";
 import "/apps/dark-fantasy/src/fish.ts";
@@ -1414,7 +1414,7 @@ writeFileSync(join(golden, "page-spritesb.ts"), spritePair("spritesb", true));
 const matPair = (key: string, mode: "gl" | "tsl") => {
   const imports =
     mode === "tsl"
-      ? `import { WebGPURenderer } from "three/webgpu";\nimport { psxTslMaterial } from "/packages/lopoly/src/compose/tsl/material.ts";`
+      ? `import { WebGPURenderer } from "three/webgpu";\nimport { psxTslMaterial } from "/packages/render/src/psx/compose/tsl/material.ts";`
       : "";
   const mint =
     mode === "tsl"
@@ -1478,7 +1478,7 @@ fetch(
   return /* ts */ `
 ${imports}
 import * as THREE from "three";
-import { PSXContext } from "/packages/lopoly/src/index.ts";
+import { PSXContext } from "/packages/render/src/psx/index.ts";
 
 const report = (msg: string) =>
   fetch("http://localhost:${COLLECT}/err?k=${key}", {
@@ -1681,7 +1681,7 @@ writeFileSync(join(golden, "page-tslmat.ts"), matPair("tslmat", "tsl"));
 const classicPair = (key: string, mode: "gl" | "tsl") => {
   const imports =
     mode === "tsl"
-      ? `import { WebGPURenderer } from "three/webgpu";\nimport { psxTslMaterial } from "/packages/lopoly/src/compose/tsl/material.ts";`
+      ? `import { WebGPURenderer } from "three/webgpu";\nimport { psxTslMaterial } from "/packages/render/src/psx/compose/tsl/material.ts";`
       : "";
   const mint =
     mode === "tsl"
@@ -1745,7 +1745,7 @@ fetch(
   return /* ts */ `
 ${imports}
 import * as THREE from "three";
-import { PSXContext } from "/packages/lopoly/src/index.ts";
+import { PSXContext } from "/packages/render/src/psx/index.ts";
 
 const report = (msg: string) =>
   fetch("http://localhost:${COLLECT}/err?k=${key}", {
@@ -1924,7 +1924,7 @@ startCollector(COLLECT, {
 });
 
 // ---------- static server for the pages ----------
-const base = `http://localhost:${PORT}/packages/lopoly/test/golden/.golden`;
+const base = `http://localhost:${PORT}/packages/render/test/golden/.golden`;
 const serve = await startRepoServer({
   repo,
   port: PORT,

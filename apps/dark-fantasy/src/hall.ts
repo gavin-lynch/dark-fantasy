@@ -1,7 +1,7 @@
 // The keep's ground floor is the great hall: a long vaulted room, trestle tables and a dais with the
 // throne at its far end, a hearth at each side, banners and shields on the walls, and the rose window
 // over the doors. HALL's coordinates are the room's footprint (keep.ts's great doors read them too).
-import type { Builder } from "@df/engine/builder.ts";
+import type { Builder } from "@df/render/mesh/builder.ts";
 import type { World } from "@df/engine/world.ts";
 import * as THREE from "three";
 import type { FireSpot, Vec3 } from "./structures.ts";

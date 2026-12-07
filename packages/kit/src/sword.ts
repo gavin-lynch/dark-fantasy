@@ -3,7 +3,7 @@
 // like, and the villagers' opinions of it.
 
 import type { Spray } from "@df/core/fx/particles.ts";
-import { mat } from "@df/engine/ps1.ts";
+import { mat } from "@df/render/material/ps1.ts";
 import * as THREE from "three";
 // what the sword needs of sound, typed structurally (game/sfx.ts satisfies it)
 import type { Feedback } from "./feedback.ts";

@@ -3,8 +3,12 @@
 // small hand-painted 128x128 texture holding the face, hair, clothes and shoes (shading painted in).
 // (Copied from lab/ps1-neon-room; adds the 'hero' outfit, look overrides and the sun factor for Pebble Harbor.)
 
-import { canvasTex, mat, rng } from "@df/engine/ps1.ts";
-import { defineSprite, spriteIsBaked, spriteTex } from "@df/engine/textures.ts";
+import { canvasTex, mat, rng } from "@df/render/material/ps1.ts";
+import {
+  defineSprite,
+  spriteIsBaked,
+  spriteTex,
+} from "@df/render/texture/textures.ts";
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 

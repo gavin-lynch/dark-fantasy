@@ -1,8 +1,8 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { PSXContext } from "../src/index.ts";
-import { createPSXGui } from "../src/adapters/gui.ts";
+import { PSXContext } from "../src/psx/index.ts";
+import { createPSXGui } from "../src/psx/adapters/gui.ts";
 
 // Ported from three-psx's golden-hour example: same scene, same values,
 // drawn through lopoly.

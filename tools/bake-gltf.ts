@@ -1,5 +1,5 @@
 // glb bake — roadmap item 2's authored asset: export the pair-five scene
-// (lopoly/test/golden/glb-scene.ts) through three.js' own GLTFExporter and
+// (render/test/golden/glb-scene.ts) through three.js' own GLTFExporter and
 // file it as the golden harness's subject asset. The exporter runs in the
 // browser (it needs the canvas/URL machinery), so this is the same
 // headless-Chrome dance as the texture bake: a page builds the scene with
@@ -14,7 +14,7 @@
 // applyToGLTF and must match the oracle's exactly.
 //
 // Run with `bun run bake:gltf`. The file is deterministic: re-running
-// should leave git clean. Golden pair five (lopoly/test/golden) is the
+// should leave git clean. Golden pair five (render/test/golden) is the
 // pixel proof that loading it back recovers the code-built picture.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -25,7 +25,7 @@ import { importMapJson } from "@df/harness/importmap.ts";
 
 const repo = join(import.meta.dir, "..");
 const bake = join(import.meta.dir, ".bake");
-const out = join(repo, "packages", "lopoly", "test", "golden", "assets");
+const out = join(repo, "packages", "render", "test", "golden", "assets");
 const PORT = 8188;
 const COLLECT = 9338;
 const base = `http://localhost:${PORT}/tools/.bake`;
@@ -38,7 +38,7 @@ writeFileSync(
   `
 import * as THREE from "three";
 import { GLTFExporter } from "/node_modules/three/examples/jsm/exporters/GLTFExporter.js";
-import { authored, pageTex } from "/packages/lopoly/test/golden/glb-scene.ts";
+import { authored, pageTex } from "/packages/render/test/golden/glb-scene.ts";
 
 // the checker page, embedded in the glb (PNG, lossless) so the file opens
 // textured anywhere; the golden oracle binds the very same canvas, so the
@@ -159,6 +159,6 @@ if (!(got && glb)) {
 }
 writeFileSync(join(out, "glbpair.glb"), glb);
 console.log(
-  `bake-gltf: glbpair.glb written (${glb.length} bytes) to packages/lopoly/test/golden/assets/`
+  `bake-gltf: glbpair.glb written (${glb.length} bytes) to packages/render/test/golden/assets/`
 );
 process.exit(0); // the collector would otherwise hold the loop open forever

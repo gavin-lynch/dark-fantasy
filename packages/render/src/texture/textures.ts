@@ -4,7 +4,7 @@
 // in as a spec (from game/texture-painters.ts); this file only knows how to
 // lay out, paint and quantize a grid of tiles.
 import * as THREE from "three";
-import { canvasTex, ps1Texture, rng, texFromCanvas } from "./ps1.ts";
+import { canvasTex, ps1Texture, rng, texFromCanvas } from "../material/ps1.ts";
 
 const ATLAS_W = 512,
   ATLAS_H = 576;

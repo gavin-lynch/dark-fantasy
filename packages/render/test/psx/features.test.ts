@@ -2,12 +2,12 @@
 // on — that is what keeps the parity contract (default = three-psx) while
 // dark-fantasy's model accumulates. These tests pin the gating itself.
 import { expect, test } from "bun:test";
-import type { Features } from "../src/compose/glsl/compose.ts";
+import type { Features } from "../../src/psx/compose/glsl/compose.ts";
 import {
   composeFragment,
   composeVertex,
   DEFAULT_FEATURES,
-} from "../src/compose/glsl/compose.ts";
+} from "../../src/psx/compose/glsl/compose.ts";
 
 const norm = (src: string) => src.replace(/\s+/g, " ");
 const withOn = (more: Partial<Features>): Features => ({

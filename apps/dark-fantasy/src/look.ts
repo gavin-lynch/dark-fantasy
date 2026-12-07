@@ -2,8 +2,8 @@
 // uv) wearing lopoly's tuned CRT dressing, with fog that fades the far lands
 // in layers out to the horizon. ?look= can boot any of lopoly's library looks
 // instead; unknown names fall back to this one.
-import { CRT, LOOKS } from "@df/engine/ps1.ts";
-import type { Look } from "@df/engine/ps1.ts";
+import { CRT, LOOKS } from "@df/render/material/ps1.ts";
+import type { Look } from "@df/render/material/ps1.ts";
 
 export const HOLLOWMERE_LOOK: Look = {
   crt: CRT,

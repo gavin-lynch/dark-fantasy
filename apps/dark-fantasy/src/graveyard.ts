@@ -1,7 +1,7 @@
 // The graveyard on the west hill: iron railings, leaning headstones and low tombs, and the stone crypt
 // at the back (it returns the crypt door's spot, where the grave thrall rises). Plus a gibbet by the
 // keep road: a post, an arm and a hanging iron cage.
-import type { Builder } from "@df/engine/builder.ts";
+import type { Builder } from "@df/render/mesh/builder.ts";
 import type { World } from "@df/engine/world.ts";
 import * as THREE from "three";
 import type { FireSpot, Rng } from "./structures.ts";

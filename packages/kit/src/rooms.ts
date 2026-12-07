@@ -6,7 +6,7 @@
 // room's or valley-place's name shows on a card off the enter edge.
 
 import { damp } from "@df/core/math/scalar.ts";
-import { U } from "@df/engine/ps1.ts";
+import { U } from "@df/render/material/ps1.ts";
 import { smoothstep as smooth } from "@df/core/math/scalar.ts";
 import type { Volume } from "@df/core/volumes/volumes.ts";
 import { crosses, VolumeField } from "@df/core/volumes/volumes.ts";

@@ -4,9 +4,9 @@
 // both implementations over the same pixels (no canvas needed — a fake 2D
 // context is enough) and demands the same bytes back.
 import { expect, test } from "bun:test";
-import { ps1Texture as mine } from "../src/authoring/clut.ts";
+import { ps1Texture as mine } from "../../src/psx/authoring/clut.ts";
 
-const game = (await import("@df/engine/ps1.ts")) as unknown as {
+const game = (await import("../../src/material/ps1.ts")) as unknown as {
   ps1Texture: (
     g: CanvasRenderingContext2D,
     w: number,

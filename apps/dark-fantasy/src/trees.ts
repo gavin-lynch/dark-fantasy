@@ -6,8 +6,8 @@
 
 import type { Physics } from "@df/engine/physics.ts";
 import { RAPIER } from "@df/engine/physics.ts";
-import type { Mat } from "@df/engine/ps1.ts";
-import { mat } from "@df/engine/ps1.ts";
+import type { Mat } from "@df/render/material/ps1.ts";
+import { mat } from "@df/render/material/ps1.ts";
 import type { World } from "@df/engine/world.ts";
 import * as THREE from "three";
 import { Builder, bake } from "./level.ts";

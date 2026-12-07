@@ -6,7 +6,7 @@
 
 import { add, cross, norm } from "@df/core/math/vec3.ts";
 import * as THREE from "three";
-import type { Builder } from "@df/engine/builder.ts";
+import type { Builder } from "@df/render/mesh/builder.ts";
 import type { World } from "@df/engine/world.ts";
 import type { BoxOpts, FireSpot, Vec3 } from "./structures.ts";
 import { brazier, cart, decal, GLOW, rbox, statue } from "./structures.ts";

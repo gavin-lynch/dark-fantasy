@@ -4,11 +4,11 @@
 // at dawn, and Lord Corvane's ghost waiting on his throne in the great hall.
 
 import type { Collider } from "@dimforge/rapier3d-compat";
-import { Builder } from "@df/engine/builder.ts";
+import { Builder } from "@df/render/mesh/builder.ts";
 import type { Physics } from "@df/engine/physics.ts";
 import { RAPIER } from "@df/engine/physics.ts";
-import type { MatMesh } from "@df/engine/ps1.ts";
-import { mat } from "@df/engine/ps1.ts";
+import type { MatMesh } from "@df/render/material/ps1.ts";
+import { mat } from "@df/render/material/ps1.ts";
 import * as THREE from "three";
 import { CY, HALL } from "./level.ts";
 import { makePerson, seat, villager } from "./people.ts";

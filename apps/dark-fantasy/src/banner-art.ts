@@ -2,8 +2,8 @@
 // a swallowtail hem with gold tassels — the picture the engine's cloth (see
 // engine/cloth.ts) flutters. 64 x 128, colour 0 (see-through) cuts the
 // swallowtail.
-import { ps1Texture, rng } from "@df/engine/ps1.ts";
-import { defineSprite, spriteTex } from "@df/engine/textures.ts";
+import { ps1Texture, rng } from "@df/render/material/ps1.ts";
+import { defineSprite, spriteTex } from "@df/render/texture/textures.ts";
 
 type Painter = (
   x: number,

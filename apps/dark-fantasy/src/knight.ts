@@ -12,7 +12,7 @@
 // any such HeroShape definition.
 
 import { lerp3 } from "@df/core/math/vec3.ts";
-import { ps1Texture, texFromCanvas } from "@df/engine/ps1.ts";
+import { ps1Texture, texFromCanvas } from "@df/render/material/ps1.ts";
 import {
   add,
   cross as crs,

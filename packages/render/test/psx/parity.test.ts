@@ -10,10 +10,10 @@ import {
   composeBlitVertex,
   composeFragment,
   composeVertex,
-} from "../src/compose/glsl/compose.ts";
+} from "../../src/psx/compose/glsl/compose.ts";
 
 // the sibling checkout of the upstream library (~/projects/games/three-psx)
-const upstream = `${import.meta.dir}/../../../three-psx/src/shaders.ts`;
+const upstream = `${import.meta.dir}/../../../../three-psx/src/shaders.ts`;
 const have = existsSync(upstream);
 
 const norm = (shader: string) =>

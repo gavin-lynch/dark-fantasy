@@ -5,7 +5,7 @@
 // assembled is content — the game-side buildLevel() compiles that on top of
 // what this boots.
 
-import type { AtlasSpec } from "./textures.ts";
+import type { AtlasSpec } from "@df/render/texture/textures.ts";
 import type { LevelFiles } from "@df/core/world/data.ts";
 
 export interface WorldSpec {
