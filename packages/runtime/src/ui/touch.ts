@@ -476,7 +476,7 @@ const CSS = `
 #tc.paused .pad, #tc.paused .stick, #tc.title .keys, #tc.finale .pad, #tc.finale .stick { display: none; }
 `;
 
-interface TouchHandlers {
+export interface TouchHandlers {
   layout?: () => void;
   start?: () => void;
   pause?: () => void;
@@ -492,7 +492,7 @@ type BtnId = FaceBtn | "start" | "select";
 const isFaceKey = (btn: BtnId): btn is FaceBtn => btn.length === 1;
 
 // what sync() follows on the game's state
-interface TouchGameView {
+export interface TouchGameView {
   mode: string;
   t?: number;
 }

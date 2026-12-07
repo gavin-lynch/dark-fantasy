@@ -12,7 +12,7 @@
     "./fx/particles.ts": "./src/fx/particles.ts",
     "./fx/shadow.ts": "./src/fx/shadow.ts",
     "./hero/hero.ts": "./src/hero/hero.ts",
-    "./input/input.ts": "./src/input/input.ts",
+    "./input/devices.ts": "./src/input/devices.ts",
     "./props/banner.ts": "./src/props/banner.ts",
     "./props/props.ts": "./src/props/props.ts",
     "./rooms/rooms.ts": "./src/rooms/rooms.ts",

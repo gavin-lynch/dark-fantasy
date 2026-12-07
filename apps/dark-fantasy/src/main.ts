@@ -41,7 +41,7 @@ import { Physics } from "@df/sim/physics.ts";
 
 import { Banner } from "@df/runtime/props/banner.ts";
 import { EventRouter } from "@df/core/time/events.ts";
-import { createInput } from "@df/runtime/input/input.ts";
+import { createInput } from "./menus.ts";
 import { damp, wrapA } from "@df/core/math/scalar.ts";
 import type { Waypoint } from "@df/core/motion/paths.ts";
 import { Waypath } from "@df/core/motion/paths.ts";
