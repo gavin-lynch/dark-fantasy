@@ -1,3 +1,5 @@
+// The page every foe is painted on: one 128 px canvas of 4 x 4 cells of 32 px (bone, rust, cloth,
+// stone, membrane, eyes...), registered for the bake and handed out as a texture.
 import type * as THREE from "three";
 import { shadeRgb } from "@df/render/texture/paint.ts";
 import { pick } from "@df/core/math/random.ts";

@@ -1,3 +1,5 @@
+// The shapes the building vocabulary speaks in: points, fire spots, wall faces and the openings in
+// them, the props a level places, and the options of patches, boxes and prisms.
 export type Vec3 = number[];
 // a fire for the flame sprites: where it burns, how big, and which way its card faces (none: camera-facing)
 export interface FireSpot {

@@ -1,3 +1,5 @@
+// The people's geometry: lofted rings for torso, hips, head and hair, lathe limbs and the small
+// uv-boxed parts, flat shaded and mapped into the regions of the page.
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { ATLAS_UNITS, REGIONS } from "./atlas.ts";

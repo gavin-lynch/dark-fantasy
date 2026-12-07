@@ -1,3 +1,6 @@
+// The tile painters' kit: a pen whose strokes wrap round the tile edges so tiles repeat without a
+// seam, grain, branches, and the slate, rock lump, castle block, lancet, glass and smoke motifs
+// several tiles share.
 import { shadeRgb } from "@df/render/texture/paint.ts";
 import { pick } from "@df/core/math/random.ts";
 import type { Rng } from "@df/core/math/random.ts";

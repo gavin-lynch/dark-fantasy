@@ -1,3 +1,4 @@
+// The layout of the knight's two 256 px pages, shared by the model's uvs and the painter.
 export const TEX_SIZE = 256;
 // page A (armour and cloth) and page B (helm, crest, plume, glowing eyes) regions [x, y, w, h]
 export const PAGE_A = {
