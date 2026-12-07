@@ -8,17 +8,18 @@ import {
   features,
   mat,
   setLight,
-  setAmbient,
   setFog,
 } from "@df/engine/ps1.ts";
 import { spriteTex } from "@df/engine/textures.ts";
-import { buildLevel, SUN, LIGHT, WATER_Y, CY } from "./level.ts";
+import { buildLevel, WATER_Y, CY } from "./level.ts";
 import { FOG_COLOR } from "./texture-painters.ts";
 import type { PlayerEvent } from "./player.ts";
 import { Player } from "./player.ts";
 import { createFollowCam } from "./policies/camera.ts";
 import { HOLLOWMERE_INPUT, knightInput } from "./policies/input.ts";
 import { HOLLOWMERE_FEEL } from "./policies/feel.ts";
+import { DUSK_ENV } from "./policies/climate.ts";
+import { applyEnv } from "@df/kit/env.ts";
 import {
   makePerson,
   seat,
@@ -87,10 +88,8 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(56, 4 / 3, 0.15, 1600);
 
 // the GTE lights for everything that moves: the moon, a violet fill from the south, a little warm bounce
-setLight(0, SUN, LIGHT.sun, LIGHT.sunK);
-setLight(1, LIGHT.fillDir, LIGHT.fill, LIGHT.fillK + 0.08);
+applyEnv(DUSK_ENV);
 setLight(2, new THREE.Vector3(0, -1, 0), new THREE.Color("#8a5a3a"), 0.16);
-setAmbient(LIGHT.sky, LIGHT.skyK * 0.9);
 // a near depth cue, then a long thin tail so the far lands fade in layers out to the horizon
 // — the shape comes from the look; the colour is the valley's weather
 const FOG: FogArgs = [FOG_COLOR, look.fog.near, look.fog.far, look.fog.tail];

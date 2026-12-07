@@ -30,6 +30,8 @@ import type { FieldInput, FieldSubject } from "./field-camera.ts";
 import { FieldFraming } from "./field-camera.ts";
 import { createPlaces } from "./field-places.ts";
 import { FieldGlance } from "./field-glance.ts";
+import { FIELD_CLIMATE } from "./field-day.ts";
+import { applyEnv, fogHex } from "@df/kit/env.ts";
 import type { Walker, WalkerInput } from "./field-walker.ts";
 import {
   FIELD_LOCOMOTION,
@@ -195,6 +197,10 @@ function loop(now) {
   const dt = Math.min((now - last) / 1000, 0.1);
   last = now;
   t += dt;
+  const env = FIELD_CLIMATE({ t: t + 6 });
+  applyEnv(env);
+  setFog(fogHex(env), 30, env.fogFar, null);
+  (scene.background as THREE.Color).setRGB(env.fog.r, env.fog.g, env.fog.b);
 
   const f = readIntents();
   const wi = walkerInput(f);

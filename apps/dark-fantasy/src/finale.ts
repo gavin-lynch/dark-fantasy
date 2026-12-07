@@ -4,10 +4,11 @@
 // to the knight. Afterwards it stays dawn, the beam stands over the keep, and Lord Corvane's ghost waits on his
 // throne in the great hall.
 import * as THREE from "three";
-import { mat, setFog, setLight, setAmbient } from "@df/engine/ps1.ts";
+import { mat, setFog } from "@df/engine/ps1.ts";
+import { applyEnv, fogHex } from "@df/kit/env.ts";
 import type { buildLevel } from "./level.ts";
-import { SUN, LIGHT, DAWN_SUN, DAWN, CY } from "./level.ts";
-import { FOG_COLOR, DAWN_FOG } from "./texture-painters.ts";
+import { CY } from "./level.ts";
+import { HOLLOWMERE_CLIMATE } from "./policies/climate.ts";
 import type { ChaseInput, FollowCam } from "./policies/camera.ts";
 import type { Player } from "./player.ts";
 import type { Sfx } from "./sfx.ts";
@@ -57,8 +58,6 @@ const COURTYARD: Shot = {
   b: new THREE.Vector3(0.6, CY + 3.3, -76.5),
   look: new THREE.Vector3(0, CY + 3.2, -85),
 };
-
-const lerpC = (a, b, k) => new THREE.Color(a).lerp(new THREE.Color(b), k);
 
 /** Everything in main.ts the finale needs, passed in explicitly. */
 export interface FinaleDeps {
@@ -170,27 +169,13 @@ export function createFinale(deps: FinaleDeps) {
   }
 
   function applyDawn(k) {
-    fog[0] = `#${lerpC(FOG_COLOR, DAWN_FOG, k).getHexString()}`;
-    fog[2] = 170 + 40 * k;
+    const env = HOLLOWMERE_CLIMATE({ dawnK: k });
+    fog[0] = fogHex(env);
+    fog[2] = env.fogFar;
     if (!deps.under()) {
       setFog(...(fog as Parameters<typeof setFog>));
     }
-    setLight(
-      0,
-      SUN.clone().lerp(DAWN_SUN, k).normalize(),
-      lerpC(LIGHT.sun, DAWN.sun, k),
-      LIGHT.sunK + (DAWN.sunK - LIGHT.sunK) * k
-    );
-    setLight(
-      1,
-      LIGHT.fillDir,
-      lerpC(LIGHT.fill, DAWN.fill, k),
-      LIGHT.fillK + 0.08 + (DAWN.fillK - LIGHT.fillK) * k
-    );
-    setAmbient(
-      lerpC(LIGHT.sky, DAWN.sky, k),
-      (LIGHT.skyK + (DAWN.skyK - LIGHT.skyK) * k) * 0.9
-    );
+    applyEnv(env);
     for (const name of ["level", "foliage", "decals"]) {
       level.meshes[name].material.uniforms.uColor.value.set(
         1 + 0.12 * k,
