@@ -1,12 +1,11 @@
-// Default biped content for the std tier: the joint channels, the walk/run
-// cycles, the hurt/down/guard reactions and the sword's ATTACKS choreography.
-// Precedent: engines ship default animation content (Unreal's mannequin).
-// When the registry pattern lands, the game supplies its own tables.
-// The hero's pose data: the joint channels (CH), the walk and run cycles, the sword's attack
-// choreography (ATTACKS), and the hurt / downed / guard poses. Pure data plus the K key helper —
-// no imports, so it stays cheap to load and easy to tune.
+// The knight's motion content for the kit biped rig (HeroClips): the walk
+// and run gaits, the sword's ATTACKS choreography, and the hurt / downed /
+// guard reactions. Pure data plus the K key helper; the rig channels it
+// names are @df/kit/hero.ts CH, the sampling maths is @df/engine/pose.ts.
+import { prepareClip } from "@df/engine/pose.ts";
+import type { PoseMap } from "@df/engine/pose.ts";
+import type { Gait, HeroClips } from "@df/kit/hero.ts";
 
-export type PoseMap = Record<string, number>;
 export type AttackKey = [number, PoseMap];
 export interface AttackDef {
   name: string;
@@ -19,45 +18,7 @@ export interface AttackDef {
   chans?: string[];
 }
 
-export const CH = [
-  "hips.x",
-  "hips.y",
-  "hips.z",
-  "torso.x",
-  "torso.y",
-  "torso.z",
-  "head.x",
-  "head.y",
-  "head.z",
-  "body.y",
-  "body.x",
-  "body.rz",
-  "body.ry",
-  "spin.x",
-  "sq",
-  "cap.x",
-  "cap.z",
-  "shL.x",
-  "shL.z",
-  "shL.y",
-  "elL.x",
-  "wrL.x",
-  "shR.x",
-  "shR.z",
-  "shR.y",
-  "elR.x",
-  "wrR.x",
-  "thL.x",
-  "thL.z",
-  "knL.x",
-  "ankL.x",
-  "thR.x",
-  "thR.z",
-  "knR.x",
-  "ankR.x",
-];
-
-export const RUN = {
+export const RUN: HeroClips["run"] = {
   hip: [
     [0, -0.62],
     [0.15, -0.25],
@@ -103,7 +64,7 @@ export const RUN = {
     [0.42, 0.05],
   ],
 };
-export const WALK = {
+export const WALK: Gait = {
   hip: [
     [0, -0.42],
     [0.25, 0.02],
@@ -382,7 +343,6 @@ export const ATTACKS: AttackDef[] = [
     ],
   },
 ];
-// fill every key with every channel the attack uses (carried forward, then back), so poses blend cleanly
 // struck: thrown back, head snapped, arms flung out; down: on one knee, slumped over
 export const HURT = {
   "torso.x": -0.38,
@@ -424,4 +384,17 @@ export const GUARD = {
   "shR.y": -0.2,
   "elR.x": -1.05,
   "wrR.x": 0.35,
+};
+// fill every key with every channel the attack uses, so poses blend cleanly
+for (const A of ATTACKS) {
+  prepareClip(A);
+}
+
+export const KNIGHT_CLIPS: HeroClips = {
+  walk: WALK,
+  run: RUN,
+  attacks: ATTACKS,
+  hurt: HURT,
+  down: DOWN,
+  guard: GUARD,
 };

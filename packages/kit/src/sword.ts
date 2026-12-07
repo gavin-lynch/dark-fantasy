@@ -3,7 +3,6 @@
 // like, and the villagers' opinions of it.
 import * as THREE from "three";
 import { mat } from "@df/engine/ps1.ts";
-import { ATTACKS } from "./hero.ts";
 import type { makeHero } from "./hero.ts";
 // what the sword needs of sound, typed structurally (game/sfx.ts satisfies it)
 import type { Feedback } from "./feedback.ts";
@@ -38,8 +37,16 @@ export interface NpcLike {
 }
 
 /** Everything in main.ts the sword needs, passed in explicitly. */
+/** a swing as the sword needs it: its length, its hit window over f, its reach */
+export interface SwingSpec {
+  dur: number;
+  win: [number, number];
+  reach: number;
+}
 export interface SwordDeps {
   sword: SwordShapeSpec;
+  /** the title's swings, indexed by the bearer's attack.step */
+  attacks: SwingSpec[];
   scene: THREE.Scene;
   state: SwordGameStatus;
   feedback: Feedback;
@@ -196,7 +203,7 @@ export function createSword(deps: SwordDeps) {
     if (!a || a.warned) {
       return;
     }
-    const A = ATTACKS[a.step],
+    const A = deps.attacks[a.step],
       f = a.t / A.dur;
     if (f < A.win[0] || f > A.win[1]) {
       return;

@@ -10,11 +10,72 @@
 // landings, skids, banking, the roll, pushing, swimming, diving, climbing out and cheering.
 import * as THREE from "three";
 import { mat } from "@df/engine/ps1.ts";
-import { ATTACKS, CH, DOWN, GUARD, HURT, RUN, WALK } from "./hero-poses.ts";
-import type { PoseMap } from "./hero-poses.ts";
+import { cycle, ease, mixPose, sampleClip } from "@df/engine/pose.ts";
+import type { Clip, CycleKeys, PoseMap } from "@df/engine/pose.ts";
 import { clamp } from "@df/engine/v3.ts";
 import { damp } from "@df/engine/motion.ts";
-export { ATTACKS } from "./hero-poses.ts";
+
+/** the biped rig's joint channels: every pose this rig mixes names these */
+export const CH = [
+  "hips.x",
+  "hips.y",
+  "hips.z",
+  "torso.x",
+  "torso.y",
+  "torso.z",
+  "head.x",
+  "head.y",
+  "head.z",
+  "body.y",
+  "body.x",
+  "body.rz",
+  "body.ry",
+  "spin.x",
+  "sq",
+  "cap.x",
+  "cap.z",
+  "shL.x",
+  "shL.z",
+  "shL.y",
+  "elL.x",
+  "wrL.x",
+  "shR.x",
+  "shR.z",
+  "shR.y",
+  "elR.x",
+  "wrR.x",
+  "thL.x",
+  "thL.z",
+  "knL.x",
+  "ankL.x",
+  "thR.x",
+  "thR.z",
+  "knR.x",
+  "ankR.x",
+];
+/** a gait: per-limb looping channels (phase 0..1 over one stride) */
+export interface Gait {
+  hip: CycleKeys;
+  knee: CycleKeys;
+  ank: CycleKeys;
+  bob: CycleKeys;
+  sh?: CycleKeys;
+  el?: CycleKeys;
+}
+/** an attack clip: when in its f the blade can hit */
+export interface AttackClip extends Clip {
+  win: [number, number];
+}
+/** the title's motion content for this rig: the gaits it blends by speed,
+ * the attack clips it lays over the joints, and its reaction poses */
+export interface HeroClips {
+  walk: Gait;
+  run: Gait & { sh: CycleKeys; el: CycleKeys };
+  attacks: AttackClip[];
+  hurt: PoseMap;
+  down: PoseMap;
+  guard: PoseMap;
+}
 
 export type Vec3 = [number, number, number];
 export type BoneDef = [string, number, Vec3];
@@ -343,6 +404,7 @@ export interface HeroShape {
   swordGeometry: () => THREE.BufferGeometry;
   paintBody: () => THREE.Texture;
   paintHead: () => THREE.Texture;
+  clips: HeroClips;
 }
 interface SharedPaint {
   body: THREE.Texture;
@@ -509,50 +571,18 @@ export function tintHero(h, r, g, b) {
 }
 
 // ---------- animation ----------
-function cyc(keys, ph) {
-  const phase = ((ph % 1) + 1) % 1;
-  const n = keys.length;
-  let i = n - 1;
-  for (let k = 0; k < n; k += 1) {
-    if (keys[k][0] <= phase) {
-      i = k;
-    }
-  }
-  const k0 = keys[(i - 1 + n) % n],
-    k1 = keys[i],
-    k2 = keys[(i + 1) % n],
-    k3 = keys[(i + 2) % n];
-  const [t1] = k1,
-    t2 = k2[0] <= t1 ? k2[0] + 1 : k2[0],
-    u = (phase < t1 ? phase + 1 : phase) - t1,
-    d = t2 - t1,
-    s = d > 0 ? u / d : 0;
-  const s2 = s * s,
-    s3 = s2 * s;
-  return (
-    0.5 *
-    (2 * k1[1] +
-      (-k0[1] + k2[1]) * s +
-      (2 * k0[1] - 5 * k1[1] + 4 * k2[1] - k3[1]) * s2 +
-      (-k0[1] + 3 * k1[1] - 3 * k2[1] + k3[1]) * s3)
-  );
-}
 const zero = () => Object.fromEntries(CH.map((k) => [k, k === "sq" ? 1 : 0]));
-const mix = (a, b, w) => {
-  if (w <= 0) {
-    return a;
-  }
-  const wt = Math.min(1, w);
-  for (const k of CH) {
-    a[k] += (b[k] - a[k]) * wt;
-  }
-  return a;
-};
-const ease = (x) => x * x * (3 - 2 * x);
+const mix = (a: PoseMap, b: PoseMap, w: number) => mixPose(a, b, w, CH);
 
 // the walk/run cycle blended by speed
-function locoPose(ph: number, runW: number, move: number, accel: number) {
-  const L = (s, tbl, key) => cyc(tbl[key], ph + (s > 0 ? 0 : 0.5));
+function locoPose(
+  { walk: WALK, run: RUN }: HeroClips,
+  ph: number,
+  runW: number,
+  move: number,
+  accel: number
+) {
+  const L = (s, tbl, key) => cycle(tbl[key], ph + (s > 0 ? 0 : 0.5));
   const loco = zero();
   for (const [s, Lr] of SIDES) {
     loco[`th${Lr}.x`] =
@@ -571,7 +601,8 @@ function locoPose(ph: number, runW: number, move: number, accel: number) {
   }
   const c1 = Math.cos(6.283 * ph);
   loco["body.y"] =
-    (cyc(WALK.bob, ph * 2) * (1 - runW) + cyc(RUN.bob, ph * 2) * runW) * move;
+    (cycle(WALK.bob, ph * 2) * (1 - runW) + cycle(RUN.bob, ph * 2) * runW) *
+    move;
   loco["hips.y"] = -(0.1 + 0.08 * runW) * c1 * move;
   loco["torso.y"] = (0.12 + 0.12 * runW) * c1 * move;
   loco["hips.z"] = 0.05 * Math.sin(6.283 * ph) * move;
@@ -736,39 +767,6 @@ function landPose(base: PoseMap, st: AnimState): PoseMap {
   }
   return ld;
 }
-for (const A of ATTACKS) {
-  const all = new Set<string>(
-    A.keys.flatMap((key) => Object.keys(key[1] as PoseMap))
-  );
-  for (let i = 1; i < A.keys.length; i += 1) {
-    A.keys[i][1] = {
-      ...(A.keys[i - 1][1] as PoseMap),
-      ...(A.keys[i][1] as PoseMap),
-    };
-  }
-  for (let i = A.keys.length - 2; i >= 0; i -= 1) {
-    for (const c of all) {
-      if (A.keys[i][1][c] === null) {
-        A.keys[i][1][c] = A.keys[i + 1][1][c];
-      }
-    }
-  }
-  A.chans = [...all];
-}
-function attackPose(A, f) {
-  let i = 0;
-  while (i < A.keys.length - 2 && A.keys[i + 1][0] <= f) {
-    i += 1;
-  }
-  const [f0, p0] = A.keys[i],
-    [f1, p1] = A.keys[i + 1],
-    u = ease(clamp((f - f0) / Math.max(1e-4, f1 - f0), 0, 1)),
-    o = {};
-  for (const c of A.chans) {
-    o[c] = p0[c] + (p1[c] - p0[c]) * u;
-  }
-  return o;
-}
 function groundPose(
   st: AnimState,
   t: number,
@@ -854,7 +852,7 @@ export class HeroAnim {
       this.phase += dt * (sp / stride);
     }
     const ph = this.phase;
-    const loco = locoPose(ph, runW, move, st.accel || 0);
+    const loco = locoPose(this.h.shape.clips, ph, runW, move, st.accel || 0);
     // ----- idle: breathing, weight shifts, glances, and now and then a little action -----
     const idle = idlePose(t);
     this.idleTick(dt, st, sp, idle);
@@ -866,10 +864,11 @@ export class HeroAnim {
     this.overlays(base, st, dt);
     this.easeJoints(base, st, sp, dt);
     this.layerAttack(st);
+    const { attacks } = this.h.shape.clips;
     this.trail =
       !!st.attack &&
-      st.attack.f > ATTACKS[st.attack.step].win[0] - 0.12 &&
-      st.attack.f < ATTACKS[st.attack.step].win[1] + 0.1;
+      st.attack.f > attacks[st.attack.step].win[0] - 0.12 &&
+      st.attack.f < attacks[st.attack.step].win[1] + 0.1;
     this.h.sword.visible = !!st.drawn;
     this.h.hilt.mesh.visible = !st.drawn;
     this.apply(dt);
@@ -990,11 +989,12 @@ export class HeroAnim {
       c["torso.y"] = 0.2;
       mix(base, c, Math.min(1, this.celebrate * 4));
     }
+    const { hurt, down } = this.h.shape.clips;
     if (st.hurt > 0) {
-      mix(base, { ...base, ...HURT }, Math.min(1, st.hurt / 0.16));
+      mix(base, { ...base, ...hurt }, Math.min(1, st.hurt / 0.16));
     }
     if (st.down > 0) {
-      mix(base, { ...base, ...DOWN }, Math.min(1, (2.8 - st.down) / 0.3));
+      mix(base, { ...base, ...down }, Math.min(1, (2.8 - st.down) / 0.3));
     }
     base["body.rz"] = st.bank || 0;
     if (st.lookYaw !== null && !st.swim) {
@@ -1007,7 +1007,7 @@ export class HeroAnim {
   easeJoints(base: PoseMap, st: AnimState, sp: number, dt: number) {
     // the drawn sword held ready
     if (st.drawn && !st.swim) {
-      for (const [c, v] of Object.entries(GUARD)) {
+      for (const [c, v] of Object.entries(this.h.shape.clips.guard)) {
         base[c] += (v - base[c]) * 0.85;
       }
     }
@@ -1027,8 +1027,8 @@ export class HeroAnim {
   layerAttack(st: AnimState) {
     // an attack, laid straight over the joints (its keys are already smooth); after a spin, face front again
     if (st.attack) {
-      const A = ATTACKS[st.attack.step],
-        pose = attackPose(A, st.attack.f);
+      const A = this.h.shape.clips.attacks[st.attack.step],
+        pose = sampleClip(A, st.attack.f);
       for (const c of A.chans) {
         this.current[c] += (pose[c] - this.current[c]) * st.attack.w;
       }

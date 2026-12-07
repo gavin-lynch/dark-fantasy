@@ -23,6 +23,7 @@ import {
   sub,
 } from "@df/engine/v3.ts";
 import type { BoneDef, Vec3 } from "@df/kit/hero.ts";
+import { KNIGHT_CLIPS } from "./knight-clips.ts";
 
 const TS = 256;
 // page A (armour and cloth) and page B (helm, crest, plume, glowing eyes) regions [x, y, w, h]
@@ -1542,8 +1543,8 @@ function paintHead() {
 
 // ---------- the knight as a HeroShape ----------
 // Everything the kit's rig machinery needs to assemble this hero: the bone
-// tree, the two paint pages, the mesh, the sword's hit geometry. The
-// animation's pose keys (thL/knL/shL/helm...) name bones from BONES.
+// tree, the two paint pages, the mesh, the sword's hit geometry, and its
+// motion clips (knight-clips.ts). The animation's pose keys (thL/knL/shL/helm...) name bones from BONES.
 export const KNIGHT = {
   ts: TS,
   ra: RA,
@@ -1554,4 +1555,5 @@ export const KNIGHT = {
   swordGeometry,
   paintBody,
   paintHead,
+  clips: KNIGHT_CLIPS,
 };

@@ -50,6 +50,7 @@ import { createRooms } from "@df/kit/rooms.ts";
 import { createFx } from "@df/kit/fx.ts";
 import { createSkulls } from "./skulls.ts";
 import { KNIGHT } from "./knight.ts";
+import { ATTACKS } from "./knight-clips.ts";
 import { Feedback } from "@df/kit/feedback.ts";
 import { EventRouter } from "@df/engine/events.ts";
 import { Waypath } from "@df/engine/paths.ts";
@@ -1247,6 +1248,7 @@ const {
   bladeBase: SWB,
   bladeTip: SWT,
 } = createSword({
+  attacks: ATTACKS,
   feedback,
   scene,
   state,
