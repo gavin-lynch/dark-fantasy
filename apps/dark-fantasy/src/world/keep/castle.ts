@@ -3,21 +3,15 @@
 // bridge coming straight in, the grand stairs inside each side wall, the open belfry (the bell itself is
 // keep.ts's), and the courtyard with its well, braziers, cart, hay, weapon rack, training dummy and
 // statues. KEEP's coordinates are the keep's footprint; everything else reads them from there.
-
-import { add, cross, norm } from "@df/core/math/vec3.ts";
 import * as THREE from "three";
+import { add, cross, norm } from "@df/core/math/vec3.ts";
 import type { Builder } from "@df/render/mesh/builder.ts";
 import type { World } from "@df/sim/world.ts";
-import type { BoxOpts, FireSpot, Vec3 } from "../shared/structures.ts";
-import {
-  brazier,
-  cart,
-  decal,
-  GLOW,
-  rbox,
-  statue,
-} from "../shared/structures.ts";
 import { KEEP_Y } from "../hollowmere/terrain.ts";
+import { brazier, cart, decal, statue } from "../shared/furniture.ts";
+import { rbox } from "../shared/shapes.ts";
+import { GLOW } from "../shared/structures.ts";
+import type { BoxOpts, FireSpot, Vec3 } from "../shared/types.ts";
 
 // one outer face of the curtain wall: its run along `axis`, the fixed coordinate across it, and which way is out
 interface WallEdge {

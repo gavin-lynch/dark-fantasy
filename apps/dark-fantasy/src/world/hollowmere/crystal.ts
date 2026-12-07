@@ -1,13 +1,12 @@
 // The dawn crystal: once the bells have rung, a crystal of morning light hangs over the fountain with the
 // fifteen freed souls circling it, and flowers open round the basin's rim and on its water. It all grows in the first
 // time you come back to the square.
-
+import * as THREE from "three";
 import type { Mat } from "@df/render/material/material.ts";
 import { mat } from "@df/render/material/material.ts";
-import * as THREE from "three";
-import { ease } from "../../shell/finale.ts";
 import type { Player } from "../../actors/player/player.ts";
 import type { Sfx } from "../../presentation/sfx.ts";
+import { ease } from "../../shell/finale.ts";
 
 /** The slice of game state the crystal reads. */
 export interface CrystalGameStatus {

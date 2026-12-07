@@ -1,7 +1,7 @@
 // The Lantern Bearer: a colossal hooded statue on its headland, holding a fire basket aloft.
 import * as THREE from "three";
 import { BEARER } from "../../content/far-places.ts";
-import { rbox } from "../shared/structures.ts";
+import { rbox } from "../shared/shapes.ts";
 import type { FarCtx } from "./ctx.ts";
 import { VALLEY_X, VALLEY_Z } from "./heights.ts";
 import { farHouse } from "./pieces.ts";

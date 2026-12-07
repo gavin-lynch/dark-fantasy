@@ -1,11 +1,13 @@
 // The graveyard on the west hill: iron railings, leaning headstones and low tombs, and the stone crypt
 // at the back (it returns the crypt door's spot, where the grave thrall rises). Plus a gibbet by the
 // keep road: a post, an arm and a hanging iron cage.
+import * as THREE from "three";
 import type { Builder } from "@df/render/mesh/builder.ts";
 import type { World } from "@df/sim/world.ts";
-import * as THREE from "three";
-import type { FireSpot, Rng } from "../shared/structures.ts";
-import { decal, gable, rbox } from "../shared/structures.ts";
+import { decal } from "../shared/furniture.ts";
+import { rbox } from "../shared/shapes.ts";
+import { gable } from "../shared/structures.ts";
+import type { FireSpot, Rng } from "../shared/types.ts";
 
 // ---------- the graveyard on the west hill ----------
 export function graveyard(

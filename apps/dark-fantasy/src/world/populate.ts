@@ -3,14 +3,14 @@
 // the rooms, the hanging signs and the moored boat; what a splash and a
 // smashed prop throw up (and the life ember a smashed one now and then
 // drops); and the gem that rides in the boat.
+import * as THREE from "three";
 import type { createFx } from "@df/runtime/fx/particles.ts";
 import type { Physics } from "@df/sim/physics.ts";
-import * as THREE from "three";
 import type { createSkulls } from "../actors/fauna/skulls.ts";
 import type { hollowmereFx } from "../presentation/policies/fx.ts";
 import type { Level } from "./level.ts";
 import type { HollowmereProps } from "./shared/props.ts";
-import type { PropDef } from "./shared/structures.ts";
+import type { PropDef } from "./shared/types.ts";
 
 type Fx = ReturnType<typeof createFx>["fx"];
 type Sprays = ReturnType<typeof hollowmereFx>;

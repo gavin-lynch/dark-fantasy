@@ -7,8 +7,7 @@
 // field (W.heights, which world.ts's queries read) and lays down its ground tiles.
 import { rng } from "@df/render/material/psx.ts";
 import { cross, norm, sub } from "@df/core/math/vec3.ts";
-import { smoothstep } from "@df/core/math/scalar.ts";
-import { clamp } from "@df/core/math/scalar.ts";
+import { clamp, smoothstep } from "@df/core/math/scalar.ts";
 import type { Builder } from "@df/render/mesh/builder.ts";
 import type { World } from "@df/sim/world.ts";
 

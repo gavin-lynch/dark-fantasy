@@ -2,9 +2,8 @@
 // finale's bell rings), chimney smoke in four chunky billboard frames, and
 // wisps drifting over the graveyard, the gorge and the shore (they fade as dawn
 // comes).
-
-import { mat } from "@df/render/material/material.ts";
 import * as THREE from "three";
+import { mat } from "@df/render/material/material.ts";
 import type { World } from "@df/sim/world.ts";
 import { Builder } from "@df/render/mesh/builder.ts";
 import { WATER_Y } from "../level.ts";

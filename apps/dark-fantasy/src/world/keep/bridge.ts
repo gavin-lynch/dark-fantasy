@@ -1,13 +1,12 @@
 // The great bridge over the gorge: two piers standing in the gorge, stone rib arches between them, a plank
 // deck with edge walls, lamp posts, and the approach that lands at the keep's west gate. BRIDGE's numbers
 // are the span; the west gate towers themselves are castle.ts's.
-
 import { norm } from "@df/core/math/vec3.ts";
 import type { Builder } from "@df/render/mesh/builder.ts";
 import type { World } from "@df/sim/world.ts";
-import type { FireSpot, Vec3 } from "../shared/structures.ts";
-import { brazier, decal, deco2 } from "../shared/structures.ts";
 import { KEEP_Y } from "../hollowmere/terrain.ts";
+import { brazier, decal, deco2 } from "../shared/furniture.ts";
+import type { FireSpot, Vec3 } from "../shared/types.ts";
 
 // ---------- the great bridge over the gorge ----------
 // A viaduct of dark stone 21 m long and 15 m above the gorge floor: three tall arches on two battered piers, a

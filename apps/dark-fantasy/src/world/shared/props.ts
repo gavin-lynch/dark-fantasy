@@ -1,6 +1,5 @@
 // Hollowmere's own props, over the props layer's: pumpkins and urns that
 // split, loaves, the inn's stools, chairs, cups and grain sacks.
-
 import * as THREE from "three";
 import { Props } from "@df/runtime/props/props.ts";
 import { Builder } from "@df/render/mesh/builder.ts";

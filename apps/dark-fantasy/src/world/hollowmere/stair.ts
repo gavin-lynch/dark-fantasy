@@ -2,10 +2,10 @@
 // the ends of every flight, braziers burning on the landings' corner pillars, banners on poles, stone knights
 // at the top looking down, a paved forecourt at the foot behind the bakery, and an arched gate in the alley
 // that leads to it. (The stair's own geometry — the flights it climbs — is terrain.ts's STAIR.)
+import * as THREE from "three";
 import type { Builder } from "@df/render/mesh/builder.ts";
 import type { World } from "@df/sim/world.ts";
-import * as THREE from "three";
-import { brazier, decal, lamp, statue } from "../shared/structures.ts";
+import { brazier, decal, lamp, statue } from "../shared/furniture.ts";
 import { FLIGHTS, KEEP_Y, STAIR, STAIR_TOP } from "./terrain.ts";
 
 type Vec3 = number[];

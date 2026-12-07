@@ -33,28 +33,24 @@ import {
 import { bridge } from "./keep/bridge.ts";
 import { castle } from "./keep/castle.ts";
 import { HALL, keepHall } from "./keep/hall.ts";
-import type { FireSpot } from "./shared/structures.ts";
 import {
   addProp,
   allProps,
   barrel,
   bush,
   cart,
-  CHIMNEYS,
   crate,
   decal,
-  GLOW,
-  halfTurn,
-  house,
   lamp,
   mushrooms,
   netRack,
-  noticeRoof,
-  rbox,
   reeds,
   resetProps,
   rock,
-} from "./shared/structures.ts";
+} from "./shared/furniture.ts";
+import { halfTurn, rbox } from "./shared/shapes.ts";
+import { CHIMNEYS, GLOW, house, noticeRoof } from "./shared/structures.ts";
+import type { FireSpot } from "./shared/types.ts";
 import { wizardTower } from "./tower/tower.ts";
 
 type Vec3 = number[];

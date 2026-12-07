@@ -2,10 +2,10 @@
 // pair in the keep's courtyard either side of the way in (so the view to the
 // hall stays open), flapping in a gusty breeze off the mere. The knight
 // brushes them aside, and the sword's swing catches them.
+import * as THREE from "three";
 import { Banner } from "@df/runtime/props/banner.ts";
 import type { Physics } from "@df/sim/physics.ts";
 import type { World } from "@df/sim/world.ts";
-import * as THREE from "three";
 import { bannerTexture } from "../../presentation/banner-art.ts";
 import type { Sfx } from "../../presentation/sfx.ts";
 import { KEEP_Y } from "./terrain.ts";

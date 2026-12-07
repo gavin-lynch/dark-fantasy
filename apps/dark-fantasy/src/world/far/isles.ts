@@ -2,7 +2,7 @@
 // ruined chapel on its islet with the broken causeway.
 import * as THREE from "three";
 import { Builder } from "@df/render/mesh/builder.ts";
-import { rbox } from "../shared/structures.ts";
+import { rbox } from "../shared/shapes.ts";
 import type { FarCtx } from "./ctx.ts";
 import { spire } from "./pieces.ts";
 

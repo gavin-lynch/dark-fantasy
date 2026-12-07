@@ -3,13 +3,12 @@
 // cells (wallTile/wallRows), windows and doors are their own cells (wallFace -> houseWallColumn ->
 // doorArch/doorOpening), the roof is gabled over the room (houseRoof), and furnishBakery /
 // furnishCottage dress the inside. enterable() is the shared front door.
-
+import * as THREE from "three";
 import type { Builder } from "@df/render/mesh/builder.ts";
 import { add, dot, len, lerp3, mul, norm, sub } from "@df/core/math/vec3.ts";
 import type { World } from "@df/sim/world.ts";
-import * as THREE from "three";
-import type { Hint, OpenMap, OpenSlot, PropDef } from "../shared/structures.ts";
-import { chimney, GLOW, gable, timbers } from "../shared/structures.ts";
+import { chimney, gable, GLOW, timbers } from "../shared/structures.ts";
+import type { Hint, OpenMap, OpenSlot, PropDef } from "../shared/types.ts";
 
 interface FireSpot {
   p: number[];
