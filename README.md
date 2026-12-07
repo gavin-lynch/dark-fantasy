@@ -284,27 +284,22 @@ Most of this is in `ps1.js`:
 
 ## Files
 
-The game's modules live in `apps/dark-fantasy/src/`, over four packages: `@df/core` (three-free contracts), `@df/render` (the PSX renderer, materials, meshes, textures, the bake), `@df/sim` (the collision world, Rapier bodies, water, cloth) and `@df/runtime` (input, audio, runners, the hero rig, props, HUD, the world boot). `serve.ts` stays at the root and transpiles `.ts` on the fly. The list below predates the package split; names are bare.
+The game lives in `apps/dark-fantasy/src/`. Shared machinery is four packages, each at 0.3.0, imported by deep path. `serve.ts` stays at the root and transpiles `.ts` on the fly.
 
-- `ps1.js`: the material, the CLUT texture cut, and `Frame`.
-- `textures.ts`: the atlas painters (including the three slate colours and verdigris), the dusk sky, and `FOG_COLOR`.
-- `level.ts`: the geometry builder; the terrain (the hill, the Grand Stair's cut, the gorge, the bluff and its road); the half-timbered houses with arched doorways; the graveyard and gibbet; `grandStair`, `castle` (walls, towers, both gatehouses, the courtyard stairs, the bell tower), `keepHall` and `bridge`; the enterable houses and their furniture; the light bake (moon, sky, afterglow, lantern and fire pools); and the collision world. `CY`, `HALL`, `KEEP`, `BRIDGE`, `STAIR`, `DAWN` are exported for main.ts.
-- `player.ts`: the knight on the character controller, the sword attacks and their hit tests, the blob shadow and the follow camera.
-- `hero.ts`: the knight's mesh, pages, skinning, animation (including the sword swings) and cloth, and the sword.
-- `physics.ts`: the Rapier world (in `@df/sim`); `props.ts`: the props over it (`@df/runtime`, extended by the game's `props.ts`).
-- `enemies.ts`: the dead: their painted page, segmented models, state machines, poses, hits and falling bones.
-- `tower.ts`: the Stargazer's Tower: its stone drums, roof, balcony, door, inside and furniture, colliders, room record and the spots main.ts hangs the magic on.
-- `trees.ts`: the fellable trees: each built and baked on its own, shudder, fall, logs and stump.
-- `fish.ts`: the schools, the carp and the shark.
-- `cloth.ts`: the cloth banners: the verlet cloth, the wind, the knight and the blade pushing it, the painted banner.
-- `far.ts`: the lands beyond the valley: the ring terrain, the lake bed, the firs, and the landmarks (with their beacons, the Lantern Bearer's fire, sails, ships and the falls).
-- `people.ts`: segmented PS1 people (with `baker`, `fisher`, `peasant`, `robe` and `guard` outfits for the villagers).
-- `hud.ts`: the interface.
-- `touch.ts`: the touch controls (the stick, the camera drag, the face buttons, START and SELECT) and their pixel art.
-- `audio.ts`: the score, ambience and effects.
-- `main.ts`: setup, input, where the dead are placed, life embers, falling (and rising again in the square), the skulls, villagers and their lines, crows, chimney smoke and wisps, the bell, the keep's doors, the ghost, the finale (and the dawn it brings), place cards, the pause view, and the loop.
-- `media/title.png`: the title screen at the top of this README (the game's own 320×240 frame, scaled up 4× with square pixels).
-- `work/`: contact sheets of test views and the demo-video build (kept out of the repo).
+- `@df/core`: three-free contracts (maths, time, input intents, camera framing, locomotion, volumes, animation, environment, particles). No three.js, no physics, no DOM.
+- `@df/render`: the PSX renderer (`psx/`, one shader IR lowered to GLSL and TSL), the material door, mesh building, canvas textures, the vertex-light bake and the compiled-level loader.
+- `@df/sim`: the heightfield collision world, Rapier bodies, water, the kinematic mover and the shared verlet. It draws nothing.
+- `@df/runtime`: what a title runs on. Boot and the fixed-step loop, input devices, audio, camera and effect runners, rooms, the hero rig (a game injects its shape), props and banners, the HUD primitives and the world boot.
+
+The game itself is split by job:
+
+- `shell/`: boot, the loop, menus, flags and how a frame is drawn (`main.ts`, `step.ts`, `systems.ts`).
+- `world/`: Hollowmere. The level and its bake, the keep, the Stargazer's Tower, the far lands, and where things are planted.
+- `actors/`: the knight, the dead, the villagers and the fauna.
+- `content/`: places, lights, outfits, dialogue, walks and foe kinds. Data, not behaviour.
+- `presentation/`: the look, the HUD screens, the painters, the pause view, the score and the effects.
+
+`media/title.png` is the title screen at the top of this README (the game's own 320×240 frame, scaled up 4× with square pixels). `work/` holds contact sheets and the demo-video build, and stays out of the repo.
 
 ## Testing from the console
 

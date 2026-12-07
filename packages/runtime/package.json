@@ -1,6 +1,6 @@
 {
   "name": "@df/runtime",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "dark-fantasy runtime: what a title runs on — input devices and touch controls, audio, the camera/env/fx runners, rooms, the hero rig, the props layer and banners over @df/sim, the HUD, and the world boot. Built on @df/core, @df/render and @df/sim; no content.",
   "type": "module",
   "exports": {

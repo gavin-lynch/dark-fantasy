@@ -1,6 +1,6 @@
 {
   "name": "@df/sim",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "dark-fantasy simulation: the heightfield collision world and its queries, the compiled-level data loader, Rapier rigid bodies, water and the kinematic character mover. Built on @df/core; draws nothing.",
   "type": "module",
   "exports": {

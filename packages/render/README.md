@@ -15,7 +15,7 @@ Every feature is assembled once and emitted twice:
   pipeline). The baseline everything is proven against.
 - **`tsl`** — a TSL/`NodeMaterial` emitter on `WebGPURenderer`, native
   WebGPU with a WebGL2 fallback, mirroring the same chunk table
-  (`src/compose/tsl/`). The three-psx path (gouraud, pointLight, gte3, both
+  (`src/psx/shaders/`, lowered by `src/psx/ir/`). The three-psx path (gouraud, pointLight, gte3, both
   fogs, soft snap, the uRepeat affine chain, the blend modes with their
   draw states) and the game model (prelit, tile, fade, wobble, wave,
   instancing) both port byte-identical to the GLSL composer.
@@ -28,18 +28,24 @@ backend: "tsl" })`, or `?gpu=tsl` in a host URL. Default look is
 ## Layout
 
 ```
-src/core/          features + shared uniforms (D3)
-src/context/       PSXContext + glTF helpers (D1/D5)
-src/compose/glsl/  GLSL chunk composer
-src/compose/tsl/   TSL material emitter
-src/passes/        PSXFrame graph + TSL post passes (D4)
-src/authoring/     CLUT / bits (D5)
-src/presets/       hardware tables + LOOKS
-src/adapters/      gui (optional lil-gui), png (Node bake)
+src/psx/core/       features + shared uniforms
+src/psx/shaders/    the material and blit, once, as IR chunks
+src/psx/ir/         the IR, printed as GLSL and lowered to TSL
+src/psx/compose/    the two emitters (glsl/, tsl/)
+src/psx/passes/     PSXFrame graph; gl/ and tsl/ post passes
+src/psx/context/    PSXContext + glTF helpers
+src/psx/authoring/  CLUT / bits
+src/psx/presets/    hardware tables + LOOKS
+src/psx/adapters/   gui (optional lil-gui), png (Node bake)
+src/material/       the game's material door over psx
+src/mesh/           mesh building
+src/texture/        canvas textures and painters
+src/bake/           vertex-light baking
+src/load/           compiled-level meshes
 ```
 
-Named package exports: `lopoly`, `lopoly/gui`, `lopoly/png`,
-`lopoly/backends/tsl`. No wide `./*` surface.
+The package surface is the explicit `exports` map (deep
+`@df/render/<folder>/<module>.ts` imports). No wide `./*` catch-all.
 
 ## The frame graph
 

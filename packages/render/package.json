@@ -1,6 +1,6 @@
 {
   "name": "@df/render",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "dark-fantasy rendering: the PSX renderer (psx/, ex-lopoly: lo-fi + low-poly, a hardware-faithful PS1 feature model over an instance-based pipeline), the material door over it, mesh building, canvas textures, vertex-light baking and the compiled-level mesh loader. Built on @df/core.",
   "type": "module",
   "license": "MIT",

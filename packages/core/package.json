@@ -1,6 +1,6 @@
 {
   "name": "@df/core",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "dark-fantasy core: the three-free contracts every title and host shares (maths, time, input intents, camera framing, locomotion, volumes, animation, environment, particles). No three.js, no physics, no DOM.",
   "type": "module",
   "exports": {
