@@ -30,21 +30,12 @@ export class HollowmereHud extends Hud {
       "..X.XX.X..",
       "..XXXXXX..",
     ];
-    for (let j = 0; j < rows.length; j += 1) {
-      const row = rows[j];
-      for (let i = 0; i < row.length; i += 1) {
-        if (row[i] !== "X") {
-          continue;
-        }
-        let col = this.theme.bone;
-        if (i < 3 && j < 4) {
-          col = "#ffffff";
-        } else if (j > 6) {
-          col = "#b8ac90";
-        }
-        this.px(x + i, y + j, 1, 1, col);
+    this.sprite(x, y, rows, (i, j) => {
+      if (i < 3 && j < 4) {
+        return "#ffffff";
       }
-    }
+      return j > 6 ? "#b8ac90" : this.theme.bone;
+    });
     for (const [i, j] of [
       [3, 3],
       [3, 4],
@@ -70,11 +61,7 @@ export class HollowmereHud extends Hud {
     this.px(x - 2, y - 2, barW + 66, 18, "rgba(10,6,14,0.55)");
     this.skull(x, y + 1);
     const barX = x + 13;
-    this.px(barX, y + 2, barW + 4, 9, "#2a1e18");
-    this.px(barX, y + 2, barW + 4, 1, this.theme.gold);
-    this.px(barX, y + 10, barW + 4, 1, "#8a5a20");
-    this.px(barX + barW + 3, y + 2, 1, 9, "#8a5a20");
-    this.px(barX, y + 2, 1, 9, this.theme.gold);
+    this.ironFrame(barX, y + 2, barW + 4, 9);
     this.px(barX + 2, y + 4, barW, 5, "#0a0812");
     const fillW = Math.round(barW * fill);
     for (let i = 0; i < fillW; i += 1) {

@@ -264,6 +264,31 @@ export class Hud {
     this.px(x, y + 10, 22, 1, "#55535f");
     this.put(label, x + 3, y + 1, { color: "#1a1622", shadow: null });
   }
+  // a bitmap from rows of text: an "X" is a pixel, coloured by its column and row
+  sprite(
+    x: number,
+    y: number,
+    rows: string[],
+    color: (i: number, j: number) => string
+  ) {
+    for (let j = 0; j < rows.length; j += 1) {
+      const row = rows[j];
+      for (let i = 0; i < row.length; i += 1) {
+        if (row[i] !== "X") {
+          continue;
+        }
+        this.px(x + i, y + j, 1, 1, color(i, j));
+      }
+    }
+  }
+  // a dark well in a gilt iron frame, lit on the top and left
+  ironFrame(x: number, y: number, w: number, h: number) {
+    this.px(x, y, w, h, "#2a1e18");
+    this.px(x, y, w, 1, this.theme.gold);
+    this.px(x, y + h - 1, w, 1, "#8a5a20");
+    this.px(x, y, 1, h, this.theme.gold);
+    this.px(x + w - 1, y, 1, h, "#8a5a20");
+  }
   // the knight's life: a red gem heart, then a row of iron-framed embers, one per point of health
   lifeBar(
     x: number,
@@ -311,29 +336,16 @@ export class Hud {
       "..XXX..",
       "...X...",
     ];
-    for (let j = 0; j < heart.length; j += 1) {
-      const row = heart[j];
-      for (let i = 0; i < row.length; i += 1) {
-        if (row[i] !== "X") {
-          continue;
-        }
-        let col = this.theme.blood;
-        if (j < 2 && i < 3) {
-          col = "#ff9aa8";
-        } else if (j > 3) {
-          col = "#8a1020";
-        }
-        this.px(x + i, y + 1 + j, 1, 1, col);
+    this.sprite(x, y + 1, heart, (i, j) => {
+      if (j < 2 && i < 3) {
+        return "#ff9aa8";
       }
-    }
+      return j > 3 ? "#8a1020" : this.theme.blood;
+    });
   }
   // one iron-framed ember of the life bar, lit or dark
   ember(left: number, y: number, lit: boolean, low: boolean, beat: number) {
-    this.px(left, y, 8, 10, "#2a1e18");
-    this.px(left, y, 8, 1, this.theme.gold);
-    this.px(left, y + 9, 8, 1, "#8a5a20");
-    this.px(left, y, 1, 10, this.theme.gold);
-    this.px(left + 7, y, 1, 10, "#8a5a20");
+    this.ironFrame(left, y, 8, 10);
     if (!lit) {
       this.px(left + 2, y + 2, 4, 6, "#140a0e");
       return;
