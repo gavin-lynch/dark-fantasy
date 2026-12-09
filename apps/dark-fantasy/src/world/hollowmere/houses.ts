@@ -8,14 +8,14 @@ import type { Builder } from "@df/render/mesh/builder.ts";
 import { add, dot, len, lerp3, mul, norm, sub } from "@df/core/math/vec3.ts";
 import type { World } from "@df/sim/world.ts";
 import { chimney, gable, GLOW, timbers } from "../shared/structures.ts";
-import type { Hint, OpenMap, OpenSlot, PropDef } from "../shared/types.ts";
+import type {
+  FireSpot,
+  Hint,
+  OpenMap,
+  OpenSlot,
+  PropDef,
+} from "../shared/types.ts";
 
-interface FireSpot {
-  p: number[];
-  dir?: number[] | false | null;
-  w?: number;
-  h?: number;
-}
 // fade group per wall face ("s", "n", "e", "w") and the roof
 type FadeIds = Record<string, number>;
 interface RoomWindow {

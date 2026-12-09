@@ -52,9 +52,6 @@ export interface BoxOpts {
   scale?: number;
   cell?: number;
   hint?: Hint;
-  solid?: boolean;
-  cast?: boolean;
-  house?: unknown;
 }
 export interface PrismOpts {
   a0?: number;

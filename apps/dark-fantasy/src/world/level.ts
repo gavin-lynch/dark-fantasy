@@ -57,10 +57,9 @@ import {
 } from "./shared/furniture.ts";
 import { halfTurn, rbox } from "./shared/shapes.ts";
 import { CHIMNEYS, GLOW, house, noticeRoof } from "./shared/structures.ts";
-import type { FireSpot } from "./shared/types.ts";
+import type { FireSpot, Vec3 } from "./shared/types.ts";
 import { wizardTower } from "./tower/tower.ts";
 
-type Vec3 = number[];
 // the code path's fires: every build pass gives its flame a facing vector
 interface BuiltFire extends FireSpot {
   dir?: Vec3;

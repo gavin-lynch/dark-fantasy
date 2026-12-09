@@ -6,16 +6,10 @@ import * as THREE from "three";
 import type { Builder } from "@df/render/mesh/builder.ts";
 import type { World } from "@df/sim/world.ts";
 import { brazier, decal, lamp, statue } from "../shared/furniture.ts";
+import type { FireSpot, Vec3 } from "../shared/types.ts";
 import { FLIGHTS, KEEP_Y, STAIR, STAIR_TOP } from "./terrain.ts";
 
-type Vec3 = number[];
 type Flight = (typeof FLIGHTS)[number];
-interface FireSpot {
-  p: number[];
-  dir?: number[] | false | null;
-  w?: number;
-  h?: number;
-}
 
 // ---------- the Grand Stair ----------
 export function grandStair(
