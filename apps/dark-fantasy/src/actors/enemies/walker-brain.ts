@@ -125,7 +125,7 @@ export function thinkState(
       return thinkChase(foes, foe, intent);
     case "windup":
       intent.face = intent.toP;
-      intent.turn = foe.kind === "brute" ? 1.2 : 2.5;
+      intent.turn = foe.K.windTurn;
       if (foe.st > foe.K.wind) {
         foes.set(foe, "strike");
       }

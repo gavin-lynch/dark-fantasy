@@ -161,17 +161,7 @@ export class Enemies {
     this.scene.add(foe.root);
     if (this.atlas) {
       foe.shadow = blobShadow(this.atlas);
-      foe.shadow.scale.setScalar(
-        (() => {
-          if (foe.kind === "brute") {
-            return 1.9;
-          }
-          if (foe.kind === "bat") {
-            return 1.1;
-          }
-          return 1.2;
-        })()
-      );
+      foe.shadow.scale.setScalar(stats.shadow);
       this.scene.add(foe.shadow);
     }
     if (foe.kind !== "bat") {
@@ -212,7 +202,7 @@ export class Enemies {
       this.kill(foe, dir, power);
       return true;
     }
-    const heavy = foe.kind === "brute";
+    const { heavy } = foe.K;
     foe.vel.x += dir.x * (heavy ? 1.6 : 5.5) * power;
     foe.vel.z += dir.z * (heavy ? 1.6 : 5.5) * power;
     if (!heavy || step === 2 || foe.hits % 3 === 0) {
@@ -249,7 +239,7 @@ export class Enemies {
           (Math.random() - 0.5) * 14,
           (Math.random() - 0.5) * 14
         ),
-        foe.kind === "bat" ? this.groundAt(foe.pos) : foe.pos.y
+        this.footY(foe)
       );
     }
     this.scene.remove(foe.root);
@@ -257,13 +247,9 @@ export class Enemies {
       this.scene.remove(foe.shadow);
     }
     this.events.push({ die: foeCenter(foe).clone(), kind: foe.kind });
-    if (Math.random() < (foe.kind === "brute" ? 1 : 0.4)) {
+    if (Math.random() < foe.K.drop) {
       this.events.push({
-        drop: new THREE.Vector3(
-          foe.pos.x,
-          foe.kind === "bat" ? this.groundAt(foe.pos) : foe.pos.y,
-          foe.pos.z
-        ),
+        drop: new THREE.Vector3(foe.pos.x, this.footY(foe), foe.pos.z),
       });
     }
   }
@@ -289,6 +275,10 @@ export class Enemies {
     );
     return hit ? point.y + 0.5 - hit.timeOfImpact : point.y - 2;
   }
+  /** the ground under a foe: a walker stands on it, a bat's is found by ray */
+  footY(foe: Foe) {
+    return foe.kind === "bat" ? this.groundAt(foe.pos) : foe.pos.y;
+  }
   set(foe: Foe, newState: FoeState) {
     if (foe.state === newState && newState !== "stagger") {
       return;
@@ -296,25 +286,13 @@ export class Enemies {
     enter(foe, newState);
     foe.struck = false;
     if (newState === "alert") {
-      this.sfx?.[
-        (() => {
-          if (foe.kind === "brute") {
-            return "growl";
-          }
-          if (foe.kind === "bat") {
-            return "screech";
-          }
-          return "hiss";
-        })()
-      ]?.();
+      this.sfx?.[foe.K.alert]?.();
     }
     if (newState === "windup") {
-      this.sfx?.[foe.kind === "brute" ? "growl" : "rattle"]?.(
-        foe.kind === "brute" ? 1.3 : 0.7
-      );
+      this.sfx?.[foe.K.heavy ? "growl" : "rattle"]?.(foe.K.heavy ? 1.3 : 0.7);
     }
     if (newState === "strike") {
-      this.sfx?.foeSwing?.(foe.kind === "brute");
+      this.sfx?.foeSwing?.(foe.K.heavy);
     }
     if (newState === "swoop") {
       this.sfx?.screech?.(0.7);
@@ -401,7 +379,7 @@ export class Enemies {
     if (!foe.shadow) {
       return;
     }
-    const groundY = foe.kind === "bat" ? this.groundAt(foe.pos) : foe.pos.y,
+    const groundY = this.footY(foe),
       height = foe.pos.y - groundY;
     foe.shadow.visible = foe.state !== "buried" && height < 12;
     placeShadow(foe.shadow, foe.pos.x, groundY, foe.pos.z);

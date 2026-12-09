@@ -27,8 +27,17 @@ export type FoeState =
   | "swoop"
   | "climb";
 
+/** what every kind carries beyond its numbers: whether it is heavy (knocked back little, staggered
+ * only by a combo's last step or every third hit, a growl for its wind-up), its shadow's size, the cry
+ * it gives when it spots you, and the chance it leaves loot */
+export interface KindTraits {
+  heavy: boolean;
+  shadow: number;
+  alert: "growl" | "screech" | "hiss";
+  drop: number;
+}
 /** a thrall's or brute's numbers: capsule, gait, sight and the timing of its blow */
-export interface WalkerStats {
+export interface WalkerStats extends KindTraits {
   hp: number;
   half: number;
   rad: number;
@@ -45,9 +54,11 @@ export interface WalkerStats {
   dmg: number;
   knock: number;
   lunge: number;
+  /** how fast it can still turn while winding up */
+  windTurn: number;
   eye: string;
 }
-export interface BatStats {
+export interface BatStats extends KindTraits {
   hp: number;
   h: number;
   /** the sword's reach is measured to this ring round the bat */

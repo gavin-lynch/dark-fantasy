@@ -1,4 +1,4 @@
-// The kinds of the dead as numbers: each kind's stats, the leash round home, and the pose targets
+// The kinds of the dead as numbers: each kind's stats and traits, the leash round home, and the pose targets
 // of the attack states (joint.axis: angle), blended in over the walk cycle.
 import type { WalkRules } from "@df/sim/mover.ts";
 import type { PoseMap } from "@df/core/anim/pose.ts";
@@ -23,7 +23,12 @@ export const KIND: { thrall: WalkerStats; brute: WalkerStats; bat: BatStats } =
       dmg: 1,
       knock: 6.5,
       lunge: 3.2,
+      windTurn: 2.5,
       eye: "#6af4ff",
+      heavy: false,
+      shadow: 1.2,
+      alert: "hiss",
+      drop: 0.4,
     },
     brute: {
       hp: 8,
@@ -42,9 +47,24 @@ export const KIND: { thrall: WalkerStats; brute: WalkerStats; bat: BatStats } =
       dmg: 2,
       knock: 11,
       lunge: 2.0,
+      windTurn: 1.2,
       eye: "#ffa040",
+      heavy: true,
+      shadow: 1.9,
+      alert: "growl",
+      drop: 1,
     },
-    bat: { hp: 1, h: 0.4, rad: 0.5, sight: 13, eye: "#ff4060" },
+    bat: {
+      hp: 1,
+      h: 0.4,
+      rad: 0.5,
+      sight: 13,
+      eye: "#ff4060",
+      heavy: false,
+      shadow: 1.1,
+      alert: "screech",
+      drop: 0.4,
+    },
   };
 export const LEASH = 24;
 /** how the walkers climb: slope limits in degrees, the autostep and the ground snap */
