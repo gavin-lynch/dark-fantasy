@@ -19,6 +19,30 @@ type BoxFn<O, R> = (
 ) => R;
 export type MirrorBuilder = Pick<Builder, "box" | "prism" | "patch">;
 
+// a box's eight corners, scaled by its half-size, turned by quat and set at its centre: the -z face's four,
+// then the +z face's, each in the order (-x,-y), (+x,-y), (+x,+y), (-x,+y)
+export function turnedCorners(
+  center: readonly number[],
+  halfSize: readonly number[],
+  quat: THREE.Quaternion
+) {
+  return [
+    [-1, -1, -1],
+    [1, -1, -1],
+    [1, 1, -1],
+    [-1, 1, -1],
+    [-1, -1, 1],
+    [1, -1, 1],
+    [1, 1, 1],
+    [-1, 1, 1],
+  ].map(([x, y, z]) =>
+    new THREE.Vector3(x * halfSize[0], y * halfSize[1], z * halfSize[2])
+      .applyQuaternion(quat)
+      .add(new THREE.Vector3(...center))
+      .toArray()
+  );
+}
+
 // a box turned by a rotation (yaw, then tilt) about its centre: headstones, braces, crosses
 export function rbox(
   builder: Pick<Builder, "patch">,
@@ -40,21 +64,7 @@ export function rbox(
   const quat = new THREE.Quaternion().setFromEuler(
     new THREE.Euler(rot[0], rot[1], rot[2], "YXZ")
   );
-  const toWorld = (x: number, y: number, z: number) =>
-    new THREE.Vector3(x * halfSize[0], y * halfSize[1], z * halfSize[2])
-      .applyQuaternion(quat)
-      .add(new THREE.Vector3(...center))
-      .toArray();
-  const corners = [
-    [-1, -1, -1],
-    [1, -1, -1],
-    [1, 1, -1],
-    [-1, 1, -1],
-    [-1, -1, 1],
-    [1, -1, 1],
-    [1, 1, 1],
-    [-1, 1, 1],
-  ].map(([x, y, z]) => toWorld(x, y, z));
+  const corners = turnedCorners(center, halfSize, quat);
   const faces: [number, number, number, number, string][] = [
     [4, 5, 6, 7, "s"],
     [1, 0, 3, 2, "n"],

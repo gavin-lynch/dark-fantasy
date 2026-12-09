@@ -1,5 +1,6 @@
 // The knight's modelling kit: rings and lofts of shaped polygons, fins and boxes, each vertex tied
 // to one bone and mapped into a region of a page, plus the masks that pick the trim and the glow.
+import { turnedCorners } from "../../world/shared/shapes.ts";
 import { pageUV } from "@df/render/texture/page.ts";
 import * as THREE from "three";
 import {
@@ -410,24 +411,8 @@ export function box(
   reg: number[],
   bone: number
 ) {
-  const quat = new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot)),
-    place = (x: number, y: number, z: number) =>
-      new THREE.Vector3(x, y, z)
-        .applyQuaternion(quat)
-        .add(new THREE.Vector3(...center))
-        .toArray();
-  const corners = [
-    [-1, -1, -1],
-    [1, -1, -1],
-    [1, 1, -1],
-    [-1, 1, -1],
-    [-1, -1, 1],
-    [1, -1, 1],
-    [1, 1, 1],
-    [-1, 1, 1],
-  ].map(([x, y, z]) =>
-    place(x * halfSize[0], y * halfSize[1], z * halfSize[2])
-  );
+  const quat = new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot));
+  const corners = turnedCorners(center, halfSize, quat);
   for (const [a, b, c, d] of [
     [0, 1, 2, 3],
     [5, 4, 7, 6],
