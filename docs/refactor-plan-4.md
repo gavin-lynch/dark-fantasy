@@ -141,6 +141,25 @@ the pure modules.
 | 4     | `00e11d1` | `ui/dialog.ts`: `pages`, `openDialog`, `advanceDialog`                           |
 | 4     | `c69054d` | `shell/page.ts`, `menu-flow.ts`, `settings.ts` (blank fits and exposes)          |
 | 4     | `85bc83d` | audio `startNoiseBed`, `strikeBell(..., when)`                                   |
+| 5     | `0c2630f` | `fish.ts` splits: `fish-skin`, `fish-model`, `fish-shark`                        |
+| 5     | `08b99d5` | `player.ts` splits: `player-types`, `player-swing`, `player-picture`             |
+| 5     | `f7f7264` | `enemies.ts` splits: `build`, `walker-brain`, `bat-brain`, `posing`              |
+| 5     | `3630408` | people `paint.ts`: `PersonPen`, `paint-face` / `-torso` / `-lower`, `umbrella`   |
+| 5     | `5e173cf` | `knight-model.ts`: `knight-body`, `knight-helm` (one helm frame, eyes too)       |
+| 5     | `dfa46b5` | castle: `castleBase` context; curtain, towers, gates, court, stair modules       |
+| 5     | `fcb9b4c` | `house-enterable.ts`, `house-furnish.ts` out of `houses.ts`                      |
+| 5     | `433d9a3` | `structures.ts` becomes `walls`, `roofs`, `arches`, `house`                      |
+| 5     | `5d05457` | `hollowmere/boat.ts`; `millSails` in `mill.ts`                                   |
+| 5     | `a33f74a` | `lamps`, `nature`, `masonry`; `CASTLE_STONE` (20 sites); `deco` via `deco2`      |
+| 5     | `8c82f11` | `archSpandrels` axis / centre (the west gate); `archFan` (approach, door)        |
+| 5     | `1dd473a` | `treads(flight)`, `slopeAt(flight, z)`                                           |
+| 5     | `240b9b0` | `FOUNTAIN` (the square, the dawn crystal); the rim reuses `rimPoint`             |
+| 5     | `b4e8f3f` | `NPC_YAW` content for both build paths                                           |
+| 5     | `60c7342` | villagers `standAt` / `enlist`                                                   |
+| 5     | `df5a65a` | `foeCenter`, `placeFoe` replace the `void this.list` methods                     |
+| 5     | `a773ea8` | the shell builders take `Game`; the deps bags go; systems over `game`            |
+| 5     | `a534d16` | `ui/hud-types.ts`; `presentation/score.ts`                                       |
+| 5     | `566f950` | stale `.js` / `engine/` / `game/` references in comments                         |
 
 ### Deferred
 
@@ -177,3 +196,20 @@ the pure modules.
 - `fitView` takes the title's own `layout` function: the touch controls can
   call it from their constructor, before any value returned by `fitView`
   would exist.
+- Blank has no dialogue, menus, audio or combat, so `MenuFlow`, the audio
+  beds and `HitSource` stay game-only; its reply line stays a timed notice.
+- The knight's eyes share the helm frame's `quad`: one frame for the helm,
+  the crest and the eyes.
+- `archSpandrels`' `centre` defaults to `-0`, not `0`: `-0 + x` is `x` for
+  every float, so a crown at `-0` keeps its sign bit and the level bake
+  stays byte-identical.
+- `archFan` takes the half-round fan only; the approach's and the door's
+  soffits differ (stone patches against a timber one, different UVs) and
+  stay with their sites.
+- The frame's systems carry no `when` gate: each also runs under the title
+  card and the finale, and the jobs that care (the skulls) read `playing`
+  themselves. The builders read the `Game` object main.ts builds once; none
+  of its fields is reassigned, so reading late equals destructuring early.
+- `Hud` and `Sfx` stay whole classes: the game's screens subclass `Hud`, and
+  every effect is called as `sfx.x()`. Their seams are the state shapes and
+  the score data, which moved.
