@@ -5,6 +5,7 @@
 // crosses the house), the knight's colours lift out of the gloom, and the
 // room's or valley-place's name shows on a card off the enter edge.
 
+import type { HudAreaCard } from "../ui/hud.ts";
 import { damp } from "@df/core/math/scalar.ts";
 import { uniforms } from "@df/render/material/uniforms.ts";
 import { smoothstep as smooth } from "@df/core/math/scalar.ts";
@@ -39,7 +40,7 @@ export interface RoomFocus {
 /** The slice of game state rooms reads and writes. */
 export interface RoomsGameStatus {
   mode: string;
-  area?: { text: string; t: number } | null;
+  area?: HudAreaCard | null;
 }
 
 /** Everything in main.ts the rooms system needs, passed in explicitly. */

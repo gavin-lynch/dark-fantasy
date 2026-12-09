@@ -348,7 +348,7 @@ interface Shark {
   p: THREE.Vector3;
   yaw: number;
   th: number;
-  state: string;
+  state: "patrol" | "stalk" | "charge" | "retreat";
   st: number;
   wakeT: number;
   ph: number;

@@ -2,6 +2,7 @@
 // drawn as a ribbon added on that fades behind it), what a hit looks and sounds
 // like, and the villagers' opinions of it.
 
+import type { HudBark } from "@df/runtime/ui/hud.ts";
 import type { Spray } from "@df/core/fx/particles.ts";
 import { mat } from "@df/render/material/material.ts";
 import * as THREE from "three";
@@ -28,7 +29,7 @@ export interface SwordShapeSpec {
   tip: number[];
 }
 export interface SwordGameStatus {
-  bark?: { name: string; text: string; t: number } | null;
+  bark?: HudBark | null;
 }
 
 export interface NpcLike {

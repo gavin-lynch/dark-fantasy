@@ -63,7 +63,7 @@ export interface TreeItem extends TreePlacement {
   hp: number;
   wob: number;
   wobAxis: THREE.Vector3;
-  state: string;
+  state: "up" | "falling" | "gone";
   h: number;
   ang?: number;
   angV?: number;

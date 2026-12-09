@@ -1214,7 +1214,7 @@ export class Enemies {
     foe: BatFoe,
     pose: PoseMap,
     t: number,
-    state: string,
+    state: FoeState,
     swoop: boolean,
     calm: boolean
   ) {

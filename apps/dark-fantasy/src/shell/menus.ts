@@ -27,7 +27,7 @@ export interface InputHud {
 
 /** The slice of game state the menus read and write. */
 export interface InputGameStatus {
-  mode: string;
+  mode: GameMode;
   page: number;
   dialog: unknown;
   music: boolean;

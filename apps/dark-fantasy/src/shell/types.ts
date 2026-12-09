@@ -1,6 +1,8 @@
 // The shared game-state types: the villagers, the dialog boxes, and the one
 // GameState object the game step reads and writes. Type-only module — no
 // runtime code, so it can be imported from anywhere without cycles.
+import type { PartToggle } from "../presentation/hud-screens.ts";
+import type { HudAreaCard, HudBark } from "@df/runtime/ui/hud.ts";
 import type * as THREE from "three";
 import type { Waypath } from "@df/core/motion/paths.ts";
 import type { Person } from "../actors/people/people.ts";
@@ -56,7 +58,7 @@ export interface GameState {
   toast: string | null;
   toastT: number;
   music: boolean;
-  toggles: unknown[];
+  toggles: PartToggle[];
   page: number;
   playT: number;
   hp: number;
@@ -64,8 +66,8 @@ export interface GameState {
   downFade: number;
   dying: number | null;
   boss: { name: string; hp: number; max: number } | null;
-  area?: { text: string; t: number } | null;
-  bark?: { name: string; text: string; t: number } | null;
+  area?: HudAreaCard | null;
+  bark?: HudBark | null;
   caption?: string | null;
   tipHurt?: unknown;
   touch?: unknown;

@@ -187,5 +187,5 @@ export interface EnemyEvent {
   slam?: THREE.Vector3;
   rise?: THREE.Vector3;
   drop?: THREE.Vector3;
-  kind?: string;
+  kind?: FoeKind;
 }

@@ -9,8 +9,6 @@ const SCREEN_W = 320;
 
 /** one row of the Settings page: the key that flips it, its name, whether it is on */
 export type PartToggle = [key: string, name: string, on: boolean];
-const isPartToggle = (entry: unknown): entry is PartToggle =>
-  Array.isArray(entry) && entry.length === 3;
 
 export class HollowmereHud extends Hud {
   drawPlayChrome(state: GameState, feedback: Feedback, t: number) {
@@ -331,11 +329,7 @@ export class HollowmereHud extends Hud {
     this.panel(10, 132, 300, 80, { alpha: 0.82 });
     this.tab(16, 132, "Settings");
     // main's menuRow() finds a click or tap on these rows
-    state.toggles.forEach((entry, i) => {
-      if (!isPartToggle(entry)) {
-        return;
-      }
-      const [key, name, on] = entry;
+    state.toggles.forEach(([key, name, on], i) => {
       const y = 140 + i * 10;
       this.put(key, 22, y, { color: this.theme.gold });
       this.put(name, 40, y, { color: this.theme.bone });

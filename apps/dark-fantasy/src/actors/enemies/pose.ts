@@ -55,7 +55,7 @@ export function manBodyPose(
   brute: boolean,
   stride: number,
   chase: number,
-  state: string
+  state: FoeState
 ) {
   pose["body.x"] = (brute ? 0.1 : 0.16) * chase * stride;
   pose["chest.x"] = brute

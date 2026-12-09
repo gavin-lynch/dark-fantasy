@@ -11,7 +11,7 @@
 // knight-atlas, -kit, -model and -paint siblings decide what the hero LOOKS like.
 // Pass KNIGHT to the runtime's makeHero and the rig assembles any such HeroShape
 // definition.
-import type { HeroCloth, HeroTail } from "@df/runtime/hero/rig.ts";
+import type { HeroCloth, HeroShape, HeroTail } from "@df/runtime/hero/rig.ts";
 import { BIPED_BONES } from "@df/runtime/hero/rig.ts";
 import { PAGE_A, PAGE_B, TEX_SIZE } from "./knight-atlas.ts";
 import { KNIGHT_CLIPS } from "./knight-clips.ts";
@@ -72,4 +72,4 @@ export const KNIGHT = {
   paintBody,
   paintHead,
   clips: KNIGHT_CLIPS,
-};
+} satisfies HeroShape;
