@@ -4,7 +4,7 @@
 // miniature). The overlay is plain DOM: the blank game has no HUD.
 import type { Volume } from "@df/core/volumes/volumes.ts";
 import { VolumeField, nearest } from "@df/core/volumes/volumes.ts";
-import type { HudAreaCard } from "@df/runtime/ui/hud.ts";
+import type { HudAreaCard } from "@df/runtime/ui/hud-types.ts";
 import { tickNotice } from "@df/runtime/ui/notices.ts";
 
 export interface Place extends Volume {

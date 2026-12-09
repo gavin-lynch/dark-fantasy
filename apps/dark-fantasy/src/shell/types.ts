@@ -2,7 +2,7 @@
 // GameState object the game step reads and writes. Type-only module — no
 // runtime code, so it can be imported from anywhere without cycles.
 import type { PartToggle } from "../presentation/hud-screens.ts";
-import type { HudAreaCard, HudBark } from "@df/runtime/ui/hud.ts";
+import type { HudAreaCard, HudBark } from "@df/runtime/ui/hud-types.ts";
 import type * as THREE from "three";
 import type { Waypath } from "@df/core/motion/paths.ts";
 import type { Person } from "../actors/people/people.ts";

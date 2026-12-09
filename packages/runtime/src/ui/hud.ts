@@ -8,55 +8,17 @@ import type { FaceGlyph, PanelStyle } from "./pixel.ts";
 import { faceGlyph, framedPanel } from "./pixel.ts";
 import type { UiTheme } from "@df/core/ui/theme.ts";
 import { PERIOD_THEME } from "@df/core/ui/theme.ts";
+import type {
+  HudState,
+  HudPrompt,
+  HudBoss,
+  HudBark,
+  HudAreaCard,
+  HudDialog,
+} from "./hud-types.ts";
 
 const WIDTH = 320,
   HEIGHT = 240;
-
-export interface HudBoss {
-  name: string;
-  hp: number;
-  max: number;
-}
-export interface HudDialog {
-  name: string;
-  shown: string;
-  done: boolean;
-}
-export interface HudBark {
-  name: string;
-  text: string;
-  t: number;
-}
-export interface HudAreaCard {
-  text: string;
-  t: number;
-}
-export interface HudPrompt {
-  prompt: string;
-  promptKey: string;
-  touch?: unknown;
-}
-
-/** The slice of game state the HUD reads (a title's own state satisfies it). */
-export interface HudState {
-  mode: string;
-  t: number;
-  flash: number;
-  allDone: number;
-  hp: number | null;
-  maxHp: number;
-  downFade: number;
-  boss: HudBoss | null;
-  prompt: string | null;
-  promptKey: string;
-  touch?: unknown;
-  dialog: HudDialog | null;
-  bark?: HudBark | null;
-  toast: string | null;
-  toastT: number;
-  area?: HudAreaCard | null;
-  caption?: string | null;
-}
 
 const hasPrompt = (state: HudState): state is HudState & HudPrompt =>
   Boolean(state.prompt);

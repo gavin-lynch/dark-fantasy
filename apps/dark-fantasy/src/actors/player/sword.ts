@@ -2,7 +2,7 @@
 // drawn as a ribbon added on that fades behind it), what a hit looks and sounds
 // like, and the villagers' opinions of it.
 
-import type { HudBark } from "@df/runtime/ui/hud.ts";
+import type { HudBark } from "@df/runtime/ui/hud-types.ts";
 import type { Spray } from "@df/core/fx/particles.ts";
 import { mat } from "@df/render/material/material.ts";
 import * as THREE from "three";

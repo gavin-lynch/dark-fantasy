@@ -5,7 +5,7 @@
 // crosses the house), the knight's colours lift out of the gloom, and the
 // room's or valley-place's name shows on a card off the enter edge.
 
-import type { HudAreaCard } from "../ui/hud.ts";
+import type { HudAreaCard } from "../ui/hud-types.ts";
 import { damp } from "@df/core/math/scalar.ts";
 import { uniforms } from "@df/render/material/uniforms.ts";
 import { smoothstep as smooth } from "@df/core/math/scalar.ts";

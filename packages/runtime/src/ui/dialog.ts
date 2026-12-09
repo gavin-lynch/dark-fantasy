@@ -1,7 +1,7 @@
 // The talk box's runtime: long lines paged to fit the box, typed out a few
 // characters at a time with a blip, and advanced or hurried by a press. Who
 // says what, and when a talk opens, is the title's.
-import type { HudDialog } from "./hud.ts";
+import type { HudDialog } from "./hud-types.ts";
 import { wrap } from "./hud.ts";
 
 /** characters typed per second */

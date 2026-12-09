@@ -1,7 +1,7 @@
 // The passing words the HUD shows on its own clock: a toast in the corner, a
 // place's card, a remark in a small box. Each lives in the title's state with
 // a time left; the tick takes it down when that runs out.
-import type { HudAreaCard, HudBark } from "./hud.ts";
+import type { HudAreaCard, HudBark } from "./hud-types.ts";
 
 export const TOAST_TTL = 2.2;
 
