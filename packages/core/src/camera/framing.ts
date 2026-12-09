@@ -4,7 +4,7 @@
 // pulled toward a heading, a boom that snaps in on a wall and eases back out).
 // What differs is the RULES: when to pull behind, how zoom maps to distance,
 // what the water or a room does. Those are a FramingPolicy; the runner that
-// owns the state lives in @df/kit/camera.ts. Nothing here touches three.js, so
+// owns the state is @df/runtime/camera/camera.ts. Nothing here touches three.js, so
 // a headless sim or a different renderer can share it.
 import { damp, wrapA } from "../math/scalar.ts";
 import type { Vec3 } from "../math/vec3.ts";

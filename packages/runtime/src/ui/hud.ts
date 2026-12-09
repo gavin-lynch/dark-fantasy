@@ -561,13 +561,13 @@ export class Hud {
     }
   }
 
-  /** Host override: caption when the player is down. Kit draws none. */
+  /** Host override: caption when the player is down. The runtime draws none. */
   drawFallen(_y: number) {
     void this;
     void _y;
   }
 
-  /** Host override: victory banner when the finale clears. Kit draws none. */
+  /** Host override: victory banner when the finale clears. The runtime draws none. */
   drawAllDone(_t: number, _cy: number) {
     void this;
     void _t;
@@ -649,13 +649,13 @@ export class Hud {
     this.glyph("x", 280, 222);
   }
 
-  /** Host override: title screen. Kit draws none. */
+  /** Host override: title screen. The runtime draws none. */
   title(_s: HudState) {
     void this;
     void _s;
   }
 
-  /** Host override: pause screens. Kit draws none. */
+  /** Host override: pause screens. The runtime draws none. */
   pause(_s: HudState) {
     void this;
     void _s;

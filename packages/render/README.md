@@ -1,6 +1,7 @@
-# lopoly
+# @df/render
 
-lo-fi + low-poly: a PS1-style three.js renderer. A hardware-faithful
+The drawing package. Its heart is the psx renderer (`src/psx/`, once
+lopoly: lo-fi + low-poly), a PS1-style three.js renderer. A hardware-faithful
 feature model — vertex snapping, affine texture warps, per-vertex lighting,
 15-bit colour, ordered dithering, CLUT authoring, fog, blend modes — over an
 instance-based pipeline, ported faithful from
@@ -72,8 +73,8 @@ documented scheduling-tie bar (the native frame, rtOut stage dumps compared
 orientation-agnostically — row order is a per-backend STORAGE fact: top-down
 on Dawn/Metal, otherwise on the SwiftShader dialect; the adapter decides).
 CI runs the suite twice on a software-rendering Linux runner. `bun run
-lopoly:test` covers the unit side; both are part of `verify` in the host
-repo.
+render:test` covers the unit side and is part of `verify`; the golden suite
+is `bun run render:golden`.
 
 - Design: [`docs/psx-engine-design.md`](../../docs/psx-engine-design.md)
   (decisions D1–D6, the feature matrix, the dogfood plan).

@@ -2,8 +2,9 @@
 // A Uint32Array slot wraps at 2^32 on assignment, which is the only reason
 // this file exists: the seeded RNG below is uint32 arithmetic, and it must
 // match the game's stream texel-for-texel, so the generator is ported verbatim
-// rather than replaced. (Same arithmetic as src/engine/bits.ts, ported per the
-// lopoly isolation rule — a package imports nothing from the game.)
+// rather than replaced. (Same arithmetic as @df/core/math/bits.ts: the psx
+// renderer is standalone and imports nothing, so it keeps its own copy;
+// test/psx/rng.test.ts pins the two streams equal.)
 const scratch = new Uint32Array(1);
 
 /** Coerce to uint32. */
