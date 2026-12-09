@@ -145,3 +145,14 @@ geometry → joint tree → pose map → per-frame animation.
   `+0`, and the sweeps (0.86 / 0.8) and UV divisors differ.
 - **`solidBox` beyond adjacent pairs.** The other mesh/collider pairs differ
   in extent or are split by other code; folding them moves geometry.
+- **`ring` / `along`.** The copies write the angle three ways — `(k·π)/4`,
+  `(i/n)·2π`, `((i+0.5)/n)·2π` — which differ in the last bit; one iterator
+  moves vertices, and the sites that already agree would save a line each.
+- **One water wave.** psx is walled (imports nothing) and sim never meets
+  render, so no module can hold the wave for both; a guard test needs the
+  vertex shader composed, which the public `mat()` only does with a WebGL
+  context. The copies are `sim/water.ts` `waveY` and the psx `wave` chunk.
+- **A transients pool.** The loops remove mid-step with follow-on logic: the
+  finale bursts when the last spark is spliced, embers remove from two
+  branches and use the index as a bob phase. A shared sweep either reorders
+  those or needs a callback per branch; the plain loop reads better.
