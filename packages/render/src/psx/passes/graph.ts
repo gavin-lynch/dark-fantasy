@@ -79,6 +79,20 @@ export interface FrameView {
 export type FrameFeatureName = "quantize" | "lowRes" | "crt";
 export type FrameFeatures = Record<FrameFeatureName, boolean>;
 
+/** the tsl graph's extra pieces (buildTslPasses): the ring's third glow
+ * target (the V blur lands here, sampled by the blit once, after its
+ * RT-pass prime), the prime pass and the V blur */
+interface TslExtras {
+  glowC: THREE.WebGLRenderTarget;
+  glowPrime: THREE.WebGLRenderTarget;
+  primeScene: THREE.Scene;
+  blurVScene: THREE.Scene;
+  blurVMat: THREE.Material;
+}
+
+/** one draw of the frame: into this target, this scene through this camera */
+type Step = [THREE.WebGLRenderTarget, THREE.Scene, THREE.Camera];
+
 export class PSXFrame {
   readonly renderer: THREE.WebGLRenderer;
   readonly size: THREE.Vector2;
@@ -104,13 +118,8 @@ export class PSXFrame {
   blitState!: Record<string, THREE.IUniform>;
   /** the "gl" | "tsl" backend the passes were built for */
   readonly backend: "gl" | "tsl";
-  /** tsl-only: third glow target (the V blur lands here, sampled by
-   * the blit once, after its RT-pass prime) and the prime pass */
-  readonly glowC: THREE.WebGLRenderTarget | null = null;
-  private readonly glowPrime: THREE.WebGLRenderTarget | null = null;
-  private readonly primeScene: THREE.Scene | null = null;
-  private readonly blurVScene: THREE.Scene | null = null;
-  private readonly blurVMat: THREE.Material | null = null;
+  /** tsl-only, from the first awaited frame */
+  private tsl: TslExtras | null = null;
   /** tsl: the sampled attachments' isRenderTargetTexture has been set
    * for the backend init() chose (first awaited frame, before any bind) */
   private tslTargetsBound = false;
@@ -204,12 +213,6 @@ export class PSXFrame {
     this.rtScene = psxTarget(internalW, internalH, THREE.NearestFilter, true);
     this.rtOut = psxTarget(internalW, internalH, THREE.LinearFilter, false);
     this.lastLook = look;
-    if (backend !== "tsl") {
-      const quant = glQuantPass(this.size, this.rtScene.texture);
-      this.quantMat = quant.material;
-      this.quantState = quant.state;
-      this.quantScene = fullTri(this.quantMat);
-    }
 
     this.glowSize = new THREE.Vector2(internalW / 2, internalH / 2);
     this.glowA = glowTarget(this.glowSize);
@@ -219,32 +222,45 @@ export class PSXFrame {
     // glow ring (bright→A, H blur A→B, V blur B→C) plus the
     // isRenderTargetTexture decision ride the same knowledge
     if (backend !== "tsl") {
-      // the CRT constants from the look (when the look wears no CRT, the
-      // defaults ride in the uniforms inert: the uCrt flag gates them)
-      const crt = look.crt ?? CRT;
-      const bright = glBrightPass(this.glowSize, this.rtOut.texture, crt.thr);
-      this.brightMat = bright.material;
-      this.brightState = bright.state;
-      const blur = glBlurPass(this.glowSize);
-      this.blurMat = blur.material;
-      this.blurState = blur.state;
-      const blit = glBlitPass(
-        this.rtOut.texture,
-        this.glowA.texture,
-        this.size,
-        this.gameSize,
-        crt
-      );
-      this.blitMat = blit.material;
-      this.blitState = blit.state;
-    }
-    if (backend !== "tsl") {
-      this.brightScene = fullTri(this.brightMat);
-      this.blurScene = fullTri(this.blurMat);
-      this.blitScene = fullTri(this.blitMat);
+      this.buildGlPasses(look);
     }
     this.view = { x: 0, y: 0, w: 1, h: 1 };
     this.setSize(RES.x, RES.y);
+  }
+
+  /** The gl pass graph, built in the constructor: the four ShaderMaterials
+   * and their scenes. The CRT constants come from the look (when the look
+   * wears no CRT, the defaults ride in the uniforms inert: the uCrt flag
+   * gates them). */
+  private buildGlPasses(look: Look): void {
+    const crt = look.crt ?? CRT;
+    const quant = glQuantPass(this.size, this.rtScene.texture);
+    this.quantMat = quant.material;
+    this.quantState = quant.state;
+    this.quantScene = fullTri(this.quantMat);
+    const bright = glBrightPass(this.glowSize, this.rtOut.texture, crt.thr);
+    this.brightMat = bright.material;
+    this.brightState = bright.state;
+    const blur = glBlurPass(this.glowSize);
+    this.blurMat = blur.material;
+    this.blurState = blur.state;
+    const blit = glBlitPass(
+      this.rtOut.texture,
+      this.glowA.texture,
+      this.size,
+      this.gameSize,
+      crt
+    );
+    this.blitMat = blit.material;
+    this.blitState = blit.state;
+    this.brightScene = fullTri(this.brightMat);
+    this.blurScene = fullTri(this.blurMat);
+    this.blitScene = fullTri(this.blitMat);
+  }
+
+  /** tsl-only: the third glow target (the golden harness reads it back) */
+  get glowC(): THREE.WebGLRenderTarget | null {
+    return this.tsl?.glowC ?? null;
   }
 
   /** The tsl pass graph, built once when the backend is known: the four
@@ -266,7 +282,6 @@ export class PSXFrame {
     this.quantState = quant.state as unknown as Record<string, THREE.IUniform>;
     this.quantScene = fullTri(this.quantMat);
     const glowC = glowTarget(this.glowSize);
-    (this as unknown as { glowC: THREE.WebGLRenderTarget }).glowC = glowC;
     const bright = tslBrightPass(
       this.glowSize,
       this.rtOut.texture,
@@ -296,10 +311,7 @@ export class PSXFrame {
       GLOW_BLUR.down,
       flip
     );
-    (this as unknown as { blurVScene: THREE.Scene }).blurVScene = fullTri(
-      blurV.material
-    );
-    (this as unknown as { blurVMat: THREE.Material }).blurVMat = blurV.material;
+    const blurVScene = fullTri(blurV.material);
     const blit = tslBlitPass(
       this.rtOut.texture,
       glowC.texture,
@@ -312,11 +324,14 @@ export class PSXFrame {
     this.blitMat = blit.material;
     this.blitState = blit.state as unknown as Record<string, THREE.IUniform>;
     const prime = tslPrimePass(glowC.texture);
-    (this as unknown as { primeScene: THREE.Scene }).primeScene = fullTri(
-      prime.material
-    );
-    (this as unknown as { glowPrime: THREE.WebGLRenderTarget }).glowPrime =
-      psxTarget(1, 1, THREE.NearestFilter, true);
+    const primeScene = fullTri(prime.material);
+    this.tsl = {
+      glowC,
+      glowPrime: psxTarget(1, 1, THREE.NearestFilter, true),
+      primeScene,
+      blurVScene,
+      blurVMat: blurV.material,
+    };
     this.brightScene = fullTri(this.brightMat);
     this.blurScene = fullTri(this.blurMat);
     this.blitScene = fullTri(this.blitMat);
@@ -447,33 +462,78 @@ export class PSXFrame {
       throw new Error("PSXFrame: the tsl backend renders via renderAsync()");
     }
     const { renderer } = this;
-    renderer.setRenderTarget(this.rtScene);
     renderer.setClearColor(0x00_00_00, 1);
-    renderer.render(scene, camera);
-
-    this.writeQuant();
-    renderer.setRenderTarget(this.rtOut);
-    renderer.render(this.quantScene, this.blitCamera);
-
-    if (this.crt) {
-      this.glowPass();
+    for (const [target, from, eye] of this.steps(scene, camera)) {
+      renderer.setRenderTarget(target);
+      renderer.render(from, eye);
     }
+    this.prepBlit();
+    renderer.render(this.blitScene, this.blitCamera);
+    renderer.autoClear = true;
+    return this;
+  }
 
+  /** The frame's draws up to the blit, in order: scene, quantise, and
+   * (CRT on) the glow chain. The uniform writes between draws run as the
+   * walk reaches them, so render and renderAsync share one pass list. On
+   * "tsl" each material draws once, targets are written before their
+   * first sampler bind, and the blit's glow sampler is primed on an RT
+   * pass (see the FrameOptions.backend note); the classic chain swaps
+   * tSrc between the two blurs (live on the WebGLRenderer, where binds
+   * resolve at draw time). */
+  private *steps(scene: THREE.Scene, camera: THREE.Camera): Generator<Step> {
+    const eye = this.blitCamera;
+    yield [this.rtScene, scene, camera];
+    this.writeQuant();
+    yield [this.rtOut, this.quantScene, eye];
+    if (!this.crt) {
+      return;
+    }
+    yield [this.glowA, this.brightScene, eye];
+    const { tsl } = this;
+    if (tsl) {
+      yield [this.glowB, this.blurScene, eye];
+      yield [tsl.glowC, tsl.blurVScene, eye];
+      // bind the glow texture's sampler on an RT pass, after the V blur
+      // wrote it: the canvas blit's own first bind of a fresh target reads
+      // empty (the pair-ten bisect)
+      yield [tsl.glowPrime, tsl.primeScene, eye];
+      return;
+    }
+    const blur = this.blurState;
+    blur.tSrc.value = this.glowA.texture;
+    blur.uDir.value.set(1, 0);
+    blur.uSig.value = GLOW_BLUR.across;
+    yield [this.glowB, this.blurScene, eye];
+    blur.tSrc.value = this.glowB.texture;
+    blur.uDir.value.set(0, 1);
+    blur.uSig.value = GLOW_BLUR.down;
+    yield [this.glowA, this.blurScene, eye];
+  }
+
+  /** the blit's setup: the whole output cleared black, then the view's box
+   * in the backend's own y-terms (bottom-origin through on the classic
+   * WebGLRenderer, top-origin, flipped by the WebGLBackend, on the common
+   * one: both must reach gl.viewport as (x, H - h - y_top) === (x,
+   * y_bottom)), and autoClear off for the blit's draw */
+  private prepBlit(): void {
+    const { renderer, view } = this;
     const blit = this.blitState;
     renderer.setRenderTarget(null);
     renderer.setScissorTest(false);
     renderer.setViewport(0, 0, this.out.x, this.out.y);
     renderer.setClearColor(0x00_00_00, 1);
     renderer.clear();
-    const { view } = this;
-    renderer.setViewport(view.x, view.y, view.w, view.h);
+    renderer.setViewport(
+      view.x,
+      this.backend === "tsl" ? this.out.y - view.h - view.y : view.y,
+      view.w,
+      view.h
+    );
     blit.uOut.value.set(view.w, view.h);
     blit.uOff.value.set(view.x, view.y);
     blit.uCrt.value = this.crt ? 1 : 0;
     renderer.autoClear = false;
-    renderer.render(this.blitScene, this.blitCamera);
-    renderer.autoClear = true;
-    return this;
   }
 
   /** The WebGPU preamble, once per frame entry: init (guarded — r180's
@@ -542,61 +602,13 @@ export class PSXFrame {
       _initialized?: boolean;
     };
     await this.prepTsl(renderer);
-    renderer.setRenderTarget(this.rtScene);
     renderer.setClearColor(0x00_00_00, 1);
-    await renderer.renderAsync(scene, camera);
-
-    this.writeQuant();
-    renderer.setRenderTarget(this.rtOut);
-    await renderer.renderAsync(this.quantScene, this.blitCamera);
-
-    if (this.crt) {
-      if (this.backend === "tsl") {
-        // each material draws once, targets are written before their
-        // first sampler bind, and the blit's glow sampler is primed on
-        // an RT pass (see the FrameOptions.backend note)
-        renderer.setRenderTarget(this.glowA);
-        await renderer.renderAsync(this.brightScene, this.blitCamera);
-        renderer.setRenderTarget(this.glowB);
-        await renderer.renderAsync(this.blurScene, this.blitCamera);
-        renderer.setRenderTarget(this.glowC ?? this.glowA);
-        await renderer.renderAsync(
-          this.blurVScene ?? this.blurScene,
-          this.blitCamera
-        );
-        if (this.glowPrime && this.primeScene) {
-          // bind the glow texture's sampler on an RT pass, after the V
-          // blur wrote it: the canvas blit's own first bind of a fresh
-          // target reads empty (the pair-ten bisect)
-          renderer.setRenderTarget(this.glowPrime);
-          await renderer.renderAsync(this.primeScene, this.blitCamera);
-        }
-      } else {
-        await this.glowPassAsync(renderer);
-      }
+    for (const [target, from, eye] of this.steps(scene, camera)) {
+      renderer.setRenderTarget(target);
+      // biome-ignore lint/performance/noAwaitInLoops: each pass completes before the next reads it
+      await renderer.renderAsync(from, eye);
     }
-
-    const blit = this.blitState;
-    const { view } = this;
-    renderer.setRenderTarget(null);
-    renderer.setScissorTest(false);
-    renderer.setViewport(0, 0, this.out.x, this.out.y);
-    renderer.setClearColor(0x00_00_00, 1);
-    renderer.clear();
-    // the view box in the backend's own y-terms: bottom-origin through
-    // on the classic WebGLRenderer, top-origin (flipped by the
-    // WebGLBackend) on the common one — both must reach gl.viewport as
-    // (x, H - h - y_top) === (x, y_bottom)
-    renderer.setViewport(
-      view.x,
-      this.backend === "tsl" ? this.out.y - view.h - view.y : view.y,
-      view.w,
-      view.h
-    );
-    blit.uOut.value.set(view.w, view.h);
-    blit.uOff.value.set(view.x, view.y);
-    blit.uCrt.value = this.crt ? 1 : 0;
-    renderer.autoClear = false;
+    this.prepBlit();
     await renderer.renderAsync(this.blitScene, this.blitCamera);
     renderer.autoClear = true;
     return this;
@@ -617,46 +629,6 @@ export class PSXFrame {
     quant.uHud.value = this.hud ? 1 : 0;
   }
 
-  /** the classic-path glow chain (tSrc swaps between the two blurs —
-   * live on the WebGLRenderer, where binds resolve at draw time) */
-  private async glowPassAsync(
-    renderer: THREE.WebGLRenderer & {
-      renderAsync: (s: THREE.Scene, c: THREE.Camera) => Promise<void>;
-    }
-  ): Promise<void> {
-    const blur = this.blurState;
-    renderer.setRenderTarget(this.glowA);
-    await renderer.renderAsync(this.brightScene, this.blitCamera);
-    blur.tSrc.value = this.glowA.texture;
-    blur.uDir.value.set(1, 0);
-    blur.uSig.value = GLOW_BLUR.across;
-    renderer.setRenderTarget(this.glowB);
-    await renderer.renderAsync(this.blurScene, this.blitCamera);
-    blur.tSrc.value = this.glowB.texture;
-    blur.uDir.value.set(0, 1);
-    blur.uSig.value = GLOW_BLUR.down;
-    renderer.setRenderTarget(this.glowA);
-    await renderer.renderAsync(this.blurScene, this.blitCamera);
-  }
-
-  /** the glow: bright parts at half size, blurred across, then down */
-  private glowPass(): void {
-    const { renderer } = this;
-    const blur = this.blurState;
-    renderer.setRenderTarget(this.glowA);
-    renderer.render(this.brightScene, this.blitCamera);
-    blur.tSrc.value = this.glowA.texture;
-    blur.uDir.value.set(1, 0);
-    blur.uSig.value = GLOW_BLUR.across;
-    renderer.setRenderTarget(this.glowB);
-    renderer.render(this.blurScene, this.blitCamera);
-    blur.tSrc.value = this.glowB.texture;
-    blur.uDir.value.set(0, 1);
-    blur.uSig.value = GLOW_BLUR.down;
-    renderer.setRenderTarget(this.glowA);
-    renderer.render(this.blurScene, this.blitCamera);
-  }
-
   /** the internal picture as it is before scaling (for stills) */
   readFrame(): { w: number; h: number; px: Uint8Array } {
     const { x: w, y: h } = this.size;
@@ -671,8 +643,7 @@ export class PSXFrame {
       this.rtOut,
       this.glowA,
       this.glowB,
-      ...(this.glowC ? [this.glowC] : []),
-      ...(this.glowPrime ? [this.glowPrime] : []),
+      ...(this.tsl ? [this.tsl.glowC, this.tsl.glowPrime] : []),
     ]) {
       target.dispose();
     }
@@ -681,7 +652,7 @@ export class PSXFrame {
       this.brightMat,
       this.blurMat,
       this.blitMat,
-      ...(this.blurVMat ? [this.blurVMat] : []),
+      ...(this.tsl ? [this.tsl.blurVMat] : []),
     ]) {
       material.dispose();
     }
