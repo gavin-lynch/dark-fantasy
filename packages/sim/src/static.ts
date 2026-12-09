@@ -7,6 +7,7 @@ import * as THREE from "three";
 import type { OrientedBox } from "@df/core/world/data.ts";
 import { RAPIER } from "./rapier.ts";
 import type { World } from "./world.ts";
+import { ringAngle } from "@df/core/math/ring.ts";
 
 /** what the physics reads off the level's World */
 export type PhysicsWorld = Pick<
@@ -81,7 +82,7 @@ export function buildStatic(level: PhysicsWorld, staticCol: StaticCol) {
         halfWidth = (cyl.r - cyl.ri) / 2,
         halfLength = midRadius * Math.tan(Math.PI / segments) + 0.02;
       for (let k = 0; k < segments; k += 1) {
-        const angle = (k / segments) * Math.PI * 2,
+        const angle = ringAngle(k, segments),
           quat = new THREE.Quaternion().setFromAxisAngle(
             new THREE.Vector3(0, 1, 0),
             -angle

@@ -12,6 +12,7 @@ import {
 } from "../shared/furniture.ts";
 import { add } from "@df/core/math/vec3.ts";
 import * as THREE from "three";
+import { ringAngle } from "@df/core/math/ring.ts";
 
 export function granary(site: Site) {
   const { decals, level, world } = site;
@@ -52,8 +53,8 @@ export function fountain(site: Site) {
     a0: Math.PI / 8,
   });
   for (let k = 0; k < 8; k += 1) {
-    const angle0 = Math.PI / 8 + (k / 8) * Math.PI * 2,
-      angle1 = Math.PI / 8 + ((k + 1) / 8) * Math.PI * 2;
+    const angle0 = ringAngle(k, 8, 0, Math.PI / 8),
+      angle1 = ringAngle(k, 8, 1, Math.PI / 8);
     const rimPoint = (angle: number, radius: number) => [
       fountainX + Math.cos(angle) * radius,
       1.62,

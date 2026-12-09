@@ -9,6 +9,7 @@ import { KEEP_Y } from "../../content/heights.ts";
 import { brazier, decal } from "../shared/furniture.ts";
 import { archSpandrels, GLOW } from "../shared/structures.ts";
 import type { FireSpot } from "../shared/types.ts";
+import { ringAngle, steps } from "@df/core/math/ring.ts";
 
 // ---------- the keep, and the great hall inside it ----------
 // Thick walls round a hall of pillars, a carpet up to a dais and an empty throne, braziers, a chandelier and
@@ -160,14 +161,14 @@ export function keepHall(site: Site, fires: FireSpot[]) {
     fadeAll(ids.roof);
     cast(x0, ceil, z0, x1, keepTop, z1, true);
     deco(x0 - 0.35, keepTop - 1.2, z0 - 0.35, x1 + 0.35, keepTop, z1 + 0.35);
-    for (let a = x0 + 1.6; a < x1 - 2.0; a += 1.8) {
+    steps(x0 + 1.6, x1 - 2.0, 1.8, (a) => {
       builder.box(a, keepTop, z1 - 0.2, a + 0.9, keepTop + 1.2, z1 + 0.35, {
         tiles: { side: "castle", top: "castleTop" },
         scale: 2,
         skip: ["bottom"],
       });
-    }
-    for (let a = z0 + 1.6; a < z1 - 2.0; a += 1.8) {
+    });
+    steps(z0 + 1.6, z1 - 2.0, 1.8, (a) => {
       for (const edgeX of [x0 - 0.35, x1 - 0.2]) {
         builder.box(edgeX, keepTop, a, edgeX + 0.55, keepTop + 1.2, a + 0.9, {
           tiles: { side: "castle", top: "castleTop" },
@@ -175,7 +176,7 @@ export function keepHall(site: Site, fires: FireSpot[]) {
           skip: ["bottom"],
         });
       }
-    }
+    });
   };
   kUpper();
   const kTurrets = () => {
@@ -528,7 +529,7 @@ export function keepHall(site: Site, fires: FireSpot[]) {
         bottom: true,
       });
       for (let k = 0; k < 4; k += 1) {
-        const a = (k / 4) * Math.PI * 2 + Math.PI / 4,
+        const a = ringAngle(k, 4, 0, Math.PI / 4),
           px = centerX + Math.cos(a) * 1.2,
           pz = centerZ + Math.sin(a) * 1.2;
         builder.box(
@@ -544,7 +545,7 @@ export function keepHall(site: Site, fires: FireSpot[]) {
         );
       }
       for (let k = 0; k < 8; k += 1) {
-        const a = ((k + 0.5) / 8) * Math.PI * 2;
+        const a = ringAngle(k, 8, 0.5);
         fires.push({
           p: [
             centerX + Math.cos(a) * 1.6,

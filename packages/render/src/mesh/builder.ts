@@ -11,6 +11,7 @@ import {
   sub,
 } from "@df/core/math/vec3.ts";
 import { cachedTileUV } from "../texture/textures.ts";
+import { ringAngle } from "@df/core/math/ring.ts";
 
 type Vec3 = readonly number[];
 type Vec2 = readonly number[];
@@ -311,8 +312,8 @@ export class Builder {
     const uRep = opts.uRep ?? Math.max(1, Math.round(per));
     const vRep = opts.vRep ?? (y1 - y0) / scale;
     for (let k = 0; k < sides; k += 1) {
-      const angle0 = startAngle + (k / sides) * Math.PI * 2,
-        angle1 = startAngle + ((k + 1) / sides) * Math.PI * 2;
+      const angle0 = ringAngle(k, sides, 0, startAngle),
+        angle1 = ringAngle(k, sides, 1, startAngle);
       const B0 = [
           centerX + Math.cos(angle0) * radius0,
           y0,
@@ -372,8 +373,8 @@ export class Builder {
         return;
       }
       for (let k = 0; k < sides; k += 1) {
-        const angle0 = startAngle + (k / sides) * Math.PI * 2,
-          angle1 = startAngle + ((k + 1) / sides) * Math.PI * 2;
+        const angle0 = ringAngle(k, sides, 0, startAngle),
+          angle1 = ringAngle(k, sides, 1, startAngle);
         const rimPoint = (t: number) => [
             centerX + Math.cos(t) * radius,
             y,

@@ -8,6 +8,7 @@ import { ps1Texture } from "@df/render/material/psx.ts";
 import { defineSprite, spriteTex } from "@df/render/texture/textures.ts";
 import { snapPainter } from "../../presentation/painters/kit.ts";
 import type { Vec2 } from "./types.ts";
+import { ringAngle } from "@df/core/math/ring.ts";
 
 // ---------- the page: 4 x 4 cells of 32 px ----------
 export const CELL = {
@@ -135,7 +136,7 @@ function paint(ctx: CanvasRenderingContext2D) {
         rect(rand() * 32, rand() * 32, 2 + rand() * 4, 1, "#a8703e");
       }
       for (let a = 0; a < 64; a += 1) {
-        const t = (a / 64) * Math.PI * 2;
+        const t = ringAngle(a, 64);
         rect(16 + Math.cos(t) * 14.5, 16 + Math.sin(t) * 14.5, 2, 2, "#4a4858");
       }
       disc(16, 16, 4, "#9a98a8");

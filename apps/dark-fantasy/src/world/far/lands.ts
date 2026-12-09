@@ -9,6 +9,7 @@ import { rbox } from "../shared/shapes.ts";
 import type { FarCtx } from "./ctx.ts";
 import { farmland, forest, lakeK, outside } from "./heights.ts";
 import { groundQuad, ringPoint, spire } from "./pieces.ts";
+import { ringAngle } from "@df/core/math/ring.ts";
 
 export function ground(ctx: FarCtx) {
   const { H, landBuilder, rand } = ctx;
@@ -131,7 +132,7 @@ export function moor(ctx: FarCtx) {
     if (i === 3 || i === 4) {
       continue; // a fallen stretch of the parapet
     }
-    const angle = ((i + 0.5) / 10) * Math.PI * 2,
+    const angle = ringAngle(i, 10, 0.5),
       px = WATCH.x + Math.cos(angle) * 4.6,
       pz = WATCH.z + Math.sin(angle) * 4.6;
     landBuilder.box(
@@ -170,7 +171,7 @@ export function moor(ctx: FarCtx) {
     r: 22,
   });
   for (let i = 0; i < 9; i += 1) {
-    const angle = (i / 9) * Math.PI * 2 + 0.2,
+    const angle = ringAngle(i, 9, 0, 0.2),
       x = STONES.x + Math.cos(angle) * 11,
       z = STONES.z + Math.sin(angle) * 11,
       groundY = H(x, z);

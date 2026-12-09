@@ -5,6 +5,7 @@ import type { Rng } from "@df/core/math/random.ts";
 import type { Ctx } from "./kit.ts";
 import { castleWinPixel, glassPixel, inLancet, wrapPainter } from "./kit.ts";
 import { MASONRY } from "./masonry.ts";
+import { ringAngle } from "@df/core/math/ring.ts";
 
 export const OPENINGS = {
   window(ctx: Ctx, width: number, height: number, rand: Rng) {
@@ -278,7 +279,7 @@ export const OPENINGS = {
     }
     ctx.fillStyle = "#2a2a34";
     for (let step = 0; step < 24; step += 1) {
-      const angle = (step / 24) * Math.PI * 2;
+      const angle = ringAngle(step, 24);
       ctx.fillRect(
         Math.round(25 + Math.cos(angle) * 3),
         Math.round(44 + Math.sin(angle) * 3),

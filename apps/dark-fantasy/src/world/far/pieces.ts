@@ -7,6 +7,7 @@ import type { Rng } from "@df/core/math/random.ts";
 import { lerp } from "@df/core/math/scalar.ts";
 import { bedK } from "../hollowmere/terrain.ts";
 import { farmland, forest, outside, VALLEY_X, VALLEY_Z } from "./heights.ts";
+import { ringAngle } from "@df/core/math/ring.ts";
 
 // ---------- building pieces ----------
 // a pitched roof over x0..x1, z0..z1 from height y, the ridge rh above it, running along x (or along z)
@@ -252,7 +253,7 @@ export function spire(
       y = lerp(y0, y1, t);
     pts.push(
       Array.from({ length: n }, (_, i) => {
-        const angle = (i / n) * Math.PI * 2 + j * 0.3,
+        const angle = ringAngle(i, n, 0, j * 0.3),
           radK = j === rings ? 1 : 0.8 + rand() * 0.4;
         const jitter = j > 0 && j < rings ? (rand() - 0.5) * 4 : 0;
         return [
@@ -327,7 +328,7 @@ export function ringPoint(
   bearings: number,
   H: (x: number, z: number) => number
 ) {
-  const angle = (bearing / bearings) * Math.PI * 2,
+  const angle = ringAngle(bearing, bearings),
     dirX = Math.cos(angle),
     dirZ = Math.sin(angle);
   let lo = 0,

@@ -4,6 +4,7 @@
 // (a mesh, a sprite), what colour, and what it shrinks or swells by over its
 // life is the title's. Three.js-free.
 import type { Vec3 } from "../math/vec3.ts";
+import { ringAngle } from "../math/ring.ts";
 
 export interface Particle {
   v: Vec3;
@@ -57,7 +58,7 @@ export function ringVelocity(
   up: number,
   rnd: () => number = Math.random
 ): Vec3 {
-  const angle = (index / count) * Math.PI * 2 + rnd() * 0.5,
+  const angle = ringAngle(index, count, 0, rnd() * 0.5),
     throwSpeed = speed * (0.6 + rnd() * 0.6);
   return {
     x: Math.cos(angle) * throwSpeed,

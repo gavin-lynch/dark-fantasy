@@ -12,6 +12,7 @@ import { brazier, decal, lamp, statue } from "../shared/furniture.ts";
 import type { FireSpot } from "../shared/types.ts";
 import { KEEP_Y } from "../../content/heights.ts";
 import { FLIGHTS, STAIR, STAIR_TOP } from "./terrain.ts";
+import { steps } from "@df/core/math/ring.ts";
 
 type Flight = (typeof FLIGHTS)[number];
 
@@ -175,9 +176,9 @@ export function pilgrimGate(
     });
   }
   cast2(-5.0, 5.7, gz0, 5.0, 6.9, gz1);
-  for (let x = -6.3; x < 6.0; x += 1.05) {
+  steps(-6.3, 6.0, 1.05, (x) => {
     cast2(x, 7.15, gz0 + 0.15, x + 0.55, 7.75, gz1 - 0.15);
-  }
+  });
   for (const [faceZ, normalZ] of [
     [gz1, 1],
     [gz0, -1],
@@ -237,8 +238,8 @@ export function stairFlight(
   flight: Flight,
   tiles: { top: string; side: string }
 ) {
-  const { hw: halfW, steps, run, rise } = STAIR;
-  for (let k = 0; k < steps; k += 1) {
+  const { hw: halfW, steps: treads, run, rise } = STAIR;
+  for (let k = 0; k < treads; k += 1) {
     const za = flight.z0 - (k + 1) * run,
       zb = flight.z0 - k * run,
       top = flight.y0 + (k + 1) * rise;
@@ -262,7 +263,7 @@ export function balustrade(
   flight: Flight,
   side: number
 ) {
-  const { hw: halfW, steps, run, rise } = STAIR,
+  const { hw: halfW, steps: treads, run, rise } = STAIR,
     wallW = 0.55;
   const slopeY = (z: number) =>
     flight.y0 +
@@ -332,7 +333,7 @@ export function balustrade(
       }
     );
   }
-  for (let k = 0; k < steps; k += 1) {
+  for (let k = 0; k < treads; k += 1) {
     const za = z0 - (k + 1) * run,
       zb = z0 - k * run,
       top = flight.y0 + (k + 1) * rise;

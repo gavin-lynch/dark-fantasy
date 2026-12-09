@@ -6,6 +6,7 @@ import { waveY } from "@df/sim/water.ts";
 import type { World } from "@df/sim/world.ts";
 import * as THREE from "three";
 import type { Player } from "../actors/player/player.ts";
+import { ringAngle } from "@df/core/math/ring.ts";
 
 export function createRipples(
   scene: THREE.Scene,
@@ -17,8 +18,8 @@ export function createRipples(
     const verts: number[] = [],
       segments = 12;
     for (let k = 0; k < segments; k += 1) {
-      const angle0 = (k / segments) * Math.PI * 2,
-        angle1 = ((k + 1) / segments) * Math.PI * 2,
+      const angle0 = ringAngle(k, segments),
+        angle1 = ringAngle(k, segments, 1),
         ringPoint = (t: number, r: number) => [
           Math.cos(t) * r,
           0,

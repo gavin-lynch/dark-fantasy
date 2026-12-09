@@ -54,6 +54,7 @@ import {
 import { CHIMNEYS } from "./shared/structures.ts";
 import type { FireSpot, Point3 } from "./shared/types.ts";
 import { wizardTower } from "./tower/tower.ts";
+import { ringAngle, steps, turn } from "@df/core/math/ring.ts";
 
 // a gem's x, y (null: on the ground there) and z
 type GemSpot = [number, number | null, number];
@@ -228,7 +229,7 @@ export async function buildLevel(
       const sailBuilder = new Builder();
       sailBuilder.box(-0.22, -0.22, -0.15, 0.22, 0.22, 0.3, { tile: "wood" });
       for (let k = 0; k < 4; k += 1) {
-        const angle = (k * Math.PI) / 2,
+        const angle = turn(k, 2),
           dir = [Math.cos(angle), Math.sin(angle), 0],
           perp = [-Math.sin(angle), Math.cos(angle), 0];
         const point = (along: number, across: number) =>
@@ -353,16 +354,16 @@ export async function buildLevel(
       for (const [x, z, scale] of BUSH_SPOTS) {
         bush(twoSided, world, x, z, scale, rand);
       }
-      for (let x = -24; x < 26; x += 2.6) {
+      steps(-24, 26, 2.6, (x) => {
         if ((x > -0.5 && x < 4.5) || (x > -10.5 && x < -0.5)) {
-          continue;
+          return;
         }
         const z = 12.2 + rand() * 2.2;
         if (world.H(x, z) > 0.4 || world.H(x, z) < -0.9) {
-          continue;
+          return;
         }
         reeds(twoSided, world, x + (rand() - 0.5), z, 0.8 + rand() * 0.5, rand);
-      }
+      });
       return { TREES };
     };
     const { TREES } = trees();
@@ -728,8 +729,8 @@ function skyDome() {
     uv: number[] = [];
   for (let j = 0; j < rings.length - 1; j += 1) {
     for (let i = 0; i < segs; i += 1) {
-      const a0 = (i / segs) * Math.PI * 2,
-        a1 = ((i + 1) / segs) * Math.PI * 2,
+      const a0 = ringAngle(i, segs),
+        a1 = ringAngle(i, segs, 1),
         e0 = rings[j],
         e1 = rings[j + 1];
       const quad = [

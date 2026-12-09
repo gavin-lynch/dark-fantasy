@@ -11,6 +11,7 @@ import { OPENINGS } from "./openings.ts";
 import { PLANTS } from "./plants.ts";
 import { PROPS } from "./props.ts";
 import { TIMBER } from "./timber.ts";
+import { ringAngle } from "@df/core/math/ring.ts";
 
 const PAINT = {
   ...GROUND,
@@ -185,7 +186,7 @@ export function paintRune(ctx: Ctx) {
     }
     ctx.stroke();
     for (let k = 0; k < 16; k += 1) {
-      const angle = (k / 16) * Math.PI * 2,
+      const angle = ringAngle(k, 16),
         x = 64 + Math.cos(angle) * 56,
         y = 64 + Math.sin(angle) * 56;
       ctx.save();

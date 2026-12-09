@@ -5,6 +5,7 @@
 import type * as RapierNS from "@dimforge/rapier3d-compat";
 import * as THREE from "three";
 import { GRAVITY } from "./rapier.ts";
+import { ringAngle } from "@df/core/math/ring.ts";
 
 /** level is the water's rest height, which the game decides (the mere's WATER_Y) */
 export function waveY(x: number, z: number, t: number, level = 0) {
@@ -80,7 +81,7 @@ export function ringPoints(r: number, halfHeight: number, segments = 6) {
   const points: number[][] = [];
   for (const y of [-halfHeight, halfHeight]) {
     for (let k = 0; k < segments; k += 1) {
-      const a = (k / segments) * Math.PI * 2;
+      const a = ringAngle(k, segments);
       points.push([Math.cos(a) * r * 0.85, y * 0.9, Math.sin(a) * r * 0.85]);
     }
   }

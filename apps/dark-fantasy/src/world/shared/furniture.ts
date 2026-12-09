@@ -8,6 +8,7 @@ import { add, cross, mul, norm } from "@df/core/math/vec3.ts";
 import type { World } from "@df/sim/world.ts";
 import { rbox } from "./shapes.ts";
 import type { FireSpot, Hint, PropDef, Point3 } from "./types.ts";
+import { ringAngle } from "@df/core/math/ring.ts";
 
 // crates, barrels, pots and balls are physics props (physics.js): the level only says where they start
 let PROPS: PropDef[] = [];
@@ -170,7 +171,7 @@ export function rock(
     ];
   const pts = rings.map(([rise, spread]) =>
     Array.from({ length: n }, (_, i) => {
-      const angle = (i / n) * Math.PI * 2 + rise;
+      const angle = ringAngle(i, n, 0, rise);
       const radius = size * spread * (0.8 + rand() * 0.4);
       return [
         x + Math.cos(angle) * radius,

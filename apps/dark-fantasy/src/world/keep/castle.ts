@@ -14,6 +14,7 @@ import { brazier, cart, decal, statue } from "../shared/furniture.ts";
 import { rbox } from "../shared/shapes.ts";
 import { archSpandrels, GLOW } from "../shared/structures.ts";
 import type { BoxOpts, FireSpot, Point3 } from "../shared/types.ts";
+import { ringAngle, steps } from "@df/core/math/ring.ts";
 
 // one outer face of the curtain wall: its run along `axis`, the fixed coordinate across it, and which way is out
 interface WallEdge {
@@ -201,12 +202,12 @@ export function castle(site: Site, fires: FireSpot[]) {
         edge.axis === "x"
           ? [along, edge.fixed + depth * edge.out]
           : [edge.fixed + depth * edge.out, along];
-      for (let a = edge.a0 + 0.5; a < edge.a1 - 0.5; a += 1.0) {
+      steps(edge.a0 + 0.5, edge.a1 - 0.5, 1.0, (a) => {
         band(edge, edgePoint, a);
-      }
-      for (let a = edge.a0 + 0.6; a < edge.a1 - 1.0; a += 2.0) {
+      });
+      steps(edge.a0 + 0.6, edge.a1 - 1.0, 2.0, (a) => {
         merlon(edgePoint, a);
-      }
+      });
     }
   };
   cEdge();
@@ -295,12 +296,12 @@ export function castle(site: Site, fires: FireSpot[]) {
       cast(halfWidth, KEEP_Y - 5, z - 0.9, halfWidth + 1.3, top - 3, z + 0.9);
     }
     // arrow slits and a few lit windows down the outer faces
-    for (let a = -halfWidth + 4; a < halfWidth - 3; a += 4) {
+    steps(-halfWidth + 4, halfWidth - 3, 4, (a) => {
       if (Math.abs(a) > 11) {
         decal(decals, [a, KEEP_Y + 4.5, southZ], [0, 0, 1], 0.9, 1.8, "slit");
       }
-    }
-    for (let a = northZ + 6; a < southZ - 5; a += 6) {
+    });
+    steps(northZ + 6, southZ - 5, 6, (a) => {
       if (Math.abs(a - westGateZ) > 6) {
         decal(
           decals,
@@ -312,7 +313,7 @@ export function castle(site: Site, fires: FireSpot[]) {
         );
       }
       decal(decals, [halfWidth, KEEP_Y + 4.5, a], [1, 0, 0], 0.9, 1.8, "slit");
-    }
+    });
   };
   cButtress();
   const cTowers = () => {
@@ -336,7 +337,7 @@ export function castle(site: Site, fires: FireSpot[]) {
         scale: 3,
       });
       for (let k = 0; k < 12; k += 1) {
-        const angle = ((k + 0.5) / 12) * Math.PI * 2;
+        const angle = ringAngle(k, 12, 0.5);
         builder.prism(
           cx + Math.cos(angle) * 4.62,
           cz + Math.sin(angle) * 4.62,
@@ -414,7 +415,7 @@ export function castle(site: Site, fires: FireSpot[]) {
         const facet = Math.round(
             ((out + angleOffset) / (Math.PI * 2)) * 12 - 0.5
           ),
-          angle = ((facet + 0.5) / 12) * Math.PI * 2,
+          angle = ringAngle(facet, 12, 0.5),
           radius =
             (4.6 - (0.3 * (y - KEEP_Y + 6)) / 23) * Math.cos(Math.PI / 12) +
             0.03;
@@ -436,10 +437,10 @@ export function castle(site: Site, fires: FireSpot[]) {
     const GZ0 = southZ - 0.2,
       GZ1 = southZ + 6.4;
     const gateMerlons = (side: number, xMin: number, xMax: number) => {
-      for (let a = xMin + 0.4; a < xMax - 0.3; a += 0.9) {
+      steps(xMin + 0.4, xMax - 0.3, 0.9, (a) => {
         deco(a, KEEP_Y + 13.0, GZ1, a + 0.3, KEEP_Y + 14, GZ1 + 0.4);
-      }
-      for (let a = xMin - 0.3; a < xMax; a += 1.6) {
+      });
+      steps(xMin - 0.3, xMax, 1.6, (a) => {
         cast(
           a,
           KEEP_Y + 15,
@@ -453,8 +454,8 @@ export function castle(site: Site, fires: FireSpot[]) {
             cast: false,
           }
         );
-      }
-      for (let a = GZ0 + 0.4; a < GZ1 - 0.6; a += 1.6) {
+      });
+      steps(GZ0 + 0.4, GZ1 - 0.6, 1.6, (a) => {
         const merlonX = side < 0 ? xMin - 0.4 : xMax - 0.3;
         cast(
           merlonX,
@@ -469,7 +470,7 @@ export function castle(site: Site, fires: FireSpot[]) {
             cast: false,
           }
         );
-      }
+      });
     };
     const gateTower = (side: number) => {
       const xMin = side < 0 ? -8.6 : 2.8,
@@ -511,9 +512,9 @@ export function castle(site: Site, fires: FireSpot[]) {
       gateTower(side);
     }
     cast(-2.8, KEEP_Y + 6.5, GZ0, 2.8, KEEP_Y + 15, GZ1, 3, true);
-    for (let a = -2.8; a < 2.6; a += 0.9) {
+    steps(-2.8, 2.6, 0.9, (a) => {
       deco(a + 0.1, KEEP_Y + 13.0, GZ1, a + 0.4, KEEP_Y + 14, GZ1 + 0.4);
-    }
+    });
     deco(-2.8, KEEP_Y + 14, GZ1, 2.8, KEEP_Y + 15, GZ1 + 0.4);
     // the pointed arch: spandrels in the top corners of the opening, front and back
     const gateSpandrels = (faceZ: number, normalZ: number) =>
@@ -579,7 +580,7 @@ export function castle(site: Site, fires: FireSpot[]) {
     const westTower = (zMin: number, zMax: number) => {
       cast(WX0, KEEP_Y - 6, zMin, WX1, KEEP_Y + 13, zMax);
       deco(WX0 - 0.4, KEEP_Y + 12, zMin - 0.4, WX1, KEEP_Y + 13, zMax + 0.4);
-      for (let a = zMin - 0.3; a < zMax; a += 1.5) {
+      steps(zMin - 0.3, zMax, 1.5, (a) => {
         cast(
           WX0 - 0.4,
           KEEP_Y + 13,
@@ -593,10 +594,10 @@ export function castle(site: Site, fires: FireSpot[]) {
             cast: false,
           }
         );
-      }
-      for (let a = zMin + 0.4; a < zMax - 0.3; a += 0.9) {
+      });
+      steps(zMin + 0.4, zMax - 0.3, 0.9, (a) => {
         deco(WX0 - 0.4, KEEP_Y + 11, a, WX0, KEEP_Y + 12, a + 0.3);
-      }
+      });
       decal(
         twoSided,
         [WX0 - 0.03, KEEP_Y + 6.6, (zMin + zMax) / 2],
@@ -623,7 +624,7 @@ export function castle(site: Site, fires: FireSpot[]) {
       westTower(zMin, zMax);
     }
     cast(WX0, KEEP_Y + 5.5, wg0, WX1, KEEP_Y + 13, wg1, 3, true);
-    for (let z = wg0; z < wg1 - 0.5; z += 1.5) {
+    steps(wg0, wg1 - 0.5, 1.5, (z) => {
       cast(
         WX0 - 0.4,
         KEEP_Y + 13,
@@ -637,7 +638,7 @@ export function castle(site: Site, fires: FireSpot[]) {
           cast: false,
         }
       );
-    }
+    });
     deco(WX0 - 0.4, KEEP_Y + 12, wg0, WX0, KEEP_Y + 13, wg1);
     const westArch = (faceX: number, normalX: number) => {
       for (const side of [-1, 1]) {
@@ -788,8 +789,8 @@ export function castle(site: Site, fires: FireSpot[]) {
       top: false,
     });
     for (let k = 0; k < 8; k += 1) {
-      const startAngle = (k / 8) * Math.PI * 2,
-        endAngle = ((k + 1) / 8) * Math.PI * 2,
+      const startAngle = ringAngle(k, 8),
+        endAngle = ringAngle(k, 8, 1),
         rimPoint = (angle: number, radius: number) => [
           wellX + Math.cos(angle) * radius,
           KEEP_Y + 0.8,

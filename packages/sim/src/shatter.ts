@@ -6,6 +6,7 @@
 
 import type { Physics, Prop } from "./physics.ts";
 import { flags, GROUP, RAPIER } from "./rapier.ts";
+import { ringAngle } from "@df/core/math/ring.ts";
 
 /** what a broken prop scatters into: tile, count, half extents of one shard */
 export interface ShardSpec {
@@ -34,7 +35,7 @@ export function shatter(
     pushZ = push ? push.z : 0;
   const [halfX, halfY, halfZ] = shard.size;
   for (let k = 0; k < shard.n; k += 1) {
-    const angle = (k / shard.n) * Math.PI * 2 + Math.random() * 0.4,
+    const angle = ringAngle(k, shard.n, 0, Math.random() * 0.4),
       offsetY = (k % 3) * 0.17 - 0.15;
     const body = phys.body(
       pos.x + Math.cos(angle) * 0.17,

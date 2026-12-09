@@ -8,6 +8,7 @@ import { mat } from "@df/render/material/material.ts";
 import type { Player } from "../../actors/player/player.ts";
 import type { Sfx } from "../../presentation/sfx.ts";
 import { easeClamped } from "@df/core/math/scalar.ts";
+import { ringAngle } from "@df/core/math/ring.ts";
 
 /** The slice of game state the crystal reads. */
 export interface CrystalGameStatus {
@@ -104,8 +105,8 @@ export function createBloom(deps: CrystalDeps) {
     const upperCols = [toColor("#fffaf0"), toColor("#ffe08a")],
       lowerCols = [toColor("#ffb060"), toColor("#ff7a9a")];
     for (let i = 0; i < sides; i += 1) {
-      const a0 = (i / sides) * Math.PI * 2,
-        a1 = ((i + 1) / sides) * Math.PI * 2;
+      const a0 = ringAngle(i, sides),
+        a1 = ringAngle(i, sides, 1);
       const cornerA = [Math.cos(a0) * radius, girdleY, Math.sin(a0) * radius],
         cornerB = [Math.cos(a1) * radius, girdleY, Math.sin(a1) * radius];
       const faces: [number[][], THREE.Color][] = [
@@ -170,7 +171,7 @@ export function createBloom(deps: CrystalDeps) {
       m: mote,
       r: 1.15 + (i % 3) * 0.2,
       sp: 0.55 + (i % 4) * 0.07,
-      ph: (i / level.gemSpots.length) * Math.PI * 2,
+      ph: ringAngle(i, level.gemSpots.length),
       tilt: ((i % 5) - 2) * 0.16,
     };
   });
@@ -207,8 +208,8 @@ export function createBloom(deps: CrystalDeps) {
         cz = 0,
         startAngle = Math.random() * 6.3;
       for (let i = 0; i < n; i += 1) {
-        const a0 = startAngle + (i / (n + 1)) * Math.PI * 2,
-          a1 = startAngle + ((i + 1) / (n + 1)) * Math.PI * 2;
+        const a0 = ringAngle(i, n + 1, 0, startAngle),
+          a1 = ringAngle(i, n + 1, 1, startAngle);
         push(
           [
             [cx, 0, cz],
@@ -273,7 +274,7 @@ export function createBloom(deps: CrystalDeps) {
       baseY: number
     ) => {
       for (let i = 0; i < n; i += 1) {
-        const angle = head.a + (i / n) * Math.PI * 2,
+        const angle = ringAngle(i, n, 0, head.a),
           halfWidth = (Math.PI / n) * 0.9,
           eye = [head.x, baseY, head.z];
         const side = (angleOff: number, frac: number) => [
@@ -336,7 +337,7 @@ export function createBloom(deps: CrystalDeps) {
   }
   // round the rim, in little clumps of two or three
   for (let k = 0; k < 10; k += 1) {
-    const angle = (k / 10) * Math.PI * 2 + 0.2,
+    const angle = ringAngle(k, 10, 0, 0.2),
       radius = 2.27,
       x = Math.cos(angle) * radius,
       z = Math.sin(angle) * radius,
@@ -357,7 +358,7 @@ export function createBloom(deps: CrystalDeps) {
   }
   // water lilies on the basin, and a few small blossoms afloat in the top bowl
   for (let k = 0; k < 6; k += 1) {
-    const angle = (k / 6) * Math.PI * 2 + 0.6,
+    const angle = ringAngle(k, 6, 0, 0.6),
       radius = 1.25 + (k % 2) * 0.4;
     cluster(
       Math.cos(angle) * radius,
@@ -380,7 +381,7 @@ export function createBloom(deps: CrystalDeps) {
     );
   }
   for (let k = 0; k < 3; k += 1) {
-    const angle = (k / 3) * Math.PI * 2 + 0.3;
+    const angle = ringAngle(k, 3, 0, 0.3);
     cluster(
       Math.cos(angle) * 0.6,
       2.51,

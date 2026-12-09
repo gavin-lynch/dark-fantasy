@@ -4,6 +4,7 @@ import * as THREE from "three";
 import type { CellName } from "./paint.ts";
 import { CELL } from "./paint.ts";
 import type { BatWing, Vec2, WingPose } from "./types.ts";
+import { ringAngle } from "@df/core/math/ring.ts";
 
 // ---------- geometry: flat-shaded faces, each mapped into a cell of the page ----------
 /** a vertex: [x, y, z] */
@@ -124,7 +125,7 @@ function makeGB() {
     ) {
       const ringPoint = (j: number, i: number) => {
         const [y, radiusX, radiusZ, offsetZ = 0] = rings[j],
-          angle = startAngle + (i / sides) * Math.PI * 2;
+          angle = ringAngle(i, sides, 0, startAngle);
         return [
           Math.sin(angle) * radiusX,
           y,

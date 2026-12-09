@@ -4,6 +4,7 @@
 // as a glowing solid. Hollowmere's shape; the engine's particle system takes
 // it as data (std/fx.ts).
 import * as THREE from "three";
+import { ringAngle } from "@df/core/math/ring.ts";
 
 export function gemGeometry() {
   const n = 6,
@@ -12,7 +13,7 @@ export function gemGeometry() {
     bot = [0, -0.42, 0],
     ring: [number, number, number][] = [];
   for (let i = 0; i < n; i += 1) {
-    const a = (i / n) * Math.PI * 2;
+    const a = ringAngle(i, n);
     ring.push([Math.cos(a) * radius, 0.07, Math.sin(a) * radius]);
   }
   const positions: number[] = [],

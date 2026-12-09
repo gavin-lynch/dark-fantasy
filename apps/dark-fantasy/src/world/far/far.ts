@@ -27,6 +27,7 @@ import { chapelIsle, swordIsle } from "./isles.ts";
 import { falls, farWater, ground, moor, woods } from "./lands.ts";
 import { halo } from "./pieces.ts";
 import { farms, farTown } from "./town.ts";
+import { turn } from "@df/core/math/ring.ts";
 
 export function buildFar(scene: THREE.Scene, level: FarLevel) {
   const { world, atlas } = level,
@@ -172,7 +173,7 @@ export function buildFar(scene: THREE.Scene, level: FarLevel) {
     const sailGeo = (() => {
       const sailBuilder = new Builder();
       for (let k = 0; k < 4; k += 1) {
-        const angle = (k * Math.PI) / 2,
+        const angle = turn(k, 2),
           cosA = Math.cos(angle),
           sinA = Math.sin(angle),
           sailPt = (u: number, v: number) => [

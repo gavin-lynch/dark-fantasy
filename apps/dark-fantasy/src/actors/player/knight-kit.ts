@@ -14,6 +14,7 @@ import {
 } from "@df/core/math/vec3.ts";
 import type { HeroMesh, Tuple3 } from "@df/runtime/hero/rig.ts";
 import { TEX_SIZE } from "./knight-atlas.ts";
+import { ringAngle } from "@df/core/math/ring.ts";
 
 // ---------- modelling kit ----------
 /** a point or direction as [x, y, z] */
@@ -50,7 +51,7 @@ export function ring(
   const pts: Tuple3[] = [],
     exponent = 2 / squareness;
   for (let k = 0; k < n; k += 1) {
-    const angle = Math.PI / 2 + (k / n) * Math.PI * 2,
+    const angle = ringAngle(k, n, 0, Math.PI / 2),
       cos = Math.cos(angle),
       sin = Math.sin(angle);
     let x = Math.sign(cos) * Math.abs(cos) ** exponent * halfWidth,
@@ -88,7 +89,7 @@ export function ringXY(
     centerY = (top + bot) / 2,
     halfHeight = (top - bot) / 2;
   for (let k = 0; k < n; k += 1) {
-    const angle = -Math.PI / 2 + (k / n) * Math.PI * 2,
+    const angle = ringAngle(k, n, 0, -Math.PI / 2),
       cos = Math.cos(angle),
       sin = Math.sin(angle);
     pts.push([

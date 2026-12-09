@@ -7,6 +7,7 @@ import type { Builder } from "@df/render/mesh/builder.ts";
 import type { World } from "@df/sim/world.ts";
 import type { PointLight, RoomWindow } from "@df/core/world/data.ts";
 import type { FadeDoor, FireSpot, WallFace } from "../shared/types.ts";
+import { turn } from "@df/core/math/ring.ts";
 
 export const TOWER = { x: 31.0, z: 24.0 };
 
@@ -41,7 +42,7 @@ export function towerFrame({
     deckY = floorY + 13.6;
   const ids = { s: 16, n: 17, e: 18, w: 19, roof: 20 },
     FACE: WallFace[] = ["e", "e", "s", "s", "w", "w", "n", "n"];
-  const ang = (corner: number) => startAngle + (corner * Math.PI) / 4,
+  const ang = (corner: number) => startAngle + turn(corner, 4),
     cornerAt = (
       corner: number,
       radius: number,
@@ -53,11 +54,7 @@ export function towerFrame({
       y,
       centerZ + Math.sin(ang(corner)) * radius,
     ];
-  const outN = (i: number) => [
-    Math.cos((i * Math.PI) / 4),
-    0,
-    Math.sin((i * Math.PI) / 4),
-  ];
+  const outN = (i: number) => [Math.cos(turn(i, 4)), 0, Math.sin(turn(i, 4))];
   const DOOR = 6,
     doorW = 1.3,
     doorH = 2.4,
@@ -78,7 +75,7 @@ export function towerFrame({
     round: { x: towerX, z: towerZ, r: innerR * Math.cos(Math.PI / 8) - 0.05 },
     planes: FACE.map((face, i) => ({
       f: face,
-      n: [Math.cos((i * Math.PI) / 4), Math.sin((i * Math.PI) / 4)],
+      n: [Math.cos(turn(i, 4)), Math.sin(turn(i, 4))],
       d: innerR * Math.cos(Math.PI / 8) - 0.15,
     })),
     windows: [] as RoomWindow[],
@@ -222,7 +219,7 @@ export function towerFrame({
     return [spot[0], spot[2]];
   };
   const facing = (i: number) =>
-    Math.atan2(-Math.cos((i * Math.PI) / 4), -Math.sin((i * Math.PI) / 4)); // local +z points into the room
+    Math.atan2(-Math.cos(turn(i, 4)), -Math.sin(turn(i, 4))); // local +z points into the room
   const shelf = wallSpot(7, 0.18),
     syaw = facing(7),
     bottles: [number, number, number][] = [];
@@ -255,7 +252,7 @@ export function towerFrame({
     world.orientedBoxes.push({
       c: [(endA[0] + endB[0]) / 2, (yLo + yHi) / 2, (endA[2] + endB[2]) / 2],
       h: [len / 2 + 0.12, (yHi - yLo) / 2, (outerR - innerR) / 2],
-      yaw: -((face * Math.PI) / 4) + Math.PI / 2,
+      yaw: -turn(face, 4) + Math.PI / 2,
     });
   };
   return {

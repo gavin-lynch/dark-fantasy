@@ -5,6 +5,7 @@ import { solidBox } from "@df/runtime/world/solid.ts";
 import { add, mul } from "@df/core/math/vec3.ts";
 import * as THREE from "three";
 import { crate, barrel } from "../shared/furniture.ts";
+import { ringAngle } from "@df/core/math/ring.ts";
 
 export function millStairs(site: Site) {
   const { level, world } = site;
@@ -55,8 +56,8 @@ export function terrace(site: Site) {
     a0: Math.PI / 8,
   });
   {
-    const edgeA = Math.PI / 8 + (4 / 8) * Math.PI * 2,
-      edgeB = Math.PI / 8 + (3 / 8) * Math.PI * 2;
+    const edgeA = ringAngle(4, 8, 0, Math.PI / 8),
+      edgeB = ringAngle(3, 8, 0, Math.PI / 8);
     const midA = (edgeA + edgeB) / 2,
       out = [Math.cos(midA), 0, Math.sin(midA)],
       side = [-out[2], 0, out[0]];

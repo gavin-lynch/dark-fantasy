@@ -42,6 +42,7 @@ import type { TowerDeps } from "./frame.ts";
 import { towerFrame } from "./frame.ts";
 import * as THREE from "three";
 import { lerp3 } from "@df/core/math/vec3.ts";
+import { turn } from "@df/core/math/ring.ts";
 
 export function wizardTower(deps: TowerDeps) {
   const frame = towerFrame(deps);
@@ -118,7 +119,7 @@ export function wizardTower(deps: TowerDeps) {
     crystals,
     orrery: new THREE.Vector3(towerX + 1.1, ceilY - 0.8, towerZ + 0.9),
     windows: [0, 2, 4, 6].map((k) => {
-      const theta = (k * Math.PI) / 4 + Math.PI / 8;
+      const theta = turn(k, 4) + Math.PI / 8;
       return {
         p: new THREE.Vector3(
           ucx + Math.cos(theta) * (upperTopR + 0.09),

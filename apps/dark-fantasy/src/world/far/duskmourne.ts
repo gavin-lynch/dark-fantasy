@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { DUSK } from "../../content/far-places.ts";
 import type { FarCtx } from "./ctx.ts";
 import { keepWindows, spire, tower, windowOn } from "./pieces.ts";
+import { ringAngle } from "@df/core/math/ring.ts";
 
 export function duskBase(ctx: FarCtx) {
   const { H, landBuilder, rand } = ctx;
@@ -18,7 +19,7 @@ export function duskBase(ctx: FarCtx) {
     vRep: 4,
   });
   for (let i = 0; i < 20; i += 1) {
-    const a = ((i + 0.5) / 20) * Math.PI * 2;
+    const a = ringAngle(i, 20, 0.5);
     landBuilder.box(
       x + Math.cos(a) * 24 - 1,
       y + 14,
@@ -36,7 +37,7 @@ export function duskTowers(ctx: FarCtx) {
   const { x, z } = DUSK,
     y = DUSK.top;
   for (let i = 0; i < 5; i += 1) {
-    const angle = (i / 5) * Math.PI * 2 + 0.3,
+    const angle = ringAngle(i, 5, 0, 0.3),
       towerX = x + Math.cos(angle) * 24,
       towerZ = z + Math.sin(angle) * 24;
     tower(
@@ -101,7 +102,7 @@ export function duskBeacon(ctx: FarCtx) {
     y = DUSK.top;
   tower(landBuilder, x, z, y + 44, y + 66, 4.2, 8, "castle", null, 0); // the beacon tower: open on top, the violet fire in it
   for (let i = 0; i < 8; i += 1) {
-    const a = ((i + 0.5) / 8) * Math.PI * 2;
+    const a = ringAngle(i, 8, 0.5);
     landBuilder.box(
       x + Math.cos(a) * 4 - 0.7,
       y + 66,

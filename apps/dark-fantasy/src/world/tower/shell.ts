@@ -7,6 +7,7 @@ import { GLOW } from "../shared/structures.ts";
 import type { TowerFrame } from "./frame.ts";
 import { lerp3, norm, mul, add } from "@df/core/math/vec3.ts";
 import type { Builder } from "@df/render/mesh/builder.ts";
+import { turn } from "@df/core/math/ring.ts";
 
 export function lowerDrum(frame: TowerFrame) {
   const {
@@ -344,7 +345,7 @@ export function balcony(frame: TowerFrame) {
     }
   );
   for (let k = 0; k < 8; k += 1) {
-    const theta = (k * Math.PI) / 4;
+    const theta = turn(k, 4);
     rbox(
       outside,
       [
@@ -358,7 +359,7 @@ export function balcony(frame: TowerFrame) {
     );
   }
   for (let k = 0; k < 16; k += 1) {
-    const theta = (k * Math.PI) / 8,
+    const theta = turn(k, 8),
       px = ucx + Math.cos(theta) * (upperTopR + 1.1),
       pz = ucz + Math.sin(theta) * (upperTopR + 1.1);
     outside.box(

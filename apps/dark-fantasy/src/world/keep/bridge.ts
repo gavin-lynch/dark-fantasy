@@ -6,6 +6,7 @@ import { norm } from "@df/core/math/vec3.ts";
 import { KEEP_Y } from "../../content/heights.ts";
 import { brazier, decal, deco2 } from "../shared/furniture.ts";
 import type { FireSpot, Point3 } from "../shared/types.ts";
+import { steps } from "@df/core/math/ring.ts";
 
 // ---------- the great bridge over the gorge ----------
 // A viaduct of dark stone 21 m long and 15 m above the gorge floor: three tall arches on two battered piers, a
@@ -237,7 +238,7 @@ export function gorgeBridge(site: Site, fires: FireSpot[]) {
       );
     }
     cast(x0 - 1.4, deck + 5.0, zMin - 1.3, x0, deck + 6.4, zMax + 1.3, 3);
-    for (let merlonZ = zMin - 1.3; merlonZ < zMax + 1.2; merlonZ += 1.4) {
+    steps(zMin - 1.3, zMax + 1.2, 1.4, (merlonZ) => {
       cast(
         x0 - 1.4,
         deck + 6.4,
@@ -248,7 +249,7 @@ export function gorgeBridge(site: Site, fires: FireSpot[]) {
         2,
         false
       );
-    }
+    });
     for (const facing of [1, -1]) {
       decal(
         twoSided,

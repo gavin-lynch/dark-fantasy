@@ -7,6 +7,7 @@ import type { TowerFrame } from "./frame.ts";
 import { solidBox } from "@df/runtime/world/solid.ts";
 import { norm } from "@df/core/math/vec3.ts";
 import * as THREE from "three";
+import { ringAngle, turn } from "@df/core/math/ring.ts";
 
 export function foundation(frame: TowerFrame) {
   const {
@@ -76,7 +77,7 @@ export function foundation(frame: TowerFrame) {
   ); // a coping round its rim
   world.cyl(towerX, towerZ, ledgeR, ground - 0.6, floorY);
   for (let k = 0; k < 9; k += 1) {
-    const theta = (k / 9) * Math.PI * 2 + 0.4,
+    const theta = ringAngle(k, 9, 0, 0.4),
       x = towerX + Math.cos(theta) * (ledgeR + 0.6),
       z = towerZ + Math.sin(theta) * (ledgeR + 0.6);
     if (Math.sin(theta) < -0.6) {
@@ -97,7 +98,7 @@ export function foundation(frame: TowerFrame) {
     );
   }
   for (const i of [1, 3, 5, 7]) {
-    const theta = (i * Math.PI) / 4,
+    const theta = turn(i, 4),
       base = [
         towerX + Math.cos(theta) * (outerR + 0.25),
         floorY + 2.4,
