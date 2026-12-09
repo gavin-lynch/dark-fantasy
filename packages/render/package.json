@@ -19,9 +19,12 @@
     "./mesh/tris.ts": "./src/mesh/tris.ts",
     "./psx/adapters/gui.ts": "./src/psx/adapters/gui.ts",
     "./psx/adapters/png.ts": "./src/psx/adapters/png.ts",
+    "./texture/atlas.ts": "./src/texture/atlas.ts",
     "./texture/canvas.ts": "./src/texture/canvas.ts",
     "./texture/page.ts": "./src/texture/page.ts",
     "./texture/paint.ts": "./src/texture/paint.ts",
+    "./texture/pen.ts": "./src/texture/pen.ts",
+    "./texture/sprites.ts": "./src/texture/sprites.ts",
     "./texture/textures.ts": "./src/texture/textures.ts"
   },
   "dependencies": {

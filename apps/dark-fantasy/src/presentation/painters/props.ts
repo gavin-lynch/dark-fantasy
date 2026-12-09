@@ -3,8 +3,10 @@
 import { shadeRgb } from "@df/render/texture/paint.ts";
 import { pick } from "@df/core/math/random.ts";
 import type { Rng } from "@df/core/math/random.ts";
-import type { Ctx, Pen } from "./kit.ts";
-import { smokeShade, wrapPainter } from "./kit.ts";
+import type { Ctx } from "./kit.ts";
+import { smokeShade } from "./kit.ts";
+import type { Pen } from "@df/render/texture/pen.ts";
+import { wrapPainter } from "@df/render/texture/pen.ts";
 
 // a shop sign's blank (32x32): planks in a dark frame; the sign's picture goes on it
 function signBoard(pen: Pen) {

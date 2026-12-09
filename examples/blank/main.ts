@@ -7,6 +7,7 @@
 // It imports nothing from apps/, so if this boots and plays, the boundary is real.
 
 import { solidBox } from "@df/runtime/world/solid.ts";
+import { snapPainter } from "@df/render/texture/pen.ts";
 import { bakedMesh } from "@df/render/bake/bake.ts";
 import { Builder } from "@df/render/mesh/builder.ts";
 import { mat } from "@df/render/material/material.ts";
@@ -64,13 +65,11 @@ const atlasSpec: AtlasSpec = {
   tiles: { grass: [0, 0, 64, 64] },
   paint: {
     grass(ctx, w, h, rand) {
-      ctx.fillStyle = "#587a3c";
-      ctx.fillRect(0, 0, w, h);
+      const rect = snapPainter(ctx);
+      rect(0, 0, w, h, "#587a3c");
       for (let i = 0; i < 500; i += 1) {
-        ctx.fillStyle = ["#4e6e34", "#628244", "#6d8e4c"][
-          Math.trunc(rand() * 3)
-        ];
-        ctx.fillRect(Math.trunc(rand() * w), Math.trunc(rand() * h), 2, 1);
+        const fleck = ["#4e6e34", "#628244", "#6d8e4c"][Math.trunc(rand() * 3)];
+        rect(Math.trunc(rand() * w), Math.trunc(rand() * h), 2, 1, fleck);
       }
     },
   },

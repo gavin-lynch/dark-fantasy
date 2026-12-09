@@ -6,7 +6,7 @@ import { pick } from "@df/core/math/random.ts";
 import { rng } from "@df/core/math/random.ts";
 import { ps1Texture } from "@df/render/material/psx.ts";
 import { defineSprite, spriteTex } from "@df/render/texture/textures.ts";
-import { snapPainter } from "../../presentation/painters/kit.ts";
+import { snapPainter } from "@df/render/texture/pen.ts";
 import type { Vec2 } from "./types.ts";
 import { ringAngle } from "@df/core/math/ring.ts";
 

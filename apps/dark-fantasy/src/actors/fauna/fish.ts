@@ -18,16 +18,10 @@ import { Timer } from "@df/core/time/timer.ts";
 import type { Timed } from "@df/core/time/timed.ts";
 import { enter } from "@df/core/time/timed.ts";
 import { trisGeometry } from "@df/render/mesh/tris.ts";
+import type { Painter } from "@df/render/texture/pen.ts";
+import { snapPainter } from "@df/render/texture/pen.ts";
 
-type SkinPainter = (
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  color: string
-) => void;
-
-function paintMinnowSkin(paint: SkinPainter) {
+function paintMinnowSkin(paint: Painter) {
   paint(0, 0, 32, 5, "#2a6a7a");
   paint(0, 5, 32, 5, "#c8dce8");
   paint(0, 10, 32, 6, "#f4f6f8");
@@ -37,7 +31,7 @@ function paintMinnowSkin(paint: SkinPainter) {
   }
 }
 
-function paintCarpSkin(paint: SkinPainter) {
+function paintCarpSkin(paint: Painter) {
   paint(0, 0, 32, 16, "#ffa82a");
   paint(0, 0, 32, 4, "#e0701a");
   paint(0, 12, 32, 4, "#ffe0a0");
@@ -55,7 +49,7 @@ function paintCarpSkin(paint: SkinPainter) {
   }
 }
 
-function paintSharkSkin(paint: SkinPainter) {
+function paintSharkSkin(paint: Painter) {
   paint(0, 0, 32, 8, "#4a5a72");
   paint(0, 8, 32, 2, "#6a7a92");
   paint(0, 10, 32, 6, "#e8eef4");
@@ -77,16 +71,7 @@ type SkinKind = keyof typeof SKIN_PAINTERS;
 // a fish's skin: back, flank, belly, a stripe or spots, an eye near the nose (u: tail 0 .. nose 1, v: belly 0 .. back 1)
 function skinDraw(kind: SkinKind): (g: CanvasRenderingContext2D) => void {
   return (ctx) => {
-    const paint = (
-      x: number,
-      y: number,
-      w: number,
-      h: number,
-      color: string | CanvasGradient | CanvasPattern
-    ) => {
-      ctx.fillStyle = color;
-      ctx.fillRect(x, y, w, h);
-    };
+    const paint = snapPainter(ctx);
     SKIN_PAINTERS[kind](paint);
     paint(27, kind === "shark" ? 7 : 8, 2, 2, "#0a0a10");
     paint(27, kind === "shark" ? 7 : 8, 1, 1, "#ffffff");

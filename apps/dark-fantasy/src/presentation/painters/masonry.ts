@@ -4,7 +4,8 @@ import { shadeRgb } from "@df/render/texture/paint.ts";
 import { pick } from "@df/core/math/random.ts";
 import type { Rng } from "@df/core/math/random.ts";
 import type { Ctx } from "./kit.ts";
-import { castleStreak, paintCastleBlock, wrapPainter } from "./kit.ts";
+import { castleStreak, paintCastleBlock } from "./kit.ts";
+import { wrapPainter } from "@df/render/texture/pen.ts";
 
 export const MASONRY = {
   stone(ctx: Ctx, width: number, height: number, rand: Rng) {

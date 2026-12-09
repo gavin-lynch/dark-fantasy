@@ -1,104 +1,12 @@
-// The tile painters' kit: a pen whose strokes wrap round the tile edges so tiles repeat without a
-// seam, grain, branches, and the slate, rock lump, castle block, lancet, glass and smoke motifs
+// The tile painters' kit (their pen is render's texture/pen.ts): grain, branches, and the slate, rock lump, castle block, lancet, glass and smoke motifs
 // several tiles share.
 import { shadeRgb } from "@df/render/texture/paint.ts";
+import type { Pen } from "@df/render/texture/pen.ts";
+import { wrapPainter } from "@df/render/texture/pen.ts";
 import { pick } from "@df/core/math/random.ts";
 import type { Rng } from "@df/core/math/random.ts";
 
 export type Ctx = CanvasRenderingContext2D;
-
-// ---------- painting helpers ----------
-export function wrapPainter(
-  ctx: Pick<Ctx, "fillStyle" | "fillRect">,
-  width: number,
-  height: number
-) {
-  // drawing calls that wrap round the tile edges, so every tile repeats without a seam
-  const wrap = (draw: (ox: number, oy: number) => void) => {
-    for (const ox of [-width, 0, width]) {
-      for (const oy of [-height, 0, height]) {
-        draw(ox, oy);
-      }
-    }
-  };
-  return {
-    rect: (
-      x: number,
-      y: number,
-      rectWidth: number,
-      rectHeight: number,
-      col: string
-    ) => {
-      ctx.fillStyle = col;
-      wrap((ox, oy) =>
-        ctx.fillRect(
-          Math.round(x + ox),
-          Math.round(y + oy),
-          rectWidth,
-          rectHeight
-        )
-      );
-    },
-    px: (x: number, y: number, col: string) => {
-      ctx.fillStyle = col;
-      wrap((ox, oy) =>
-        ctx.fillRect(Math.trunc(x + ox), Math.trunc(y + oy), 1, 1)
-      );
-    },
-    disc: (x: number, y: number, radius: number, col: string) => {
-      ctx.fillStyle = col;
-      wrap((ox, oy) => {
-        for (let j = -Math.ceil(radius); j <= Math.ceil(radius); j += 1) {
-          for (let i = -Math.ceil(radius); i <= Math.ceil(radius); i += 1) {
-            if (i * i + j * j <= radius * radius + 0.3) {
-              ctx.fillRect(
-                Math.round(x + i + ox),
-                Math.round(y + j + oy),
-                1,
-                1
-              );
-            }
-          }
-        }
-      });
-    },
-    line: (x0: number, y0: number, x1: number, y1: number, col: string) => {
-      ctx.fillStyle = col;
-      const steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1);
-      for (let i = 0; i <= steps; i += 1) {
-        const x = x0 + ((x1 - x0) * i) / steps,
-          y = y0 + ((y1 - y0) * i) / steps;
-        wrap((ox, oy) =>
-          ctx.fillRect(Math.round(x + ox), Math.round(y + oy), 1, 1)
-        );
-      }
-    },
-    fill: (col: string) => {
-      ctx.fillStyle = col;
-      ctx.fillRect(0, 0, width, height);
-    },
-  };
-}
-export type Pen = ReturnType<typeof wrapPainter>;
-// a plain (non-wrapping) rectangle painter, snapped to whole pixels and never thinner than one
-export type Painter = (
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  color: string
-) => void;
-export const snapPainter =
-  (ctx: Pick<Ctx, "fillStyle" | "fillRect">): Painter =>
-  (x, y, w, h, color) => {
-    ctx.fillStyle = color;
-    ctx.fillRect(
-      Math.round(x),
-      Math.round(y),
-      Math.max(1, Math.round(w)),
-      Math.max(1, Math.round(h))
-    );
-  };
 
 // ---------- the tile painters (64x64 unless noted) ----------
 // Hollowmere at dusk: cool, weathered stone and timber, moorland grass, slate roofs, black water; warm colour

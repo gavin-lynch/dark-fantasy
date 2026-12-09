@@ -5,8 +5,8 @@
 import { rng } from "@df/core/math/random.ts";
 import { ps1Texture } from "@df/render/material/psx.ts";
 import { defineSprite, spriteTex } from "@df/render/texture/textures.ts";
-import type { Painter } from "./painters/kit.ts";
-import { snapPainter } from "./painters/kit.ts";
+import type { Painter } from "@df/render/texture/pen.ts";
+import { snapPainter } from "@df/render/texture/pen.ts";
 
 function paintBannerCloth(paint: Painter, rand: () => number) {
   paint(0, 0, 64, 128, "#a8202e");

@@ -3,7 +3,8 @@
 import { shadeRgb } from "@df/render/texture/paint.ts";
 import type { Rng } from "@df/core/math/random.ts";
 import type { Ctx } from "./kit.ts";
-import { castleWinPixel, glassPixel, inLancet, wrapPainter } from "./kit.ts";
+import { castleWinPixel, glassPixel, inLancet } from "./kit.ts";
+import { wrapPainter } from "@df/render/texture/pen.ts";
 import { MASONRY } from "./masonry.ts";
 import { ringAngle } from "@df/core/math/ring.ts";
 

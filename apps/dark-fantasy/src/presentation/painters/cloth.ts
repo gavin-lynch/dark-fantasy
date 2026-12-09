@@ -4,7 +4,8 @@ import { shadeRgb } from "@df/render/texture/paint.ts";
 import { pick } from "@df/core/math/random.ts";
 import type { Rng } from "@df/core/math/random.ts";
 import type { Ctx } from "./kit.ts";
-import { medallionPixel, wrapPainter } from "./kit.ts";
+import { medallionPixel } from "./kit.ts";
+import { wrapPainter } from "@df/render/texture/pen.ts";
 
 export const CLOTH = {
   awning(ctx: Ctx, width: number, _height: number, rand: Rng) {
