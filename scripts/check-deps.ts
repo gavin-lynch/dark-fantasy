@@ -16,7 +16,8 @@
 //
 // Inside render, the psx renderer is walled: only material/psx.ts (and
 // psx's own demos and tests) enter it — the one auditable door. Its
-// adapters (png, lil-gui) are published entries and stay open.
+// adapters (png, lil-gui) are published entries and stay open. The wall
+// is sealed both ways: psx imports nothing of the repo outside itself.
 // A served page's absolute "/packages/..." import is judged like any other.
 //
 // The no-DOM rules are the compiler's: packages/core/tsconfig.json has no
@@ -104,8 +105,13 @@ const RULES: Record<string, Rule> = {
   },
 };
 
-/** a folder only its gates (files or folders, and itself) may import from, whoever is asking; its open entries anyone may */
-const WALLS: { dir: string; gates: string[]; open: string[] }[] = [
+/** a folder only its gates (files or folders, and itself) may import from, whoever is asking; its open entries anyone may; a sealed one reaches nothing of the repo outside itself */
+const WALLS: {
+  dir: string;
+  gates: string[];
+  open: string[];
+  sealed?: boolean;
+}[] = [
   {
     dir: pkg("packages", "render", "src", "psx"),
     gates: [
@@ -114,6 +120,7 @@ const WALLS: { dir: string; gates: string[]; open: string[] }[] = [
       pkg("packages", "render", "test"),
     ],
     open: [pkg("packages", "render", "src", "psx", "adapters")],
+    sealed: true,
   },
 ];
 
@@ -160,7 +167,21 @@ function targetOf(file: string, spec: string): { pkg: string; path?: string } {
   return { pkg: "external" };
 }
 
-function wallBreach(file: string, path: string | undefined): string | null {
+function wallBreach(
+  file: string,
+  target: { pkg: string; path?: string }
+): string | null {
+  const home = WALLS.find(
+    (candidate) => candidate.sealed && isUnder(file, candidate.dir)
+  );
+  if (
+    home &&
+    target.pkg !== "external" &&
+    !(target.path && isUnder(target.path, home.dir))
+  ) {
+    return `${relative(HERE, home.dir)} is sealed: it imports nothing outside itself`;
+  }
+  const { path } = target;
   if (!path) {
     return null;
   }
@@ -182,8 +203,7 @@ for (const [name, rule] of Object.entries(RULES)) {
   for (const file of rule.dirs.flatMap(walk)) {
     for (const spec of specifiers(readFileSync(file, "utf8"))) {
       const target = targetOf(file, spec);
-      const why =
-        verdict(name, rule, target.pkg) ?? wallBreach(file, target.path);
+      const why = verdict(name, rule, target.pkg) ?? wallBreach(file, target);
       if (why) {
         console.log(`${relative(HERE, file)}: ${why} ("${spec}")`);
         bad += 1;
