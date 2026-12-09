@@ -128,6 +128,19 @@ the pure modules.
 | 3     | `a35b593` | texture `atlas.ts` / `sprites.ts`; `pen.ts` (fish skins, blank's grass)          |
 | 3     | `5bdbf01` | psx `core/dither.ts`, `core/texels.ts` (`pointSample`, `psxTarget`)              |
 | 3     | `4213b48` | `PSXFrame.steps()`, `buildGlPasses`, the tsl extras record                       |
+| 4     | `502166c` | `world/site.ts`: `Site` moves down with its props and chimneys                   |
+| 4     | `af423e9` | `solids(mesh, world, defaults)` for castle, bridge and hall                      |
+| 4     | `5b76cf7` | `world/static-layer.ts`: `fileLayer`, `bakeLayer` (both level paths, blank)      |
+| 4     | `ceba62f` | `TowerDeps` / `FarCtx` as `Pick<Site, ...>`                                      |
+| 4     | `8704c5d` | `rooms/kit.ts`: `fadeIds`, `fadeAll`, `pushLight`, `wallTorch`                   |
+| 4     | `09cada6` | `combat/hit.ts`: `HitTarget`, `HitSource`, `inArc`, `isKnockable`                |
+| 4     | `7619dd5` | `rig/joints.ts`: `jointRig` (enemies, people, skulls)                            |
+| 4     | `94eb7e5` | `bipedScarf` / `bipedCloak`; `hero/mesh.ts` (knight kit, blank's captain)        |
+| 4     | `5f443ae` | `fx/glow.ts`: `flameCards`, `halo`                                               |
+| 4     | `5a601e6` | `ui/notices.ts`: `showToast`, `showIfIdle`, `tickNotice` (app, blank's places)   |
+| 4     | `00e11d1` | `ui/dialog.ts`: `pages`, `openDialog`, `advanceDialog`                           |
+| 4     | `c69054d` | `shell/page.ts`, `menu-flow.ts`, `settings.ts` (blank fits and exposes)          |
+| 4     | `85bc83d` | audio `startNoiseBed`, `strikeBell(..., when)`                                   |
 
 ### Deferred
 
@@ -151,3 +164,16 @@ the pure modules.
   doesn't wrap, so the pen's disc would paint different pixels.
 - Blank's grass takes the snapped painter, not the wrapping pen: wrapping
   would add pixels at the tile edge.
+- The fingerprint baseline was re-saved at `7911b9f`: frame 180's scene
+  hash drifted on the old commit too (the environment, not the code), and
+  HEAD was identical against the new baseline.
+- `roomRecord` stays per site: the room records go out as JSON that the
+  level bake checks byte for byte, and each site writes its keys in its own
+  order.
+- Blank has no lights, rooms, combat, fires, dialogue or sound, so the rooms
+  kit, `HitSource`, `flameCards`, `ui/dialog.ts`, `MenuFlow`, `Prefs` and the
+  audio beds have the game as their only consumer for now; its reply line
+  is a timed notice, not a paged talk.
+- `fitView` takes the title's own `layout` function: the touch controls can
+  call it from their constructor, before any value returned by `fitView`
+  would exist.
