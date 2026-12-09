@@ -323,3 +323,47 @@ export function chimney(
   );
   chimneys.push([cx, eaveY + rise + 1.1, cz]);
 }
+
+/** a verdigris spire's parts, each [y0, y1, ...radii] in absolute heights */
+export interface SpireCap {
+  /** the teal cone, from its foot (radius r) up to its point */
+  cone: [y0: number, y1: number, r: number];
+  /** the bronze band round the cone's foot, and its uRep */
+  band?: [y0: number, y1: number, r0: number, r1: number, uRep: number];
+  /** the iron finial, foot and tip radius */
+  finial: [y0: number, y1: number, r0: number, r1: number];
+  /** the cone's (and band's) sides and first angle */
+  sides: number;
+  a0?: number;
+  /** the cone's texture repeats */
+  uRep: number;
+  vRep: number;
+}
+
+// a tower's spire: the teal cone, the bronze band at its foot, the iron finial on its point
+export function spireCap(
+  builder: Builder,
+  x: number,
+  z: number,
+  cap: SpireCap
+) {
+  const { cone, band, finial, sides, a0 } = cap;
+  builder.prism(x, z, cone[0], cone[1], cone[2], 0.0, sides, {
+    tile: "roofTeal",
+    uRep: cap.uRep,
+    vRep: cap.vRep,
+    a0,
+  });
+  if (band) {
+    builder.prism(x, z, band[0], band[1], band[2], band[3], sides, {
+      tile: "bronze",
+      top: false,
+      uRep: band[4],
+      vRep: 0.2,
+      a0,
+    });
+  }
+  builder.prism(x, z, finial[0], finial[1], finial[2], finial[3], 4, {
+    tile: "iron",
+  });
+}

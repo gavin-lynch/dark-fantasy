@@ -1,6 +1,7 @@
 // The keep's ground floor is the great hall: a long vaulted room, trestle tables and a dais with the
 // throne at its far end, a hearth at each side, banners and shields on the walls, and the rose window
 // over the doors. HALL's coordinates are the room's footprint (keep.ts's great doors read them too).
+import { spireCap } from "../shared/roofs.ts";
 import type { PointLight } from "@df/core/world/data.ts";
 import { deco2 } from "../shared/masonry.ts";
 import { CASTLE_STONE } from "../shared/masonry.ts";
@@ -207,47 +208,15 @@ export function keepHall(site: Site, fires: FireSpot[]) {
           a0: Math.PI / 8,
         }
       );
-      builder.prism(
-        turretX,
-        turretZ,
-        keepTop + 3.9,
-        keepTop + 10.5,
-        2.05,
-        0.0,
-        8,
-        {
-          tile: "roofTeal",
-          uRep: 4,
-          vRep: 4,
-          a0: Math.PI / 8,
-        }
-      );
-      builder.prism(
-        turretX,
-        turretZ,
-        keepTop + 3.9,
-        keepTop + 4.15,
-        2.1,
-        2.05,
-        8,
-        {
-          tile: "bronze",
-          top: false,
-          a0: Math.PI / 8,
-          uRep: 4,
-          vRep: 0.2,
-        }
-      );
-      builder.prism(
-        turretX,
-        turretZ,
-        keepTop + 10.3,
-        keepTop + 11.8,
-        0.09,
-        0.02,
-        4,
-        { tile: "iron" }
-      );
+      spireCap(builder, turretX, turretZ, {
+        cone: [keepTop + 3.9, keepTop + 10.5, 2.05],
+        band: [keepTop + 3.9, keepTop + 4.15, 2.1, 2.05, 4],
+        finial: [keepTop + 10.3, keepTop + 11.8, 0.09, 0.02],
+        sides: 8,
+        a0: Math.PI / 8,
+        uRep: 4,
+        vRep: 4,
+      });
       world.cyl(turretX, turretZ, 1.85, keepTop - 1.5, keepTop + 4, {
         cast: false,
       });
@@ -267,14 +236,13 @@ export function keepHall(site: Site, fires: FireSpot[]) {
       skip: ["bottom"],
     });
     deco(-4.3, keepTop + 6.6, -99.3, 4.3, keepTop + 7.2, -90.7);
-    builder.prism(0, -95, keepTop + 7.2, keepTop + 20, 5.95, 0.0, 4, {
-      tile: "roofTeal",
+    spireCap(builder, 0, -95, {
+      cone: [keepTop + 7.2, keepTop + 20, 5.95],
+      finial: [keepTop + 19.6, keepTop + 23.5, 0.18, 0.03],
+      sides: 4,
       a0: Math.PI / 4,
       uRep: 5,
       vRep: 6,
-    });
-    builder.prism(0, -95, keepTop + 19.6, keepTop + 23.5, 0.18, 0.03, 4, {
-      tile: "iron",
     });
     for (const [center, normal] of [
       [

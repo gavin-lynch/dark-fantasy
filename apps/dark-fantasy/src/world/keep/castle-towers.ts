@@ -1,5 +1,6 @@
 // The keep's towers: the four battered corner drums under their verdigris
 // spires and flags, and the bell tower with its open belfry.
+import { spireCap } from "../shared/roofs.ts";
 import type { CastleBase, CastleCtx } from "./castle.ts";
 import { cross, norm } from "@df/core/math/vec3.ts";
 import { KEEP_Y } from "../../content/heights.ts";
@@ -43,19 +44,13 @@ export function cTowers(c: CastleCtx) {
         { tile: "castle", a0: angle + Math.PI / 4, scale: 2 }
       );
     }
-    builder.prism(cx, cz, KEEP_Y + 18.6, KEEP_Y + 31, 4.8, 0.0, 12, {
-      tile: "roofTeal",
+    spireCap(builder, cx, cz, {
+      cone: [KEEP_Y + 18.6, KEEP_Y + 31, 4.8],
+      band: [KEEP_Y + 18.6, KEEP_Y + 18.9, 4.85, 4.8, 6],
+      finial: [KEEP_Y + 30.6, KEEP_Y + 33.4, 0.13, 0.03],
+      sides: 12,
       uRep: 8,
       vRep: 6,
-    });
-    builder.prism(cx, cz, KEEP_Y + 18.6, KEEP_Y + 18.9, 4.85, 4.8, 12, {
-      tile: "bronze",
-      top: false,
-      uRep: 6,
-      vRep: 0.2,
-    });
-    builder.prism(cx, cz, KEEP_Y + 30.6, KEEP_Y + 33.4, 0.13, 0.03, 4, {
-      tile: "iron",
     });
     const out = Math.atan2(cz - center[1], cx - center[0]),
       outX = Math.cos(out),
@@ -171,14 +166,13 @@ export function cBell(c: CastleBase) {
     bz1 + 0.3,
     { scale: 2, skip: [] }
   );
-  builder.prism(bcx, bcz, KEEP_Y + 23.4, KEEP_Y + 30.5, 4.2, 0.0, 4, {
-    tile: "roofTeal",
+  spireCap(builder, bcx, bcz, {
+    cone: [KEEP_Y + 23.4, KEEP_Y + 30.5, 4.2],
+    finial: [KEEP_Y + 30.2, KEEP_Y + 32.4, 0.12, 0.02],
+    sides: 4,
     a0: Math.PI / 4,
     uRep: 4,
     vRep: 4,
-  });
-  builder.prism(bcx, bcz, KEEP_Y + 30.2, KEEP_Y + 32.4, 0.12, 0.02, 4, {
-    tile: "iron",
   });
   builder.box(
     bx0 + 0.2,
