@@ -22,6 +22,8 @@ import type { AttackDef } from "./knight-clips.ts";
 import { ATTACKS } from "./knight-clips.ts";
 import type { KnightInput } from "../../presentation/policies/input.ts";
 import { KNIGHT_LOCOMOTION, KNIGHT_MOVER } from "./locomotion.ts";
+import type { HitSource, HitTarget } from "@df/runtime/combat/hit.ts";
+import { inArc, isKnockable } from "@df/runtime/combat/hit.ts";
 
 /** What Player reads of the world, structurally — the water surface and the
  * sun probe are the player's whole world-knowledge */
@@ -46,27 +48,11 @@ export interface KnightSfx {
 }
 
 /** something the sword can hit besides props: an enemy, or a tree */
-export interface SwordTarget {
-  pos: THREE.Vector3;
-  kind?: string;
-  tree?: boolean;
-  K: { rad: number };
-}
-
-/** how a sword hit on a target lands; true when it broke (killed/felled) it */
-export type FoeHit = (
-  foe: SwordTarget,
-  dir: { x: number; z: number },
-  power: number,
-  dmg: number,
-  step: number
-) => boolean;
-
 /** a swing in progress: which attack, how far in, and what it has done so far */
 export interface Swing {
   step: number;
   t: number;
-  hit: Set<Prop | SwordTarget>;
+  hit: Set<Prop | HitTarget>;
   queued: boolean;
   lunged: boolean;
   swung: boolean;
@@ -142,8 +128,8 @@ export class Player {
   events: PlayerEvent[];
   facing: number;
   fallFrom: number;
-  foeHit: FoeHit;
-  enemies: (() => SwordTarget[]) | null;
+  /** what the sword can hit, in order: the dead, then the trees (foes.ts) */
+  hitSources: HitSource[];
   groundBody: RigidBody | null;
   grounded: boolean;
   groundY: number;
@@ -241,8 +227,7 @@ export class Player {
     this.invulnT = 0;
     this.hurtT = 0;
     this.downedT = 0; // health; a moment's grace after a hit; knocked down
-    this.enemies = null;
-    this.foeHit = () => false; // () => the enemies the sword can hit, and how a hit lands (enemies.js)
+    this.hitSources = [];
     this.sheathe = false;
     this.strokeSnd = false;
     this.canClimb = false;
@@ -364,30 +349,27 @@ export class Player {
     return swing;
   }
   aimAtFoes(aim: Aim) {
-    for (const foe of this.enemies?.() ?? []) {
-      // enemies first: turn to the nearest one in front
-      const dx = foe.pos.x - this.pos.x,
-        dz = foe.pos.z - this.pos.z,
-        dist = Math.hypot(dx, dz) - 0.5;
-      const rankDist = dist + (foe.tree ? 1.2 : 0); // the dead before trees
-      if (
-        rankDist < aim.bd + 1 &&
-        Math.abs(foe.pos.y - this.pos.y) < 2.6 &&
-        Math.abs(wrapA(Math.atan2(dx, dz) - this.facing)) < 1.7
-      ) {
-        aim.bd = rankDist - 1;
-        aim.best = Math.atan2(dx, dz);
+    for (const source of this.hitSources) {
+      for (const foe of source.targets()) {
+        // enemies first: turn to the nearest one in front
+        const dx = foe.pos.x - this.pos.x,
+          dz = foe.pos.z - this.pos.z,
+          dist = Math.hypot(dx, dz) - 0.5;
+        const rankDist = dist + (source.aimBias ?? 0); // the dead before trees
+        if (
+          rankDist < aim.bd + 1 &&
+          Math.abs(foe.pos.y - this.pos.y) < 2.6 &&
+          Math.abs(wrapA(Math.atan2(dx, dz) - this.facing)) < 1.7
+        ) {
+          aim.bd = rankDist - 1;
+          aim.best = Math.atan2(dx, dz);
+        }
       }
     }
   }
   aimAtProps(aim: Aim) {
     for (const prop of this.phys.props) {
-      if (
-        !prop.mesh ||
-        prop.kind === "door" ||
-        prop.kind === "plank" ||
-        prop.kind === "boat"
-      ) {
+      if (!isKnockable(prop)) {
         continue;
       }
       const propPos = prop.body.translation(),
@@ -462,8 +444,10 @@ export class Player {
       this.swordHitProp(swing, spec, prop, fwdX, fwdZ);
     }
     // enemies: each once per swing, inside the same arc (a little more reach for their bodies)
-    for (const foe of this.enemies?.() ?? []) {
-      this.swordHitFoe(swing, spec, foe, fwdX, fwdZ);
+    for (const source of this.hitSources) {
+      for (const foe of source.targets()) {
+        this.swordHitFoe(swing, spec, source, foe, fwdX, fwdZ);
+      }
     }
     // the blade rings off a wall right in front
     if (!swing.rang && phase > (spec.win[0] + spec.win[1]) / 2) {
@@ -499,7 +483,7 @@ export class Player {
     if (dist > spec.reach || dy < -0.6 || dy > 2.4) {
       return;
     }
-    if (dist > 0.3 && (dx * fwdX + dz * fwdZ) / dist < Math.cos(spec.arc)) {
+    if (dist > 0.3 && !inArc(dx, dz, dist, fwdX, fwdZ, spec.arc)) {
       return;
     }
     swing.hit.add(prop);
@@ -552,7 +536,8 @@ export class Player {
   swordHitFoe(
     swing: Swing,
     spec: AttackDef,
-    foe: SwordTarget,
+    source: HitSource,
+    foe: HitTarget,
     fwdX: number,
     fwdZ: number
   ) {
@@ -571,22 +556,18 @@ export class Player {
     if (dist - rad > spec.reach || dy < -0.8 || dy > 3.0) {
       return;
     }
-    if (
-      dist > rad + 0.2 &&
-      (dx * fwdX + dz * fwdZ) / dist < Math.cos(spec.arc)
-    ) {
+    if (dist > rad + 0.2 && !inArc(dx, dz, dist, fwdX, fwdZ, spec.arc)) {
       return;
     }
     swing.hit.add(foe);
     const pushX = dist > 0.05 ? dx / dist : fwdX,
       pushZ = dist > 0.05 ? dz / dist : fwdZ;
-    const broke = this.foeHit(
-      foe,
-      { x: pushX, z: pushZ },
-      spec.power,
-      swing.step === 2 ? 2 : 1,
-      swing.step
-    );
+    const broke = source.hit(foe, {
+      dir: { x: pushX, z: pushZ },
+      power: spec.power,
+      dmg: swing.step === 2 ? 2 : 1,
+      step: swing.step,
+    });
     this.events.push({
       hit: new THREE.Vector3(
         target.x - pushX * 0.3,

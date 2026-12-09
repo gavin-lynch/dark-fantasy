@@ -50,6 +50,7 @@ import type {
 import { arriveVel, yawRate } from "@df/core/motion/steer.ts";
 import { enter } from "@df/core/time/timed.ts";
 import { sweep } from "@df/core/fx/sweep.ts";
+import { isKnockable } from "@df/runtime/combat/hit.ts";
 
 type RigKit = ReturnType<Enemies["rig"]>;
 // a walker's arms and legs: shoulder, elbow, wrist off the chest and hip, knee, ankle off the hips, left then right
@@ -1241,12 +1242,7 @@ export class Enemies {
 }
 
 function slamProp(prop: Prop, center: THREE.Vector3) {
-  if (
-    !prop.mesh ||
-    prop.kind === "door" ||
-    prop.kind === "plank" ||
-    prop.kind === "boat"
-  ) {
+  if (!isKnockable(prop)) {
     return;
   }
   const propPos = prop.body.translation(),

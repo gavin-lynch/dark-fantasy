@@ -4,6 +4,8 @@
 // fellable. The knight's swing asks both lists for targets and hands a hit
 // to whichever it struck.
 import type { Physics } from "@df/sim/physics.ts";
+import type { HitSource } from "@df/runtime/combat/hit.ts";
+import { asSource } from "@df/runtime/combat/hit.ts";
 import type { World } from "@df/sim/world.ts";
 import type * as THREE from "three";
 import { FOES } from "../content/foes.ts";
@@ -43,15 +45,18 @@ export function createFoes({
     atlas: level.atlas,
   });
   const trees = new Trees(scene, level, props, sfx);
-  player.enemies = (() => [
-    ...enemies.targets(),
-    ...trees.targets(),
-  ]) as typeof player.enemies;
-  // the sword's targets all come from those two lists: a tree, or one of the dead
-  player.foeHit = (foe, dir, power, dmg, hitStep) =>
-    foe.tree
-      ? trees.hit(foe as TreeItem, dir, power, dmg)
-      : enemies.hurt(foe as Foe, dir, power, dmg, hitStep);
+  // the sword's targets all come from those two lists: one of the dead, or a tree
+  const theDead: HitSource<Foe> = {
+    targets: () => enemies.targets(),
+    hit: (foe, { dir, power, dmg, step }) =>
+      enemies.hurt(foe, dir, power, dmg, step),
+  };
+  const fellable: HitSource<TreeItem> = {
+    targets: () => trees.targets(),
+    hit: (tree, { dir, power, dmg }) => trees.hit(tree, dir, power, dmg),
+    aimBias: 1.2,
+  };
+  player.hitSources = [asSource(theDead), asSource(fellable)];
   for (const [kind, x, z, spawnOpts = {}] of FOES) {
     enemies.spawn(
       kind,

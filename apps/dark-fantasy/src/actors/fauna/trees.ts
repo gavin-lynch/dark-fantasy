@@ -54,7 +54,6 @@ export interface TreesLevel {
 }
 
 export interface TreeItem extends TreePlacement {
-  tree: true;
   kind: "tree";
   K: { rad: number };
   pos: THREE.Vector3;
@@ -195,7 +194,6 @@ export class Trees {
       );
       this.list.push({
         ...tree,
-        tree: true,
         kind: "tree",
         K: { rad: 0.3 * scale },
         pos: new THREE.Vector3(tree.x, groundY, tree.z),
