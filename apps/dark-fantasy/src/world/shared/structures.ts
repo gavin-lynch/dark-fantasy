@@ -3,6 +3,7 @@
 // board's roof. The graveyard, the keep, the bridge and the houses are assembled from these, the
 // tilted boxes of shapes.ts and the furniture of furniture.ts.
 import { lanternGlass } from "./furniture.ts";
+import type { Site } from "@df/runtime/world/site.ts";
 import { rectFaces } from "@df/core/math/frames.ts";
 import { solidBox } from "@df/runtime/world/solid.ts";
 import * as THREE from "three";
@@ -373,6 +374,7 @@ function gableSlope(
 export function house(
   builder: Builder,
   world: World,
+  chimneys: Site["chimneys"],
   spec: {
     x0: number;
     z0: number;
@@ -446,7 +448,7 @@ export function house(
     }
   }
   if (spec.chimney) {
-    chimney(builder, world, spec.chimney, y1, rise);
+    chimney(builder, world, chimneys, spec.chimney, y1, rise);
   }
   return { base, y0, y1 };
 }
@@ -693,10 +695,10 @@ export function timbers(
     hint: { k: 0.7 },
   });
 }
-export const CHIMNEYS: [number, number, number][] = [];
 export function chimney(
   builder: Pick<Builder, "box">,
   world: Pick<World, "box">,
+  chimneys: Site["chimneys"],
   [cx, cz]: readonly [number, number],
   eaveY: number,
   rise: number
@@ -733,7 +735,7 @@ export function chimney(
       solid: false,
     }
   );
-  CHIMNEYS.push([cx, eaveY + rise + 1.1, cz]);
+  chimneys.push([cx, eaveY + rise + 1.1, cz]);
 }
 
 export interface SpandrelSpec {

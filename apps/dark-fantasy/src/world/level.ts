@@ -17,7 +17,7 @@ import {
   weeds,
 } from "./hollowmere/square.ts";
 import { villageHouses, villageSigns } from "./hollowmere/village.ts";
-import type { Site } from "./site.ts";
+import type { Site } from "@df/runtime/world/site.ts";
 import * as THREE from "three";
 import { bake, bakedMesh } from "@df/render/bake/bake.ts";
 import { Builder } from "@df/render/mesh/builder.ts";
@@ -44,14 +44,8 @@ import { makeSky, SKY_EL0, SKY_EL1 } from "../presentation/painters/sky.ts";
 import { buildTerrain, STAIR_TOP } from "./hollowmere/terrain.ts";
 import { KEEP_Y } from "../content/heights.ts";
 import { HALL } from "./keep/hall.ts";
-import {
-  addProp,
-  allProps,
-  bush,
-  reeds,
-  resetProps,
-} from "./shared/furniture.ts";
-import { CHIMNEYS } from "./shared/structures.ts";
+import { bush, reeds } from "./shared/furniture.ts";
+import type { PropDef } from "@df/core/world/data.ts";
 import type { FireSpot, Point3 } from "./shared/types.ts";
 import { wizardTower } from "./tower/tower.ts";
 import { steps, turn } from "@df/core/math/ring.ts";
@@ -301,6 +295,11 @@ export async function buildLevel(
     return { dawnSky, sky };
   };
 
+  // the physics props by where they start and the chimney tops: the code
+  // path's passes push them through the site, the data path from the file
+  const props: PropDef[] = [];
+  const chimneys: Site["chimneys"] = [];
+
   // the code path: the whole build sequence, exactly as it has always
   // run — the golden oracle's source, call order and all
   const codeBuild = () => {
@@ -309,9 +308,16 @@ export async function buildLevel(
       water = new Builder(idle),
       decals = new Builder(idle);
     const rand = rng(2024);
-    const site: Site = { level, twoSided, water, decals, world, rand };
-    resetProps();
-    CHIMNEYS.length = 0;
+    const site: Site = {
+      level,
+      twoSided,
+      water,
+      decals,
+      world,
+      rand,
+      props,
+      chimneys,
+    };
 
     buildTerrain(level, world);
     const { fires, cottage, bakery, tavern } = villageHouses(site);
@@ -482,8 +488,8 @@ export async function buildLevel(
     const { sails, boatGeo } = makeSailsAndBoat(hub);
     knockAbout(site);
     urnsPotsCrates(site, { deck });
-    barrelsBallStack();
-    driftAndStores();
+    barrelsBallStack(site);
+    driftAndStores(site);
     const { dawnSky, sky } = skyPart();
     const spots = () => {
       // --- where things go: the fifteen soul shards ---
@@ -566,13 +572,11 @@ export async function buildLevel(
     regions: unknown[];
   }) => {
     const { W: fileWorld, content } = worldState;
-    resetProps();
-    CHIMNEYS.length = 0;
     for (const prop of content.props ?? []) {
-      addProp(prop as unknown as Parameters<typeof addProp>[0]);
+      props.push(prop as unknown as PropDef);
     }
     for (const chimney of content.chimneys ?? []) {
-      CHIMNEYS.push(chimney as [number, number, number]);
+      chimneys.push(chimney as [number, number, number]);
     }
     const fires = content.fires ?? [];
     const TREES = content.trees ?? [];
@@ -684,7 +688,7 @@ export async function buildLevel(
     dawnSky,
     gemSpots,
     fires,
-    props: allProps(),
+    props,
     trees: TREES,
     tower,
     signs,
@@ -696,7 +700,7 @@ export async function buildLevel(
     fireMat,
     fireMeshes,
     regions,
-    chimneys: CHIMNEYS.slice(),
+    chimneys: chimneys.slice(),
     boat: {
       pos: [-5.6, 0.1, 25.8],
       moor: [

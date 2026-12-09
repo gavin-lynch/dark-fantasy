@@ -7,30 +7,24 @@ import type { Builder, PrismOpts } from "@df/render/mesh/builder.ts";
 import { add, norm } from "@df/core/math/vec3.ts";
 import type { World } from "@df/sim/world.ts";
 import { rbox } from "@df/render/mesh/shapes.ts";
-import type { FireSpot, PropDef } from "./types.ts";
+import type { FireSpot } from "./types.ts";
+import type { PropDef } from "@df/core/world/data.ts";
 import { ringAngle } from "@df/core/math/ring.ts";
 import { wheel } from "@df/render/mesh/decal.ts";
 
 // crates, barrels, pots and balls are physics props (physics.js): the level only says where they start
-let PROPS: PropDef[] = [];
-export const resetProps = () => {
-  PROPS = [];
-};
-export const addProp = (prop: PropDef) => {
-  PROPS.push(prop);
-};
-export const allProps = () => PROPS;
 export function crate(
+  props: PropDef[],
   x: number,
   y: number,
   z: number,
   scale = 1,
   extra: Partial<PropDef> = {}
 ) {
-  addProp({ kind: "crate", x, y, z, s: scale, ...extra });
+  props.push({ kind: "crate", x, y, z, s: scale, ...extra });
 }
-export function barrel(x: number, y: number, z: number) {
-  addProp({ kind: "barrel", x, y, z });
+export function barrel(props: PropDef[], x: number, y: number, z: number) {
+  props.push({ kind: "barrel", x, y, z });
 }
 // a lantern's glass: four glowing panes turned to the diagonals, open at the top
 export function lanternGlass(

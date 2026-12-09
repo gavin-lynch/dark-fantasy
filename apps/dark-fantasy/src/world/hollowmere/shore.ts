@@ -2,7 +2,7 @@
 // the mere itself. Build passes over the level's site (see site.ts); the rand draws are in call order.
 import type { Signs } from "./village.ts";
 import type { BuiltFire } from "../shared/types.ts";
-import type { Site } from "../site.ts";
+import type { Site } from "@df/runtime/world/site.ts";
 import {
   crate,
   barrel,
@@ -61,11 +61,11 @@ export function jetty(site: Site, { signs }: { signs: Signs["signs"] }) {
     });
     world.cyl(x, z, 0.2, deck, deck + 0.48);
   }
-  crate(4.3, deck, 25.0, 0.9);
-  crate(5.25, deck, 25.05, 0.9);
-  crate(4.75, deck + 0.9, 25.0, 0.8);
-  barrel(3.2, deck, 25.0);
-  barrel(1.2, deck, 22.8);
+  crate(site.props, 4.3, deck, 25.0, 0.9);
+  crate(site.props, 5.25, deck, 25.05, 0.9);
+  crate(site.props, 4.75, deck + 0.9, 25.0, 0.8);
+  barrel(site.props, 3.2, deck, 25.0);
+  barrel(site.props, 1.2, deck, 22.8);
   {
     const ground = world.H(-0.4, 10.6);
     level.prism(-0.4, 10.6, ground - 0.3, ground + 2.5, 0.08, 0.07, 5, {

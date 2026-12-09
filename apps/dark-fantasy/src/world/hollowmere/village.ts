@@ -1,17 +1,17 @@
 // The village round the square: the cottages, the bakery and the tavern, and the signs hung by their
 // doors. level.ts calls these first; the later passes stand things against them.
-import type { Site } from "../site.ts";
+import type { Site } from "@df/runtime/world/site.ts";
 import type { BuiltFire } from "../shared/types.ts";
 import { enterable, furnishCottage, furnishBakery } from "./houses.ts";
 import { house } from "../shared/structures.ts";
-import { signDecal, allProps } from "../shared/furniture.ts";
+import { signDecal } from "../shared/furniture.ts";
 import { halfTurn } from "@df/render/mesh/shapes.ts";
 
 export function villageHouses(site: Site) {
   const { level, world } = site;
   // --- the village round the square ---
   const fires: BuiltFire[] = [];
-  const cottage = enterable(level, world, {
+  const cottage = enterable(level, world, site.chimneys, {
     hi: 0,
     name: "TAM'S COTTAGE",
     roof: "roofRed",
@@ -34,7 +34,7 @@ export function villageHouses(site: Site) {
     },
   });
   // the bakery stands on the south side of the square, facing it (it used to stand where the avenue to the Grand Stair is)
-  const bakery = enterable(level, world, {
+  const bakery = enterable(level, world, site.chimneys, {
     hi: 1,
     name: "THE BAKERY",
     roof: "roof",
@@ -59,7 +59,7 @@ export function villageHouses(site: Site) {
       ],
     },
   });
-  const tavern = house(level, world, {
+  const tavern = house(level, world, site.chimneys, {
     roof: "roofPlum",
     x0: -19.5,
     z0: -12,
@@ -77,7 +77,7 @@ export function villageHouses(site: Site) {
       n: [{ at: 0.5, k: "window" }],
     },
   });
-  house(level, world, {
+  house(level, world, site.chimneys, {
     roof: "roofTeal",
     x0: 6.5,
     z0: -24,
@@ -95,7 +95,7 @@ export function villageHouses(site: Site) {
       w: [{ at: 0.5, k: "window" }],
     },
   });
-  house(level, world, {
+  house(level, world, site.chimneys, {
     roof: "roofRed",
     x0: -19.5,
     z0: 7,
@@ -112,7 +112,7 @@ export function villageHouses(site: Site) {
       s: [{ at: 0.5, k: "window" }],
     },
   });
-  house(level, world, {
+  house(level, world, site.chimneys, {
     roof: "roofPlum",
     x0: 6.5,
     z0: 7,
@@ -164,12 +164,12 @@ export function villageSigns(
     { pivot: [-15.26, signY, -5.31], tile: "signTankard" },
   ];
 
-  furnishCottage(level, decals, world, cottage, fires, allProps());
+  furnishCottage(level, decals, world, cottage, fires, site.props);
   {
     // the bakery's furniture, laid out for its old spot, turned to face the square from its new one
     const turn = halfTurn(-2, -5),
       fireCount = fires.length,
-      propCount = allProps().length,
+      propCount = site.props.length,
       lightCount = bakery.lights.length;
     furnishBakery(
       turn.B(level),
@@ -177,13 +177,13 @@ export function villageSigns(
       turn.W(world),
       bakery,
       fires,
-      allProps()
+      site.props
     );
     for (const fire of fires.slice(fireCount)) {
       fire.p = turn.P(fire.p);
       fire.dir = turn.V<undefined>(fire.dir);
     }
-    for (const prop of allProps().slice(propCount)) {
+    for (const prop of site.props.slice(propCount)) {
       prop.x = turn.X(prop.x);
       prop.z = turn.Z(prop.z);
       if (typeof prop.rot === "number") {

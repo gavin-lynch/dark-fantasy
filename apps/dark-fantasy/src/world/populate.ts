@@ -10,7 +10,7 @@ import type { createSkulls } from "../actors/fauna/skulls.ts";
 import type { hollowmereFx } from "../presentation/policies/fx.ts";
 import type { Level } from "./level.ts";
 import type { HollowmereProps } from "./shared/props.ts";
-import type { PropDef } from "./shared/types.ts";
+import type { PropDef } from "@df/core/world/data.ts";
 
 type Fx = ReturnType<typeof createFx>["fx"];
 type Sprays = ReturnType<typeof hollowmereFx>;

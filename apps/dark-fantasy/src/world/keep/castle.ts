@@ -3,7 +3,7 @@
 // bridge coming straight in, the grand stairs inside each side wall, the open belfry (the bell itself is
 // keep.ts's), and the courtyard with its well, braziers, cart, hay, weapon rack, training dummy and
 // statues. KEEP's coordinates are the keep's footprint; everything else reads them from there.
-import type { Site } from "../site.ts";
+import type { Site } from "@df/runtime/world/site.ts";
 import { solidBox } from "@df/runtime/world/solid.ts";
 import * as THREE from "three";
 import { add, cross, norm } from "@df/core/math/vec3.ts";

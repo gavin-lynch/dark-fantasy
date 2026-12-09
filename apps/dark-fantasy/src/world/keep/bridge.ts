@@ -1,7 +1,7 @@
 // The great bridge over the gorge: two piers standing in the gorge, stone rib arches between them, a plank
 // deck with edge walls, lamp posts, and the approach that lands at the keep's west gate. BRIDGE's numbers
 // are the span; the west gate towers themselves are castle.ts's.
-import type { Site } from "../site.ts";
+import type { Site } from "@df/runtime/world/site.ts";
 import { norm } from "@df/core/math/vec3.ts";
 import { KEEP_Y } from "../../content/heights.ts";
 import { brazier, deco2 } from "../shared/furniture.ts";

@@ -2,7 +2,7 @@
 // throne at its far end, a hearth at each side, banners and shields on the walls, and the rose window
 // over the doors. HALL's coordinates are the room's footprint (keep.ts's great doors read them too).
 import type { PointLight } from "@df/core/world/data.ts";
-import type { Site } from "../site.ts";
+import type { Site } from "@df/runtime/world/site.ts";
 import { solidBox } from "@df/runtime/world/solid.ts";
 import * as THREE from "three";
 import { KEEP_Y } from "../../content/heights.ts";

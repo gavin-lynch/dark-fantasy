@@ -125,6 +125,21 @@ export interface LevelFiles {
  * with behaviour. The engine passes it through uninterpreted; the game's
  * data boot reads it. Absent (an older bake) means every key undefined
  * and the data boot simply declines. */
+// a physics prop as the level places it: its kind and where it starts (scale,
+// radius, facing, mass, tile and bounce where the kind takes them)
+export interface PropDef {
+  kind: string;
+  x: number;
+  y: number;
+  z: number;
+  s?: number;
+  r?: number;
+  rot?: number | null;
+  mass?: number;
+  tile?: string;
+  restitution?: number;
+}
+
 export interface LevelContent {
   fires?: {
     p: number[];

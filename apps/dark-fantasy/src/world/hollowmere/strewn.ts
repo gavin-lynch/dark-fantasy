@@ -1,7 +1,7 @@
 // The props strewn about the level: things to knock about (pots), and things to smash (pumpkins, urns,
 // more pots, small crates and barrels), and the smashables in the keep.
-import type { Site } from "../site.ts";
-import { addProp, crate, barrel } from "../shared/furniture.ts";
+import type { Site } from "@df/runtime/world/site.ts";
+import { crate, barrel } from "../shared/furniture.ts";
 import { FLIGHTS } from "./terrain.ts";
 import { KEEP_Y } from "../../content/heights.ts";
 
@@ -21,7 +21,7 @@ export function knockAbout(site: Site) {
     [12, -45],
     [-13, -60],
   ]) {
-    addProp({ kind: "pot", x, y: world.H(x, z), z });
+    site.props.push({ kind: "pot", x, y: world.H(x, z), z });
   }
   // things to smash: pumpkins by the houses, the stall, the graveyard and the mill; urns on the stair's landings,
   // in the courtyard, the great hall and the crypt; more pots, small crates and barrels
@@ -39,7 +39,7 @@ export function knockAbout(site: Site) {
     [-20.8, 6.0, 0.9],
     [-26.5, -14.2, 1.1],
   ]) {
-    addProp({ kind: "pumpkin", x, y: world.H(x, z), z, s: scale });
+    site.props.push({ kind: "pumpkin", x, y: world.H(x, z), z, s: scale });
   }
   for (let i = 0; i < 2; i += 1) {
     const y = FLIGHTS[i].y1,
@@ -47,7 +47,7 @@ export function knockAbout(site: Site) {
       landingZ1 = FLIGHTS[i].z1;
     for (const sideX of [-1, 1]) {
       for (const z of [landingZ0 + 0.45, landingZ1 - 0.45]) {
-        addProp({ kind: "urn", x: sideX * 3.15, y, z });
+        site.props.push({ kind: "urn", x: sideX * 3.15, y, z });
       }
     }
   } // in front of the landing piers
@@ -67,13 +67,13 @@ export function urnsPotsCrates(site: Site, { deck }: { deck: number }) {
     [9.4, -100.5, KEEP_Y],
     [-9.7, -101.4, KEEP_Y],
   ]) {
-    addProp({ kind: "urn", x, y, z });
+    site.props.push({ kind: "urn", x, y, z });
   }
   for (const [x, z] of [
     [-34.0, -11.2],
     [-34.0, -4.8],
   ]) {
-    addProp({ kind: "urn", x, y: world.H(x, z), z });
+    site.props.push({ kind: "urn", x, y: world.H(x, z), z });
   }
   for (const [x, z] of [
     [5.4, -17.6],
@@ -81,13 +81,13 @@ export function urnsPotsCrates(site: Site, { deck }: { deck: number }) {
     [5.4, -22.6],
     [-5.4, -22.8],
   ]) {
-    addProp({ kind: "pot", x, y: 1.0, z });
+    site.props.push({ kind: "pot", x, y: 1.0, z });
   }
   for (const [x, z] of [
     [6.6, 26.6],
     [-2.8, 26.4],
   ]) {
-    addProp({ kind: "pot", x, y: deck, z });
+    site.props.push({ kind: "pot", x, y: deck, z });
   }
   for (const [x, y, z, scale] of [
     [-4.6, 1.0, -7.0, 0.6],
@@ -98,19 +98,19 @@ export function urnsPotsCrates(site: Site, { deck }: { deck: number }) {
     [-14.4, KEEP_Y, -74.6, 0.5],
     [9.0, 1.0, -16.6, 0.6],
   ]) {
-    crate(x, y, z, scale);
+    crate(site.props, x, y, z, scale);
   }
 }
 
-export function barrelsBallStack() {
+export function barrelsBallStack(site: Site) {
   for (const [x, y, z] of [
     [10.0, 1.0, -16.9],
     [-15.5, KEEP_Y, -90.5],
     [17.6, KEEP_Y, -70.8],
   ]) {
-    barrel(x, y, z);
+    barrel(site.props, x, y, z);
   }
-  addProp({
+  site.props.push({
     kind: "ball",
     x: -2.5,
     y: 1.05,
@@ -131,7 +131,7 @@ export function barrelsBallStack() {
     [1.5, 0, 1],
     [1, 1, 1],
   ]) {
-    addProp({
+    site.props.push({
       kind: "crate",
       x: 5.8 + col * 0.62,
       y: 1.0 + tier * 0.6,
@@ -141,13 +141,13 @@ export function barrelsBallStack() {
   }
 }
 
-export function driftAndStores() {
+export function driftAndStores(site: Site) {
   for (const [x, z] of [
     [8.5, 21],
     [-2.5, 20.5],
     [11, 26],
   ]) {
-    addProp({ kind: "barrel", x, y: -0.5, z });
+    site.props.push({ kind: "barrel", x, y: -0.5, z });
   }
   for (const [x, z, scale] of [
     [-16.5, -84.5, 0.9],
@@ -156,13 +156,13 @@ export function driftAndStores() {
     [18.6, -84.4, 1.0],
     [17.7, -84.6, 0.8],
   ]) {
-    crate(x, KEEP_Y + (scale === 0.7 ? 0.9 : 0), z, scale);
+    crate(site.props, x, KEEP_Y + (scale === 0.7 ? 0.9 : 0), z, scale);
   }
   for (const [x, z] of [
     [-14.6, -84.6],
     [-13.8, -83.6],
     [16.6, -84.6],
   ]) {
-    barrel(x, KEEP_Y, z);
+    barrel(site.props, x, KEEP_Y, z);
   }
 }

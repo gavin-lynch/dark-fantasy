@@ -4,6 +4,8 @@
 // doorArch/doorOpening), the roof is gabled over the room (houseRoof), and furnishBakery /
 // furnishCottage dress the inside. enterable() is the shared front door.
 import { lanternGlass } from "../shared/furniture.ts";
+import type { Site } from "@df/runtime/world/site.ts";
+import type { PropDef } from "@df/core/world/data.ts";
 import type { RectFace } from "@df/core/math/frames.ts";
 import { rectFaces } from "@df/core/math/frames.ts";
 import { solidBox } from "@df/runtime/world/solid.ts";
@@ -19,7 +21,6 @@ import type {
   Hint,
   OpenMap,
   OpenSlot,
-  PropDef,
 } from "../shared/types.ts";
 
 // fade group per wall face ("s", "n", "e", "w") and the roof
@@ -34,6 +35,7 @@ export interface HouseRoom extends Room {
 interface House {
   B: Builder;
   W: World;
+  chimneys: Site["chimneys"];
   T: number;
   base: number;
   y0: number;
@@ -455,10 +457,15 @@ export function houseRoof(
     opts.roof ?? "roof"
   );
   if (chimneySpec) {
-    chimney(builder, world, chimneySpec, y1, rise);
+    chimney(builder, world, house.chimneys, chimneySpec, y1, rise);
   }
 }
-export function enterable(builder: Builder, world: World, opts: EnterableOpts) {
+export function enterable(
+  builder: Builder,
+  world: World,
+  chimneys: Site["chimneys"],
+  opts: EnterableOpts
+) {
   const {
     x0,
     z0,
@@ -503,6 +510,7 @@ export function enterable(builder: Builder, world: World, opts: EnterableOpts) {
   const house: House = {
     B: builder,
     W: world,
+    chimneys,
     T: thick,
     base,
     y0,

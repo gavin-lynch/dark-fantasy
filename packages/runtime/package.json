@@ -24,6 +24,7 @@
     "./ui/hud.ts": "./src/ui/hud.ts",
     "./ui/touch.ts": "./src/ui/touch.ts",
     "./world/load-world.ts": "./src/world/load-world.ts",
+    "./world/site.ts": "./src/world/site.ts",
     "./world/solid.ts": "./src/world/solid.ts",
     "./world/world-spec.ts": "./src/world/world-spec.ts"
   },

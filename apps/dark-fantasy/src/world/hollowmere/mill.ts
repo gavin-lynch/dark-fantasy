@@ -1,6 +1,6 @@
 // The mill on its terrace: the stairs up to it, the mill with its torn sails, its fence and its crates.
 // Build passes over the level's site (see site.ts).
-import type { Site } from "../site.ts";
+import type { Site } from "@df/runtime/world/site.ts";
 import { solidBox } from "@df/runtime/world/solid.ts";
 import { add, mul } from "@df/core/math/vec3.ts";
 import * as THREE from "three";
@@ -135,9 +135,9 @@ export function terrace(site: Site) {
       z1
     );
   }
-  crate(21.5, world.H(21.5, -17.5), -17.5);
-  crate(22.6, world.H(22.6, -17.6), -17.6, 0.9);
-  barrel(21.6, world.H(21.6, -16.2), -16.2);
+  crate(site.props, 21.5, world.H(21.5, -17.5), -17.5);
+  crate(site.props, 22.6, world.H(22.6, -17.6), -17.6, 0.9);
+  barrel(site.props, 21.6, world.H(21.6, -16.2), -16.2);
   // a bench at the terrace's edge, off the path to the bridge, looking out to the tower
   for (const [benchX, benchZ] of [[26.0, 1.3]]) {
     const ground = world.H(benchX, benchZ);
