@@ -1,0 +1,106 @@
+# Refactor plan, round 4 — the engine layer
+
+Round 3 (`refactor-plan-3.md`) built the constructs that had two consumers
+and deferred the rest. Round 4 takes a fresh survey of all four packages, the
+game, blank and the tools, re-checks every round-3 deferral, and moves what is
+engine (not Hollowmere) down into the packages, with `examples/blank` as the
+second consumer wherever it can be.
+
+## Rules
+
+1. **Byte-identical, strict.** Every refactor commit leaves the atlas,
+   sprites, glTF pair, `level.json` / `level.glb` / `heights.bin`, the golden
+   images and the scene fingerprint unchanged. A helper reproduces each
+   site's float operation order; where sites differ, the differing operation
+   is a parameter, or the site keeps its own maths. Seeded rng order is kept.
+2. **The stop rule, engine-minded.** Code that is engine (no Hollowmere
+   content in it) moves to a package even with one consumer today; blank
+   adopts it in the same phase where it can.
+3. Prose comments move with their code; `impact` before editing a symbol,
+   `detect_changes` before committing; one mechanical change per commit.
+4. Behaviour changes are their own commits, labelled **Behaviour**.
+
+The gate, run before every commit:
+
+```
+bun run verify                                     # types, deps, glb, unit, biome
+bun run bake && bun run bake:gltf && bun run bake:level
+git diff --exit-code -- apps/*/assets packages/render/test/golden/assets
+bun run render:golden && bun run smoke
+bun run fingerprint                                # the actors, the AI, the HUD
+```
+
+### The scene fingerprint (new)
+
+The bakes and the golden suite see the static world and the renderer; they
+never saw the foes, the people, the knight's poses or the HUD. `bun run
+fingerprint` boots each title with `Math.random` seeded (three's uuids draw
+from their own stream, so a helper object does not shift the game's draws),
+the clock faked and the animation frames driven by hand under a scripted
+input (walks, swings, rolls, teleports to the graveyard, the courtyard, the
+Grand Stair and the ridge), and every 30 frames hashes every scene drawn —
+world matrices, geometry, materials and uniforms — with the game state and
+the 2D canvases. `--save` records the baseline under `tools/.bake/`; a
+plain run names the first print that differs. A 0.0001 change to one bat's
+altitude fails it at the first print.
+
+## Phase 0 — Behaviour fixes (each its own commit)
+
+- Blank's captain passes `dash: 0`; `HeroAnim` reads `dash >= 0` as a roll,
+  so the captain never marches.
+- The bat's kind sets `r: 0.6`; the sword reads `K.rad ?? 0.5`.
+- `Enemies.dawn` clears `foe.col` but leaves `foe.body`, unlike `kill`.
+- `waveY` without `waterY` in `shell/render.ts` and `presentation/ripples.ts`
+  (the class of `84f718a`; invisible while the level is 0).
+
+## Phase 1 — Hygiene, types, package configuration
+
+Core types declared once (`PointLight`, `RoomWindow`, `RoomDoor`, `Room`,
+`HitDir`, `Prop`, `Person`, `Hero`, the area/bark shapes); loose `string`
+states tightened; name clashes (`hangSign`/`hangingSign`, two `bridge`s, two
+`GLOW`s, the world→shell `ease`); package.json peers and workspace specs,
+render's export map and the psx door, `check-deps` over the tools.
+
+## Phase 2 — Core primitives
+
+`ring`/`turn`/`steps`; steering (`arriveVel`, `turnEase`, `yawRate`);
+`Timed`, a strict `Timer`, `Timeline.ended`; `sweep` for transients;
+`mixPose` over missing keys; the water wave as core data; frames, noise and
+the stray generators; runtime's already-pure modules into core.
+
+## Phase 3 — render and sim
+
+Mesh shapes, decals, the dome, `bakedMesh`, a plain-triangle sink; the
+texture split and the painter pen; psx's private constants
+(`pointSample`, `psxTarget`, the Bayer table) and the frame graph's
+`steps()`; sim's `body.ts` and `KinematicBody`.
+
+## Phase 4 — runtime, the engine layer
+
+`Site` with its props and chimneys, `solids`, the static layer; the rooms
+kit (`fadeIds`, `roomRecord`, `pushLight`, `wallTorch`); combat
+(`HitTarget`, `inArc`, `isKnockable`); `jointRig`, `restAnimState`, the
+biped cloth and hero mesh helpers; flames and halos; notices, dialog,
+`fitView`, `MenuFlow`, `Prefs`, `exposeGame`; audio.
+
+## Phase 5 — Local refactors in the game
+
+The big files along their seams (castle, houses, structures, furniture,
+enemies, the people's painter, fish, player, the knight's model); the
+arches, treads and slopes; `CASTLE_STONE`; `System` objects for the frame's
+work list; the deps bags.
+
+## Phase 6 — Tooling and tests
+
+Harness `shootPage` and a `PORTS` table; the golden page kit; unit tests for
+the pure modules.
+
+## Progress
+
+| Phase | Commit    | Change                                                                      |
+| ----- | --------- | --------------------------------------------------------------------------- |
+| 6     | `11b182d` | `tools/fingerprint`: the seeded, scripted scene hash (the actors' identity) |
+
+### Deferred
+
+(filled in as the phases land)
