@@ -97,6 +97,37 @@ export interface AnimState {
   surprise: number;
 }
 
+/** A hero standing still on the ground, doing nothing: the state a title
+ *  spreads its own few fields over. The two "not now" clocks are -1 (a
+ *  `dash` of 0 is the first frame of a roll). */
+export function restAnimState(t = 0): AnimState {
+  return {
+    t,
+    speed: 0,
+    accel: 0,
+    grounded: true,
+    swim: false,
+    talking: false,
+    push: false,
+    bank: 0,
+    vy: 0,
+    dash: -1,
+    mantle: -1,
+    skid: 0,
+    land: 0,
+    hurt: 0,
+    down: 0,
+    lookYaw: null,
+    lookPitch: null,
+    drawn: false,
+    attack: null,
+    dive: false,
+    divePitch: 0,
+    strokePhase: 0,
+    surprise: 0,
+  };
+}
+
 export const EXPR = {
   neutral: 0,
   blink: 1,

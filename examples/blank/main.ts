@@ -24,6 +24,7 @@ import type { Spray } from "@df/core/fx/particles.ts";
 import { CameraRunner, worldCameraEnv } from "@df/runtime/camera/camera.ts";
 import { applyEnv, fogHex } from "@df/runtime/env/env.ts";
 import { createFx } from "@df/runtime/fx/particles.ts";
+import { restAnimState } from "@df/runtime/hero/channels.ts";
 import { makeHero, skinHero } from "@df/runtime/hero/rig.ts";
 import { InputDevices } from "@df/runtime/input/devices.ts";
 import { boot } from "@df/runtime/shell/boot.ts";
@@ -198,29 +199,10 @@ function step(dt: number) {
   phys.step(dt, t);
   const speed = Math.hypot(walker.vel.x, walker.vel.z);
   hero.anim.update(dt, {
+    ...restAnimState(t),
     speed,
     grounded: walker.grounded,
     vy: walker.vel.y,
-    land: 0,
-    dash: 0,
-    push: false,
-    skid: 0,
-    bank: 0,
-    accel: 0,
-    swim: false,
-    dive: false,
-    divePitch: 0,
-    strokePhase: 0,
-    mantle: -1,
-    lookYaw: null,
-    lookPitch: null,
-    talking: false,
-    surprise: 0,
-    t,
-    drawn: false,
-    hurt: 0,
-    down: 0,
-    attack: null,
   });
   hero.root.position.set(walker.pos.x, walker.pos.y, walker.pos.z);
   hero.root.rotation.y = walker.facing;
