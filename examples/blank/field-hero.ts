@@ -2,18 +2,12 @@
 // tunic, brown breeches and boots. A box per limb on the biped skeleton the
 // runtime's rig and animation drive, two 128 px pages painted here, and its
 // own even march; no sword is ever drawn, so the blade is a stub and there
-// are no attack clips. The rig always hangs a scarf, plume and cloak: the
-// pages paint the scarf and cloak and leave the plume clear, and the cloth
+// are no attack clips. It hangs a scarf and a cloak and no plume; the cloth
 // only moves for a title that runs it, which this one does not.
 import { pageUV } from "@df/render/texture/page.ts";
 import type { CycleKeys } from "@df/core/anim/pose.ts";
 import type { Gait, HeroClips } from "@df/runtime/hero/anim.ts";
-import type {
-  HeroCloth,
-  HeroMesh,
-  HeroShape,
-  HeroTail,
-} from "@df/runtime/hero/rig.ts";
+import type { HeroCloth, HeroMesh, HeroShape } from "@df/runtime/hero/rig.ts";
 import { BIPED_BONES, BIPED_INDEX } from "@df/runtime/hero/rig.ts";
 import { canvas2d, texFromCanvas } from "@df/render/texture/canvas.ts";
 import { rng } from "@df/core/math/random.ts";
@@ -21,7 +15,7 @@ import * as THREE from "three";
 
 const TS = 128;
 // page A: the clothes; page B: the six 64x32 face cells (the rig's
-// expression grid), the plume the rig always hangs (left clear), skin, hair
+// expression grid), skin, hair
 const PAGE_A = {
   tunic: [0, 0, 32, 32],
   skin: [32, 0, 32, 32],
@@ -33,7 +27,6 @@ const PAGE_A = {
 };
 const PAGE_B = {
   face: [0, 0, 64, 32],
-  plume: [0, 96, 40, 16],
   skin: [0, 112, 32, 16],
   hair: [32, 112, 32, 16],
 };
@@ -345,7 +338,7 @@ const CLIPS: HeroClips = {
   guard: {},
 };
 
-// the cloth: two scarf tails off the collar, three hanks of horsehair off the back of the crest, and the cloak
+// the cloth: two scarf tails off the collar and the cloak (bare-headed: no plume)
 const CAPTAIN_CLOTH: HeroCloth = {
   tails: [
     {
@@ -366,21 +359,6 @@ const CAPTAIN_CLOTH: HeroCloth = {
       w: 0.068,
       reg: PAGE_A.scarf,
     },
-    ...[-1, 0, 1].map(
-      (side, i): HeroTail => ({
-        page: "head",
-        bone: "hair",
-        anchor: [side * 0.008, 0, 0],
-        dir: [side * 0.35, 0.3, -1],
-        stiff: 0.14,
-        n: 7,
-        seg: 0.068 - Math.abs(side) * 0.008,
-        w: 0.075,
-        reg: [PAGE_B.plume[0] + i * 40, PAGE_B.plume[1], 40, PAGE_B.plume[3]],
-        grav: 0.9,
-        wind: 0.35,
-      })
-    ),
   ],
   cloak: { cols: 7, rows: 9, width: 0.44, seg: 0.1, reg: PAGE_A.cloak },
 };
