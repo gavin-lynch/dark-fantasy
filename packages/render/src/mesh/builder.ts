@@ -10,7 +10,7 @@ import {
   norm,
   sub,
 } from "@df/core/math/vec3.ts";
-import { tileUV } from "../texture/textures.ts";
+import { cachedTileUV } from "../texture/textures.ts";
 
 type Vec3 = readonly number[];
 type Vec2 = readonly number[];
@@ -74,16 +74,7 @@ export interface CardsOpts {
 type BoxFace = [Vec3, Vec3, Vec3, number, number];
 
 // ---------- geometry builder ----------
-const TILE_CACHE: Record<string, TileUV> = {};
-const tileOf = (name: string): TileUV => {
-  const cached = TILE_CACHE[name];
-  if (cached) {
-    return cached;
-  }
-  const uv = tileUV(name);
-  TILE_CACHE[name] = uv;
-  return uv;
-};
+const tileOf: (name: string) => TileUV = cachedTileUV;
 
 export class Builder {
   fades: number[];

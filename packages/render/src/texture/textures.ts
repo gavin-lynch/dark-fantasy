@@ -27,6 +27,17 @@ export function tileUV(name: string) {
   ];
 }
 
+// tileUV's answers for the builders, kept until the next layout moves the tiles
+const TILE_UVS = new Map<string, readonly number[]>();
+export function cachedTileUV(name: string): readonly number[] {
+  let uv = TILE_UVS.get(name);
+  if (!uv) {
+    uv = tileUV(name);
+    TILE_UVS.set(name, uv);
+  }
+  return uv;
+}
+
 // what a game's painted tiles look like to the engine: name -> rect; name ->
 // painter (g, w, h, r); cut = see-through tiles (tighter mottle); noQuant =
 // skip the CLUT cut
@@ -49,6 +60,7 @@ export interface AtlasSpec {
 // BAKED atlas (tools/bake-textures.ts) still needs the layout, because the
 // whole level's UVs come from tileUV()
 export function layoutAtlas({ tiles }: AtlasSpec) {
+  TILE_UVS.clear();
   for (const [name, rect] of Object.entries(tiles)) {
     if (!rect) {
       continue;
