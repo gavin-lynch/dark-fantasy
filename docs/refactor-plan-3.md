@@ -228,6 +228,27 @@ geometry → joint tree → pose map → per-frame animation.
 - **One mesh part kit.** The people's loft is indexed rings with an angle
   window; the knight's is skinned triangles round a band centroid. A kit
   over both would be a switch between them.
+- **Phase 3's remaining families.** Surveyed after `solidBox`, the `Site`,
+  `archSpandrels`, `Builder.lathe` and `lanternGlass`:
+  - _Crenellations_ (the castle's edge, the gatehouse, the bridge): step,
+    extent, axis and run limits all differ; a helper is a `for` loop around
+    a site-specific `cast`, like `ring` / `along`.
+  - _Stair flights_ (the grand stair, the castle stair, the mill): different
+    axes, and height accumulates as `y += rise` in one and `y0 + (k+1)·rise`
+    in another, which differ in the last bit.
+  - _Gable roofs with a detail level_: `gable` and `farGable` build different
+    geometry. `farGable`'s z branch mirrors its x branch with the vertex
+    order reversed (the axis swap flips the winding); one function of ~50
+    lines, no second consumer.
+  - _Wall torches_ (the castle gate, the west gate, the hall door, the grand
+    stair): only the light's colour is shared; the bracket, flame and light
+    offsets are per site.
+  - _One build context_: `Site` (level builders, world, rng), `TowerDeps`
+    (inside/outside builders, fires) and `House` (a per-house wall record)
+    are different shapes; merging them renames fields for no consumer.
+  - _Placements as content tables_: done where a second reader exists
+    (`REGIONS` with the level bake, `TREE_SPOTS` with the live trees); the
+    rest have one reader each.
 - **Grid cloth shared by the cloak and the banners.** The banner solves a
   precomputed flat link list (stretch, shear, bend, with stiffness) through
   `solveLinks`; the cloak relaxes `Vector3` points in place in a fixed
