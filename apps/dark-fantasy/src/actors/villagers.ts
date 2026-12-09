@@ -37,18 +37,33 @@ export function stageVillagers(
   const sunAt = (pos: THREE.Vector3) => ({
     value: world.sunlit([pos.x, pos.y + 1.4, pos.z]) ? 1 : 0.2,
   });
-  {
-    const spot = level.npcSpots.baker;
-    const person = makeVillager(scene, "baker", sunAt(spot.pos));
+  // a villager painted for their spot's light and set down on it, facing its way
+  const standAt = (role: "baker" | "digger" | "warden") => {
+    const spot = level.npcSpots[role];
+    const person = makeVillager(scene, role, sunAt(spot.pos));
     person.root.position.copy(spot.pos);
     person.root.rotation.y = spot.yaw;
+    return { spot, person };
+  };
+  // a villager joins the talkers: their name, their lines, the way they turn back to
+  const enlist = (
+    person: Person,
+    name: string,
+    home: number,
+    face: boolean,
+    rod?: Npc["rod"]
+  ) =>
     npcs.push({
       p: person,
-      name: "MIRA THE BAKER",
-      ...SCRIPTS["MIRA THE BAKER"],
-      home: spot.yaw,
-      face: true,
+      name,
+      ...SCRIPTS[name],
+      home,
+      face,
+      ...(rod && { rod }),
     });
+  {
+    const { spot, person } = standAt("baker");
+    enlist(person, "MIRA THE BAKER", spot.yaw, true);
   }
   {
     const spot = level.npcSpots.fisher;
@@ -91,20 +106,10 @@ export function stageVillagers(
         cast: false,
       }
     );
-    npcs.push({
-      p: person,
-      name: "OLD TAM",
-      ...SCRIPTS["OLD TAM"],
-      home: spot.yaw,
-      face: false,
-      rod: tamRod,
-    });
+    enlist(person, "OLD TAM", spot.yaw, false, tamRod);
   }
   {
-    const spot = level.npcSpots.digger;
-    const person = makeVillager(scene, "digger", sunAt(spot.pos));
-    person.root.position.copy(spot.pos);
-    person.root.rotation.y = spot.yaw;
+    const { spot, person } = standAt("digger");
     // his spade in his right hand, upright like a staff (the arm holds still; the spade turns against it to stand straight)
     person.fixed.arm0 = [-0.32, -0.6];
     const spade = new THREE.Group();
@@ -149,19 +154,10 @@ export function stageVillagers(
         0
       )
     ); // the socket
-    npcs.push({
-      p: person,
-      name: "BRAM THE DIGGER",
-      ...SCRIPTS["BRAM THE DIGGER"],
-      home: spot.yaw,
-      face: true,
-    });
+    enlist(person, "BRAM THE DIGGER", spot.yaw, true);
   }
   {
-    const spot = level.npcSpots.warden;
-    const person = makeVillager(scene, "warden", sunAt(spot.pos));
-    person.root.position.copy(spot.pos);
-    person.root.rotation.y = spot.yaw;
+    const { spot, person } = standAt("warden");
     const spear = new THREE.Group();
     spear.position.set(0.34, 0, 0.12);
     person.root.add(spear);
@@ -187,13 +183,7 @@ export function stageVillagers(
         0
       )
     );
-    npcs.push({
-      p: person,
-      name: "THE LAST WARDEN",
-      ...SCRIPTS["THE LAST WARDEN"],
-      home: spot.yaw,
-      face: true,
-    });
+    enlist(person, "THE LAST WARDEN", spot.yaw, true);
   }
   return npcs;
 }
