@@ -5,7 +5,9 @@ import { solidBox } from "@df/runtime/world/solid.ts";
 import { add, mul } from "@df/core/math/vec3.ts";
 import * as THREE from "three";
 import { crate, barrel } from "../shared/furniture.ts";
-import { ringAngle } from "@df/core/math/ring.ts";
+import { ringAngle, turn } from "@df/core/math/ring.ts";
+import { Builder } from "@df/render/mesh/builder.ts";
+import { mat } from "@df/render/material/material.ts";
 
 export function millStairs(site: Site) {
   const { level, world } = site;
@@ -173,4 +175,55 @@ export function terrace(site: Site) {
     );
   }
   return { hub };
+}
+
+// the mill's torn sails: four arms of laths and tatters on a hub, a moving mesh lit by the GTE lights, not baked
+export function millSails(hub: THREE.Vector3, atlas: THREE.Texture) {
+  const sails = new THREE.Group();
+  sails.position.copy(hub);
+  {
+    const sailBuilder = new Builder();
+    sailBuilder.box(-0.22, -0.22, -0.15, 0.22, 0.22, 0.3, { tile: "wood" });
+    for (let k = 0; k < 4; k += 1) {
+      const angle = turn(k, 2),
+        dir = [Math.cos(angle), Math.sin(angle), 0],
+        perp = [-Math.sin(angle), Math.cos(angle), 0];
+      const point = (along: number, across: number) =>
+        add(mul(dir, along), mul(perp, across));
+      sailBuilder.patch(
+        point(0.3, -0.06),
+        point(5.4, -0.06),
+        point(5.4, 0.06),
+        point(0.3, 0.06),
+        {
+          tile: "wood",
+          nu: 2,
+          nv: 1,
+          uRep: 2,
+          vRep: 0.1,
+          want: [0, 0, 1],
+        }
+      );
+      sailBuilder.patch(
+        point(1.0, 0.08),
+        point(5.3, 0.08),
+        point(5.3, 1.05),
+        point(1.0, 1.05),
+        {
+          tile: "tatter",
+          nu: 2,
+          nv: 1,
+          uRep: 1,
+          vRep: 0.5,
+          want: [0, 0, 1],
+        }
+      );
+    }
+    const mesh = new THREE.Mesh(
+      sailBuilder.geometry(),
+      mat({ map: atlas, tiled: true, side: THREE.DoubleSide, amb: 0.45 })
+    );
+    sails.add(mesh);
+  }
+  return sails;
 }

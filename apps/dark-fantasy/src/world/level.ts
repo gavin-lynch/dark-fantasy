@@ -8,7 +8,8 @@ import {
   driftAndStores,
 } from "./hollowmere/strewn.ts";
 import { byWater, drowned, jetty, mere, westHill } from "./hollowmere/shore.ts";
-import { millStairs, terrace } from "./hollowmere/mill.ts";
+import { millSails, millStairs, terrace } from "./hollowmere/mill.ts";
+import { boatBerth, boatGeometry } from "./hollowmere/boat.ts";
 import {
   benches,
   fountain,
@@ -26,13 +27,11 @@ import type { LevelContent } from "@df/core/world/data.ts";
 import { loadCompiledMeshes } from "@df/render/load/load-compiled.ts";
 import { parseWorldState } from "@df/sim/load-level.ts";
 import { loadWorld } from "@df/runtime/world/load-world.ts";
-import type { MooringLine } from "@df/runtime/props/props.ts";
 import type { MatMesh } from "@df/render/material/material.ts";
 import { mat } from "@df/render/material/material.ts";
 import { rng } from "@df/core/math/random.ts";
 import { World } from "@df/sim/world.ts";
 import type { WorldSpec } from "@df/runtime/world/world-spec.ts";
-import { add, mul, norm } from "@df/core/math/vec3.ts";
 import { DAWN_SUN, LIGHT, SUN } from "../content/lights.ts";
 import {
   BUSH_SPOTS,
@@ -47,9 +46,8 @@ import { KEEP_Y } from "../content/heights.ts";
 import { HALL } from "./keep/hall.ts";
 import { bush, reeds } from "./shared/furniture.ts";
 import type { PropDef } from "@df/core/world/data.ts";
-import type { Point3 } from "./shared/types.ts";
 import { wizardTower } from "./tower/tower.ts";
-import { steps, turn } from "@df/core/math/ring.ts";
+import { steps } from "@df/core/math/ring.ts";
 import { WATER_WAVE } from "@df/core/env/wave.ts";
 import { skyDome } from "@df/render/mesh/dome.ts";
 import { flameCards } from "@df/runtime/fx/glow.ts";
@@ -69,78 +67,6 @@ interface NpcSpots {
   digger: NpcSpot;
   warden: NpcSpot;
   ghost: NpcSpot;
-}
-
-// the rowing boat's hull, thwarts and mast (a moving mesh, lit by the GTE lights, not baked)
-function boatGeometry() {
-  const boat = new Builder();
-  const stations = [
-    [-2.5, 0.05, 0.95, 0.75],
-    [-1.8, 0.6, 0.85, 0.15],
-    [-0.6, 0.9, 0.8, -0.2],
-    [0.6, 0.92, 0.8, -0.22],
-    [1.8, 0.7, 0.82, 0.05],
-    [2.6, 0.08, 1.0, 0.8],
-  ];
-  const sec = ([z, w, top, bot]: [number, number, number, number]) => [
-    [-w, top, z] as Point3,
-    [-w * 0.92, (top + bot) / 2 + 0.1, z] as Point3,
-    [0, bot - 0.15, z] as Point3,
-    [w * 0.92, (top + bot) / 2 + 0.1, z] as Point3,
-    [w, top, z] as Point3,
-  ];
-  const sections = stations.map((station) =>
-    sec(station as [number, number, number, number])
-  );
-  for (let i = 0; i < sections.length - 1; i += 1) {
-    for (let j = 0; j < 4; j += 1) {
-      const a = sections[i][j],
-        b = sections[i][j + 1],
-        c = sections[i + 1][j + 1],
-        d = sections[i + 1][j];
-      const out = norm([
-        (a[0] + b[0]) / 2 || 0.001,
-        j === 1 || j === 2 ? -0.6 : 0.1,
-        0,
-      ]);
-      const v0 = j < 2 ? j / 2 : (4 - j) / 2,
-        v1 = j < 2 ? (j + 1) / 2 : (3 - j) / 2;
-      boat.tri(
-        a,
-        b,
-        c,
-        [i / 2, 1 - v0],
-        [i / 2, 1 - v1],
-        [(i + 1) / 2, 1 - v1],
-        "hull",
-        { want: out }
-      );
-      boat.tri(
-        a,
-        c,
-        d,
-        [i / 2, 1 - v0],
-        [(i + 1) / 2, 1 - v1],
-        [(i + 1) / 2, 1 - v0],
-        "hull",
-        { want: out }
-      );
-      boat.tri(a, c, b, [0, 0], [1, 1], [0, 1], "wood", {
-        want: mul(out, -1),
-        hint: { k: 0.8 },
-      });
-      boat.tri(a, d, c, [0, 0], [1, 0], [1, 1], "wood", {
-        want: mul(out, -1),
-        hint: { k: 0.8 },
-      });
-    }
-  }
-  boat.box(-0.75, 0.32, -1.6, 0.75, 0.4, 1.7, { tile: "planks" });
-  for (const z of [-0.9, 0.9]) {
-    boat.box(-0.8, 0.55, z - 0.18, 0.8, 0.62, z + 0.18, { tile: "planks" });
-  }
-  boat.prism(0, 1.4, 0.4, 2.6, 0.05, 0.04, 5, { tile: "wood" });
-  return boat.geometry();
 }
 
 // ---------- the whole place ----------
@@ -190,52 +116,7 @@ export async function buildLevel(
   // they consume placements, never builder state.
   const makeSailsAndBoat = (hub: THREE.Vector3) => {
     // --- moving things: the mill's torn sails and the boat (lit by the GTE lights, not baked) ---
-    const sails = new THREE.Group();
-    sails.position.copy(hub);
-    {
-      const sailBuilder = new Builder();
-      sailBuilder.box(-0.22, -0.22, -0.15, 0.22, 0.22, 0.3, { tile: "wood" });
-      for (let k = 0; k < 4; k += 1) {
-        const angle = turn(k, 2),
-          dir = [Math.cos(angle), Math.sin(angle), 0],
-          perp = [-Math.sin(angle), Math.cos(angle), 0];
-        const point = (along: number, across: number) =>
-          add(mul(dir, along), mul(perp, across));
-        sailBuilder.patch(
-          point(0.3, -0.06),
-          point(5.4, -0.06),
-          point(5.4, 0.06),
-          point(0.3, 0.06),
-          {
-            tile: "wood",
-            nu: 2,
-            nv: 1,
-            uRep: 2,
-            vRep: 0.1,
-            want: [0, 0, 1],
-          }
-        );
-        sailBuilder.patch(
-          point(1.0, 0.08),
-          point(5.3, 0.08),
-          point(5.3, 1.05),
-          point(1.0, 1.05),
-          {
-            tile: "tatter",
-            nu: 2,
-            nv: 1,
-            uRep: 1,
-            vRep: 0.5,
-            want: [0, 0, 1],
-          }
-        );
-      }
-      const mesh = new THREE.Mesh(
-        sailBuilder.geometry(),
-        mat({ map: atlas, tiled: true, side: THREE.DoubleSide, amb: 0.45 })
-      );
-      sails.add(mesh);
-    }
+    const sails = millSails(hub, atlas);
     scene.add(sails);
 
     const boatGeo = boatGeometry();
@@ -665,13 +546,7 @@ export async function buildLevel(
     fireMeshes,
     regions,
     chimneys: chimneys.slice(),
-    boat: {
-      pos: [-5.6, 0.1, 25.8],
-      moor: [
-        [[-3.4, 1.4, 27.5], [0.6, 0.7, 2.2], 2.4],
-        [[-3.4, 1.4, 24.1], [0.6, 0.7, -2.1], 2.4],
-      ] satisfies MooringLine[],
-    },
+    boat: boatBerth(),
     spawn: new THREE.Vector3(...spec.spawn),
     spawnYaw: spec.spawnYaw,
     keepTop: new THREE.Vector3(0, HALL.KT + 22, -95),
