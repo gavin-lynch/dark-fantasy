@@ -11,8 +11,10 @@ import * as THREE from "three";
 import type { Builder } from "@df/render/mesh/builder.ts";
 import { add, dot, len, lerp3, mul, norm, sub } from "@df/core/math/vec3.ts";
 import type { World } from "@df/sim/world.ts";
+import type { PointLight, Room, RoomWindow } from "@df/core/world/data.ts";
 import { chimney, gable, GLOW, timbers } from "../shared/structures.ts";
 import type {
+  FadeDoor,
   FireSpot,
   Hint,
   OpenMap,
@@ -22,41 +24,8 @@ import type {
 
 // fade group per wall face ("s", "n", "e", "w") and the roof
 type FadeIds = Record<string, number>;
-interface RoomWindow {
-  p: number[];
-  n: number[];
-}
-type WorldRoom = World["rooms"][number];
-type WorldDoor = NonNullable<WorldRoom["doors"]>[number];
-interface HouseDoor extends WorldDoor {
-  center: number[];
-  w: number;
-  h: number;
-  u: number[];
-  out: number[];
-  y0: number;
-  fade: number;
-}
-interface RoomLight {
-  p: number[];
-  col: THREE.Color;
-  k: number;
-  r: number;
-}
-export interface HouseRoom extends WorldRoom {
-  hi: number;
-  name: string;
-  x0: number;
-  z0: number;
-  x1: number;
-  z1: number;
-  y0: number;
-  y1: number;
-  yaw: number;
-  ids: FadeIds;
-  windows: RoomWindow[];
-  doors: HouseDoor[];
-  lights: RoomLight[];
+export interface HouseRoom extends Room {
+  doors: FadeDoor[];
   amb: THREE.Color;
   outer: { x0: number; z0: number; x1: number; z1: number; top: number };
   w: number;
@@ -78,7 +47,7 @@ interface House {
   x1: number;
   z1: number;
   windows: RoomWindow[];
-  doors: HouseDoor[];
+  doors: FadeDoor[];
 }
 type Opening = OpenSlot & { col: number };
 export interface EnterableOpts {
@@ -576,7 +545,7 @@ export function enterable(builder: Builder, world: World, opts: EnterableOpts) {
   return room;
 }
 export const light = (
-  room: { lights: RoomLight[] },
+  room: { lights: PointLight[] },
   pos: number[],
   col: THREE.ColorRepresentation | undefined,
   intensity: number,

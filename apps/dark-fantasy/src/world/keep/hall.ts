@@ -1,21 +1,14 @@
 // The keep's ground floor is the great hall: a long vaulted room, trestle tables and a dais with the
 // throne at its far end, a hearth at each side, banners and shields on the walls, and the rose window
 // over the doors. HALL's coordinates are the room's footprint (keep.ts's great doors read them too).
+import type { PointLight } from "@df/core/world/data.ts";
 import type { Site } from "../site.ts";
 import { solidBox } from "@df/runtime/world/solid.ts";
 import * as THREE from "three";
 import { KEEP_Y } from "../../content/heights.ts";
 import { brazier, decal } from "../shared/furniture.ts";
 import { archSpandrels, GLOW } from "../shared/structures.ts";
-import type { FireSpot, Vec3 } from "../shared/types.ts";
-
-// a point light baked into the hall's room
-interface RoomLight {
-  p: Vec3;
-  col: THREE.Color;
-  k: number;
-  r: number;
-}
+import type { FireSpot } from "../shared/types.ts";
 
 // ---------- the keep, and the great hall inside it ----------
 // Thick walls round a hall of pillars, a carpet up to a dais and an empty throne, braziers, a chandelier and
@@ -500,7 +493,7 @@ export function keepHall(site: Site, fires: FireSpot[]) {
       yaw: 0.0,
       ids,
       windows: [],
-      lights: [] as RoomLight[],
+      lights: [] as PointLight[],
       amb: new THREE.Color("#5a5068"),
       outer: { x0, z0, x1, z1, top: keepTop },
       w: 0,

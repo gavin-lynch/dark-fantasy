@@ -5,7 +5,8 @@ import * as THREE from "three";
 import { lerp3, mul, norm } from "@df/core/math/vec3.ts";
 import type { Builder } from "@df/render/mesh/builder.ts";
 import type { World } from "@df/sim/world.ts";
-import type { FireSpot, WallFace } from "../shared/types.ts";
+import type { PointLight, RoomWindow } from "@df/core/world/data.ts";
+import type { FadeDoor, FireSpot, WallFace } from "../shared/types.ts";
 
 export const TOWER = { x: 31.0, z: 24.0 };
 
@@ -17,26 +18,6 @@ export interface TowerDeps {
   decals: Builder;
   world: World;
   fires: FireSpot[];
-}
-
-interface TowerWindow {
-  p: number[];
-  n: number[];
-}
-interface TowerDoor {
-  center: number[];
-  w: number;
-  h: number;
-  u: number[];
-  out: number[];
-  y0: number;
-  fade: number;
-}
-interface TowerLight {
-  p: number[];
-  col: THREE.Color;
-  k: number;
-  r: number;
 }
 
 export function towerFrame({
@@ -100,9 +81,9 @@ export function towerFrame({
       n: [Math.cos((i * Math.PI) / 4), Math.sin((i * Math.PI) / 4)],
       d: innerR * Math.cos(Math.PI / 8) - 0.15,
     })),
-    windows: [] as TowerWindow[],
-    doors: [] as TowerDoor[],
-    lights: [] as TowerLight[],
+    windows: [] as RoomWindow[],
+    doors: [] as FadeDoor[],
+    lights: [] as PointLight[],
     amb: new THREE.Color("#4e3e70"),
     outer: {
       x0: towerX - outerR,

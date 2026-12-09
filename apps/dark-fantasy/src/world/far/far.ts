@@ -19,7 +19,8 @@ import type { World } from "@df/sim/world.ts";
 import { DUSK, FALLS, STONES, WATCH } from "../../content/far-places.ts";
 import { LIGHT, SUN } from "../../content/lights.ts";
 import { lanternBearer } from "./bearer.ts";
-import type { FarCtx, FarLevel, FarLight } from "./ctx.ts";
+import type { PointLight } from "@df/core/world/data.ts";
+import type { FarCtx, FarLevel } from "./ctx.ts";
 import { duskBase, duskBeacon, duskKeep, duskTowers } from "./duskmourne.ts";
 import { farH, farShore } from "./heights.ts";
 import { chapelIsle, swordIsle } from "./isles.ts";
@@ -36,7 +37,7 @@ export function buildFar(scene: THREE.Scene, level: FarLevel) {
     fireBuilder = new Builder(); // ground and buildings; cut-out cards; water; fires
   const group = new THREE.Group();
   scene.add(group);
-  const lights: FarLight[] = [];
+  const lights: PointLight[] = [];
   const H = (x: number, z: number) => farH(world, x, z);
   const ctx: FarCtx = {
     level,

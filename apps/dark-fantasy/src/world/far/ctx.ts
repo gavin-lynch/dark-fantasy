@@ -2,6 +2,7 @@
 // they all draw from in turn (so the parts must be built in the same order), the four builders
 // (ground and buildings, cut-out cards, water, fires), the group their meshes join, and the warm
 // light pools baked into the far ground.
+import type { PointLight } from "@df/core/world/data.ts";
 import type * as THREE from "three";
 import type { Rng } from "@df/core/math/random.ts";
 import type { Builder } from "@df/render/mesh/builder.ts";
@@ -13,14 +14,6 @@ export type FarLevel = Pick<
   "world" | "atlas" | "meshes" | "fireMat"
 > & { farWisps?: number[][] };
 
-/** a warm pool of light baked into the far ground (town, farms, beacons) */
-export interface FarLight {
-  p: number[];
-  col: THREE.Color;
-  k: number;
-  r: number;
-}
-
 export interface FarCtx {
   level: FarLevel;
   world: FarLevel["world"];
@@ -31,6 +24,7 @@ export interface FarCtx {
   waterBuilder: Builder;
   fireBuilder: Builder;
   group: THREE.Group;
-  lights: FarLight[];
+  /** warm pools of light baked into the far ground (town, farms, beacons) */
+  lights: PointLight[];
   H: (x: number, z: number) => number;
 }

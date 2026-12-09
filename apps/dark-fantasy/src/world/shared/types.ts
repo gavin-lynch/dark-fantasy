@@ -2,6 +2,7 @@
 // them, the props a level places, and the options of patches, boxes and prisms.
 import type { BoxOpts as MeshBoxOpts } from "@df/render/mesh/builder.ts";
 import type { WorldBoxOpts } from "@df/sim/world.ts";
+import type { RoomDoor } from "@df/core/world/data.ts";
 
 export type { Hint, PatchOpts, PrismOpts } from "@df/render/mesh/builder.ts";
 export type Vec3 = number[];
@@ -39,3 +40,5 @@ export type BoxOpts = MeshBoxOpts & WorldBoxOpts;
 export interface BuiltFire extends FireSpot {
   dir?: Vec3;
 }
+// a door in a faded wall: core's RoomDoor with its wall's fade id always known
+export type FadeDoor = RoomDoor & { fade: number };
