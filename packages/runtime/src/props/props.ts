@@ -14,6 +14,7 @@ import { mat } from "@df/render/material/material.ts";
 import type { Physics, PropOpts } from "@df/sim/physics.ts";
 import { flags, GROUP, RAPIER } from "@df/sim/rapier.ts";
 import type { ShardSpec } from "@df/sim/shatter.ts";
+import { asRotation } from "@df/sim/body.ts";
 import { boxPoints, ringPoints } from "@df/sim/water.ts";
 import { hangingSign, mooredBoat, ropeBridge, ropeLines } from "./rigging.ts";
 
@@ -158,7 +159,7 @@ export class Props {
     );
     const desc = RAPIER.RigidBodyDesc.dynamic()
       .setTranslation(x, y, z)
-      .setRotation({ x: quat.x, y: quat.y, z: quat.z, w: quat.w })
+      .setRotation(asRotation(quat))
       .setLinearDamping(0.12)
       .setAngularDamping(0.35)
       .setCanSleep(true);
@@ -337,7 +338,7 @@ export class Props {
     const body = this.phys.world.createRigidBody(
       RAPIER.RigidBodyDesc.dynamic()
         .setTranslation(spec.center[0], centerY, spec.center[2])
-        .setRotation({ x: quat.x, y: quat.y, z: quat.z, w: quat.w })
+        .setRotation(asRotation(quat))
         .setAngularDamping(1.5)
         .setCanSleep(true)
     );

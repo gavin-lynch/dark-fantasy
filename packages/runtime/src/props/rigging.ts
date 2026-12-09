@@ -6,7 +6,7 @@ import { Builder } from "@df/render/mesh/builder.ts";
 import { mat } from "@df/render/material/material.ts";
 import type { Prop } from "@df/sim/physics.ts";
 import { flags, GROUP, RAPIER } from "@df/sim/rapier.ts";
-import { rot } from "@df/sim/water.ts";
+import { asRotation, rot } from "@df/sim/body.ts";
 import type { MooringLine, Props } from "./props.ts";
 
 export function ropeBridge(
@@ -51,7 +51,7 @@ export function ropeBridge(
     const body = props.phys.world.createRigidBody(
       RAPIER.RigidBodyDesc.dynamic()
         .setTranslation(point.x, point.y, point.z)
-        .setRotation({ x: quat.x, y: quat.y, z: quat.z, w: quat.w })
+        .setRotation(asRotation(quat))
         .setLinearDamping(0.3)
         .setAngularDamping(1.2)
     );

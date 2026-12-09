@@ -23,6 +23,7 @@ import { animate as animatePerson } from "./people/animate.ts";
 import { makeVillager, seat } from "./people/people.ts";
 import type { Player } from "./player/player.ts";
 import { turnEase } from "@df/core/motion/steer.ts";
+import { followAt } from "@df/sim/body.ts";
 
 type Person = Npc["p"];
 
@@ -250,11 +251,7 @@ export function createVillagerAI({
     );
     if (speed > 0 && heading !== null) {
       npc.p.root.rotation.y = turnEase(npc.p.root.rotation.y, heading, 6, dt);
-      body.setNextKinematicTranslation({
-        x: pos.x,
-        y: pos.y + 0.9,
-        z: pos.z,
-      });
+      followAt(body, pos, 0.9);
     }
     return speed;
   }

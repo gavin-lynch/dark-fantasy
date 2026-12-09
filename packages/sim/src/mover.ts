@@ -4,6 +4,7 @@
 // ground, tracks the fall for the landing, and leaves every rule — speeds,
 // jumps, modes, what a push does — to the title's LocomotionPolicy.
 import type * as R from "@dimforge/rapier3d-compat";
+import { followAt } from "./body.ts";
 import { RAPIER } from "./rapier.ts";
 import type { Vec3 } from "@df/core/math/vec3.ts";
 import type {
@@ -148,17 +149,15 @@ export class KinematicMover<
 
   /** teleport: the body is there now, and stays there next step */
   place(pos: Vec3) {
-    const at = { x: pos.x, y: pos.y + this.lift, z: pos.z };
-    this.body.setTranslation(at, true);
-    this.body.setNextKinematicTranslation(at);
+    this.body.setTranslation(
+      { x: pos.x, y: pos.y + this.lift, z: pos.z },
+      true
+    );
+    followAt(this.body, pos, this.lift);
   }
   /** the body follows a scripted position on the next physics step */
   follow(pos: Vec3) {
-    this.body.setNextKinematicTranslation({
-      x: pos.x,
-      y: pos.y + this.lift,
-      z: pos.z,
-    });
+    followAt(this.body, pos, this.lift);
   }
   /** snapping down steps and slopes — off while the policy owns the vertical */
   snap(on: boolean) {

@@ -206,9 +206,6 @@ export class Physics {
     }
     shatter(this, prop, push);
   }
-  breakPot(prop: Prop) {
-    this.breakProp(prop);
-  }
 
   // ---------- each step ----------
   step(dt: number, time: number) {

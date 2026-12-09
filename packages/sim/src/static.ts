@@ -5,6 +5,7 @@
 import type * as RapierNS from "@dimforge/rapier3d-compat";
 import * as THREE from "three";
 import type { OrientedBox } from "@df/core/world/data.ts";
+import { asRotation } from "./body.ts";
 import { RAPIER } from "./rapier.ts";
 import type { World } from "./world.ts";
 import { ringAngle } from "@df/core/math/ring.ts";
@@ -98,7 +99,7 @@ export function buildStatic(level: PhysicsWorld, staticCol: StaticCol) {
               (cyl.y0 + cyl.y1) / 2,
               cyl.z + Math.sin(angle) * midRadius
             )
-            .setRotation({ x: quat.x, y: quat.y, z: quat.z, w: quat.w })
+            .setRotation(asRotation(quat))
         );
       }
       staticCol(
@@ -124,7 +125,7 @@ export function buildStatic(level: PhysicsWorld, staticCol: StaticCol) {
     staticCol(
       RAPIER.ColliderDesc.cuboid(obb.h[0], obb.h[1], obb.h[2])
         .setTranslation(obb.c[0], obb.c[1], obb.c[2])
-        .setRotation({ x: quat.x, y: quat.y, z: quat.z, w: quat.w })
+        .setRotation(asRotation(quat))
     );
   }
   staticCol(

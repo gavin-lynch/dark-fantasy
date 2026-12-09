@@ -364,7 +364,7 @@ function push(
   knight.pushing =
     knight.grounded && stepOf(knight).mag > 0.3 && knight.dashT < 0;
   if (prop?.kind === "pot" && (knight.dashT >= 0 || frame.horizSpeed > 5.2)) {
-    knight.phys.breakPot(prop);
+    knight.phys.breakProp(prop);
     return;
   }
   const bodyVel = body.velocityAtPoint(point),
@@ -526,7 +526,7 @@ export const KNIGHT_LOCOMOTION: LocomotionPolicy<Player, StepInput, RigidBody> =
       const prop = knight.phys.byCollider.get(contact.collider);
       if (contact.band === "feet") {
         if (prop?.kind === "pot" && frame.fallV < -6) {
-          knight.phys.breakPot(prop); // stomp
+          knight.phys.breakProp(prop); // stomp
         }
         return;
       }

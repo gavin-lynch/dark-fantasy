@@ -3,10 +3,10 @@
 // sampled at points on a body against those waves.
 
 import type * as RapierNS from "@dimforge/rapier3d-compat";
-import * as THREE from "three";
 import { GRAVITY } from "./rapier.ts";
 import { waveSum } from "@df/core/env/wave.ts";
 import { ringAngle } from "@df/core/math/ring.ts";
+import { rot } from "./body.ts";
 
 /** level is the water's rest height, which the game decides (the mere's WATER_Y) */
 export function waveY(x: number, z: number, t: number, level = 0) {
@@ -19,14 +19,6 @@ export interface FloatSpec {
   k: number;
   h: number;
 }
-
-const _scratchQuat = new THREE.Quaternion(),
-  _scratchVec = new THREE.Vector3();
-/** a body-local point turned by the body's rotation (a shared scratch vector: copy it to keep it) */
-export const rot = (quat: RapierNS.Rotation, point: number[]) =>
-  _scratchVec
-    .set(point[0], point[1], point[2])
-    .applyQuaternion(_scratchQuat.set(quat.x, quat.y, quat.z, quat.w));
 
 /** push up at each sample point under the waves (resting at `level`), in
  * proportion to how deep it is; returns how many points were under */

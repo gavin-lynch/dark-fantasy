@@ -4,6 +4,7 @@
   "description": "dark-fantasy simulation: the heightfield collision world and its queries, the compiled-level data loader, Rapier rigid bodies, water and the kinematic character mover. Built on @df/core; draws nothing.",
   "type": "module",
   "exports": {
+    "./body.ts": "./src/body.ts",
     "./load-level.ts": "./src/load-level.ts",
     "./mover.ts": "./src/mover.ts",
     "./physics.ts": "./src/physics.ts",
