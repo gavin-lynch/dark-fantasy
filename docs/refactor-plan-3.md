@@ -136,6 +136,25 @@ geometry → joint tree → pose map → per-frame animation.
 | 4     | `cf4aa3a` | `BIPED_BONES` / `BIPED_INDEX` in the runtime rig; render `pageUV(size)` (the knight and blank's walker)               |
 | 6     | `245d773` | Harness `modulePage`; `chromeNoise` takes a line count and an ignore list (three bakes)                               |
 | 6     | `244eaf9` | `toAuthoredSlots` beside its inverse `renameAuthoredSlots` (two export pages)                                         |
+| 2     | `0273504` | Castle, hall, bridge, grand stair and graveyard take the `Site`                                                       |
+| 2     | `4b9347b` | `TowerDeps`: the tower stages read builders, decals, world and fires off one frame                                    |
+| 2     | `1576e58` | `signBoard(pen)` under the fish, bread and tankard signs                                                              |
+| 2     | `d7b39d9` | `archSpandrels` (the keep gate, the hall door, the grand stair)                                                       |
+| 4     | `9a1d3d4` | `Builder.lathe` (the runtime pot, the pumpkin, the urn)                                                               |
+| 1     | `d69c525` | `far/bearer` on core `lerp3`                                                                                          |
+| 4     | `8938b9d` | `makeVillager` (four villager sites and the keep ghost)                                                               |
+| 2     | `18215a7` | `pathDist` through `segDist`                                                                                          |
+| 6     | `b43e648` | `clothMesh`: the ribbon and the grid share their mesh setup                                                           |
+| 6     | `4c6519e` | The cloak grid's UVs through `pageUV`                                                                                 |
+| 4     | `d392a67` | `turnedCorners` (`rbox`, the knight kit's `box`)                                                                      |
+| 2     | `23162f0` | Drop the dead `_tree` / `_deadTree`                                                                                   |
+| 2     | `c8ad7cb` | Drop the dead `_pine`                                                                                                 |
+| 5     | `cfc7b40` | `ui/pixel.ts`: the face glyph, its colours and the framed panel, shared by `Hud` and `Touch`                          |
+| 5     | `4157cb8` | `Hud.sprite` (heart, skull) and `Hud.ironFrame` (life embers, soul meter)                                             |
+| 4     | `5fddc87` | `limbs(LimbSpec)` for the thrall and brute arm and leg chains                                                         |
+| 2     | `4355095` | `lanternGlass` (lamp post, door lamp, bakery, stall, graveyard)                                                       |
+| 2     | `e83fb2b` | `snapPainter` (the banner, the enemy page)                                                                            |
+| 2     | `9d47585` | The house door step is a `solidBox`                                                                                   |
 
 ### Deferred (fail byte-identity or the stop rule as they stand)
 
@@ -165,3 +184,14 @@ geometry → joint tree → pose map → per-frame animation.
   finale bursts when the last spark is spliced, embers remove from two
   branches and use the index as a bob phase. A shared sweep either reorders
   those or needs a callback per branch; the plain loop reads better.
+- **A `mottle` painter** (fill, then N random discs from a palette). Tried
+  and reverted: eight positional arguments, which the formatter spreads one
+  per line, so no site got shorter.
+- **A geometry-from-arrays helper.** The level dome, fish, gem and crystal
+  each set a different attribute set in a different order (the GLB bake
+  reads that order); a helper would need the order as an argument.
+- **`bush` / `reeds`, `fbm` / `ridge`, the rock rings.** Pairs that differ in
+  most of their constants or in the loop body; a shared function would take
+  as many parameters as it has lines.
+- **The deps-bag destructures** (`main.ts` with `debug.ts` and `systems.ts`).
+  They wait on the Phase 5 `GameContext` decision.
