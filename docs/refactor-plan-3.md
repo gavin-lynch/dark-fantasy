@@ -1,0 +1,122 @@
+# Refactor plan, round 3 — emergent constructs
+
+Rounds 1–2 (`refactor-plan.md`, `engine-split-plan.md`) split the files and
+drew the package line. What is left is not copy-paste (jscpd: 0.4% of lines,
+17 small clones) but the same idea built three to five times under different
+names, and package machinery the game builds its own copy of beside.
+
+## Rules
+
+1. **Byte-identical.** Every refactor commit leaves the baked atlas, sprites,
+   glTF pair and compiled level byte-for-byte unchanged, the golden suite
+   green and both titles booting. Seeded rng call order is preserved. A
+   visual or behavioural change is its own commit, named as such.
+2. **The stop rule stands.** A shared construct needs two real consumers:
+   another actor family, another structure, or `examples/blank`. Items that
+   fail it are listed as deferred, not built.
+3. **Keep the lab content** in `people/` (street outfits, umbrella, phone,
+   smoke). It is unused by Hollowmere, but stays.
+4. One mechanical change per commit; prose comments are kept and moved with
+   their code; `impact` before editing a symbol, `detect_changes` before
+   committing.
+
+The gate, run before every commit:
+
+```
+bun run verify                                     # types, deps, glb, unit, biome
+bun run bake && bun run bake:gltf && bun run bake:level
+git diff --exit-code -- apps/*/assets packages/render/test/golden/assets
+bun run render:golden && bun run smoke
+```
+
+## Phase 1 — Hygiene
+
+- Leftover untracked `packages/engine/`, `packages/kit/` removed from disk.
+- Types declared twice: enemy `Pose` = core `PoseMap`; `FireSpot` ×3;
+  `Vec3` ×3 in the game; `world/shared/types.ts` re-declaring builder's
+  `PatchOpts`/`BoxOpts`/`PrismOpts`/`Hint`; runtime `rooms.ts` re-declaring
+  core's `Room`/`RoomDoor`; `DoorSpec` ⊂ `RoomDoor`; runtime rig's tuple
+  `Vec3` colliding with core's name.
+- `rng` (and its bit helpers) move from `render/psx/authoring` to
+  `core/math`, render re-exports.
+- Collision flags (`solid`/`cast`/`house`) leave render's `BoxOpts`.
+- Stale names: render README ("lopoly"), comments naming `@df/kit`/engine.
+- Content imports pointing the wrong way: `content/` importing `KEEP_Y`
+  from `world/`, `FoeEntry` from `shell/`.
+
+## Phase 2 — Small constructs, and adopting the ones that exist
+
+- `Timer` and `decay` (core) at the ~20 hand-written countdown/decay sites.
+- Steering in `core/motion`: capped turn, arrive, wander-near-home, leash
+  (enemies, fish, villagers, `Waypath`).
+- A timed state machine (foes, the shark, trees).
+- Local frames in `core/math`: origin + yaw → world, face tables s/n/e/w
+  (builder, structures, houses, tower, castle, furniture).
+- Placement iterators `ring` / `along` (castle, hall, tower, far, bridge).
+- HUD notices: toast/area/bark/caption/banner as one channel with its own
+  ttl (eight writer modules; blank's place card).
+- Story progress instead of the `-1` / `1e9` sentinel of `finale.t()`.
+
+## Phase 3 — The world vocabulary
+
+- `Solid`: one call emits geometry and its collider (≈100 pairs, five local
+  `cast` helpers). Lives in runtime (render and sim never meet below it).
+- One build context for every structure (three shapes today).
+- Then the families, each 3–5 copies today: pointed/round arch, wall with
+  openings + fade ids + room records, crenellation runs, stair flights and
+  sloped parapets, lathe stacks (turrets, basins), gable roofs with a
+  detail level, fixtures (wall torch, candle, lantern).
+- Split `level.ts` and `tower.ts` along their concern seams; placements
+  (village houses, props, lamps, rocks, spots) become content tables.
+
+## Phase 4 — The character pipeline
+
+Enemies, people and the knight each build: atlas page → painter → loft/box
+geometry → joint tree → pose map → per-frame animation.
+
+- One page/region type and one UV function (five copies today).
+- A joint rig + pose applier with a per-rig channel spec (hero vs enemy
+  conventions differ: `body.x` position vs lean, mirrored signs).
+- A shared sine walk (enemies, people).
+- A mesh part kit: ring, loft, box, tri, into plain or skinned sinks.
+- A painter pen in `render/texture` and the idioms the painters share
+  (mottle, bevel block, courses, crack walk, torn hem, strands).
+- `HeroShape` carries the knight's cloth, springs and idles as data, sword
+  optional — `examples/blank` stops stubbing a plume and a sword.
+
+## Phase 5 — The shell
+
+- One `System` update signature over core's `Scheduler` (≈20 update
+  methods, five names for it), mode gates through `when`.
+- A transient scene-object pool (seven age/remove/splice loops).
+- Camera shots (title orbit, finale dolly, pause orbit, debug).
+- One settings table for keys, the pause page and tap hit-tests.
+- HUD and touch share their pixel art (glyphs, panels, keycaps, text).
+- Input legends and prompts derived from the binding map.
+- A game context replacing the ~15 overlapping deps bags — decided at the
+  start of the phase against the stop rule (one game consumes it).
+
+## Phase 6 — Packages and tooling
+
+- Harness: `runBake`, page template, reporter script, `chromeNoise` options
+  (four tools and golden copy them).
+- One water wave definition for sim and shader.
+- Grid cloth (links, normals) shared by hero cloth and banners.
+- Seams in the large package files: touch.ts, hero/anim.ts, props.ts,
+  passes/graph.ts (last — golden-sensitive).
+- Unit tests for the pure modules (sim collision, verlet, framing, feedback,
+  mode stack, touch routing, harness helpers).
+
+## Found along the way — behaviour changes, not in refactor commits
+
+- Buoyancy ignores `World.waterY` (invisible while it is 0).
+- Particle and ember materials are created per spawn and never disposed.
+- `TILE_CACHE` goes stale if the atlas is laid out twice.
+- Render example pages' import maps lack `three/webgpu` and `three/tsl`.
+- Settings labels have drifted between the key handler and the pause page.
+- 7 of 8 region cards never fire (noted in round 2).
+
+## Progress
+
+| Phase | Commit | Change |
+| ----- | ------ | ------ |
