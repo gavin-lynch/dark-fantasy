@@ -2,7 +2,8 @@
 // doors. level.ts calls these first; the later passes stand things against them.
 import type { Site } from "@df/runtime/world/site.ts";
 import type { BuiltFire } from "../shared/types.ts";
-import { enterable, furnishCottage, furnishBakery } from "./houses.ts";
+import { enterable } from "./house-enterable.ts";
+import { furnishCottage, furnishBakery } from "./house-furnish.ts";
 import { house } from "../shared/structures.ts";
 import { signDecal } from "../shared/furniture.ts";
 import { halfTurn } from "@df/render/mesh/shapes.ts";
