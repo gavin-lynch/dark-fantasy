@@ -4,6 +4,8 @@
 // subclass Hud (see apps/dark-fantasy/src/presentation/hud-screens.ts) the same way HeroShape injects the knight.
 import { texFromCanvas } from "@df/render/texture/canvas.ts";
 import type { Feedback } from "../fx/feedback.ts";
+import type { FaceGlyph, PanelStyle } from "./pixel.ts";
+import { faceGlyph, framedPanel } from "./pixel.ts";
 import type { UiTheme } from "./theme.ts";
 import { PERIOD_THEME } from "./theme.ts";
 
@@ -226,33 +228,8 @@ export class Hud {
     this.ctx.fillRect(x, y, w, h);
   }
 
-  // a framed panel: a dark, half-clear fill (B/2 + F/2 style), a bone-white border with a darker inner line,
-  // nicked corners and a hard shadow down and to the right
-  panel(
-    x: number,
-    y: number,
-    w: number,
-    h: number,
-    { alpha = 0.78, fill = [22, 14, 26], accent = this.theme.boneDim } = {}
-  ) {
-    const { ctx } = this;
-    this.px(x + 2, y + h, w, 2, "rgba(0,0,0,0.55)");
-    this.px(x + w, y + 2, 2, h, "rgba(0,0,0,0.55)");
-    for (let i = 0; i < h; i += 1) {
-      const shade = i / h;
-      ctx.fillStyle = `rgba(${Math.trunc(fill[0] + shade * 10)},${Math.trunc(fill[1] + shade * 6)},${Math.trunc(
-        fill[2] + shade * 14
-      )},${alpha})`;
-      ctx.fillRect(x + 1, y + i, w - 2, 1);
-    }
-    this.px(x + 1, y, w - 2, 1, this.theme.bone);
-    this.px(x + 1, y + h - 1, w - 2, 1, this.theme.bone);
-    this.px(x, y + 1, 1, h - 2, this.theme.bone);
-    this.px(x + w - 1, y + 1, 1, h - 2, this.theme.bone);
-    this.px(x + 2, y + 2, w - 4, 1, accent);
-    this.px(x + 2, y + h - 3, w - 4, 1, accent);
-    this.px(x + 2, y + 2, 1, h - 4, accent);
-    this.px(x + w - 3, y + 2, 1, h - 4, accent);
+  panel(x: number, y: number, w: number, h: number, style: PanelStyle = {}) {
+    framedPanel(this.ctx, this.theme, x, y, w, h, style);
   }
   // a tab sitting on a panel's top edge, like the "Profile" label on the era's status screens
   tab(x: number, y: number, label: string, col = this.theme.bone) {
@@ -267,64 +244,7 @@ export class Hud {
   }
   // a PlayStation face button: a dark round button with its coloured symbol
   glyph(kind: string, x: number, y: number) {
-    const { ctx } = this;
-    const symbolCol: Record<string, string> = {
-      x: "#7ab4ff",
-      o: "#ff6a6a",
-      t: "#6ae09a",
-      s: "#ff8ad8",
-    };
-    const col = symbolCol[kind];
-    for (let j = -5; j <= 5; j += 1) {
-      for (let i = -5; i <= 5; i += 1) {
-        this.glyphDot(x, y, i, j);
-      }
-    }
-    ctx.fillStyle = col;
-    if (kind === "x") {
-      for (let i = -2; i <= 2; i += 1) {
-        ctx.fillRect(x + i, y + i, 1, 1);
-        ctx.fillRect(x + i, y - i, 1, 1);
-      }
-    }
-    if (kind === "o") {
-      for (let a = 0; a < 16; a += 1) {
-        ctx.fillRect(
-          Math.round(x + Math.cos((a / 16) * 6.28) * 2.6),
-          Math.round(y + Math.sin((a / 16) * 6.28) * 2.6),
-          1,
-          1
-        );
-      }
-    }
-    if (kind === "t") {
-      for (let i = -2; i <= 2; i += 1) {
-        ctx.fillRect(x + i, y + 2, 1, 1);
-      }
-      for (let k = 0; k < 3; k += 1) {
-        ctx.fillRect(x - 2 + k, y + 2 - k * 2, 1, 2);
-        ctx.fillRect(x + 2 - k, y + 2 - k * 2, 1, 2);
-      }
-    }
-    if (kind === "s") {
-      ctx.fillRect(x - 2, y - 2, 5, 1);
-      ctx.fillRect(x - 2, y + 2, 5, 1);
-      ctx.fillRect(x - 2, y - 2, 1, 5);
-      ctx.fillRect(x + 2, y - 2, 1, 5);
-    }
-  }
-  // one pixel of a face button's dark round body and its bevel
-  glyphDot(x: number, y: number, i: number, j: number) {
-    const dist = Math.hypot(i, j);
-    if (dist > 5.4) {
-      return;
-    }
-    let fillCol = "#26242e";
-    if (dist > 4.4) {
-      fillCol = i + j < 0 ? "#b8b8c8" : "#4a4a58";
-    }
-    this.ctx.fillStyle = fillCol;
-    this.ctx.fillRect(x + i, y + j, 1, 1);
+    faceGlyph(this.ctx, kind as FaceGlyph, x, y);
   }
   // a little grey key cap ("SPACE", "E")
   keycap(label: string, x: number, y: number) {

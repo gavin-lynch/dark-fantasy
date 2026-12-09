@@ -18,15 +18,9 @@ import type {
   TouchMap,
   TouchRead,
 } from "@df/core/input/intents.ts";
+import { FACE_COLOR, faceGlyph, framedPanel } from "./pixel.ts";
 import type { UiTheme } from "./theme.ts";
 import { PERIOD_THEME } from "./theme.ts";
-
-const COL: Record<FaceBtn, string> = {
-  x: "#7ab4ff",
-  o: "#ff6a6a",
-  t: "#6ae09a",
-  s: "#ff8ad8",
-};
 
 // ---- pixel art: drawn at its own small resolution, shown scaled up without smoothing ----
 // px(x, y, colour[, w, h]) for single pixels, or px(x, y, w, h, colour) like the HUD's
@@ -214,7 +208,7 @@ function buttonArt(theme: UiTheme, kind: FaceBtn, state: string) {
     if (!down) {
       stampShape(plot, shape, 1, "#0c0a10");
     }
-    stampShape(plot, shape, down ? 1 : 0, COL[kind]);
+    stampShape(plot, shape, down ? 1 : 0, FACE_COLOR[kind]);
   });
 }
 // one pixel of the analog stick's well
@@ -327,33 +321,12 @@ function panelArt(theme: UiTheme, rows: PanelRow[]) {
     ),
     width = textWidth + 16,
     height = rows.length * 13 + 9;
-  return art(width + 2, height + 2, (plot, ctx) => {
-    plot(2, height, width, 2, "rgba(0,0,0,0.55)");
-    plot(width, 2, 2, height, "rgba(0,0,0,0.55)");
-    for (let i = 0; i < height; i += 1) {
-      const shade = i / height;
-      plot(
-        1,
-        i,
-        width - 2,
-        1,
-        `rgba(${Math.trunc(22 + shade * 10)},${Math.trunc(14 + shade * 6)},${Math.trunc(
-          26 + shade * 14
-        )},0.86)`
-      );
-    }
-    plot(1, 0, width - 2, 1, theme.bone);
-    plot(1, height - 1, width - 2, 1, theme.bone);
-    plot(0, 1, 1, height - 2, theme.bone);
-    plot(width - 1, 1, 1, height - 2, theme.bone);
-    plot(2, 2, width - 4, 1, theme.boneDim);
-    plot(2, height - 3, width - 4, 1, theme.boneDim);
-    plot(2, 2, 1, height - 4, theme.boneDim);
-    plot(width - 3, 2, 1, height - 4, theme.boneDim);
+  return art(width + 2, height + 2, (_plot, ctx) => {
+    framedPanel(ctx, theme, 0, 0, width, height, { alpha: 0.86 });
     rows.forEach((r, k) => {
       const y = 6 + k * 13;
       if (r.g) {
-        hudGlyph(plot, r.g, 13, y + 4);
+        faceGlyph(ctx, r.g, 13, y + 4);
       }
       ctx.drawImage(
         textArt(theme, r.text, r.col || theme.bone),
@@ -362,57 +335,6 @@ function panelArt(theme: UiTheme, rows: PanelRow[]) {
       );
     });
   });
-}
-// the HUD's little face-button glyph (11 px), as hud.js draws it
-function hudGlyph(plot: Plot, kind: FaceBtn, x: number, y: number) {
-  for (let j = -5; j <= 5; j += 1) {
-    for (let i = -5; i <= 5; i += 1) {
-      hudGlyphDot(plot, x, y, i, j);
-    }
-  }
-  const color = COL[kind];
-  if (kind === "x") {
-    for (let i = -2; i <= 2; i += 1) {
-      plot(x + i, y + i, color);
-      plot(x + i, y - i, color);
-    }
-  }
-  if (kind === "o") {
-    for (let a = 0; a < 16; a += 1) {
-      plot(
-        Math.round(x + Math.cos((a / 16) * 6.28) * 2.6),
-        Math.round(y + Math.sin((a / 16) * 6.28) * 2.6),
-        color
-      );
-    }
-  }
-  if (kind === "t") {
-    for (let i = -2; i <= 2; i += 1) {
-      plot(x + i, y + 2, color);
-    }
-    for (let k = 0; k < 3; k += 1) {
-      plot(x - 2 + k, y + 2 - k * 2, color, 1, 2);
-      plot(x + 2 - k, y + 2 - k * 2, color, 1, 2);
-    }
-  }
-  if (kind === "s") {
-    plot(x - 2, y - 2, color, 5, 1);
-    plot(x - 2, y + 2, color, 5, 1);
-    plot(x - 2, y - 2, color, 1, 5);
-    plot(x + 2, y - 2, color, 1, 5);
-  }
-}
-// one pixel of the glyph button's dark round body and bevel
-function hudGlyphDot(plot: Plot, x: number, y: number, i: number, j: number) {
-  const dist = Math.hypot(i, j);
-  if (dist > 5.4) {
-    return;
-  }
-  let fill = "#26242e";
-  if (dist > 4.4) {
-    fill = i + j < 0 ? "#b8b8c8" : "#4a4a58";
-  }
-  plot(x + i, y + j, fill);
 }
 
 // Phones zooming in. iPhone Safari ignores the page's "no zooming" (it has since iOS 10, for accessibility), so a quick
