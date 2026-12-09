@@ -20,7 +20,11 @@ import { flags, GRAVITY, GROUP, groups, RAPIER } from "@df/sim/rapier.ts";
 import { mat } from "@df/render/material/material.ts";
 import { rng } from "@df/core/math/random.ts";
 import type { World } from "@df/sim/world.ts";
-import { blobShadow } from "@df/runtime/fx/shadow.ts";
+import {
+  blobShadow,
+  placeShadow,
+  shadowShrink,
+} from "@df/runtime/fx/shadow.ts";
 import { kinematicCapsule, walkController } from "@df/sim/mover.ts";
 import { FOE_WALK, KIND } from "../../content/foe-kinds.ts";
 import type { Sfx } from "../../presentation/sfx.ts";
@@ -403,9 +407,9 @@ export class Enemies {
     const groundY = foe.kind === "bat" ? this.groundAt(foe.pos) : foe.pos.y,
       height = foe.pos.y - groundY;
     foe.shadow.visible = foe.state !== "buried" && height < 12;
-    foe.shadow.position.set(foe.pos.x, groundY + 0.03, foe.pos.z);
+    placeShadow(foe.shadow, foe.pos.x, groundY, foe.pos.z);
     if (foe.kind === "bat") {
-      foe.shadow.scale.setScalar(Math.max(0.45, 1.3 - height * 0.12));
+      foe.shadow.scale.setScalar(shadowShrink(height, 0.12, 0.45));
     }
   }
   /** one bone's frame; false once it has sunk away */

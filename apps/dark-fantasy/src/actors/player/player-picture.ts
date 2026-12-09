@@ -5,6 +5,7 @@ import { waveY } from "@df/sim/water.ts";
 import { clamp } from "@df/core/math/scalar.ts";
 import { skinHero } from "@df/runtime/hero/rig.ts";
 import { updateScarf } from "@df/runtime/hero/cloth.ts";
+import { placeShadow, shadowShrink } from "@df/runtime/fx/shadow.ts";
 import { ATTACKS } from "./knight-clips.ts";
 import type { Player } from "./player.ts";
 
@@ -94,8 +95,8 @@ export function animateKnight(knight: Player, dt: number, t: number) {
   const groundY = hit ? knight.pos.y + 0.6 - hit.timeOfImpact : -99;
   knight.groundY = groundY;
   const hgt = Math.max(0, knight.pos.y - groundY),
-    shadowScale = Math.max(0.4, 1.3 - hgt * 0.13);
-  knight.shadow.position.set(knight.pos.x, groundY + 0.03, knight.pos.z);
+    shadowScale = shadowShrink(hgt, 0.13, 0.4);
+  placeShadow(knight.shadow, knight.pos.x, groundY, knight.pos.z);
   knight.shadow.scale.set(shadowScale, 1, shadowScale);
   knight.shadow.visible = hit !== null && hgt < 8 && groundY > surf - 0.05;
   updateScarf(knight.hero, dt, t, Math.max(groundY, -5), knight.swim);

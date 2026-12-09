@@ -6,7 +6,7 @@ import type { RigidBody } from "@dimforge/rapier3d-compat";
 import { mat } from "@df/render/material/material.ts";
 import type { World } from "@df/sim/world.ts";
 import type { Feedback } from "@df/core/fx/feedback.ts";
-import { blobShadow } from "@df/runtime/fx/shadow.ts";
+import { blobShadow, placeShadow } from "@df/runtime/fx/shadow.ts";
 import * as THREE from "three";
 import type { Player } from "../player/player.ts";
 import type { Sfx } from "../../presentation/sfx.ts";
@@ -162,7 +162,7 @@ export function createSkulls(deps: SkullDeps) {
     shadow.scale.setScalar(0.55);
     scene.add(shadow);
     const groundY = world.ground(pos.x, pos.z, pos.y - 0.3, 0.05).y;
-    shadow.position.set(pos.x, groundY + 0.03, pos.z);
+    placeShadow(shadow, pos.x, groundY, pos.z);
     return {
       mesh: skull,
       beam,

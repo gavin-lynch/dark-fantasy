@@ -48,3 +48,17 @@ export function blobShadow(atlas: THREE.Texture) {
   mesh.renderOrder = 1;
   return mesh;
 }
+
+/** sit a blob shadow on the ground under (x, z), just clear of it */
+export function placeShadow(
+  shadow: THREE.Object3D,
+  x: number,
+  groundY: number,
+  z: number
+) {
+  shadow.position.set(x, groundY + 0.03, z);
+}
+
+/** a blob shadow's size as what casts it rises: 1.3 on the ground, shrinking by falloff a metre down to min */
+export const shadowShrink = (height: number, falloff: number, min: number) =>
+  Math.max(min, 1.3 - height * falloff);
