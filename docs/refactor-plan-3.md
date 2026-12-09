@@ -157,6 +157,10 @@ geometry → joint tree → pose map → per-frame animation.
 | 2     | `9d47585` | The house door step is a `solidBox`                                                                                    |
 | 5     | `419b13f` | `Game` (`shell/game.ts`): render, frame systems, step and `window.game` take `Pick<Game, ...>`; main builds one object |
 | 5     | `3cf043c` | One `Setting[]` for the number keys, the System page rows and the tap hit-test                                         |
+| 4     | `2d13503` | `legGait` in core pose maths: the foes' and the people's sine-walk legs                                                |
+| 4     | `4b3b8f0` | The people's loft and small parts through `pageUV` (the last copies)                                                   |
+| 4     | `ec25ee1` | `HeroShape.cloth` (`HeroCloth`): scarf, plume and cloak as the shape's data; `ra` / `rb` gone                          |
+| 4     | `63d7b43` | **Behaviour:** blank's captain hangs no plume (three invisible ribbons fewer)                                          |
 
 ### Deferred (fail byte-identity or the stop rule as they stand)
 
@@ -209,3 +213,12 @@ geometry → joint tree → pose map → per-frame animation.
 - **Legends from the binding map.** The pause page's wording ("JUMP / CLIMB",
   "ROLL (DODGES) / DIVE", "SWORD (CLICK x3)") is copy, not derivable from the
   map; only the glyph letters are, which saves nothing.
+- **One pose applier.** The knight's applier mirrors the side channels' signs,
+  scales the body from `sq` and reads `body.x` as a position; the foes' blends
+  inside its loop and reads `body.x` as a lean. They share no lines; a
+  channel spec covering both is longer than the two.
+- **One mesh part kit.** The people's loft is indexed rings with an angle
+  window; the knight's is skinned triangles round a band centroid. A kit
+  over both would be a switch between them.
+- **An optional sword.** It would put null checks on the knight's path (the
+  trail, the hilt, the step's blade) to save blank a three-line stub.
