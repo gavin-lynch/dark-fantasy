@@ -3,13 +3,14 @@
 // board's roof. The graveyard, the keep, the bridge and the houses are assembled from these, the
 // tilted boxes of shapes.ts and the furniture of furniture.ts.
 import { lanternGlass } from "./furniture.ts";
-import { rectFaces } from "./faces.ts";
+import { rectFaces } from "@df/core/math/frames.ts";
 import { solidBox } from "@df/runtime/world/solid.ts";
 import * as THREE from "three";
 import type { Builder } from "@df/render/mesh/builder.ts";
 import { add, cross, len, mul, sub } from "@df/core/math/vec3.ts";
 import type { World } from "@df/sim/world.ts";
-import type { Hint, OpenMap, OpenSlot, Point3, WallFace } from "./types.ts";
+import type { WallFace } from "@df/core/math/frames.ts";
+import type { Hint, OpenMap, OpenSlot, Point3 } from "./types.ts";
 
 // one wall's run of cells: its start corner, the direction along it, the cell width and its outward normal
 interface WallFrame {

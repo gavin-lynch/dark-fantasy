@@ -4,6 +4,7 @@
 import { clamp, lerp, smoothstep } from "@df/core/math/scalar.ts";
 import type { World } from "@df/sim/world.ts";
 import { FALLS, ISLES, TARN } from "../../content/far-places.ts";
+import { vnoise } from "@df/core/math/noise.ts";
 
 export const VALLEY_X = 20,
   VALLEY_Z = -28,
@@ -17,24 +18,6 @@ export const outside = (x: number, z: number) => {
   );
 };
 
-// value noise
-const hash2 = (i: number, j: number) => {
-  const s = Math.sin(i * 127.1 + j * 311.7) * 43_758.5453;
-  return s - Math.floor(s);
-};
-function vnoise(x: number, z: number) {
-  const i = Math.floor(x),
-    j = Math.floor(z),
-    u = x - i,
-    v = z - j,
-    su = u * u * (3 - 2 * u),
-    sv = v * v * (3 - 2 * v);
-  const a = hash2(i, j),
-    b = hash2(i + 1, j),
-    c = hash2(i, j + 1),
-    d = hash2(i + 1, j + 1);
-  return a + (b - a) * su + (c - a) * sv + (a - b - c + d) * su * sv;
-}
 const fbm = (x: number, z: number, octaves = 4) => {
   let sum = 0,
     amp = 0.5,

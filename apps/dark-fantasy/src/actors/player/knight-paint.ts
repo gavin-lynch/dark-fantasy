@@ -7,6 +7,7 @@ import { ps1Texture } from "@df/render/material/psx.ts";
 import { clamp } from "@df/core/math/scalar.ts";
 import { PAGE_A, PAGE_B, TEX_SIZE } from "./knight-atlas.ts";
 import { bandK, chainK, edgeK, glowCol, joyMask, lameK } from "./knight-kit.ts";
+import { parkMiller } from "@df/core/math/random.ts";
 
 // ---------- hand-painted textures ----------
 const bladeCol = (fromSpine: number, fromMid: number) => {
@@ -24,11 +25,7 @@ const mixc = (
   t: number
 ) => mixHex(a, b, clamp(t, 0, 1));
 function painter(ctx: CanvasRenderingContext2D, seed = 1) {
-  let rngState = seed;
-  const rnd = () => {
-    rngState = (rngState * 16_807) % 2_147_483_647;
-    return (rngState - 1) / 2_147_483_646;
-  };
+  const rnd = parkMiller(seed);
   const plot = (x: number, y: number, col: string, w = 1, h = 1) => {
     ctx.fillStyle = col;
     ctx.fillRect(Math.round(x), Math.round(y), w, h);

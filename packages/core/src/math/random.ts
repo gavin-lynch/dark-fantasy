@@ -17,3 +17,22 @@ export function rng(seed: number): Rng {
 
 export const pick = <T>(rand: Rng, options: readonly T[]): T =>
   options[Math.trunc(rand() * options.length)];
+
+/** Park–Miller's minimal standard (×16807 mod 2³¹ − 1), scaled to [0, 1): the knight's painter's stream */
+export function parkMiller(seed: number): Rng {
+  let state = seed;
+  return () => {
+    state = (state * 16_807) % 2_147_483_647;
+    return (state - 1) / 2_147_483_646;
+  };
+}
+
+/** fract(sin(k * rate) * scale) for k = from, from + 1, ...: a cheap sin-hash stream, not uniform (the trees' sway phases) */
+export function sinStream(from = 1, rate = 91.17, scale = 43_758.5): Rng {
+  let k = from;
+  return () => {
+    const v = Math.sin(k * rate) * scale;
+    k += 1;
+    return v - Math.floor(v);
+  };
+}

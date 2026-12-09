@@ -17,6 +17,8 @@
     "./input/bindings.ts": "./src/input/bindings.ts",
     "./input/intents.ts": "./src/input/intents.ts",
     "./math/bits.ts": "./src/math/bits.ts",
+    "./math/frames.ts": "./src/math/frames.ts",
+    "./math/noise.ts": "./src/math/noise.ts",
     "./math/random.ts": "./src/math/random.ts",
     "./math/ring.ts": "./src/math/ring.ts",
     "./math/scalar.ts": "./src/math/scalar.ts",

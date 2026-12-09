@@ -17,6 +17,7 @@ import { bake } from "@df/render/bake/bake.ts";
 import { Builder } from "@df/render/mesh/builder.ts";
 import { LIGHT, SUN } from "../../content/lights.ts";
 import type { Sfx } from "../../presentation/sfx.ts";
+import { sinStream } from "@df/core/math/random.ts";
 
 const SHAPE = {
   //       height, trunk radius, logs (count, length, radius)
@@ -115,12 +116,7 @@ export class Trees {
       mode: "prelit",
       side: THREE.DoubleSide,
     });
-    let seed = 1;
-    const rnd = () => {
-      seed += 1;
-      const v = Math.sin((seed - 1) * 91.17) * 43_758.5;
-      return v - Math.floor(v);
-    };
+    const rnd = sinStream();
     for (const tree of level.trees) {
       const { s: scale } = tree,
         shape = SHAPE[tree.variant as TreeVariant],

@@ -14,7 +14,6 @@ export interface FireSpot {
   w?: number;
   h?: number;
 }
-export type WallFace = "s" | "n" | "e" | "w";
 export interface OpenSlot {
   at: number;
   k: string;
