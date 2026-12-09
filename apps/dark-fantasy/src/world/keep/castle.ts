@@ -1,3 +1,8 @@
+// Blackspire Keep on its crag: the curtain walls, the four battered corner towers with their verdigris
+// spire and flag, the gatehouse with its portcullis, the west gate out over the gorge with the great
+// bridge coming straight in, the grand stairs inside each side wall, the open belfry (the bell itself is
+// keep.ts's), and the courtyard with its well, braziers, cart, hay, weapon rack, training dummy and
+// statues. KEEP's coordinates are the keep's footprint; everything else reads them from there.
 import type { Site } from "../site.ts";
 import { solidBox } from "@df/runtime/world/solid.ts";
 import * as THREE from "three";

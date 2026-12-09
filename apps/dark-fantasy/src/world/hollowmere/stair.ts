@@ -1,3 +1,7 @@
+// The Grand Stair: three flights of solid stone steps between sloping balustrades with copings; pedestals at
+// the ends of every flight, braziers burning on the landings' corner pillars, banners on poles, stone knights
+// at the top looking down, a paved forecourt at the foot behind the bakery, and an arched gate in the alley
+// that leads to it. (The stair's own geometry — the flights it climbs — is terrain.ts's STAIR.)
 import { archSpandrels } from "../shared/structures.ts";
 import type { Site } from "../site.ts";
 import { solidBox } from "@df/runtime/world/solid.ts";

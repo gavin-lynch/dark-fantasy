@@ -1,3 +1,6 @@
+// The graveyard on the west hill: iron railings, leaning headstones and low tombs, and the stone crypt
+// at the back (it returns the crypt door's spot, where the grave thrall rises). Plus a gibbet by the
+// keep road: a post, an arm and a hanging iron cage.
 import type { Site } from "../site.ts";
 import { solidBox } from "@df/runtime/world/solid.ts";
 import * as THREE from "three";
