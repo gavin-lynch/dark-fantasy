@@ -16,10 +16,11 @@ import { decay } from "@df/core/anim/feel.ts";
 import * as THREE from "three";
 import type { KinematicCharacterController } from "@dimforge/rapier3d-compat";
 import type { Physics } from "@df/sim/physics.ts";
-import { flags, GRAVITY, GROUP, groups, RAPIER } from "@df/sim/rapier.ts";
+import { flags, GROUP, groups, RAPIER } from "@df/sim/rapier.ts";
 import { mat } from "@df/render/material/material.ts";
 import { rng } from "@df/core/math/random.ts";
 import type { World } from "@df/sim/world.ts";
+import { Debris } from "@df/runtime/fx/debris.ts";
 import {
   blobShadow,
   placeShadow,
@@ -31,7 +32,6 @@ import type { Sfx } from "../../presentation/sfx.ts";
 import type { Player } from "../player/player.ts";
 import { page } from "./paint.ts";
 import type {
-  Bone,
   EnemyEvent,
   Foe,
   FoeKind,
@@ -40,7 +40,6 @@ import type {
   SpawnOpts,
 } from "./types.ts";
 import { enter } from "@df/core/time/timed.ts";
-import { sweep } from "@df/core/fx/sweep.ts";
 import { thrallModel, bruteModel, batModel } from "./build.ts";
 import { think } from "./walker-brain.ts";
 import { thinkBat } from "./bat-brain.ts";
@@ -50,7 +49,7 @@ export class Enemies {
   world: World;
   atlas: THREE.Texture;
   controller: KinematicCharacterController;
-  debris: Bone[];
+  debris: Debris;
   ended: boolean;
   events: EnemyEvent[];
   filter: number;
@@ -84,7 +83,7 @@ export class Enemies {
     this.sfx = sfx;
     this.atlas = atlas;
     this.list = [];
-    this.debris = [];
+    this.debris = new Debris(scene, () => this.sfx?.clack?.());
     this.events = [];
     this.ended = false;
     this.controller = walkController(phys.world, FOE_WALK);
@@ -236,24 +235,22 @@ export class Enemies {
     for (const piece of foe.parts) {
       this.scene.attach(piece);
       const upSpeed = foe.kind === "bat" ? 0.5 : 2.5 + Math.random() * 3;
-      this.debris.push({
-        m: piece,
-        v: new THREE.Vector3(
+      this.debris.throw(
+        piece,
+        new THREE.Vector3(
           dir.x * power * (1.5 + Math.random() * 2.5) +
             (Math.random() - 0.5) * 3,
           upSpeed,
           dir.z * power * (1.5 + Math.random() * 2.5) +
             (Math.random() - 0.5) * 3
         ),
-        w: new THREE.Vector3(
+        new THREE.Vector3(
           (Math.random() - 0.5) * 14,
           (Math.random() - 0.5) * 14,
           (Math.random() - 0.5) * 14
         ),
-        gy: foe.kind === "bat" ? this.groundAt(foe.pos) : foe.pos.y,
-        t: 0,
-        f: foe,
-      });
+        foe.kind === "bat" ? this.groundAt(foe.pos) : foe.pos.y
+      );
     }
     this.scene.remove(foe.root);
     if (foe.shadow) {
@@ -361,7 +358,7 @@ export class Enemies {
       this.updateOne(foe, dt, t, active, able, playerPos);
     }
     // bones: thrown, bouncing, settling, then sinking away
-    sweep(this.debris, (bone) => this.updateBone(bone, dt));
+    this.debris.update(dt);
   }
   updateOne(
     foe: Foe,
@@ -410,44 +407,6 @@ export class Enemies {
     placeShadow(foe.shadow, foe.pos.x, groundY, foe.pos.z);
     if (foe.kind === "bat") {
       foe.shadow.scale.setScalar(shadowShrink(height, 0.12, 0.45));
-    }
-  }
-  /** one bone's frame; false once it has sunk away */
-  updateBone(bone: Bone, dt: number) {
-    const { m: mesh } = bone;
-    bone.t += dt;
-    if (bone.t < 4) {
-      this.flyBone(bone, dt);
-    } else if (bone.t < 6) {
-      mesh.position.y -= dt * 0.35;
-    } else {
-      this.scene.remove(mesh);
-      return false;
-    }
-    return true;
-  }
-  flyBone(bone: Bone, dt: number) {
-    const { m: mesh } = bone;
-    bone.v.y -= GRAVITY * 0.9 * dt;
-    mesh.position.addScaledVector(bone.v, dt);
-    mesh.rotation.x += bone.w.x * dt;
-    mesh.rotation.y += bone.w.y * dt;
-    mesh.rotation.z += bone.w.z * dt;
-    if (mesh.position.y >= bone.gy + 0.05) {
-      return;
-    }
-    mesh.position.y = bone.gy + 0.05;
-    if (bone.v.y < -1.2) {
-      bone.v.y *= -0.32;
-      bone.v.x *= 0.55;
-      bone.v.z *= 0.55;
-      bone.w.multiplyScalar(0.5);
-      if (Math.random() < 0.3) {
-        this.sfx?.clack?.();
-      }
-    } else {
-      bone.v.set(0, 0, 0);
-      bone.w.multiplyScalar(0.8);
     }
   }
   // can it step forward this way? (not off a ledge, not into deep water)

@@ -9,6 +9,7 @@
     "./camera/camera.ts": "./src/camera/camera.ts",
     "./combat/hit.ts": "./src/combat/hit.ts",
     "./env/env.ts": "./src/env/env.ts",
+    "./fx/debris.ts": "./src/fx/debris.ts",
     "./fx/glow.ts": "./src/fx/glow.ts",
     "./fx/particles.ts": "./src/fx/particles.ts",
     "./fx/shadow.ts": "./src/fx/shadow.ts",

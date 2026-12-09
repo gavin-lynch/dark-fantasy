@@ -169,15 +169,6 @@ export interface BatIntent {
   sees: boolean;
   able: boolean;
 }
-/** a piece of a destroyed foe, flying, bouncing and sinking */
-export interface Bone {
-  m: THREE.Object3D;
-  v: THREE.Vector3;
-  w: THREE.Vector3;
-  gy: number;
-  t: number;
-  f: Foe;
-}
 
 // what the foes report through the horde's event queue (shell/main.ts
 // dispatches these): die carries the foe's kind, slam/rise/drop a point.
