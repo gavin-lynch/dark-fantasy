@@ -19,7 +19,7 @@ import { WALKS } from "../content/walks.ts";
 import type { Sfx } from "../presentation/sfx.ts";
 import type { GameState, Npc } from "../shell/types.ts";
 import type { Level } from "../world/level.ts";
-import { WATER_Y } from "../world/level.ts";
+import { WATER_Y } from "../content/heights.ts";
 import { placeAt } from "../world/shared/mesh.ts";
 import { animate as animatePerson } from "./people/animate.ts";
 import { makePerson, seat } from "./people/people.ts";

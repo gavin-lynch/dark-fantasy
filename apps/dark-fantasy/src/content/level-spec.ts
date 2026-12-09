@@ -2,6 +2,7 @@
 // engine/world-spec.ts). The dusk's sun, the mere's water level, and where the
 // knight wakes. The assembled structures live in buildLevel(); this is what
 // the engine needs before any of that runs.
+import { WATER_Y } from "./heights.ts";
 import { SUN } from "./lights.ts";
 import { atlasSpec } from "../presentation/painters/atlas.ts";
 import type { WorldSpec } from "@df/runtime/world/world-spec.ts";
@@ -9,7 +10,7 @@ import type { WorldSpec } from "@df/runtime/world/world-spec.ts";
 export const HOLLOWMERE: WorldSpec = {
   sun: SUN,
   grid: { originX: -72, originZ: -120, cell: 2, n: 92 }, // x -72..112, z -120..64
-  waterY: 0, // the mere's surface
+  waterY: WATER_Y,
   spawn: [1.9, 1.0, 8.0],
   spawnYaw: Math.PI,
   atlas: atlasSpec,

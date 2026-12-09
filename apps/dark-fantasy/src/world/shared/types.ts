@@ -36,3 +36,7 @@ export interface PropDef {
 }
 // a box as the level speaks of it: the mesh's options and the collider's in one bag
 export type BoxOpts = MeshBoxOpts & WorldBoxOpts;
+// the code path's fires: every build pass gives its flame a facing vector
+export interface BuiltFire extends FireSpot {
+  dir?: Vec3;
+}

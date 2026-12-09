@@ -620,3 +620,43 @@ export function netRack(
     }
   );
 }
+
+// a sign hung on a bracket beside a door
+export function hangSign(
+  decals: Builder,
+  x: number,
+  y: number,
+  z: number,
+  name: string,
+  axis: string
+) {
+  const size = 0.75,
+    base =
+      axis === "x" ? [x - 0.03, y, z - size / 2] : [x - size / 2, y, z + 0.03];
+  const quad = (offset: number) => {
+    const farCorner =
+      axis === "x"
+        ? add(base, [offset, 0, size])
+        : add(base, [size, 0, offset]);
+    const nearCorner =
+      axis === "x" ? add(base, [offset, 0, 0]) : add(base, [0, 0, offset]);
+    decals.patch(
+      nearCorner,
+      farCorner,
+      add(farCorner, [0, size, 0]),
+      add(nearCorner, [0, size, 0]),
+      {
+        tile: name,
+        uv: "cell",
+        nu: 1,
+        nv: 1,
+        want:
+          axis === "x"
+            ? [offset > 0 ? 1 : -1, 0, 0]
+            : [0, 0, offset > 0 ? 1 : -1],
+      }
+    );
+  };
+  quad(0.06);
+  quad(-0.0);
+}
