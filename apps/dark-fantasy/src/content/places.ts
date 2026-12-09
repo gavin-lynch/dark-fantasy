@@ -22,7 +22,7 @@ export const REGIONS = [
   { name: "BLACKSPIRE KEEP", x0: -21, x1: 21, z0: -105, z1: -69 },
   { name: "THE BLACK MERE", x0: -40, x1: 40, z0: 12.5, z1: 40 },
 ];
-// the fellable trees' placements (std/trees.js builds each one live, so
+// the fellable trees' placements (actors/fauna/trees.ts builds each one live, so
 // they are data, not geometry); the bushes are static emission and ride
 // in the atlas layer's file instead
 export const TREE_SPOTS: [number, number, number][] = [

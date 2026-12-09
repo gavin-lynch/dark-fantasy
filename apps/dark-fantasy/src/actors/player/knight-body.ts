@@ -148,7 +148,7 @@ export function buildBody(body: HeroMesh, hilt: HeroMesh) {
       PAGE_A.gold,
       hangBone
     );
-    // the hilt is its own mesh: it hides while the sword is drawn (main.js shows the sword in his hand instead)
+    // the hilt is its own mesh: it hides while the sword is drawn (the hero anim, @df/runtime/hero/anim.ts, shows the sword in his hand instead)
     box(
       hilt,
       alongHang(0.035),

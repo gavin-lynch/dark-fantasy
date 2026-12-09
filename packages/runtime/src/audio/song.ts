@@ -2,7 +2,7 @@
 // scheduling code: a struck bell defined by its PARTIALS (a "cracked" bell is
 // just inharmonic ratios), and a SONG — a scale of notes, a melody of indices
 // over a rhythm — that a SongPlayer walks, striking one note per step.
-// The game's music is data here (see game/sfx.ts); this file is the grammar.
+// The game's music is data here (see apps/dark-fantasy/src/presentation/score.ts); this file is the grammar.
 import type { Audio } from "./audio.ts";
 
 // one partial of a bell: a ratio of the fundamental and how loud it rings

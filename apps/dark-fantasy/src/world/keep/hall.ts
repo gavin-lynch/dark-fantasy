@@ -25,7 +25,7 @@ import {
 // ---------- the keep, and the great hall inside it ----------
 // Thick walls round a hall of pillars, a carpet up to a dais and an empty throne, braziers, a chandelier and
 // banners. The hall is a room (fade groups 11-15) like the cottages, so the camera can see in; the keep's whole
-// upper body and its roofs are the "roof" group. The great doors are moving meshes in main.js: until the
+// upper body and its roofs are the "roof" group. The great doors are moving meshes in keep.ts: until the
 // finale a fixed collider keeps them shut.
 export const HALL = {
   x0: -12,

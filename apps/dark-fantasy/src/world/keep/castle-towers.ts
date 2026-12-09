@@ -128,7 +128,7 @@ export function cTowers(c: CastleCtx) {
 export function cBell(c: CastleBase) {
   const { builder, cast, decals, deco } = c;
 
-  // --- the bell tower, its belfry open on four sides (the bell itself is a moving mesh: main.js) ---
+  // --- the bell tower, its belfry open on four sides (the bell itself is a moving mesh: keep.ts's) ---
   const bx0 = 14,
     bx1 = 19.6,
     bz0 = -99,

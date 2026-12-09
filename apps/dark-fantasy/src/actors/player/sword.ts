@@ -6,7 +6,7 @@ import type { HudBark } from "@df/runtime/ui/hud-types.ts";
 import type { Spray } from "@df/core/fx/particles.ts";
 import { mat } from "@df/render/material/material.ts";
 import * as THREE from "three";
-// what the sword needs of sound, typed structurally (game/sfx.ts satisfies it)
+// what the sword needs of sound, typed structurally (presentation/sfx.ts satisfies it)
 import type { Feedback } from "@df/core/fx/feedback.ts";
 import type { Hero } from "@df/runtime/hero/rig.ts";
 

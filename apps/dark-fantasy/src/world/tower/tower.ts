@@ -7,7 +7,7 @@
 // Glowing crystals crowd its ledge. You can walk in: flagstones, a beamed ceiling, bookcases, a potion
 // shelf, a desk under the window with an open book and candles, a cauldron over a fire, a crystal ball, a ladder up
 // to a hatch. Its walls fade like the cottages' when the camera looks in (fade groups 16-20, room hi 3). The moving
-// magic (the rune circle, orbiting orbs, floating books, the orrery, the cauldron's glow) is main.js's.
+// magic (the rune circle, orbiting orbs, floating books, the orrery, the cauldron's glow) is magic.ts's.
 import {
   ball,
   bookcases,

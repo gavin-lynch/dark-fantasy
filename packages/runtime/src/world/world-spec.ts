@@ -1,6 +1,6 @@
 // The world spec: the data the engine needs to boot a world, before any
 // content-specific building happens. A game supplies one (see
-// game/level-spec.ts); engine/loadWorld() turns it into the live world and
+// apps/dark-fantasy/src/content/level-spec.ts); loadWorld() (load-world.ts) turns it into the live world and
 // atlas. What the structures ARE, where they stand, and how the level is
 // assembled is content — the game-side buildLevel() compiles that on top of
 // what this boots.

@@ -81,7 +81,7 @@ export function woods(ctx: FarCtx) {
 export function farWater(ctx: FarCtx) {
   const { waterBuilder } = ctx;
   // --- the far water: the lake runs on beyond the valley's own water ---
-  // (the lake's water is one sheet out to the horizon: level.js; only the tarn's is here)
+  // (the lake's water is one sheet out to the horizon: level.ts; only the tarn's is here)
   waterBuilder.patch(
     [TARN.x - 24, TARN.y, TARN.z + 24],
     [TARN.x + 24, TARN.y, TARN.z + 24],

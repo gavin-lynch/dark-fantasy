@@ -215,7 +215,7 @@ export class Sfx extends Audio {
   }
   slashHit(kind: string, broke: boolean) {
     if (kind === "tree") {
-      return; // trees.js chops its own
+      return; // trees.ts chops its own
     }
     if (kind === "thrall" || kind === "bat" || kind === "brute") {
       this.boneHit(broke);

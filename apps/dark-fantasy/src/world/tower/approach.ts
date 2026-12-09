@@ -363,7 +363,7 @@ export function parapets(frame: TowerFrame) {
 export function crystalsOnLedge(frame: TowerFrame) {
   const { crystals, floorY, ledgeR, outerR, outside, towerX, towerZ, world } =
     frame;
-  // ---- crystals growing on the ledge round the tower (their glow: main.js) ----
+  // ---- crystals growing on the ledge round the tower (their glow: magic.ts) ----
   outside.fadeId = 0;
   for (const theta of [0.15, 0.85, 1.6, 2.35, 3.05, 3.75]) {
     const x = towerX + Math.cos(theta) * (outerR + 0.55),

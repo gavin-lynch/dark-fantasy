@@ -189,7 +189,7 @@ export async function buildLevel(
     });
     byWater(site);
     const trees = () => {
-      // --- trees: dead ones in the village and the graveyard, black firs on the ridges (placements only: trees.js
+      // --- trees: dead ones in the village and the graveyard, black firs on the ridges (placements only: actors/fauna/trees.ts
       //     builds each one on its own, so it can be felled) ---
       const TREES = [
         ...TREE_SPOTS.map(([x, z, scale]) => ({
@@ -228,7 +228,7 @@ export async function buildLevel(
     };
     const { TREES } = trees();
     const wizTower = () => {
-      // --- the Stargazer's tower on the mill terrace (tower.js): its own builders, baked outside / inside apart ---
+      // --- the Stargazer's tower on the mill terrace (tower/tower.ts): its own builders, baked outside / inside apart ---
       const towerOut = new Builder(idle),
         towerIn = new Builder(idle);
       const tower = wizardTower({
@@ -415,11 +415,11 @@ export async function buildLevel(
   // arrays (fires, trees, signs, gems, anchors); the static meshes are the
   // glb's; the shared consumers dress them. One thing stays code's: the
   // wizard tower's mechanism — its orrery, vane, windows and the anchors
-  // main.js hangs the magic on — so wizardTower runs against a SCRATCH
+  // magic.ts hangs the magic on — so wizardTower runs against a SCRATCH
   // world seeded with the file's heights. It reads the same ground, but
   // its books (rooms, lights, collision, fires) land on the scratch and
   // are dropped: the real W already carries them. Its room record is then
-  // grafted from the file, so the fade ids main.js queries are the ones
+  // grafted from the file, so the fade ids the rooms (@df/runtime/rooms) query are the ones
   // the baked geometry in the glb actually carries (16..20).
   const dataBuild = (worldState: {
     W: World;

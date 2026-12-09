@@ -193,7 +193,7 @@ export function mere(site: Site) {
   const { water } = site;
   // --- the mere ---
   // one sheet out to the horizon: 4 m cells round the valley, each further one a little bigger (so the texture
-  // never jumps from fine to smeared at a seam); the bed under it is the valley's ground, then far.js's
+  // never jumps from fine to smeared at a seam); the bed under it is the valley's ground, then far.ts's
   const graded = (lo: number, hi: number, fineFrom: number, fineTo: number) => {
     const out: number[] = [];
     for (let v = fineFrom; v <= fineTo + 1e-6; v += 4) {

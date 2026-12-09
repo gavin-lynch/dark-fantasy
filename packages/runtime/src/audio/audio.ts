@@ -4,7 +4,7 @@
 // the two constructs games keep growing by hand: a struck-bell voice defined
 // by its partials, and a SongPlayer that walks a melody of notes over a
 // rhythm. WHAT anything sounds like — the score, the world's wind and sea,
-// every effect — is content (see game/sfx.ts).
+// every effect — is content (see apps/dark-fantasy/src/presentation/sfx.ts).
 
 // start() builds the whole graph at once, so once ctx exists every node does
 function started<T>(node: T | null): T {

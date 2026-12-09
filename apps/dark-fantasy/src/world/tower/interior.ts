@@ -139,7 +139,7 @@ export function bookcases(frame: TowerFrame) {
 
 export function potions(frame: TowerFrame) {
   const { FACE, bottles, floorY, ids, inside, shelf, syaw } = frame;
-  // the potion shelf (the bottles themselves glow: main.js)
+  // the potion shelf (the bottles themselves glow: magic.ts)
   inside.fadeId = ids[FACE[7]];
   for (const shelfH of [1.1, 1.75]) {
     rbox(
@@ -259,7 +259,7 @@ export function desk(frame: TowerFrame) {
 
 export function cauldron(frame: TowerFrame) {
   const { cauldronAt, cauldronY, fires, floorY, inside, room, world } = frame;
-  // the cauldron by the north wall, on three legs over a little fire (its green glow: main.js)
+  // the cauldron by the north wall, on three legs over a little fire (its green glow: magic.ts)
   inside.prism(
     cauldronAt[0],
     cauldronAt[1],

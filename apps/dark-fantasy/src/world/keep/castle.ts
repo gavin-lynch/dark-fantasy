@@ -2,7 +2,8 @@
 // spire and flag, the gatehouse with its portcullis, the west gate out over the gorge with the great
 // bridge coming straight in, the grand stairs inside each side wall, the open belfry (the bell itself is
 // keep.ts's), and the courtyard with its well, braziers, cart, hay, weapon rack, training dummy and
-// statues. KEEP's coordinates are the keep's footprint; everything else reads them from there.
+// statues. KEEP (content/heights.ts) is the keep's footprint; the parts
+// (castle-curtain, -towers, -gates, -court, -stair) all read it.
 import type { Site } from "@df/runtime/world/site.ts";
 import { deco2 } from "../shared/masonry.ts";
 import { solids } from "@df/runtime/world/solid.ts";

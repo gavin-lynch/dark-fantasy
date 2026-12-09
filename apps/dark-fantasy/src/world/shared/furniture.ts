@@ -6,7 +6,7 @@ import { rbox } from "@df/render/mesh/shapes.ts";
 import type { PropDef } from "@df/core/world/data.ts";
 import { wheel } from "@df/render/mesh/decal.ts";
 
-// crates, barrels, pots and balls are physics props (physics.js): the level only says where they start
+// crates, barrels, pots and balls are physics props (@df/runtime/props): the level only says where they start
 export function crate(
   props: PropDef[],
   x: number,

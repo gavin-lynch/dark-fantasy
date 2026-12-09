@@ -85,7 +85,7 @@ export function door(frame: TowerFrame) {
     room,
     springY,
   } = frame;
-  // the door: jambs, an arch filled in at its corners, a soffit (the leaf itself is a physics door: main.js)
+  // the door: jambs, an arch filled in at its corners, a soffit (the leaf itself is a physics door: @df/runtime/props)
   {
     const [outFrom, outTo] = doorS(outerR),
       [inFrom, inTo] = doorS(innerR),
@@ -309,7 +309,7 @@ export function upperDrum(frame: TowerFrame) {
     upperBaseR,
     upperTopR,
   } = frame;
-  // ---- the upper drum, leaning a little; round windows (their glow is main.js's) ----
+  // ---- the upper drum, leaning a little; round windows (their glow is magic.ts's) ----
   outside.prism(ucx, ucz, drumY - 0.2, deckY, upperBaseR, upperTopR, sides, {
     tile: "castle",
     a0: startAngle,

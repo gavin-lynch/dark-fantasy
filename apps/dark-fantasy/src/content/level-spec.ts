@@ -1,5 +1,5 @@
 // Hollowmere's world spec: the data part of the level (see
-// engine/world-spec.ts). The dusk's sun, the mere's water level, and where the
+// @df/runtime/world/world-spec.ts). The dusk's sun, the mere's water level, and where the
 // knight wakes. The assembled structures live in buildLevel(); this is what
 // the engine needs before any of that runs.
 import { WATER_Y } from "./heights.ts";

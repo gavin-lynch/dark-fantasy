@@ -99,7 +99,7 @@ export const WALK: Gait = {
 // Each attack is a few key poses over its length (f from 0 to 1), eased between, laid straight over the joints
 // so the swing is crisp. With the wrist turned down (wrR.x near pi/2) the blade runs on along the arm, so a
 // sweep of the arm out at the side (shR.z) round the body (shR.y) cuts a wide flat arc. win: when it can hit;
-// reach, arc (half-angle) and power are used by player.js.
+// reach, arc (half-angle) and power are read by player-swing.ts.
 const keyPose = (f: number, pose: PoseMap): AttackKey => [f, pose];
 export const ATTACKS: AttackDef[] = [
   {
