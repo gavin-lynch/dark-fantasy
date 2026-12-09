@@ -47,11 +47,12 @@ import { KEEP_Y } from "../content/heights.ts";
 import { HALL } from "./keep/hall.ts";
 import { bush, reeds } from "./shared/furniture.ts";
 import type { PropDef } from "@df/core/world/data.ts";
-import type { FireSpot, Point3 } from "./shared/types.ts";
+import type { Point3 } from "./shared/types.ts";
 import { wizardTower } from "./tower/tower.ts";
 import { steps, turn } from "@df/core/math/ring.ts";
 import { WATER_WAVE } from "@df/core/env/wave.ts";
 import { skyDome } from "@df/render/mesh/dome.ts";
+import { flameCards } from "@df/runtime/fx/glow.ts";
 
 // a gem's x, y (null: on the ground there) and z
 type GemSpot = [number, number | null, number];
@@ -187,37 +188,6 @@ export async function buildLevel(
   // the shared dynamic consumers: the live extras that sit ON the static
   // layer — flames, sails, the boat, the sky dome. Both paths call them;
   // they consume placements, never builder state.
-  const makeFlames = (list: FireSpot[]) => {
-    // --- flames in the oven, the fireplace, the braziers and the torches: crossed cards of the fire tile, added on, scrolling up ---
-    const fireMat = mat({
-      map: atlas,
-      tiled: true,
-      mode: "unlit",
-      blend: "add",
-      scroll: [0, -0.8],
-      side: THREE.DoubleSide,
-      alphaTest: 0.5,
-    });
-    const fireMeshes = list.map((flame) => {
-      const { dir, w, h } = flame;
-      // every fire the build passes (and so the bake) file faces a way and has a size
-      if (!dir || w === undefined || h === undefined) {
-        throw new Error("a flame needs a facing and a size");
-      }
-      const flameBuilder = new Builder();
-      flameBuilder.cards(0, 0, 0, w, h, "fire", {
-        n: 2,
-        a0: Math.atan2(dir[2], dir[0]) + Math.PI / 2,
-        hint: {},
-      });
-      const mesh = new THREE.Mesh(flameBuilder.geometry(), fireMat);
-      mesh.position.fromArray(flame.p);
-      mesh.renderOrder = 2;
-      scene.add(mesh);
-      return mesh;
-    });
-    return { fireMat, fireMeshes };
-  };
   const makeSailsAndBoat = (hub: THREE.Vector3) => {
     // --- moving things: the mill's torn sails and the boat (lit by the GTE lights, not baked) ---
     const sails = new THREE.Group();
@@ -483,7 +453,7 @@ export async function buildLevel(
       towerMeshes();
     };
     meshing();
-    const { fireMat, fireMeshes } = makeFlames(fires);
+    const { fireMat, fireMeshes } = flameCards(scene, atlas, fires);
     const { sails, boatGeo } = makeSailsAndBoat(hub);
     knockAbout(site);
     urnsPotsCrates(site, { deck });
@@ -625,7 +595,7 @@ export async function buildLevel(
     }
     const meshes: Record<string, MatMesh> = {};
     fileLayer(scene, files as Record<string, MatMesh>, meshes);
-    const { fireMat, fireMeshes } = makeFlames(fires);
+    const { fireMat, fireMeshes } = flameCards(scene, atlas, fires);
     const { sails, boatGeo } = makeSailsAndBoat(hub);
     const { dawnSky, sky } = skyPart();
     return {

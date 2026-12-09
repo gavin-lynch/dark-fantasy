@@ -1,8 +1,4 @@
-// The far lands' building pieces, low enough in detail for a backdrop: pitched roofs, lit windows,
-// little houses, round towers and spires, glowing halos, and the ring tiles the ground is laid in.
-import * as THREE from "three";
 import type { Builder } from "@df/render/mesh/builder.ts";
-import { mat } from "@df/render/material/material.ts";
 import type { Rng } from "@df/core/math/random.ts";
 import { lerp } from "@df/core/math/scalar.ts";
 import { bedK } from "../hollowmere/terrain.ts";
@@ -295,31 +291,6 @@ export function spire(
   }
 }
 // a glowing halo (beacons, lamps, wisps): an unlit, added-on lump that pulses
-export function halo(
-  group: THREE.Group<THREE.Object3DEventMap>,
-  pos: number[],
-  col: string,
-  size: number,
-  intensity = 0.5
-) {
-  const mesh = new THREE.Mesh(
-    new THREE.IcosahedronGeometry(1, 0),
-    mat({
-      color: col,
-      mode: "unlit",
-      blend: "add",
-      intensity,
-      fog: false,
-      side: THREE.DoubleSide,
-      depthWrite: false,
-    })
-  );
-  mesh.position.fromArray(pos);
-  mesh.scale.setScalar(size);
-  mesh.renderOrder = 3;
-  group.add(mesh);
-  return mesh;
-}
 
 // one point of a ground ring: out along bearing i until the valley's edge is d metres away; its height and normal
 export function ringPoint(

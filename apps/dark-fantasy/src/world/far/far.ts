@@ -24,7 +24,7 @@ import { duskBase, duskBeacon, duskKeep, duskTowers } from "./duskmourne.ts";
 import { farH, farShore } from "./heights.ts";
 import { chapelIsle, swordIsle } from "./isles.ts";
 import { falls, farWater, ground, moor, woods } from "./lands.ts";
-import { halo } from "./pieces.ts";
+import { halo } from "@df/runtime/fx/glow.ts";
 import { farms, farTown } from "./town.ts";
 import { turn } from "@df/core/math/ring.ts";
 
