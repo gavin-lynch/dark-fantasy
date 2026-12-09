@@ -35,18 +35,13 @@ export class HollowmereProps extends Props {
         [0.62, 0.42],
         [0.66, 0.15],
       ];
-    for (let i = 0; i < prof.length - 1; i += 1) {
-      builder.prism(
-        0,
-        0,
-        prof[i][0] * radius,
-        prof[i + 1][0] * radius,
-        prof[i][1] * radius,
-        prof[i + 1][1] * radius,
-        8,
-        { tile: "pumpkin", top: false, uRep: 1, vRep: 0.3, nv: 1 }
-      );
-    }
+    builder.lathe(
+      0,
+      0,
+      prof.map(([py, pr]) => [py * radius, pr * radius]),
+      8,
+      () => ({ tile: "pumpkin", top: false, uRep: 1, vRep: 0.3, nv: 1 })
+    );
     builder.prism(
       0,
       0,
@@ -121,24 +116,13 @@ export class HollowmereProps extends Props {
         [0.4, 0.15],
         [0.42, 0.15],
       ];
-    for (let i = 0; i < prof.length - 1; i += 1) {
-      builder.prism(
-        0,
-        0,
-        prof[i][0],
-        prof[i + 1][0],
-        prof[i][1],
-        prof[i + 1][1],
-        8,
-        {
-          tile: "urn",
-          top: false,
-          uRep: 1,
-          vRep: (prof[i + 1][0] - prof[i][0]) * 1.2,
-          nv: 1,
-        }
-      );
-    }
+    builder.lathe(0, 0, prof, 8, (height) => ({
+      tile: "urn",
+      top: false,
+      uRep: 1,
+      vRep: height * 1.2,
+      nv: 1,
+    }));
     builder.prism(0, 0, -0.42, -0.42, 0.13, 0.13, 8, {
       tile: "urn",
       bottom: true,

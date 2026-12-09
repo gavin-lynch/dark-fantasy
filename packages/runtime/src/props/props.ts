@@ -222,24 +222,13 @@ export class Props {
         [0.27, 0.12],
         [0.3, 0.14],
       ];
-    for (let i = 0; i < prof.length - 1; i += 1) {
-      builder.prism(
-        0,
-        0,
-        prof[i][0],
-        prof[i + 1][0],
-        prof[i][1],
-        prof[i + 1][1],
-        8,
-        {
-          tile: "clay",
-          top: false,
-          uRep: 1,
-          vRep: (prof[i + 1][0] - prof[i][0]) * 1.6,
-          nv: 1,
-        }
-      );
-    }
+    builder.lathe(0, 0, prof, 8, (height) => ({
+      tile: "clay",
+      top: false,
+      uRep: 1,
+      vRep: height * 1.6,
+      nv: 1,
+    }));
     builder.prism(0, 0, -0.3, -0.3, 0.12, 0.12, 8, {
       tile: "clay",
       bottom: true,

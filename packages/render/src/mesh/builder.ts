@@ -282,6 +282,28 @@ export class Builder {
     }
   }
   // n-sided prism or frustum around a vertical axis
+  /** a lathe: prisms stacked round (centerX, centerZ) through a profile of [y, radius] points, each
+   *  segment with the options seg gives it for its height */
+  lathe(
+    centerX: number,
+    centerZ: number,
+    prof: readonly (readonly number[])[],
+    sides: number,
+    seg: (height: number) => PrismOpts
+  ): void {
+    for (let i = 0; i < prof.length - 1; i += 1) {
+      this.prism(
+        centerX,
+        centerZ,
+        prof[i][0],
+        prof[i + 1][0],
+        prof[i][1],
+        prof[i + 1][1],
+        sides,
+        seg(prof[i + 1][0] - prof[i][0])
+      );
+    }
+  }
   prism(
     centerX: number,
     centerZ: number,
