@@ -13,7 +13,7 @@ import type { Volume } from "@df/core/volumes/volumes.ts";
 import { crosses, VolumeField } from "@df/core/volumes/volumes.ts";
 import type { World } from "@df/sim/world.ts";
 import * as THREE from "three";
-import type { makeHero } from "../hero/rig.ts";
+import type { Hero } from "../hero/rig.ts";
 import { tintHero } from "../hero/rig.ts";
 
 // the slice of the level rooms reads, typed structurally (the game's buildLevel
@@ -46,7 +46,7 @@ export interface RoomsGameStatus {
 export interface RoomsDeps {
   state: RoomsGameStatus;
   level: RoomsLevel;
-  player: { pos: THREE.Vector3; hero: ReturnType<typeof makeHero> };
+  player: { pos: THREE.Vector3; hero: Hero };
   camera: THREE.PerspectiveCamera;
   focus: RoomFocus;
 }

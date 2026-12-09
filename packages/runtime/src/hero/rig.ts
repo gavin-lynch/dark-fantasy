@@ -259,7 +259,7 @@ export function makeHero(
   scene: THREE.Scene,
   shape: HeroShape,
   { sunK = { value: 1 }, amb = 0.34 } = {}
-) {
+): Hero {
   let SHARED = SHARED_BY.get(shape);
   if (!SHARED) {
     SHARED = {

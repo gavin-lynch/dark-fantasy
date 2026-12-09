@@ -22,7 +22,8 @@ import { clamp } from "@df/core/math/scalar.ts";
 import type { MoverSpec } from "@df/sim/mover.ts";
 import type { RigidBody } from "@dimforge/rapier3d-compat";
 import * as THREE from "three";
-import type { Mantle, Player, Prop, StepCtx, StepInput } from "./player.ts";
+import type { Prop } from "@df/sim/physics.ts";
+import type { Mantle, Player, StepCtx, StepInput } from "./player.ts";
 
 const JUMP_V = 7.8,
   RUN = 6.6,

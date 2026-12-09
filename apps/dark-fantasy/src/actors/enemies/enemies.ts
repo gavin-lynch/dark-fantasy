@@ -11,6 +11,8 @@
 // Thralls and brutes are kinematic capsules on Rapier's character controller (steps, slopes, walls, props), and
 // won't walk off a ledge or into deep water. They only think while you're within 70 m, stay on a leash round
 // home, stay destroyed once destroyed (a cleared place stays cleared), and at dawn they all crumble.
+import type { HitDir } from "@df/runtime/combat/hit.ts";
+import type { Prop } from "@df/sim/physics.ts";
 import { turnAt } from "@df/core/motion/locomotion.ts";
 import { decay } from "@df/core/anim/feel.ts";
 import * as THREE from "three";
@@ -40,8 +42,6 @@ import type {
   Foe,
   FoeKind,
   FoeState,
-  HitDir,
-  Prop,
   Rig,
   SpawnOpts,
   WalkerFoe,

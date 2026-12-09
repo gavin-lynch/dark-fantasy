@@ -4,11 +4,9 @@ import type * as THREE from "three";
 import type { PoseMap } from "@df/core/anim/pose.ts";
 import type { Rng } from "@df/core/math/random.ts";
 import type { Collider, RigidBody } from "@dimforge/rapier3d-compat";
-import type { Physics } from "@df/sim/physics.ts";
 import type { Mat } from "@df/render/material/material.ts";
 
 export type Vec2 = [number, number];
-export type Prop = Physics["props"][number];
 export type Axis = "x" | "y" | "z";
 
 export type FoeKind = "thrall" | "brute" | "bat";
@@ -95,11 +93,6 @@ export interface Rig {
   root: THREE.Group;
   J: Record<string, THREE.Object3D>;
   parts: THREE.Object3D[];
-}
-/** the push direction of a hit, on the ground plane */
-export interface HitDir {
-  x: number;
-  z: number;
 }
 
 interface FoeBase {

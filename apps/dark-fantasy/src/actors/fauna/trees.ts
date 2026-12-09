@@ -5,6 +5,7 @@
 // A stump stays.
 
 import { decay } from "@df/core/anim/feel.ts";
+import type { HitDir } from "@df/runtime/combat/hit.ts";
 import type { Props } from "@df/runtime/props/props.ts";
 import type { Physics } from "@df/sim/physics.ts";
 import { RAPIER } from "@df/sim/rapier.ts";
@@ -49,12 +50,6 @@ export interface TreesLevel {
   world: World;
   atlas: THREE.Texture;
   trees: TreePlacement[];
-}
-
-/** The side the knight struck from, in the ground plane. */
-export interface HitDir {
-  x: number;
-  z: number;
 }
 
 export interface TreeItem extends TreePlacement {

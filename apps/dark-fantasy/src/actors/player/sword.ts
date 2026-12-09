@@ -7,12 +7,12 @@ import { mat } from "@df/render/material/material.ts";
 import * as THREE from "three";
 // what the sword needs of sound, typed structurally (game/sfx.ts satisfies it)
 import type { Feedback } from "@df/runtime/fx/feedback.ts";
-import type { makeHero } from "@df/runtime/hero/rig.ts";
+import type { Hero } from "@df/runtime/hero/rig.ts";
 
 /** the swordsman, structurally: where he is, his rig, the swing in progress */
 interface SwordBearer {
   pos: THREE.Vector3;
-  hero: ReturnType<typeof makeHero>;
+  hero: Hero;
   attack: { step: number; t: number } | null;
 }
 

@@ -3,10 +3,10 @@
 // runtime code, so it can be imported from anywhere without cycles.
 import type * as THREE from "three";
 import type { Waypath } from "@df/core/motion/paths.ts";
-import type { makePerson } from "../actors/people/people.ts";
+import type { Person } from "../actors/people/people.ts";
 
 export interface Npc {
-  p: ReturnType<typeof makePerson>;
+  p: Person;
   name: string;
   home: number;
   face: boolean;
@@ -21,7 +21,7 @@ export interface Npc {
   rod?: {
     rod: THREE.Object3D;
     lg: THREE.BufferGeometry;
-    p: ReturnType<typeof makePerson>;
+    p: Person;
   };
   hidden?: boolean;
   walk?: Waypath;

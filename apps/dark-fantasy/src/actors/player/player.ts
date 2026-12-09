@@ -6,11 +6,12 @@ import { decay } from "@df/core/anim/feel.ts";
 import type { Vec3 } from "@df/core/math/vec3.ts";
 import type { JumpGate } from "@df/core/motion/locomotion.ts";
 import { damp, wrapA } from "@df/core/math/scalar.ts";
-import type { Physics } from "@df/sim/physics.ts";
+import type { Physics, Prop } from "@df/sim/physics.ts";
 import { waveY } from "@df/sim/water.ts";
 import { clamp } from "@df/core/math/scalar.ts";
 import type { World } from "@df/sim/world.ts";
 import type { HeroShape } from "@df/runtime/hero/rig.ts";
+import type { Hero } from "@df/runtime/hero/rig.ts";
 import { makeHero, skinHero } from "@df/runtime/hero/rig.ts";
 import { updateScarf } from "@df/runtime/hero/cloth.ts";
 import { KinematicMover } from "@df/sim/mover.ts";
@@ -28,9 +29,6 @@ interface PlayerWorld {
   waterY: number;
   sunlit: (p: [number, number, number]) => boolean;
 }
-
-/** a rigid prop in the physics world (crates, pots, barrels...) */
-export type Prop = Physics["props"][number];
 
 /** the sounds the knight makes (the game's Sfx fits) */
 export interface KnightSfx {
@@ -149,7 +147,7 @@ export class Player {
   groundBody: RigidBody | null;
   grounded: boolean;
   groundY: number;
-  hero: ReturnType<typeof makeHero>;
+  hero: Hero;
   hp: number;
   hurtT: number;
   invulnT: number;
@@ -649,9 +647,6 @@ export class Player {
     }
     const surf = waveY(this.pos.x, this.pos.z, t, this.w.waterY);
     const { anim } = this.hero;
-    if (!anim) {
-      throw new Error("makeHero always gives the hero an anim");
-    }
     anim.update(dt, {
       speed: groundSpeed,
       grounded: this.grounded,
