@@ -118,43 +118,45 @@ geometry → joint tree → pose map → per-frame animation.
 
 ## Progress
 
-| Phase | Commit    | Change                                                                                                                |
-| ----- | --------- | --------------------------------------------------------------------------------------------------------------------- |
-| 1     | `33dff0d` | Enemy `Pose` is core's `PoseMap`                                                                                      |
-| 1     | `8b75f2a` | Level `BoxOpts` = mesh + collider options; `FireSpot`/`Vec3` declared once; collision flags out of render's `BoxOpts` |
-| 1     | `44b7110` | Runtime `Room`/`RoomDoor` are core's; `DoorSpec` picks from `RoomDoor`                                                |
-| 1     | `60b1233` | The rig's bone tuple is `Tuple3`                                                                                      |
-| 1     | `26755c4` | Seeded `rng` in `core/math` (psx keeps a standalone copy, a test holds the two streams equal)                         |
-| 1     | `7ca3918` | `KEEP_Y` in `content/heights.ts`; `FoeEntry` beside the enemies                                                       |
-| 1     | `56147df` | Stale package names in the README and comments                                                                        |
-| 2     | `c9af773` | `decay` at 17 hand-written sites                                                                                      |
-| 2     | `82ad992` | `turnAt`: the capped turn (foes ×2, the shark)                                                                        |
-| 3     | `6cf6bd9` | `solidBox` in runtime (25 adjacent identical mesh + collider pairs)                                                   |
-| 3     | `bfd9388` | `level.ts`'s code build split into `hollowmere/` passes over a `Site`; `WATER_Y` in `content/heights.ts`              |
-| 3     | `8353a7a` | `tower.ts` split into its frame and approach / shell / interior passes                                                |
-| 2     | `d23017a` | `rectFaces`: a rectangle's s/n/e/w wall frames (houses, structures)                                                   |
-| 4     | `cf4aa3a` | `BIPED_BONES` / `BIPED_INDEX` in the runtime rig; render `pageUV(size)` (the knight and blank's walker)               |
-| 6     | `245d773` | Harness `modulePage`; `chromeNoise` takes a line count and an ignore list (three bakes)                               |
-| 6     | `244eaf9` | `toAuthoredSlots` beside its inverse `renameAuthoredSlots` (two export pages)                                         |
-| 2     | `0273504` | Castle, hall, bridge, grand stair and graveyard take the `Site`                                                       |
-| 2     | `4b9347b` | `TowerDeps`: the tower stages read builders, decals, world and fires off one frame                                    |
-| 2     | `1576e58` | `signBoard(pen)` under the fish, bread and tankard signs                                                              |
-| 2     | `d7b39d9` | `archSpandrels` (the keep gate, the hall door, the grand stair)                                                       |
-| 4     | `9a1d3d4` | `Builder.lathe` (the runtime pot, the pumpkin, the urn)                                                               |
-| 1     | `d69c525` | `far/bearer` on core `lerp3`                                                                                          |
-| 4     | `8938b9d` | `makeVillager` (four villager sites and the keep ghost)                                                               |
-| 2     | `18215a7` | `pathDist` through `segDist`                                                                                          |
-| 6     | `b43e648` | `clothMesh`: the ribbon and the grid share their mesh setup                                                           |
-| 6     | `4c6519e` | The cloak grid's UVs through `pageUV`                                                                                 |
-| 4     | `d392a67` | `turnedCorners` (`rbox`, the knight kit's `box`)                                                                      |
-| 2     | `23162f0` | Drop the dead `_tree` / `_deadTree`                                                                                   |
-| 2     | `c8ad7cb` | Drop the dead `_pine`                                                                                                 |
-| 5     | `cfc7b40` | `ui/pixel.ts`: the face glyph, its colours and the framed panel, shared by `Hud` and `Touch`                          |
-| 5     | `4157cb8` | `Hud.sprite` (heart, skull) and `Hud.ironFrame` (life embers, soul meter)                                             |
-| 4     | `5fddc87` | `limbs(LimbSpec)` for the thrall and brute arm and leg chains                                                         |
-| 2     | `4355095` | `lanternGlass` (lamp post, door lamp, bakery, stall, graveyard)                                                       |
-| 2     | `e83fb2b` | `snapPainter` (the banner, the enemy page)                                                                            |
-| 2     | `9d47585` | The house door step is a `solidBox`                                                                                   |
+| Phase | Commit    | Change                                                                                                                 |
+| ----- | --------- | ---------------------------------------------------------------------------------------------------------------------- |
+| 1     | `33dff0d` | Enemy `Pose` is core's `PoseMap`                                                                                       |
+| 1     | `8b75f2a` | Level `BoxOpts` = mesh + collider options; `FireSpot`/`Vec3` declared once; collision flags out of render's `BoxOpts`  |
+| 1     | `44b7110` | Runtime `Room`/`RoomDoor` are core's; `DoorSpec` picks from `RoomDoor`                                                 |
+| 1     | `60b1233` | The rig's bone tuple is `Tuple3`                                                                                       |
+| 1     | `26755c4` | Seeded `rng` in `core/math` (psx keeps a standalone copy, a test holds the two streams equal)                          |
+| 1     | `7ca3918` | `KEEP_Y` in `content/heights.ts`; `FoeEntry` beside the enemies                                                        |
+| 1     | `56147df` | Stale package names in the README and comments                                                                         |
+| 2     | `c9af773` | `decay` at 17 hand-written sites                                                                                       |
+| 2     | `82ad992` | `turnAt`: the capped turn (foes ×2, the shark)                                                                         |
+| 3     | `6cf6bd9` | `solidBox` in runtime (25 adjacent identical mesh + collider pairs)                                                    |
+| 3     | `bfd9388` | `level.ts`'s code build split into `hollowmere/` passes over a `Site`; `WATER_Y` in `content/heights.ts`               |
+| 3     | `8353a7a` | `tower.ts` split into its frame and approach / shell / interior passes                                                 |
+| 2     | `d23017a` | `rectFaces`: a rectangle's s/n/e/w wall frames (houses, structures)                                                    |
+| 4     | `cf4aa3a` | `BIPED_BONES` / `BIPED_INDEX` in the runtime rig; render `pageUV(size)` (the knight and blank's walker)                |
+| 6     | `245d773` | Harness `modulePage`; `chromeNoise` takes a line count and an ignore list (three bakes)                                |
+| 6     | `244eaf9` | `toAuthoredSlots` beside its inverse `renameAuthoredSlots` (two export pages)                                          |
+| 2     | `0273504` | Castle, hall, bridge, grand stair and graveyard take the `Site`                                                        |
+| 2     | `4b9347b` | `TowerDeps`: the tower stages read builders, decals, world and fires off one frame                                     |
+| 2     | `1576e58` | `signBoard(pen)` under the fish, bread and tankard signs                                                               |
+| 2     | `d7b39d9` | `archSpandrels` (the keep gate, the hall door, the grand stair)                                                        |
+| 4     | `9a1d3d4` | `Builder.lathe` (the runtime pot, the pumpkin, the urn)                                                                |
+| 1     | `d69c525` | `far/bearer` on core `lerp3`                                                                                           |
+| 4     | `8938b9d` | `makeVillager` (four villager sites and the keep ghost)                                                                |
+| 2     | `18215a7` | `pathDist` through `segDist`                                                                                           |
+| 6     | `b43e648` | `clothMesh`: the ribbon and the grid share their mesh setup                                                            |
+| 6     | `4c6519e` | The cloak grid's UVs through `pageUV`                                                                                  |
+| 4     | `d392a67` | `turnedCorners` (`rbox`, the knight kit's `box`)                                                                       |
+| 2     | `23162f0` | Drop the dead `_tree` / `_deadTree`                                                                                    |
+| 2     | `c8ad7cb` | Drop the dead `_pine`                                                                                                  |
+| 5     | `cfc7b40` | `ui/pixel.ts`: the face glyph, its colours and the framed panel, shared by `Hud` and `Touch`                           |
+| 5     | `4157cb8` | `Hud.sprite` (heart, skull) and `Hud.ironFrame` (life embers, soul meter)                                              |
+| 4     | `5fddc87` | `limbs(LimbSpec)` for the thrall and brute arm and leg chains                                                          |
+| 2     | `4355095` | `lanternGlass` (lamp post, door lamp, bakery, stall, graveyard)                                                        |
+| 2     | `e83fb2b` | `snapPainter` (the banner, the enemy page)                                                                             |
+| 2     | `9d47585` | The house door step is a `solidBox`                                                                                    |
+| 5     | `419b13f` | `Game` (`shell/game.ts`): render, frame systems, step and `window.game` take `Pick<Game, ...>`; main builds one object |
+| 5     | `3cf043c` | One `Setting[]` for the number keys, the System page rows and the tap hit-test                                         |
 
 ### Deferred (fail byte-identity or the stop rule as they stand)
 
@@ -195,3 +197,15 @@ geometry → joint tree → pose map → per-frame animation.
   as many parameters as it has lines.
 - **The deps-bag destructures** (`main.ts` with `debug.ts` and `systems.ts`).
   They wait on the Phase 5 `GameContext` decision.
+- **Phase 5, decided.** The game context is `Game`, a type and not a
+  container: the shell's four builders take `Pick<Game, ...>`; constructors
+  in `actors/` and `world/` keep their own narrow deps so they never import
+  the shell. `System` and `Scheduler` already exist in core and carry the
+  frame's work list; the sim step stays a hand-written sequence (its event
+  drains and blade sampling sit between the updates, which a scheduler would
+  hide).
+- **Camera shots.** The title orbit, pause orbit, finale dolly and debug view
+  are four different two-line placements, one consumer each.
+- **Legends from the binding map.** The pause page's wording ("JUMP / CLIMB",
+  "ROLL (DODGES) / DIVE", "SWORD (CLICK x3)") is copy, not derivable from the
+  map; only the glyph letters are, which saves nothing.
