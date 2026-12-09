@@ -7,7 +7,6 @@
 // have rung. (Osric himself is staged with his magic, world/tower/magic.ts.)
 import * as THREE from "three";
 import { kinematicCapsule } from "@df/sim/mover.ts";
-import { damp, wrapA } from "@df/core/math/scalar.ts";
 import { Waypath } from "@df/core/motion/paths.ts";
 import { mat } from "@df/render/material/material.ts";
 import type { Physics } from "@df/sim/physics.ts";
@@ -23,6 +22,7 @@ import { placeAt } from "../world/shared/mesh.ts";
 import { animate as animatePerson } from "./people/animate.ts";
 import { makeVillager, seat } from "./people/people.ts";
 import type { Player } from "./player/player.ts";
+import { turnEase } from "@df/core/motion/steer.ts";
 
 type Person = Npc["p"];
 
@@ -249,8 +249,7 @@ export function createVillagerAI({
       (x, z, y) => world.ground(x, z, y).y
     );
     if (speed > 0 && heading !== null) {
-      npc.p.root.rotation.y +=
-        wrapA(heading - npc.p.root.rotation.y) * damp(6, dt);
+      npc.p.root.rotation.y = turnEase(npc.p.root.rotation.y, heading, 6, dt);
       body.setNextKinematicTranslation({
         x: pos.x,
         y: pos.y + 0.9,
@@ -285,8 +284,7 @@ export function createVillagerAI({
       } else {
         want = npc.home;
       }
-      person.root.rotation.y +=
-        wrapA(want - person.root.rotation.y) * damp(4, dt);
+      person.root.rotation.y = turnEase(person.root.rotation.y, want, 4, dt);
     }
     animatePerson(person, speed, dt, state.t);
     if (npc.wizard) {

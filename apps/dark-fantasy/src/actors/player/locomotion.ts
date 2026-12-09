@@ -15,7 +15,7 @@ import {
   stickWish,
   turnToward,
 } from "@df/core/motion/locomotion.ts";
-import { damp, wrapA } from "@df/core/math/scalar.ts";
+import { damp } from "@df/core/math/scalar.ts";
 import { flags, GRAVITY, GROUP, groups } from "@df/sim/rapier.ts";
 import { waveY } from "@df/sim/water.ts";
 import { clamp } from "@df/core/math/scalar.ts";
@@ -24,6 +24,7 @@ import type { RigidBody } from "@dimforge/rapier3d-compat";
 import * as THREE from "three";
 import type { Prop } from "@df/sim/physics.ts";
 import type { Mantle, Player, StepCtx, StepInput } from "./player.ts";
+import { yawRate } from "@df/core/motion/steer.ts";
 
 const JUMP_V = 7.8,
   RUN = 6.6,
@@ -459,7 +460,7 @@ function gait(knight: Player, ctx: StepCtx, speed: number) {
       knight.strokeSnd = false;
     }
   }
-  const turn = wrapA(knight.facing - knight.prevFacing) / Math.max(dt, 1e-3);
+  const turn = yawRate(knight.facing, knight.prevFacing, dt);
   knight.prevFacing = knight.facing;
   knight.bank +=
     (clamp(-turn * speed * 0.03, -0.35, 0.35) * (knight.grounded ? 1 : 0.4) -

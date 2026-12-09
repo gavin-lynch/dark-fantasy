@@ -5,7 +5,7 @@
 // All low-poly and flat shaded, painted in code, seen through the half-clear water.
 
 import { turnAt } from "@df/core/motion/locomotion.ts";
-import { damp, wrapA } from "@df/core/math/scalar.ts";
+import { damp } from "@df/core/math/scalar.ts";
 import { mat } from "@df/render/material/material.ts";
 import { ps1Texture } from "@df/render/material/psx.ts";
 import { defineSprite, spriteTex } from "@df/render/texture/textures.ts";
@@ -13,6 +13,7 @@ import * as THREE from "three";
 import type { World } from "@df/sim/world.ts";
 import type { Player } from "../player/player.ts";
 import type { Sfx } from "../../presentation/sfx.ts";
+import { arriveVel, turnEase } from "@df/core/motion/steer.ts";
 
 type SkinPainter = (
   x: number,
@@ -322,8 +323,7 @@ function poseFish(fish: FishActor, dt: number, _t: number, turnRate: number) {
   const speed = fish.v.length();
   if (speed > 0.05) {
     const yaw = Math.atan2(fish.v.x, fish.v.z);
-    fish.m.rotation.y +=
-      wrapA(yaw - fish.m.rotation.y) * damp(6 * turnRate, dt);
+    fish.m.rotation.y = turnEase(fish.m.rotation.y, yaw, 6 * turnRate, dt);
     fish.m.rotation.x =
       -Math.atan2(fish.v.y, Math.hypot(fish.v.x, fish.v.z)) * 0.6;
   }
@@ -539,7 +539,7 @@ export class Fish {
     const want = tgt.sub(fish.p),
       gap = want.length(),
       speed = Math.min(inWater && dist < 3.6 ? 4.5 : 1.6, gap * 2.2);
-    fish.v.lerp(want.multiplyScalar(speed / (gap || 1)), damp(3, dt));
+    arriveVel(fish.v, want, speed / (gap || 1), 3, dt);
     fish.p.addScaledVector(fish.v, dt);
     poseFish(fish, dt, t, 1);
   }
@@ -578,10 +578,7 @@ export class Fish {
     }
     const want = carp.tgt.clone().sub(carp.p),
       gap = want.length();
-    carp.v.lerp(
-      want.multiplyScalar(Math.min(0.55, gap) / (gap || 1)),
-      damp(1.2, dt)
-    );
+    arriveVel(carp.v, want, Math.min(0.55, gap) / (gap || 1), 1.2, dt);
     carp.p.addScaledVector(carp.v, dt);
     poseFish(carp, dt, t, 0.6);
   }

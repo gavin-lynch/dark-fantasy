@@ -47,6 +47,7 @@ import type {
   WalkerFoe,
   WalkerIntent,
 } from "./types.ts";
+import { arriveVel, yawRate } from "@df/core/motion/steer.ts";
 
 type RigKit = ReturnType<Enemies["rig"]>;
 // a walker's arms and legs: shoulder, elbow, wrist off the chest and hip, knee, ankle off the hips, left then right
@@ -1098,11 +1099,13 @@ export class Enemies {
     if (target) {
       const toTarget = target.clone().sub(foe.pos),
         gap = toTarget.length();
-      const want =
-        gap > 0.05
-          ? toTarget.multiplyScalar(Math.min(speed, gap * 4) / gap)
-          : toTarget.set(0, 0, 0);
-      foe.vel.lerp(want, damp(foe.state === "swoop" ? 4 : 3, dt));
+      arriveVel(
+        foe.vel,
+        toTarget,
+        gap > 0.05 ? Math.min(speed, gap * 4) / gap : 0,
+        foe.state === "swoop" ? 4 : 3,
+        dt
+      );
     }
     foe.pos.addScaledVector(foe.vel, dt);
     const floor = this.world.H(foe.pos.x, foe.pos.z) + 0.7;
@@ -1188,7 +1191,7 @@ export class Enemies {
     // the body rides each beat; it pitches into a dive, back for a climb, and banks into turns
     const lift = down ? ease(beat / 0.4) : 1 - ease((beat - 0.4) / 0.6);
     pose["body.y"] = swoop ? 0 : (lift - 0.5) * 0.09;
-    const turn = wrapA(foe.yaw - (foe.prevYaw ?? foe.yaw)) / Math.max(dt, 1e-3);
+    const turn = yawRate(foe.yaw, foe.prevYaw ?? foe.yaw, dt);
     foe.prevYaw = foe.yaw;
     if (swoop) {
       pose["torso.x"] = 0.55;

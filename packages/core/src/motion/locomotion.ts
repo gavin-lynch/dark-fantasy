@@ -5,7 +5,8 @@
 // a captain's carry pace — are the title's. Everything here is three.js-free.
 import { decay } from "../anim/feel.ts";
 import type { Vec3 } from "../math/vec3.ts";
-import { clamp, damp, wrapA } from "../math/scalar.ts";
+import { clamp, wrapA } from "../math/scalar.ts";
+import { turnEase } from "./steer.ts";
 
 /** where on the body a contact sits: under the feet, on the crown, or beside */
 export type Band = "feet" | "head" | "side";
@@ -112,7 +113,7 @@ export const turnToward = (
   z: number,
   rate: number,
   dt: number
-) => facing + wrapA(Math.atan2(x, z) - facing) * damp(rate, dt);
+) => turnEase(facing, Math.atan2(x, z), rate, dt);
 
 /** a heading turned toward the heading `target` at no more than `rate` radians a second */
 export const turnAt = (
