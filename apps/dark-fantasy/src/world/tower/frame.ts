@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import { lerp3, mul, norm } from "@df/core/math/vec3.ts";
 import type { Builder } from "@df/render/mesh/builder.ts";
-import type { World } from "@df/sim/world.ts";
+import type { Site } from "@df/runtime/world/site.ts";
 import type { PointLight, RoomWindow } from "@df/core/world/data.ts";
 import type { WallFace } from "@df/core/math/frames.ts";
 import type { FadeDoor, FireSpot } from "../shared/types.ts";
@@ -14,13 +14,11 @@ export const TOWER = { x: 31.0, z: 24.0 };
 
 // the tower's own two builders (baked apart: the outside, and the room that fades), the level's decals, the
 // collision world and the fires the tower lights
-export interface TowerDeps {
+export type TowerDeps = Pick<Site, "decals" | "world"> & {
   outside: Builder;
   inside: Builder;
-  decals: Builder;
-  world: World;
   fires: FireSpot[];
-}
+};
 
 export function towerFrame({
   outside,

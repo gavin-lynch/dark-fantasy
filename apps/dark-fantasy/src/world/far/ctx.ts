@@ -4,7 +4,7 @@
 // light pools baked into the far ground.
 import type { PointLight } from "@df/core/world/data.ts";
 import type * as THREE from "three";
-import type { Rng } from "@df/core/math/random.ts";
+import type { Site } from "@df/runtime/world/site.ts";
 import type { Builder } from "@df/render/mesh/builder.ts";
 import type { buildLevel } from "../level.ts";
 
@@ -14,11 +14,9 @@ export type FarLevel = Pick<
   "world" | "atlas" | "meshes" | "fireMat"
 > & { farWisps?: number[][] };
 
-export interface FarCtx {
+export interface FarCtx extends Pick<Site, "world" | "rand"> {
   level: FarLevel;
-  world: FarLevel["world"];
   atlas: FarLevel["atlas"];
-  rand: Rng;
   landBuilder: Builder;
   cardBuilder: Builder;
   waterBuilder: Builder;
