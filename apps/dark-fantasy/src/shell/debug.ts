@@ -5,68 +5,41 @@
 // knight somewhere.
 import { uniforms } from "@df/render/material/uniforms.ts";
 import type { Clock } from "@df/core/time/clock.ts";
-import type { ModeStack } from "@df/core/shell/modes.ts";
 import * as THREE from "three";
 import { exposeGame } from "@df/runtime/shell/page.ts";
-import type { GameMode } from "./types.ts";
 import type { Game } from "./game.ts";
 
-export interface DebugDeps
-  extends Pick<
-    Game,
-    | "state"
-    | "player"
-    | "cam"
-    | "camera"
-    | "frame"
-    | "level"
-    | "world"
-    | "gems"
-    | "npcs"
-    | "sfx"
-    | "toggle"
-    | "phys"
-    | "boat"
-    | "enemies"
-    | "far"
-    | "banners"
-    | "embers"
-    | "trees"
-    | "fish"
-    | "startGame"
-  > {
-  step: (dt: number) => void;
-  render: () => void;
-  clock: Clock;
-  modes: Pick<ModeStack<GameMode>, "reset">;
-}
-
-export function exposeDebug({
-  state,
-  player,
-  cam,
-  camera,
-  frame,
-  level,
-  world,
-  gems,
-  npcs,
-  sfx,
-  toggle,
-  phys,
-  boat,
-  enemies,
-  far,
-  banners,
-  embers,
-  trees,
-  fish,
-  step,
-  render,
-  clock,
-  startGame,
-  modes,
-}: DebugDeps) {
+export function exposeDebug(
+  game: Game,
+  {
+    step,
+    render,
+    clock,
+  }: { step: (dt: number) => void; render: () => void; clock: Clock }
+) {
+  const {
+    state,
+    player,
+    cam,
+    camera,
+    frame,
+    level,
+    world,
+    gems,
+    npcs,
+    sfx,
+    toggle,
+    phys,
+    boat,
+    enemies,
+    far,
+    banners,
+    embers,
+    trees,
+    fish,
+    startGame,
+    modes,
+  } = game;
   exposeGame(
     {
       state,

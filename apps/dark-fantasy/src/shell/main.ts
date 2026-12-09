@@ -362,7 +362,7 @@ const game: Game = {
 };
 const view = createRender(game);
 const frameSystems = createFrameSystems(game);
-const step = createGameStep({ ...game, frameSystems });
+const step = createGameStep(game, frameSystems);
 const { render } = view;
 
 // ---------- the loop: logic at 60 Hz, picture at 30 fps (like most PS1 3D games) ----------
@@ -383,4 +383,4 @@ startLoop(clock, {
   frozen: fixedT !== null,
 });
 
-exposeDebug({ ...game, step, render, clock });
+exposeDebug(game, { step, render, clock });

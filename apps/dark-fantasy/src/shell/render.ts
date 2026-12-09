@@ -14,36 +14,21 @@ export interface FogTail {
 }
 export type FogArgs = [string, number, number, FogTail | null];
 
-export type RenderDeps = Pick<
-  Game,
-  | "scene"
-  | "camera"
-  | "frame"
-  | "level"
-  | "state"
-  | "sfx"
-  | "hud"
-  | "feedback"
-  | "player"
-  | "fog"
-  | "ready"
-  | "input"
->;
-
-export function createRender({
-  scene,
-  camera,
-  frame,
-  level,
-  state,
-  sfx,
-  hud,
-  feedback,
-  player,
-  fog: FOG,
-  ready,
-  input,
-}: RenderDeps) {
+export function createRender(game: Game) {
+  const {
+    scene,
+    camera,
+    frame,
+    level,
+    state,
+    sfx,
+    hud,
+    feedback,
+    player,
+    fog: FOG,
+    ready,
+    input,
+  } = game;
   // the camera's fov is always set as it would be for a 4:3 picture; a taller picture (a phone held upright) keeps the
   // same view across and widens the vertical angle to match, so it sees more above and below (applied in render())
   const vfov = (fov: number) =>

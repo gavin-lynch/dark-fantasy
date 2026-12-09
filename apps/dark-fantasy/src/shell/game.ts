@@ -1,6 +1,6 @@
 // The running game as main.ts puts it together: every service, actor and system by the name main gives it. The
-// shell's builders (the picture, the frame's work list, the step, window.game) each take the slice they use, as
-// Pick<Game, ...>, so a service's type is written once here rather than once per builder.
+// shell's builders (the picture, the frame's work list, the step, window.game) each take the game itself and
+// read what they use from it, so a service's type is written once here and nowhere else.
 import type { Feedback } from "@df/core/fx/feedback.ts";
 import type { createFx } from "@df/runtime/fx/particles.ts";
 import type { createRooms } from "@df/runtime/rooms/rooms.ts";

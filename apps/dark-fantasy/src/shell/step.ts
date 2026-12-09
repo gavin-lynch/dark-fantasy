@@ -32,60 +32,31 @@ export const NONE: Controls = {
   attack: false,
 };
 
-export interface StepDeps
-  extends Pick<
-    Game,
-    | "state"
-    | "player"
-    | "cam"
-    | "camera"
-    | "feedback"
-    | "sfx"
-    | "phys"
-    | "enemies"
-    | "trees"
-    | "fish"
-    | "banners"
-    | "magic"
-    | "wizard"
-    | "tower"
-    | "events"
-    | "ripples"
-    | "sword"
-    | "input"
-    | "npcs"
-    | "gems"
-    | "finale"
-    | "updateRooms"
-  > {
-  frameSystems: Scheduler;
-}
-
-export function createGameStep({
-  state,
-  player,
-  cam,
-  camera,
-  feedback,
-  sfx,
-  phys,
-  enemies,
-  trees,
-  fish,
-  banners,
-  magic,
-  wizard,
-  tower,
-  events: { enemyEvents, treeEvents, playerEvents },
-  ripples,
-  sword: { updateTrail, swingAtVillagers, bladeBase: SWB, bladeTip: SWT },
-  input,
-  npcs,
-  gems,
-  finale,
-  updateRooms,
-  frameSystems,
-}: StepDeps) {
+export function createGameStep(game: Game, frameSystems: Scheduler) {
+  const {
+    state,
+    player,
+    cam,
+    camera,
+    feedback,
+    sfx,
+    phys,
+    enemies,
+    trees,
+    fish,
+    banners,
+    magic,
+    wizard,
+    tower,
+    events: { enemyEvents, treeEvents, playerEvents },
+    ripples,
+    sword: { updateTrail, swingAtVillagers, bladeBase: SWB, bladeTip: SWT },
+    input,
+    npcs,
+    gems,
+    finale,
+    updateRooms,
+  } = game;
   const { startGame, togglePause, flipPage } = input;
   const readInput = () => knightInput(input.readIntents());
   let moveYaw = 0,
@@ -154,7 +125,7 @@ export function createGameStep({
     }
     cameraStep(dt, ctl);
 
-    // the per-frame work list, in the order it was declared below
+    // the per-frame work list, in the order systems.ts declares it
     frameSystems.run({ dt, t: state.t, playing });
   }
   // start, pause, and the condition screen's page flip
@@ -185,7 +156,6 @@ export function createGameStep({
   }
   // paused: the knight keeps breathing on the condition screen (standing, whatever he was doing)
   function pausedPose(dt: number) {
-    // paused: the knight keeps breathing on the condition screen (standing, whatever he was doing)
     const savedVel = player.vel.clone(),
       wasGrounded = player.grounded,
       wasSwim = player.swim;
