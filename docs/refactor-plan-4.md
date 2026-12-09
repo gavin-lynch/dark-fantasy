@@ -160,6 +160,9 @@ the pure modules.
 | 5     | `a773ea8` | the shell builders take `Game`; the deps bags go; systems over `game`            |
 | 5     | `a534d16` | `ui/hud-types.ts`; `presentation/score.ts`                                       |
 | 5     | `566f950` | stale `.js` / `engine/` / `game/` references in comments                         |
+| 6     | `23b1f76` | harness `shootPage`, `PORTS` (all six tools)                                     |
+| 6     | `bcdbbd0` | golden page kit: `T`, `checker`, `reporter`                                      |
+| 6     | `5b11af9` | unit tests: core, mesh builder, psx round trip, sim, harness, hero mesh          |
 
 ### Deferred
 
@@ -213,3 +216,8 @@ the pure modules.
 - `Hud` and `Sfx` stay whole classes: the game's screens subclass `Hud`, and
   every effect is called as `sfx.x()`. Their seams are the state shapes and
   the score data, which moved.
+- The tests check pure modules against oracles (native operators,
+  mulberry32, the triangle pair) and against real Rapier worlds; `shootPage`
+  needs Chrome, so the golden and bake runs remain its test.
+- `heroQuad` is two `heroTri` calls by construction; the test pins that
+  contract so blank's quads and the knight's pairs can't drift apart.
