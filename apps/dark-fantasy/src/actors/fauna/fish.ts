@@ -17,6 +17,7 @@ import { arriveVel, turnEase } from "@df/core/motion/steer.ts";
 import { Timer } from "@df/core/time/timer.ts";
 import type { Timed } from "@df/core/time/timed.ts";
 import { enter } from "@df/core/time/timed.ts";
+import { trisGeometry } from "@df/render/mesh/tris.ts";
 
 type SkinPainter = (
   x: number,
@@ -124,25 +125,10 @@ function bodyGeo(bodyLen: number, width: number, height: number) {
     positions.push(...a, ...b, ...tail);
     uv.push(...uvOf(a), ...uvOf(b), ...uvOf(tail));
   }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute(
-    "position",
-    new THREE.Float32BufferAttribute(positions, 3)
-  );
-  geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
-  geometry.computeVertexNormals();
-  return geometry;
+  return trisGeometry(positions, uv);
 }
-function plate(pts: number[][], uvs: number[][]) {
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute(
-    "position",
-    new THREE.Float32BufferAttribute(pts.flat(), 3)
-  );
-  geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs.flat(), 2));
-  geometry.computeVertexNormals();
-  return geometry;
-}
+const plate = (pts: number[][], uvs: number[][]) =>
+  trisGeometry(pts.flat(), uvs.flat());
 
 function makeFish(kind: SkinKind, bodyLen: number) {
   const width = bodyLen * (kind === "shark" ? 0.13 : 0.11);

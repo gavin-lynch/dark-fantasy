@@ -5,6 +5,8 @@ import type { CellName } from "./paint.ts";
 import { CELL } from "./paint.ts";
 import type { BatWing, Vec2, WingPose } from "./types.ts";
 import { ringAngle } from "@df/core/math/ring.ts";
+import { trisGeometry } from "@df/render/mesh/tris.ts";
+import { pageUV } from "@df/render/texture/page.ts";
 
 // ---------- geometry: flat-shaded faces, each mapped into a cell of the page ----------
 /** a vertex: [x, y, z] */
@@ -21,6 +23,12 @@ interface LoftOpts {
   capBot?: boolean;
   a0?: number;
 }
+// the 4x4 page's cells, inset 3% so a cell's edge texels never bleed into its neighbour
+const pageCell = pageUV(4);
+const cellUV = ([cellX, cellY]: Vec2, s: number, t: number): Vec2 => {
+  const [u, v] = pageCell([cellX + 0.03, cellY + 0.03, 0.94, 0.94], s, t);
+  return [u, v];
+};
 type GeometryBuilder = ReturnType<typeof makeGB>;
 function makeGB() {
   return {
@@ -33,8 +41,7 @@ function makeGB() {
     },
     U(cell: CellName, s: number, t: number): Vec2 {
       void this.p;
-      const [cellX, cellY] = CELL[cell];
-      return [(cellX + 0.03 + s * 0.94) / 4, 1 - (cellY + 0.03 + t * 0.94) / 4];
+      return cellUV(CELL[cell], s, t);
     },
     // a b c d going round counter-clockwise seen from outside, a at the bottom left
     quad(
@@ -187,14 +194,7 @@ function makeGB() {
       return this;
     },
     build() {
-      const geometry = new THREE.BufferGeometry();
-      geometry.setAttribute(
-        "position",
-        new THREE.Float32BufferAttribute(this.p, 3)
-      );
-      geometry.setAttribute("uv", new THREE.Float32BufferAttribute(this.uv, 2));
-      geometry.computeVertexNormals(); // not indexed: every face keeps its own normal
-      return geometry;
+      return trisGeometry(this.p, this.uv);
     },
   };
 }
@@ -253,10 +253,7 @@ export function wing(
     uvs: number[] = [],
     cell = CELL.wing;
   const { fur } = CELL;
-  const U = (cellXY: Vec2, s: number, t: number) => [
-    (cellXY[0] + 0.03 + s * 0.94) / 4,
-    1 - (cellXY[1] + 0.03 + t * 0.94) / 4,
-  ];
+  const U = cellUV;
   // the frame, flat (x out, z forward)
   const armDir = 0.28 - sweep * 0.7,
     elbow = [

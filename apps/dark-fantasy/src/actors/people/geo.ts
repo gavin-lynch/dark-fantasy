@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { pageUV } from "@df/render/texture/page.ts";
 import { ATLAS_UNITS, REGIONS } from "./atlas.ts";
+import { trisGeometry } from "@df/render/mesh/tris.ts";
 
 const atPage = pageUV(ATLAS_UNITS);
 
@@ -76,12 +77,7 @@ function loft(
   if (capBot) {
     cap(rings.length - 1, false);
   }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-  geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
-  geometry.setIndex(idx);
-  geometry.computeVertexNormals();
-  return geometry;
+  return trisGeometry(pos, uv, idx);
 }
 
 // shared geometry (the same for everybody; size comes from the root scale)

@@ -16,6 +16,7 @@
     "./mesh/decal.ts": "./src/mesh/decal.ts",
     "./mesh/dome.ts": "./src/mesh/dome.ts",
     "./mesh/shapes.ts": "./src/mesh/shapes.ts",
+    "./mesh/tris.ts": "./src/mesh/tris.ts",
     "./psx/adapters/gui.ts": "./src/psx/adapters/gui.ts",
     "./psx/adapters/png.ts": "./src/psx/adapters/png.ts",
     "./texture/canvas.ts": "./src/texture/canvas.ts",

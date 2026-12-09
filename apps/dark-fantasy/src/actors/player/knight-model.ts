@@ -17,6 +17,7 @@ import {
   ringXY,
   tri,
 } from "./knight-kit.ts";
+import { trisGeometry } from "@df/render/mesh/tris.ts";
 
 // ---------- the model (rest pose, feet at 0, facing +z; x > 0 is his left). About 1.82 m to the helm top.
 const HELM_Y = 1.5; // the helm sits on the neck here
@@ -692,12 +693,5 @@ export function swordGeometry() {
       [0, y, 1.1]
     );
   }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute(
-    "position",
-    new THREE.Float32BufferAttribute(mesh.p, 3)
-  );
-  geometry.setAttribute("uv", new THREE.Float32BufferAttribute(mesh.uv, 2));
-  geometry.computeVertexNormals();
-  return geometry;
+  return trisGeometry(mesh.p, mesh.uv);
 }
