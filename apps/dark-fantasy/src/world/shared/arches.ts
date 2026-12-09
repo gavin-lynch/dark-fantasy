@@ -1,10 +1,15 @@
-// Arches: the solid spandrels that fill the wall around an arched opening.
+// Arches: the solid spandrels that fill the wall around an arched opening, and the fan of
+// triangles that fills a half-round arch's corners.
 import type { Builder } from "@df/render/mesh/builder.ts";
 import type { Point3 } from "./types.ts";
 
 export interface SpandrelSpec {
-  faceZ: number;
-  normalZ: number;
+  /** the axis the wall faces along (default "z"); the opening runs across the other one */
+  axis?: "x" | "z";
+  face: number;
+  normal: number;
+  /** the opening's centre across the wall; -0 (the default) adds nothing, keeping a -0 crown's sign */
+  centre?: number;
   halfW: number;
   springY: number;
   rise: number;
@@ -13,14 +18,16 @@ export interface SpandrelSpec {
   uvScale: number;
 }
 
-// the spandrels of a round-headed opening centred on x = 0 in a wall facing normalZ: on each side, the fan
-// between the arch (springing at springY halfW out, rising rise to the crown over sweep x 90 degrees) and the
-// opening's square corner at cornerY, a hair proud of the face
+// the spandrels of a round-headed opening in a wall facing `normal` along `axis`: on each side, the fan between
+// the arch (springing at springY halfW out from the centre, rising rise to the crown over sweep x 90 degrees)
+// and the opening's square corner at cornerY, a hair proud of the face. UVs run across the wall and up.
 export function archSpandrels(
   builder: Pick<Builder, "tri">,
   {
-    faceZ,
-    normalZ,
+    axis = "z",
+    face,
+    normal,
+    centre = -0,
     halfW,
     springY,
     rise,
@@ -29,30 +36,60 @@ export function archSpandrels(
     uvScale,
   }: SpandrelSpec
 ) {
+  const across = axis === "z" ? 0 : 2,
+    at = (along: number, y: number, depth: number): Point3 =>
+      axis === "z" ? [along, y, depth] : [depth, y, along],
+    uv = (q: number[]) => [q[across] / uvScale, q[1] / uvScale],
+    want = axis === "z" ? [0, 0, normal] : [normal, 0, 0];
   for (const side of [-1, 1]) {
     const pts: Point3[] = [];
     for (let i = 0; i <= 7; i += 1) {
       const frac = i / 7,
         arc = (Math.PI / 2) * sweep;
-      pts.push([
-        side *
-          (halfW - (halfW * (1 - Math.cos(frac * arc))) / (1 - Math.cos(arc))),
-        springY + (rise * Math.sin(frac * arc)) / Math.sin(arc),
-        faceZ + normalZ * 0.01,
-      ]);
+      pts.push(
+        at(
+          centre +
+            side *
+              (halfW -
+                (halfW * (1 - Math.cos(frac * arc))) / (1 - Math.cos(arc))),
+          springY + (rise * Math.sin(frac * arc)) / Math.sin(arc),
+          face + normal * 0.01
+        )
+      );
     }
-    const corner = [side * halfW, cornerY, faceZ + normalZ * 0.01];
+    const corner = at(centre + side * halfW, cornerY, face + normal * 0.01);
     for (let i = 0; i < 7; i += 1) {
       builder.tri(
         corner,
         pts[i],
         pts[i + 1],
-        [corner[0] / uvScale, corner[1] / uvScale],
-        [pts[i][0] / uvScale, pts[i][1] / uvScale],
-        [pts[i + 1][0] / uvScale, pts[i + 1][1] / uvScale],
+        uv(corner),
+        uv(pts[i]),
+        uv(pts[i + 1]),
         "castle",
-        { want: [0, 0, normalZ] }
+        { want }
       );
     }
+  }
+}
+
+// a half-round arch's corners filled in eight steps: each step's triangle runs from the opening's top corner on
+// its side (topA under the first half of the arc, topB under the second) to the arc between the step's angles
+export function archFan(
+  builder: Pick<Builder, "tri">,
+  arc: (angle: number) => number[],
+  topA: number[],
+  topB: number[],
+  uv: (q: number[]) => number[],
+  tile: string,
+  want: readonly number[]
+) {
+  for (let k = 0; k < 8; k += 1) {
+    const arcA = arc((k / 8) * Math.PI),
+      arcB = arc(((k + 1) / 8) * Math.PI),
+      corner = k < 4 ? topA : topB;
+    builder.tri(corner, arcA, arcB, uv(corner), uv(arcA), uv(arcB), tile, {
+      want,
+    });
   }
 }

@@ -187,8 +187,8 @@ export function pilgrimGate(
     [gz0, -1],
   ]) {
     archSpandrels(builder, {
-      faceZ,
-      normalZ,
+      face: faceZ,
+      normal: normalZ,
       halfW: 5.0,
       springY: 4.3,
       rise: 1.4,

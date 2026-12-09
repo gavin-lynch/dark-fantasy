@@ -4,6 +4,7 @@
 // doorArch/doorOpening), and the roof is gabled over the room (houseRoof). enterable() in
 // house-enterable.ts is the shared front door; house-furnish.ts dresses the insides.
 import type { Site } from "@df/runtime/world/site.ts";
+import { archFan } from "../shared/arches.ts";
 import type { RectFace } from "@df/core/math/frames.ts";
 import { solidBox } from "@df/runtime/world/solid.ts";
 import type * as THREE from "three";
@@ -227,16 +228,7 @@ export function doorArch(
       topA = raise(footA, doorH),
       topB = raise(footB, doorH),
       uvq = (q: number[]) => [dot(q, along) / 2, q[1] / 2];
-    for (let i = 0; i < 8; i += 1) {
-      const angA = (i / 8) * Math.PI,
-        angB = ((i + 1) / 8) * Math.PI,
-        corner = i < 4 ? topA : topB,
-        arcA = arc(footA, angA),
-        arcB = arc(footA, angB);
-      builder.tri(corner, arcA, arcB, uvq(corner), uvq(arcA), uvq(arcB), tile, {
-        want: nrm,
-      });
-    }
+    archFan(builder, (angle) => arc(footA, angle), topA, topB, uvq, tile, nrm);
   }
   for (let i = 0; i < 8; i += 1) {
     const angA = (i / 8) * Math.PI,

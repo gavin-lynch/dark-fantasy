@@ -6,7 +6,6 @@ import { brazier } from "../shared/lamps.ts";
 import { decal } from "@df/render/mesh/decal.ts";
 import { archSpandrels } from "../shared/arches.ts";
 import { GLOW } from "../shared/walls.ts";
-import type { Point3 } from "../shared/types.ts";
 import { steps } from "@df/core/math/ring.ts";
 import { wallTorch } from "@df/runtime/rooms/kit.ts";
 
@@ -91,8 +90,8 @@ export function cGate(c: CastleBase) {
   // the pointed arch: spandrels in the top corners of the opening, front and back
   const gateSpandrels = (faceZ: number, normalZ: number) =>
     archSpandrels(builder, {
-      faceZ,
-      normalZ,
+      face: faceZ,
+      normal: normalZ,
       halfW: 2.8,
       springY: KEEP_Y + 3.9,
       rise: KEEP_Y + 6.5 - (KEEP_Y + 3.9),
@@ -208,44 +207,22 @@ export function cWest(c: CastleCtx) {
     });
   });
   deco(WX0 - 0.4, KEEP_Y + 12, wg0, WX0, KEEP_Y + 13, wg1);
-  const westArch = (faceX: number, normalX: number) => {
-    for (const side of [-1, 1]) {
-      const pts: Point3[] = [];
-      for (let i = 0; i <= 7; i += 1) {
-        const t = i / 7,
-          sweep = (Math.PI / 2) * 0.86;
-        pts.push([
-          faceX + normalX * 0.01,
-          KEEP_Y + 3.4 + (2.1 * Math.sin(t * sweep)) / Math.sin(sweep),
-          westGateZ +
-            side *
-              (2.6 - (2.6 * (1 - Math.cos(t * sweep))) / (1 - Math.cos(sweep))),
-        ]);
-      }
-      const corner = [
-        faceX + normalX * 0.01,
-        KEEP_Y + 5.5,
-        westGateZ + side * 2.6,
-      ];
-      for (let i = 0; i < 7; i += 1) {
-        builder.tri(
-          corner,
-          pts[i],
-          pts[i + 1],
-          [corner[2] / 3, corner[1] / 3],
-          [pts[i][2] / 3, pts[i][1] / 3],
-          [pts[i + 1][2] / 3, pts[i + 1][1] / 3],
-          "castle",
-          { want: [normalX, 0, 0] }
-        );
-      }
-    }
-  };
   for (const [faceX, normalX] of [
     [WX0, -1],
     [-halfWidth + wallThick, 1],
   ]) {
-    westArch(faceX, normalX);
+    archSpandrels(builder, {
+      axis: "x",
+      face: faceX,
+      normal: normalX,
+      centre: westGateZ,
+      halfW: 2.6,
+      springY: KEEP_Y + 3.4,
+      rise: 2.1,
+      cornerY: KEEP_Y + 5.5,
+      sweep: 0.86,
+      uvScale: 3,
+    });
   }
   twoSided.patch(
     [-halfWidth - 1.6, KEEP_Y + 3.0, wg0],

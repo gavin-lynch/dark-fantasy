@@ -2,6 +2,7 @@
 // buttresses, the arched stone bridge from the terrace on its piers, the landing at the door with its parapets
 // and lamps, and the glowing crystals crowding the ledge. Passes over the tower's frame (frame.ts).
 import { rbox } from "@df/render/mesh/shapes.ts";
+import { archFan } from "../shared/arches.ts";
 import { lamp } from "../shared/lamps.ts";
 import type { TowerFrame } from "./frame.ts";
 import { solidBox } from "@df/runtime/world/solid.ts";
@@ -203,23 +204,11 @@ export function arches(frame: TowerFrame) {
       const topL = [x, bot, zFrom],
         topR = [x, bot, zTo],
         uvq = (q: number[]) => [q[2] / 2, q[1] / 2];
-      for (let k = 0; k < 8; k += 1) {
-        const arcA = arc(x, (k / 8) * Math.PI),
-          arcB = arc(x, ((k + 1) / 8) * Math.PI),
-          corner = k < 4 ? topL : topR;
-        outside.tri(
-          corner,
-          arcA,
-          arcB,
-          uvq(corner),
-          uvq(arcA),
-          uvq(arcB),
-          "castle",
-          {
-            want: [normalX, 0, 0],
-          }
-        );
-      }
+      archFan(outside, (th) => arc(x, th), topL, topR, uvq, "castle", [
+        normalX,
+        0,
+        0,
+      ]);
     }
     for (let k = 0; k < 8; k += 1) {
       const a = arc(towerX - halfW, (k / 8) * Math.PI),

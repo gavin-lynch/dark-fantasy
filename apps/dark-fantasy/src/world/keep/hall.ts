@@ -69,8 +69,8 @@ export function keepHall(site: Site, fires: FireSpot[]) {
       [z1 - wall, -1],
     ]) {
       archSpandrels(builder, {
-        faceZ,
-        normalZ,
+        face: faceZ,
+        normal: normalZ,
         halfW: door,
         springY: KEEP_Y + 4.4,
         rise: 1.6,
