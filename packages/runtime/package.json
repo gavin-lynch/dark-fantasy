@@ -14,6 +14,7 @@
     "./fx/shadow.ts": "./src/fx/shadow.ts",
     "./hero/anim.ts": "./src/hero/anim.ts",
     "./hero/cloth.ts": "./src/hero/cloth.ts",
+    "./hero/kit.ts": "./src/hero/kit.ts",
     "./hero/mesh.ts": "./src/hero/mesh.ts",
     "./hero/rig.ts": "./src/hero/rig.ts",
     "./input/devices.ts": "./src/input/devices.ts",

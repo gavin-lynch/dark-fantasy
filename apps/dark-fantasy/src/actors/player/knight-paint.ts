@@ -6,8 +6,77 @@ import { mixHex, shadeRgb } from "@df/render/texture/paint.ts";
 import { ps1Texture } from "@df/render/material/psx.ts";
 import { clamp } from "@df/core/math/scalar.ts";
 import { PAGE_A, PAGE_B, TEX_SIZE } from "./knight-atlas.ts";
-import { bandK, chainK, edgeK, glowCol, joyMask, lameK } from "./knight-kit.ts";
 import { parkMiller } from "@df/core/math/random.ts";
+
+// ---------- the masks that pick the trim, the lames, the mail and the glow ----------
+const edgeK = (
+  y: number,
+  y0: number,
+  y1: number,
+  k0: number,
+  k1: number,
+  mid = 1
+) => {
+  if (y === y0) {
+    return k0;
+  }
+  if (y === y1) {
+    return k1;
+  }
+  return mid;
+};
+const bandK = (
+  y: number,
+  a: number,
+  b: number,
+  ka: number,
+  kb: number,
+  mid = 1
+) => {
+  if (y === a) {
+    return ka;
+  }
+  if (y > b) {
+    return kb;
+  }
+  return mid;
+};
+const glowCol = (dist: number) => {
+  if (dist < 0.3) {
+    return "#fffaf0";
+  }
+  if (dist < 0.6) {
+    return "#ffe0a0";
+  }
+  return "#ff9a4a";
+};
+const joyMask = (dy: number, r: number) => {
+  if (dy > 0.5) {
+    return 2;
+  }
+  if (Math.abs(r - 4) < 1.4) {
+    return 0.5;
+  }
+  return 2;
+};
+const lameK = (row: number) => {
+  if (row === 0) {
+    return 1.25;
+  }
+  if (row === 6) {
+    return 0.55;
+  }
+  return 1;
+};
+const chainK = (x: number, y: number) => {
+  if (y === 54 || y === 59) {
+    return 0.7;
+  }
+  if ((x + y) % 6 < 3) {
+    return 1.1;
+  }
+  return 0.9;
+};
 
 // ---------- hand-painted textures ----------
 const bladeCol = (fromSpine: number, fromMid: number) => {

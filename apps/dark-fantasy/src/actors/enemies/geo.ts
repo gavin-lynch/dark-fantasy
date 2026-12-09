@@ -1,6 +1,6 @@
 // The foes' geometry: flat-shaded boxes and lofts each mapped into a cell of the page, the bat's
 // wing rebuilt from its bones every frame, and the parts of each kind, built once.
-import * as THREE from "three";
+import type * as THREE from "three";
 import type { CellName } from "./paint.ts";
 import { CELL } from "./paint.ts";
 import type { BatWing, Vec2, WingPose } from "./types.ts";
@@ -198,35 +198,6 @@ function makeGB() {
     },
   };
 }
-// mirror a geometry left to right (and turn its triangles round so they still face out)
-function _mirrorX(geometry: THREE.BufferGeometry) {
-  const positions = geometry.attributes.position;
-  for (let i = 0; i < positions.count; i += 1) {
-    positions.setX(i, -positions.getX(i));
-  }
-  const order: number[] = [];
-  for (let i = 0; i < positions.count; i += 3) {
-    order.push(i, i + 2, i + 1);
-  }
-  return reorder(geometry, order);
-}
-function reorder(geometry: THREE.BufferGeometry, order: number[]) {
-  const out = new THREE.BufferGeometry();
-  for (const name of ["position", "uv"]) {
-    const attr = geometry.attributes[name],
-      { itemSize } = attr,
-      arr = new Float32Array(order.length * itemSize);
-    order.forEach((from: number, i: number) => {
-      for (let c = 0; c < itemSize; c += 1) {
-        arr[i * itemSize + c] = attr.array[from * itemSize + c];
-      }
-    });
-    out.setAttribute(name, new THREE.BufferAttribute(arr, itemSize));
-  }
-  out.computeVertexNormals();
-  return out;
-}
-
 // ---------- a bat's wing, built from its frame of bones every frame ----------
 // Left wing (+x) in the torso's space: the upper arm runs out and a little forward from the shoulder, the forearm
 // angles back as the wing folds, three fingers fan from the wrist, and the membrane is stretched from the fingers
