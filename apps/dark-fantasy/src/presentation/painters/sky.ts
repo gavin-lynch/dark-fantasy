@@ -4,7 +4,8 @@ import * as THREE from "three";
 import { canvas2d, texFromCanvas } from "@df/render/texture/canvas.ts";
 import { pick } from "@df/core/math/random.ts";
 import type { Rng } from "@df/core/math/random.ts";
-import { ps1Texture, rng } from "@df/render/material/psx.ts";
+import { rng } from "@df/core/math/random.ts";
+import { ps1Texture } from "@df/render/material/psx.ts";
 import type { Ctx } from "./kit.ts";
 
 // ---------- sky: a band that wraps round the dome; v = 0 is 30 degrees below the horizon, 1 the zenith ----------

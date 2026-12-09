@@ -2,7 +2,7 @@
 // a swallowtail hem with gold tassels — the picture the runtime's banner (see
 // @df/runtime/props/banner.ts) flutters. 64 x 128, colour 0 (see-through) cuts the
 // swallowtail.
-import { rng } from "@df/render/material/psx.ts";
+import { rng } from "@df/core/math/random.ts";
 import { ps1Texture } from "@df/render/material/psx.ts";
 import { defineSprite, spriteTex } from "@df/render/texture/textures.ts";
 

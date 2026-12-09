@@ -14,7 +14,7 @@ import * as THREE from "three";
 import { bake } from "@df/render/bake/bake.ts";
 import { Builder } from "@df/render/mesh/builder.ts";
 import { mat } from "@df/render/material/material.ts";
-import { rng } from "@df/render/material/psx.ts";
+import { rng } from "@df/core/math/random.ts";
 import type { World } from "@df/sim/world.ts";
 import { DUSK, FALLS, STONES, WATCH } from "../../content/far-places.ts";
 import { LIGHT, SUN } from "../../content/lights.ts";

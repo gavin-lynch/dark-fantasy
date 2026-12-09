@@ -3,7 +3,8 @@
 import type * as THREE from "three";
 import { shadeRgb } from "@df/render/texture/paint.ts";
 import { pick } from "@df/core/math/random.ts";
-import { ps1Texture, rng } from "@df/render/material/psx.ts";
+import { rng } from "@df/core/math/random.ts";
+import { ps1Texture } from "@df/render/material/psx.ts";
 import { defineSprite, spriteTex } from "@df/render/texture/textures.ts";
 import type { Vec2 } from "./types.ts";
 

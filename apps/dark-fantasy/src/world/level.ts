@@ -11,7 +11,7 @@ import { loadWorld } from "@df/runtime/world/load-world.ts";
 import type { MooringLine } from "@df/runtime/props/props.ts";
 import type { MatMesh } from "@df/render/material/material.ts";
 import { mat } from "@df/render/material/material.ts";
-import { rng } from "@df/render/material/psx.ts";
+import { rng } from "@df/core/math/random.ts";
 import { World } from "@df/sim/world.ts";
 import type { WorldSpec } from "@df/runtime/world/world-spec.ts";
 import { add, mul, norm } from "@df/core/math/vec3.ts";

@@ -4,7 +4,8 @@
 // in as a spec (from the game's presentation/painters/atlas.ts); this file only knows how to
 // lay out, paint and quantize a grid of tiles.
 import * as THREE from "three";
-import { ps1Texture, rng } from "../material/psx.ts";
+import { rng } from "@df/core/math/random.ts";
+import { ps1Texture } from "../material/psx.ts";
 import { canvas2d, canvasTex, texFromCanvas } from "./canvas.ts";
 
 const ATLAS_W = 512,

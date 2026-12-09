@@ -19,7 +19,7 @@ import { clamp, damp, ease, wrapA } from "@df/core/math/scalar.ts";
 import type { Physics } from "@df/sim/physics.ts";
 import { flags, GRAVITY, GROUP, groups, RAPIER } from "@df/sim/rapier.ts";
 import { mat } from "@df/render/material/material.ts";
-import { rng } from "@df/render/material/psx.ts";
+import { rng } from "@df/core/math/random.ts";
 import type { World } from "@df/sim/world.ts";
 import { blobShadow } from "@df/runtime/fx/shadow.ts";
 import { kinematicCapsule, walkController } from "@df/sim/mover.ts";

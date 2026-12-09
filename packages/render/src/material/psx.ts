@@ -10,7 +10,6 @@ export {
   RES,
   ps1Texture,
   renameAuthoredSlots,
-  rng,
 } from "../psx/index.ts";
 export type {
   ContextFeatureName,

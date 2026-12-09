@@ -9,7 +9,7 @@ import type { CycleKeys } from "@df/core/anim/pose.ts";
 import type { Gait, HeroClips } from "@df/runtime/hero/anim.ts";
 import type { BoneDef, HeroMesh, HeroShape } from "@df/runtime/hero/rig.ts";
 import { canvas2d, texFromCanvas } from "@df/render/texture/canvas.ts";
-import { rng } from "@df/render/material/psx.ts";
+import { rng } from "@df/core/math/random.ts";
 import * as THREE from "three";
 
 const TS = 128;

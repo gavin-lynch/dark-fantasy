@@ -6,7 +6,7 @@
 // the great bridge straight into the keep's west gate. This module shapes that valley into the height
 // field (W.heights, which world.ts's queries read) and lays down its ground tiles.
 import type { Rng } from "@df/core/math/random.ts";
-import { rng } from "@df/render/material/psx.ts";
+import { rng } from "@df/core/math/random.ts";
 import { cross, norm, sub } from "@df/core/math/vec3.ts";
 import { clamp, smoothstep } from "@df/core/math/scalar.ts";
 import type { Builder } from "@df/render/mesh/builder.ts";
