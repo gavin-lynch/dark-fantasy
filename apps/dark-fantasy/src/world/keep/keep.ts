@@ -160,9 +160,8 @@ export function createKeep(deps: KeepDeps) {
     person.root.traverse((obj) => {
       const mesh = obj as MatMesh;
       if (mesh.isMesh) {
-        const map = mesh.material.uniforms?.map?.value;
         mesh.material = mat({
-          map,
+          map: mesh.material.texture,
           mode: "unlit",
           blend: "add",
           color: "#8ac8ff",

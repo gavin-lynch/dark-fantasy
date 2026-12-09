@@ -83,6 +83,8 @@ export function mat(opts: MatOpts = {}) {
     features: { affineLight: true },
   });
   const material = Object.assign(base, {
+    /** the texture it was minted with, whichever backend holds it */
+    texture: opts.map ?? null,
     setColor(color: THREE.ColorRepresentation, scale = 1) {
       const parsed = new THREE.Color(color);
       base.uniforms.uColor.value.set(
