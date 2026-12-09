@@ -5,11 +5,12 @@ import type { WorldBoxOpts } from "@df/sim/world.ts";
 import type { RoomDoor } from "@df/core/world/data.ts";
 
 export type { Hint, PatchOpts, PrismOpts } from "@df/render/mesh/builder.ts";
-export type Vec3 = number[];
+/** an [x, y, z] the builders fill in (core's Triple is the read-only view; core's Point3 is {x, y, z}) */
+export type Point3 = number[];
 // a fire for the flame sprites: where it burns, how big, and which way its card faces (none: camera-facing)
 export interface FireSpot {
-  p: Vec3;
-  dir?: Vec3 | false | null;
+  p: Point3;
+  dir?: Point3 | false | null;
   w?: number;
   h?: number;
 }
@@ -38,7 +39,7 @@ export interface PropDef {
 export type BoxOpts = MeshBoxOpts & WorldBoxOpts;
 // the code path's fires: every build pass gives its flame a facing vector
 export interface BuiltFire extends FireSpot {
-  dir?: Vec3;
+  dir?: Point3;
 }
 // a door in a faded wall: core's RoomDoor with its wall's fade id always known
 export type FadeDoor = RoomDoor & { fade: number };

@@ -1,12 +1,12 @@
 // A rectangle's four wall faces, as the walled buildings walk them: each from the corner on its left seen from
 // outside, along the wall to its right, with its length and its outward normal.
-import type { Vec3, WallFace } from "./types.ts";
+import type { Point3, WallFace } from "./types.ts";
 
 export interface RectFace {
-  o: Vec3;
-  u: Vec3;
+  o: Point3;
+  u: Point3;
   L: number;
-  out: Vec3;
+  out: Point3;
 }
 
 export function rectFaces(

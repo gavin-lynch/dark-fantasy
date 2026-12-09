@@ -13,7 +13,7 @@ import { KEEP_Y } from "../../content/heights.ts";
 import { brazier, cart, decal, statue } from "../shared/furniture.ts";
 import { rbox } from "../shared/shapes.ts";
 import { archSpandrels, GLOW } from "../shared/structures.ts";
-import type { BoxOpts, FireSpot, Vec3 } from "../shared/types.ts";
+import type { BoxOpts, FireSpot, Point3 } from "../shared/types.ts";
 
 // one outer face of the curtain wall: its run along `axis`, the fixed coordinate across it, and which way is out
 interface WallEdge {
@@ -641,7 +641,7 @@ export function castle(site: Site, fires: FireSpot[]) {
     deco(WX0 - 0.4, KEEP_Y + 12, wg0, WX0, KEEP_Y + 13, wg1);
     const westArch = (faceX: number, normalX: number) => {
       for (const side of [-1, 1]) {
-        const pts: Vec3[] = [];
+        const pts: Point3[] = [];
         for (let i = 0; i <= 7; i += 1) {
           const t = i / 7,
             sweep = (Math.PI / 2) * 0.86;

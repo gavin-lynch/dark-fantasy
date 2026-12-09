@@ -10,13 +10,13 @@ import type { Physics } from "@df/sim/physics.ts";
 import { RAPIER } from "@df/sim/rapier.ts";
 import type { MatMesh } from "@df/render/material/material.ts";
 import { mat } from "@df/render/material/material.ts";
-import type { makePerson } from "../../actors/people/people.ts";
+import type { Person } from "../../actors/people/people.ts";
 import { makeVillager, seat } from "../../actors/people/people.ts";
 import { KEEP_Y } from "../../content/heights.ts";
 import { HALL } from "./hall.ts";
 
 export interface GhostNpc {
-  p: ReturnType<typeof makePerson>;
+  p: Person;
   name: string;
   home: number;
   face: boolean;

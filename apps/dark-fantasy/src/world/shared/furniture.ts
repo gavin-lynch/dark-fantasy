@@ -7,7 +7,7 @@ import type { Builder, PrismOpts } from "@df/render/mesh/builder.ts";
 import { add, cross, mul, norm } from "@df/core/math/vec3.ts";
 import type { World } from "@df/sim/world.ts";
 import { rbox } from "./shapes.ts";
-import type { FireSpot, Hint, PropDef, Vec3 } from "./types.ts";
+import type { FireSpot, Hint, PropDef, Point3 } from "./types.ts";
 
 // crates, barrels, pots and balls are physics props (physics.js): the level only says where they start
 let PROPS: PropDef[] = [];
@@ -226,7 +226,7 @@ export function rock(
 export function decal(
   builder: Pick<Builder, "patch">,
   center: readonly number[],
-  out: Vec3,
+  out: Point3,
   width: number,
   height: number,
   tile: string,

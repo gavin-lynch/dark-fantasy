@@ -47,7 +47,7 @@ import {
   resetProps,
 } from "./shared/furniture.ts";
 import { CHIMNEYS } from "./shared/structures.ts";
-import type { FireSpot, Vec3 } from "./shared/types.ts";
+import type { FireSpot, Point3 } from "./shared/types.ts";
 import { wizardTower } from "./tower/tower.ts";
 
 // a gem's x, y (null: on the ground there) and z
@@ -79,11 +79,11 @@ function boatGeometry() {
     [2.6, 0.08, 1.0, 0.8],
   ];
   const sec = ([z, w, top, bot]: [number, number, number, number]) => [
-    [-w, top, z] as Vec3,
-    [-w * 0.92, (top + bot) / 2 + 0.1, z] as Vec3,
-    [0, bot - 0.15, z] as Vec3,
-    [w * 0.92, (top + bot) / 2 + 0.1, z] as Vec3,
-    [w, top, z] as Vec3,
+    [-w, top, z] as Point3,
+    [-w * 0.92, (top + bot) / 2 + 0.1, z] as Point3,
+    [0, bot - 0.15, z] as Point3,
+    [w * 0.92, (top + bot) / 2 + 0.1, z] as Point3,
+    [w, top, z] as Point3,
   ];
   const sections = stations.map((station) =>
     sec(station as [number, number, number, number])

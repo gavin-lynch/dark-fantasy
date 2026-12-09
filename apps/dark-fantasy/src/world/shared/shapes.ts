@@ -4,7 +4,7 @@ import * as THREE from "three";
 import type { Builder } from "@df/render/mesh/builder.ts";
 import { cross, len, norm, sub } from "@df/core/math/vec3.ts";
 import type { World, WorldBoxOpts } from "@df/sim/world.ts";
-import type { BoxOpts, Hint, PatchOpts, PrismOpts, Vec3 } from "./types.ts";
+import type { BoxOpts, Hint, PatchOpts, PrismOpts, Point3 } from "./types.ts";
 
 // the options halfTurn mirrors: a box's or a patch's
 type MirrorOpts = Omit<BoxOpts, "tile"> & PatchOpts;
@@ -107,10 +107,10 @@ export function halfTurn(cx: number, cz: number) {
       p[1],
       mirrorZ(p[2]),
     ];
-  function mirrorDir(v: readonly number[]): Vec3;
+  function mirrorDir(v: readonly number[]): Point3;
   function mirrorDir<F extends false | null | undefined>(
     v: readonly number[] | F
-  ): Vec3 | F;
+  ): Point3 | F;
   function mirrorDir(v: readonly number[] | false | null | undefined) {
     return v && [-v[0], v[1], -v[2]];
   }

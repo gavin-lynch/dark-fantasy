@@ -5,7 +5,7 @@ import type { Site } from "../site.ts";
 import { norm } from "@df/core/math/vec3.ts";
 import { KEEP_Y } from "../../content/heights.ts";
 import { brazier, decal, deco2 } from "../shared/furniture.ts";
-import type { FireSpot, Vec3 } from "../shared/types.ts";
+import type { FireSpot, Point3 } from "../shared/types.ts";
 
 // ---------- the great bridge over the gorge ----------
 // A viaduct of dark stone 21 m long and 15 m above the gorge floor: three tall arches on two battered piers, a
@@ -121,7 +121,7 @@ export function bridge(site: Site, fires: FireSpot[]) {
       rightX: number,
       centerX: number,
       centerY: number,
-      pts: Vec3[],
+      pts: Point3[],
       faceZ: number,
       normalZ: number
     ) => {
@@ -179,7 +179,7 @@ export function bridge(site: Site, fires: FireSpot[]) {
         );
       }
     };
-    const archSoffit = (centerX: number, centerY: number, pts: Vec3[]) => {
+    const archSoffit = (centerX: number, centerY: number, pts: Point3[]) => {
       for (let i = 0; i < 10; i += 1) {
         const rim0 = pts[i],
           rim1 = pts[i + 1],
@@ -206,7 +206,7 @@ export function bridge(site: Site, fires: FireSpot[]) {
         radius = (rightX - leftX) / 2,
         centerX = (leftX + rightX) / 2,
         centerY = under - 1.0 - radius;
-      const pts: Vec3[] = [];
+      const pts: Point3[] = [];
       for (let i = 0; i <= 10; i += 1) {
         const angle = (Math.PI * i) / 10;
         pts.push([

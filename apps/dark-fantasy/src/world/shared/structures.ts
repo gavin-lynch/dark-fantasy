@@ -9,18 +9,18 @@ import * as THREE from "three";
 import type { Builder } from "@df/render/mesh/builder.ts";
 import { add, cross, len, mul, sub } from "@df/core/math/vec3.ts";
 import type { World } from "@df/sim/world.ts";
-import type { Hint, OpenMap, OpenSlot, Vec3, WallFace } from "./types.ts";
+import type { Hint, OpenMap, OpenSlot, Point3, WallFace } from "./types.ts";
 
 // one wall's run of cells: its start corner, the direction along it, the cell width and its outward normal
 interface WallFrame {
-  o: Vec3;
-  u: Vec3;
+  o: Point3;
+  u: Point3;
   cw: number;
-  want: Vec3;
+  want: Point3;
 }
 // a gable roof's measurements, shared by both slopes
 interface GableRoof {
-  P: (along: number, y: number, across: number) => Vec3;
+  P: (along: number, y: number, across: number) => Point3;
   a0: number;
   a1: number;
   c0: number;
@@ -762,7 +762,7 @@ export function archSpandrels(
   }: SpandrelSpec
 ) {
   for (const side of [-1, 1]) {
-    const pts: Vec3[] = [];
+    const pts: Point3[] = [];
     for (let i = 0; i <= 7; i += 1) {
       const frac = i / 7,
         arc = (Math.PI / 2) * sweep;
