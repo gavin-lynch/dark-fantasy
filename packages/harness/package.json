@@ -5,6 +5,7 @@
   "description": "the headless-Chrome kernel the golden suite and the bake tools run on: runner flags, page launch/drain/reap, the pixel collector, the repo server. Tooling only — no package or app may import it.",
   "type": "module",
   "exports": {
+    "./bake.ts": "./src/bake.ts",
     "./chrome.ts": "./src/chrome.ts",
     "./collector.ts": "./src/collector.ts",
     "./importmap.ts": "./src/importmap.ts",

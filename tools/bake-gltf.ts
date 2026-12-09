@@ -18,9 +18,8 @@
 // pixel proof that loading it back recovers the code-built picture.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { chromeNoise, runPage } from "@df/harness/chrome.ts";
+import { bakePage } from "@df/harness/bake.ts";
 import { startCollector } from "@df/harness/collector.ts";
-import { startRepoServer } from "@df/harness/serve.ts";
 import { modulePage } from "@df/harness/importmap.ts";
 
 const repo = join(import.meta.dir, "..");
@@ -89,36 +88,26 @@ startCollector(COLLECT, {
   },
 });
 
-// ---------- static server for the page ----------
-const serve = await startRepoServer({
+// ---------- the server and the page ----------
+await bakePage({
   repo,
   port: PORT,
-  check: `${base}/page-glbexport.html`,
-  tries: 150,
-  label: "bake-gltf",
-});
-
-const { got, tail } = await runPage({
-  // the export is synchronous CPU work: the virtual-time clock is safe
-  // here (the decode-race law in @df/harness/chrome.ts has nothing to
-  // race) and it bounds a wedged exporter
-  budget: 10_000,
   url: `${base}/page-glbexport.html`,
-  profile: join(bake, "chrome-profile"),
-  done: () => glb !== null,
-  tries: 600,
+  label: "bake-gltf",
+  run: {
+    // the export is synchronous CPU work: the virtual-time clock is safe
+    // here (the decode-race law in @df/harness/chrome.ts has nothing to
+    // race) and it bounds a wedged exporter
+    budget: 10_000,
+    profile: join(bake, "chrome-profile"),
+    done: () => glb !== null,
+    tries: 600,
+  },
+  fail: "the export page produced no glb",
 });
-serve.kill("SIGKILL");
-if (!(got && glb)) {
-  console.log("bake-gltf: the export page produced no glb");
-  const noise = chromeNoise(tail);
-  if (noise) {
-    console.log(noise);
-  }
-  process.exit(1);
-}
-writeFileSync(join(out, "glbpair.glb"), glb);
+const bytes = glb as Uint8Array; // bakePage returned: the page delivered
+writeFileSync(join(out, "glbpair.glb"), bytes);
 console.log(
-  `bake-gltf: glbpair.glb written (${glb.length} bytes) to packages/render/test/golden/assets/`
+  `bake-gltf: glbpair.glb written (${bytes.length} bytes) to packages/render/test/golden/assets/`
 );
 process.exit(0); // the collector would otherwise hold the loop open forever

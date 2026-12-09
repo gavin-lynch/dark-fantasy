@@ -30,9 +30,8 @@
 // bake:level`; everything is deterministic, so re-running is a no-op diff.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { chromeNoise, runPage } from "@df/harness/chrome.ts";
+import { bakePage } from "@df/harness/bake.ts";
 import { startCollector } from "@df/harness/collector.ts";
-import { startRepoServer } from "@df/harness/serve.ts";
 import { modulePage } from "@df/harness/importmap.ts";
 
 const repo = join(import.meta.dir, "..");
@@ -171,35 +170,23 @@ startCollector(COLLECT, {
   },
 });
 
-// ---------- static server for the page ----------
-const serve = await startRepoServer({
+// ---------- the server and the page ----------
+await bakePage({
   repo,
   port: PORT,
-  check: `${base}/page-levexport.html`,
-  tries: 150,
-  label: "bake-level",
-});
-
-// no virtual-time-budget: the build is synchronous CPU work, and the
-// budget's clock would expire long before the artefacts land
-const { got, tail } = await runPage({
   url: `${base}/page-levexport.html`,
-  profile: join(bake, "chrome-profile"),
-  done: () => blobs.has("glb") && blobs.has("json") && blobs.has("heights"),
-  tries: 1200,
+  label: "bake-level",
+  // no virtual-time-budget: the build is synchronous CPU work, and the
+  // budget's clock would expire long before the artefacts land
+  run: {
+    profile: join(bake, "chrome-profile"),
+    done: () => blobs.has("glb") && blobs.has("json") && blobs.has("heights"),
+    tries: 1200,
+  },
+  fail: "the export page produced no artefacts",
+  pageErrs,
+  noise: { lines: 8 },
 });
-serve.kill("SIGKILL");
-if (!got) {
-  console.log("bake-level: the export page produced no artefacts");
-  for (const err of pageErrs) {
-    console.log("   page:", err.slice(0, 300));
-  }
-  const noise = chromeNoise(tail, { lines: 8 });
-  if (noise) {
-    console.log(noise);
-  }
-  process.exit(1);
-}
 writeFileSync(join(out, "level.glb"), blobs.get("glb") as Uint8Array);
 writeFileSync(join(out, "level.json"), blobs.get("json") as Uint8Array);
 writeFileSync(join(out, "heights.bin"), blobs.get("heights") as Uint8Array);
