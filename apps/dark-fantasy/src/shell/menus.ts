@@ -150,7 +150,6 @@ export function createInput<P>(deps: InputDeps<P>) {
       page: "15-BIT + DITHER",
       on: () => frame.features().quantize,
       flip: () => frame.setFeature("quantize", !frame.features().quantize),
-      toast: (on) => `15-BIT DITHER ${on ? "ON" : "OFF"}`,
     },
     {
       page: "320 X 240",
