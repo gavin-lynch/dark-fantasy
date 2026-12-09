@@ -109,6 +109,8 @@ geometry → joint tree → pose map → per-frame animation.
 
 ## Found along the way — behaviour changes, not in refactor commits
 
+- Hit-stop counts down in float seconds, so a stop of exactly n frames
+  (0.05 s at 60 Hz) freezes n + 1: 0.05 − 3/60 leaves 7e-18, still > 0.
 - Buoyancy ignores `World.waterY` (invisible while it is 0).
 - Particle and ember materials are created per spawn and never disposed.
 - `TILE_CACHE` goes stale if the atlas is laid out twice.
