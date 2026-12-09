@@ -3,6 +3,7 @@
 // unit tests cannot see a broken import map, a module that fails to link,
 // or a throw on the first frame; this does.
 import { mkdirSync, rmSync } from "node:fs";
+import { PORTS } from "@df/harness/ports.ts";
 import { join } from "node:path";
 import { chromeTail, requireChrome, runPage } from "@df/harness/chrome.ts";
 import { startCollector } from "@df/harness/collector.ts";
@@ -10,7 +11,7 @@ import { startRepoServer } from "@df/harness/serve.ts";
 
 const repo = join(import.meta.dir, "..");
 const scratch = join(import.meta.dir, ".bake");
-const PORT = 8190;
+const PORT = PORTS.smoke;
 const COLLECT = 9340;
 const FRAMES = 120;
 

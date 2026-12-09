@@ -7,15 +7,11 @@
 // lose the suite silently to a missing browser.
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import {
-  chromeNoise,
-  chromeTail,
-  requireChrome,
-  runPage,
-  sweepShm,
-} from "@df/harness/chrome.ts";
+import { requireChrome, sweepShm } from "@df/harness/chrome.ts";
 import { startCollector } from "@df/harness/collector.ts";
 import { startRepoServer } from "@df/harness/serve.ts";
+import { shootPage } from "@df/harness/shoot.ts";
+import { PORTS } from "@df/harness/ports.ts";
 import { importMapJson } from "@df/harness/importmap.ts";
 
 const upstream = join(
@@ -36,7 +32,7 @@ if (!existsSync(join(upstream, "PSX.ts"))) {
 requireChrome("golden");
 const golden = `${import.meta.dir}/.golden`;
 const repo = join(import.meta.dir, "..", "..", "..", "..");
-const PORT = 8182;
+const PORT = PORTS.golden;
 const COLLECT = 9334;
 const WIDTH = 640;
 const HEIGHT = 480;
@@ -1959,7 +1955,7 @@ const serve = await startRepoServer({
 
 const profile = join(golden, "chrome-profile");
 
-async function shootOnce(key: string): Promise<boolean> {
+function shootOnce(key: string): Promise<boolean> {
   sweepShm();
   // no virtual-time-budget, anywhere, since the embed bake taught us what
   // it races: createImageBitmap completions are internal tasks, not
@@ -1967,29 +1963,25 @@ async function shootOnce(key: string): Promise<boolean> {
   // before the pixels POST (silent, exit 0). The pages own their time —
   // frame.time is set explicitly — so the clock bought nothing; the
   // harness kills Chrome once the pixels land
-  const { got, tail } = await runPage({
-    webgpu: true, // pair eleven's coverage dies without it on Linux
-    consoleLog: true,
-    url: `${base}/page-${key}.html${key === "gpuboot" ? "?gpu=tsl" : ""}`,
-    profile: `${profile}-${key}`, // a profile per page: the kernel's law
-    done: () => pix.has(key),
-    tries: 500,
-  });
-  if (!got) {
-    console.log(`golden: ${key} produced no pixels`);
-    for (const msg of errs.get(key) ?? []) {
-      console.log("   page:", msg.slice(0, 300));
-    }
-    const noise = chromeNoise(tail);
-    if (noise) {
-      console.log(noise);
-    }
+  return shootPage(
+    {
+      webgpu: true, // pair eleven's coverage dies without it on Linux
+      consoleLog: true,
+      url: `${base}/page-${key}.html${key === "gpuboot" ? "?gpu=tsl" : ""}`,
+      profile: `${profile}-${key}`, // a profile per page: the kernel's law
+      done: () => pix.has(key),
+      tries: 500,
+    },
     // the raw last words too: filtered noise hid the runner's first two
     // failure classes (chromeNoise's assumptions), a dead page shows its
     // browser's actual last words
-    console.log(chromeTail(tail));
-  }
-  return got;
+    {
+      label: "golden",
+      fail: `${key} produced no pixels`,
+      pageErrs: errs.get(key),
+      tail: true,
+    }
+  );
 }
 
 // one relaunch before the page counts as a no-show: the pages are

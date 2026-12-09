@@ -1,9 +1,9 @@
 // One bake page, start to finish: the repo server up, the export page run until its artefacts land, the server
 // down; a page that never delivers prints what it left (its own POSTed errors, Chrome's CONSOLE/ERROR lines) and
 // exits 1. The tool still writes the artefacts and must process.exit(0) itself (the collector holds the loop open).
-import type { PageRun } from "./chrome.ts";
-import { chromeNoise, runPage } from "./chrome.ts";
+import type { chromeNoise, PageRun } from "./chrome.ts";
 import { startRepoServer } from "./serve.ts";
+import { shootPage } from "./shoot.ts";
 
 export async function bakePage(opts: {
   repo: string;
@@ -26,18 +26,17 @@ export async function bakePage(opts: {
     tries: 150,
     label: opts.label,
   });
-  const { got, tail } = await runPage({ ...opts.run, url: opts.url });
+  const got = await shootPage(
+    { ...opts.run, url: opts.url },
+    {
+      label: opts.label,
+      fail: opts.fail,
+      pageErrs: opts.pageErrs,
+      noise: opts.noise,
+    }
+  );
   serve.kill("SIGKILL");
-  if (got) {
-    return;
+  if (!got) {
+    process.exit(1);
   }
-  console.log(`${opts.label}: ${opts.fail}`);
-  for (const err of opts.pageErrs ?? []) {
-    console.log("   page:", err.slice(0, 300));
-  }
-  const noise = chromeNoise(tail, opts.noise);
-  if (noise) {
-    console.log(noise);
-  }
-  process.exit(1);
 }

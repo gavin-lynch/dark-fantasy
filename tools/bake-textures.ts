@@ -17,7 +17,8 @@
 // Run with `bun run bake`.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { chromeNoise, runPage } from "@df/harness/chrome.ts";
+import { shootPage } from "@df/harness/shoot.ts";
+import { PORTS } from "@df/harness/ports.ts";
 import { startCollector } from "@df/harness/collector.ts";
 import { startRepoServer } from "@df/harness/serve.ts";
 import { modulePage } from "@df/harness/importmap.ts";
@@ -26,7 +27,7 @@ import { encodePng } from "@df/render/psx/adapters/png.ts";
 const repo = join(import.meta.dir, "..");
 const bake = join(import.meta.dir, ".bake");
 const assets = join(repo, "apps", "dark-fantasy", "assets", "textures");
-const PORT = 8187;
+const PORT = PORTS.bakeTextures;
 const COLLECT = 9337;
 const base = `http://localhost:${PORT}/tools/.bake`;
 
@@ -207,7 +208,7 @@ const serve = await startRepoServer({
   label: "bake",
 });
 
-async function shoot(
+function shoot(
   key: string,
   done: () => boolean,
   tries = 600
@@ -217,27 +218,24 @@ async function shoot(
   // dying child processes can hold the shared user-data-dir's singleton
   // socket long enough to make the next launch silently no-op (the race
   // that ate the verify page twice)
-  const { got, tail } = await runPage({
-    consoleLog: true,
-    url: `${base}/page-${key}.html`,
-    profile: join(bake, `chrome-profile-${key}`),
-    done,
-    tries,
-  });
-  if (!got) {
-    const noise = chromeNoise(tail, {
-      lines: 8,
-      ignore: ["CVDisplayLink", "task_policy", "crashpad", "Crashpad"],
-    });
-    console.log(`bake: ${key} page produced no pixels`);
-    for (const err of pageErrs) {
-      console.log("   page:", err.slice(0, 300));
+  return shootPage(
+    {
+      consoleLog: true,
+      url: `${base}/page-${key}.html`,
+      profile: join(bake, `chrome-profile-${key}`),
+      done,
+      tries,
+    },
+    {
+      label: "bake",
+      fail: `${key} page produced no pixels`,
+      pageErrs,
+      noise: {
+        lines: 8,
+        ignore: ["CVDisplayLink", "task_policy", "crashpad", "Crashpad"],
+      },
     }
-    if (noise) {
-      console.log(noise);
-    }
-  }
-  return got;
+  );
 }
 
 // ---------- the run: paint the atlas, paint the sprites, encode, verify ----------

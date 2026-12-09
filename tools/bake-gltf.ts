@@ -17,6 +17,7 @@
 // should leave git clean. Golden pair five (render/test/golden) is the
 // pixel proof that loading it back recovers the code-built picture.
 import { mkdirSync, writeFileSync } from "node:fs";
+import { PORTS } from "@df/harness/ports.ts";
 import { join } from "node:path";
 import { bakePage } from "@df/harness/bake.ts";
 import { startCollector } from "@df/harness/collector.ts";
@@ -25,7 +26,7 @@ import { modulePage } from "@df/harness/importmap.ts";
 const repo = join(import.meta.dir, "..");
 const bake = join(import.meta.dir, ".bake");
 const out = join(repo, "packages", "render", "test", "golden", "assets");
-const PORT = 8188;
+const PORT = PORTS.bakeGltf;
 const COLLECT = 9338;
 const base = `http://localhost:${PORT}/tools/.bake`;
 

@@ -29,6 +29,7 @@
 // renders byte-identical to the code-built one. Run with `bun run
 // bake:level`; everything is deterministic, so re-running is a no-op diff.
 import { mkdirSync, writeFileSync } from "node:fs";
+import { PORTS } from "@df/harness/ports.ts";
 import { join } from "node:path";
 import { bakePage } from "@df/harness/bake.ts";
 import { startCollector } from "@df/harness/collector.ts";
@@ -37,7 +38,7 @@ import { modulePage } from "@df/harness/importmap.ts";
 const repo = join(import.meta.dir, "..");
 const bake = join(import.meta.dir, ".bake");
 const out = join(repo, "apps", "dark-fantasy", "assets", "level");
-const PORT = 8189;
+const PORT = PORTS.bakeLevel;
 const COLLECT = 9339;
 const base = `http://localhost:${PORT}/tools/.bake`;
 

@@ -16,6 +16,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
+import { PORTS } from "@df/harness/ports.ts";
 import { join } from "node:path";
 import { chromeTail, requireChrome, runPage } from "@df/harness/chrome.ts";
 import { startCollector } from "@df/harness/collector.ts";
@@ -24,7 +25,7 @@ import { startRepoServer } from "@df/harness/serve.ts";
 const repo = join(import.meta.dir, "..");
 const scratch = join(import.meta.dir, ".bake");
 const baselines = join(scratch, "fingerprint");
-const PORT = 8191;
+const PORT = PORTS.fingerprint;
 const COLLECT = 9341;
 
 interface Act {

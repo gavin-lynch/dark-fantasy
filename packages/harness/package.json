@@ -2,14 +2,16 @@
   "name": "@df/harness",
   "private": true,
   "version": "0.1.0",
-  "description": "the headless-Chrome kernel the golden suite and the bake tools run on: runner flags, page launch/drain/reap, the pixel collector, the repo server. Tooling only — no package or app may import it.",
+  "description": "the headless-Chrome kernel the golden suite and the bake tools run on: runner flags, page launch/drain/reap, the pixel collector, the repo server. Tooling only \u2014 no package or app may import it.",
   "type": "module",
   "exports": {
     "./bake.ts": "./src/bake.ts",
     "./chrome.ts": "./src/chrome.ts",
     "./collector.ts": "./src/collector.ts",
     "./importmap.ts": "./src/importmap.ts",
+    "./ports.ts": "./src/ports.ts",
     "./serve.ts": "./src/serve.ts",
+    "./shoot.ts": "./src/shoot.ts",
     "./wait.ts": "./src/wait.ts"
   }
 }
