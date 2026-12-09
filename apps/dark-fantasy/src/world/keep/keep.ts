@@ -10,8 +10,8 @@ import type { Physics } from "@df/sim/physics.ts";
 import { RAPIER } from "@df/sim/rapier.ts";
 import type { MatMesh } from "@df/render/material/material.ts";
 import { mat } from "@df/render/material/material.ts";
-import { makePerson, seat } from "../../actors/people/people.ts";
-import { villager } from "../../content/villagers.ts";
+import type { makePerson } from "../../actors/people/people.ts";
+import { makeVillager, seat } from "../../actors/people/people.ts";
 import { KEEP_Y } from "../../content/heights.ts";
 import { HALL } from "./hall.ts";
 
@@ -149,12 +149,7 @@ export function createKeep(deps: KeepDeps) {
   let ghost: GhostNpc;
   {
     const spot = level.npcSpots.ghost;
-    const spec = villager("ghost");
-    const person = makePerson(scene, spec.seed, {
-      ...spec.o,
-      page: spec.name,
-      sunK: { value: 1 },
-    });
+    const person = makeVillager(scene, "ghost", { value: 1 });
     seat(person, { legs: -1.45, knees: 1.45, arms: [-0.5, -0.9] });
     person.root.position.set(
       spot.pos.x,

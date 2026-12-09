@@ -2,6 +2,7 @@
 // 6-10 sided limbs, a lofted torso, a lathe head with a little nose, collars and thumbs, and one
 // small hand-painted 128x128 texture holding the face, hair, clothes and shoes (shading painted in).
 // (Copied from lab/ps1-neon-room; adds the 'hero' outfit, look overrides and the sun factor for Pebble Harbor.)
+import { villager } from "../../content/villagers.ts";
 import * as THREE from "three";
 import { mat } from "@df/render/material/material.ts";
 import { spriteIsBaked, spriteTex } from "@df/render/texture/textures.ts";
@@ -35,6 +36,20 @@ export interface Person {
   cook?: boolean;
   /** extra head turn while standing still */
   look?: number;
+}
+
+/** one of the content's villagers (content/villagers.ts) as a person, its page named for it */
+export function makeVillager(
+  scene: THREE.Scene,
+  name: string,
+  sunK: { value: number }
+) {
+  const spec = villager(name);
+  return makePerson(scene, spec.seed, {
+    ...spec.o,
+    page: spec.name,
+    sunK,
+  });
 }
 
 export function makePerson(

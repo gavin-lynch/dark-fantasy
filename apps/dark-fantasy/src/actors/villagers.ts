@@ -14,7 +14,6 @@ import type { Physics } from "@df/sim/physics.ts";
 import { GROUP, groups } from "@df/sim/rapier.ts";
 import type { World } from "@df/sim/world.ts";
 import { SCRIPTS } from "../content/dialogue.ts";
-import { villager } from "../content/villagers.ts";
 import { WALKS } from "../content/walks.ts";
 import type { Sfx } from "../presentation/sfx.ts";
 import type { GameState, Npc } from "../shell/types.ts";
@@ -22,7 +21,7 @@ import type { Level } from "../world/level.ts";
 import { WATER_Y } from "../content/heights.ts";
 import { placeAt } from "../world/shared/mesh.ts";
 import { animate as animatePerson } from "./people/animate.ts";
-import { makePerson, seat } from "./people/people.ts";
+import { makeVillager, seat } from "./people/people.ts";
 import type { Player } from "./player/player.ts";
 
 type Person = Npc["p"];
@@ -38,12 +37,7 @@ export function stageVillagers(
   });
   {
     const spot = level.npcSpots.baker;
-    const spec = villager("baker");
-    const person = makePerson(scene, spec.seed, {
-      ...spec.o,
-      page: spec.name,
-      sunK: sunAt(spot.pos),
-    });
+    const person = makeVillager(scene, "baker", sunAt(spot.pos));
     person.root.position.copy(spot.pos);
     person.root.rotation.y = spot.yaw;
     npcs.push({
@@ -56,12 +50,7 @@ export function stageVillagers(
   }
   {
     const spot = level.npcSpots.fisher;
-    const spec = villager("fisher");
-    const person = makePerson(scene, spec.seed, {
-      ...spec.o,
-      page: spec.name,
-      sunK: { value: 1 },
-    });
+    const person = makeVillager(scene, "fisher", { value: 1 });
     seat(person, { legs: -1.4, knees: 1.5, arms: [-1.0, -0.5] });
     person.root.position.set(
       spot.pos.x + 0.05,
@@ -111,12 +100,7 @@ export function stageVillagers(
   }
   {
     const spot = level.npcSpots.digger;
-    const spec = villager("digger");
-    const person = makePerson(scene, spec.seed, {
-      ...spec.o,
-      page: spec.name,
-      sunK: sunAt(spot.pos),
-    });
+    const person = makeVillager(scene, "digger", sunAt(spot.pos));
     person.root.position.copy(spot.pos);
     person.root.rotation.y = spot.yaw;
     // his spade in his right hand, upright like a staff (the arm holds still; the spade turns against it to stand straight)
@@ -173,12 +157,7 @@ export function stageVillagers(
   }
   {
     const spot = level.npcSpots.warden;
-    const spec = villager("warden");
-    const person = makePerson(scene, spec.seed, {
-      ...spec.o,
-      page: spec.name,
-      sunK: sunAt(spot.pos),
-    });
+    const person = makeVillager(scene, "warden", sunAt(spot.pos));
     person.root.position.copy(spot.pos);
     person.root.rotation.y = spot.yaw;
     const spear = new THREE.Group();
