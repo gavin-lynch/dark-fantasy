@@ -8,7 +8,7 @@ import type { createFx } from "@df/runtime/fx/particles.ts";
 import * as THREE from "three";
 import type { EnemyEvent } from "../actors/enemies/types.ts";
 import type { TreeEvent } from "../actors/fauna/trees.ts";
-import type { PlayerEvent } from "../actors/player/player.ts";
+import type { PlayerEvent } from "../actors/player/player-types.ts";
 import type { SwordHitEvent } from "../actors/player/sword.ts";
 import { HIT_COL } from "../actors/player/sword.ts";
 import type { GameState } from "../shell/types.ts";

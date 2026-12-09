@@ -23,8 +23,10 @@ import type { MoverSpec } from "@df/sim/mover.ts";
 import type { RigidBody } from "@dimforge/rapier3d-compat";
 import * as THREE from "three";
 import type { Prop } from "@df/sim/physics.ts";
-import type { Mantle, Player, StepCtx, StepInput } from "./player.ts";
+import type { Mantle, StepCtx, StepInput } from "./player-types.ts";
+import type { Player } from "./player.ts";
 import { yawRate } from "@df/core/motion/steer.ts";
+import { updateAttack } from "./player-swing.ts";
 
 const JUMP_V = 7.8,
   RUN = 6.6,
@@ -512,7 +514,7 @@ export const KNIGHT_LOCOMOTION: LocomotionPolicy<Player, StepInput, RigidBody> =
         walkStep(knight, ctx);
       }
       if (knight.attack) {
-        knight.updateAttack(knight.attack, dt);
+        updateAttack(knight, knight.attack, dt);
       }
       knight.drawnT = decay(knight.drawnT, 1, dt);
       if (knight.drawnT === 0 && knight.sheathe) {

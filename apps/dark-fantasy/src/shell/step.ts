@@ -6,13 +6,14 @@
 import { nearest } from "@df/core/volumes/volumes.ts";
 import type { Scheduler } from "@df/core/time/scheduler.ts";
 import * as THREE from "three";
-import type { StepInput } from "../actors/player/player.ts";
+import type { StepInput } from "../actors/player/player-types.ts";
 import { talkStep } from "../presentation/dialog-runtime.ts";
 import type { ChaseInput } from "../presentation/policies/camera.ts";
 import type { KnightInput } from "../presentation/policies/input.ts";
 import { knightInput } from "../presentation/policies/input.ts";
 import type { Npc } from "./types.ts";
 import type { Game } from "./game.ts";
+import { animateKnight } from "../actors/player/player-picture.ts";
 
 /** the controls the knight steps with: the read input, or NONE while he can't act */
 export type Controls = Omit<KnightInput, "start" | "shoulder">;
@@ -191,7 +192,7 @@ export function createGameStep({
     player.vel.set(0, 0, 0);
     player.grounded = true;
     player.swim = false;
-    player.animate(dt, state.t);
+    animateKnight(player, dt, state.t);
     player.vel.copy(savedVel);
     player.grounded = wasGrounded;
     player.swim = wasSwim;
@@ -204,7 +205,7 @@ export function createGameStep({
     // (events are only read on a step the knight actually moved, or the same hit would fire again as it ends)
     const frozen = feedback.freezeTick(dt);
     if (frozen) {
-      player.animate(0, state.t);
+      animateKnight(player, 0, state.t);
     } else {
       simStep(dt, ctl);
     }
@@ -213,7 +214,7 @@ export function createGameStep({
     }
     ripples.wake(dt, player);
     if (!frozen) {
-      player.animate(dt, state.t);
+      animateKnight(player, dt, state.t);
     }
     updateTrail();
     swingAtVillagers();
