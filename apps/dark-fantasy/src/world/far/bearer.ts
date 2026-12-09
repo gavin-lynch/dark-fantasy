@@ -1,4 +1,5 @@
 // The Lantern Bearer: a colossal hooded statue on its headland, holding a fire basket aloft.
+import { lerp3 } from "@df/core/math/vec3.ts";
 import * as THREE from "three";
 import { BEARER } from "../../content/far-places.ts";
 import { rbox } from "../shared/shapes.ts";
@@ -28,11 +29,6 @@ export function lanternBearer(ctx: FarCtx) {
       bearer.x + facing[0] * ahead + side[0] * across,
       y,
       bearer.z + facing[1] * ahead + side[1] * across,
-    ];
-    const lerp3 = (a: number[], b: number[], t: number) => [
-      a[0] + (b[0] - a[0]) * t,
-      a[1] + (b[1] - a[1]) * t,
-      a[2] + (b[2] - a[2]) * t,
     ];
     const { g: groundY } = bearer;
     landBuilder.prism(
