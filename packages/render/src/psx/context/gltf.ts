@@ -12,6 +12,35 @@ export function blendFlag(toks: Set<string>): "half" | "add" | "sub" | null {
   return null;
 }
 
+// the names the chunks read out to the authored glTF slots: the bakes' half of
+// the round trip renameAuthoredSlots (below) undoes on load
+export function toAuthoredSlots(geometry: THREE.BufferGeometry): void {
+  const t = geometry.getAttribute("tile");
+  if (t) {
+    const n = t.count;
+    const o2 = new Float32Array(n * 2);
+    const s2 = new Float32Array(n * 2);
+    for (let i = 0; i < n; i += 1) {
+      o2[i * 2] = t.getX(i);
+      o2[i * 2 + 1] = t.getY(i);
+      s2[i * 2] = t.getZ(i);
+      s2[i * 2 + 1] = t.getW(i);
+    }
+    geometry.setAttribute("uv1", new THREE.BufferAttribute(o2, 2));
+    geometry.setAttribute("uv2", new THREE.BufferAttribute(s2, 2));
+    geometry.deleteAttribute("tile");
+  }
+  const f = geometry.getAttribute("fade");
+  if (f) {
+    const two = new Float32Array(f.count * 2);
+    for (let i = 0; i < f.count; i += 1) {
+      two[i * 2] = f.getX(i);
+    }
+    geometry.setAttribute("uv3", new THREE.BufferAttribute(two, 2));
+    geometry.deleteAttribute("fade");
+  }
+}
+
 // authored glTF slots back to the names the chunks read. Every TEXCOORD
 // rides as a VEC2 — Blender's importer assumes exactly that and crashes
 // on vec4 (io_scene_gltf2 concatenates uv arrays by row), and a format

@@ -39,6 +39,7 @@ writeFileSync(
 import * as THREE from "three";
 import { GLTFExporter } from "/node_modules/three/examples/jsm/exporters/GLTFExporter.js";
 import { authored, pageTex } from "/packages/render/test/golden/glb-scene.ts";
+import { toAuthoredSlots } from "/packages/render/src/psx/context/gltf.ts";
 
 // the checker page, embedded in the glb (PNG, lossless) so the file opens
 // textured anywhere; the golden oracle binds the very same canvas, so the
@@ -50,30 +51,7 @@ for (const a of authored()) {
   const g = a.geometry;
   // authored slots -> documented glTF semantics, all VEC2 (Blender-safe;
   // applyToGLTF renames back)
-  const t = g.getAttribute("tile");
-  if (t) {
-    const n = t.count;
-    const o2 = new Float32Array(n * 2);
-    const s2 = new Float32Array(n * 2);
-    for (let i = 0; i < n; i += 1) {
-      o2[i * 2] = t.getX(i);
-      o2[i * 2 + 1] = t.getY(i);
-      s2[i * 2] = t.getZ(i);
-      s2[i * 2 + 1] = t.getW(i);
-    }
-    g.setAttribute("uv1", new THREE.BufferAttribute(o2, 2));
-    g.setAttribute("uv2", new THREE.BufferAttribute(s2, 2));
-    g.deleteAttribute("tile");
-  }
-  const f = g.getAttribute("fade");
-  if (f) {
-    const two = new Float32Array(f.count * 2);
-    for (let i = 0; i < f.count; i += 1) {
-      two[i * 2] = f.getX(i);
-    }
-    g.setAttribute("uv3", new THREE.BufferAttribute(two, 2));
-    g.deleteAttribute("fade");
-  }
+  toAuthoredSlots(g);
   const toks = new Set(a.name.split("_"));
   const m = new THREE.Mesh(
     g,

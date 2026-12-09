@@ -58,6 +58,7 @@ import * as THREE from "three";
 import { GLTFExporter } from "/node_modules/three/examples/jsm/exporters/GLTFExporter.js";
 import { buildLevel } from "/apps/dark-fantasy/src/world/level.ts";
 import { HOLLOWMERE } from "/apps/dark-fantasy/src/content/level-spec.ts";
+import { toAuthoredSlots } from "/packages/render/src/psx/context/gltf.ts";
 
 const scene = new THREE.Scene();
 // "never": the export must file what the CODE builds, never re-export a
@@ -70,30 +71,7 @@ const pack = new THREE.Scene();
 const mats = new Map();
 for (const [name, mesh] of Object.entries(level.meshes)) {
   const g = mesh.geometry.clone();
-  const t = g.getAttribute("tile");
-  if (t) {
-    const n = t.count;
-    const o2 = new Float32Array(n * 2);
-    const s2 = new Float32Array(n * 2);
-    for (let i = 0; i < n; i += 1) {
-      o2[i * 2] = t.getX(i);
-      o2[i * 2 + 1] = t.getY(i);
-      s2[i * 2] = t.getZ(i);
-      s2[i * 2 + 1] = t.getW(i);
-    }
-    g.setAttribute("uv1", new THREE.BufferAttribute(o2, 2));
-    g.setAttribute("uv2", new THREE.BufferAttribute(s2, 2));
-    g.deleteAttribute("tile");
-  }
-  const f = g.getAttribute("fade");
-  if (f) {
-    const two = new Float32Array(f.count * 2);
-    for (let i = 0; i < f.count; i += 1) {
-      two[i * 2] = f.getX(i);
-    }
-    g.setAttribute("uv3", new THREE.BufferAttribute(two, 2));
-    g.deleteAttribute("fade");
-  }
+  toAuthoredSlots(g);
   let m = mats.get(mesh.material);
   if (!m) {
     m = new THREE.MeshStandardMaterial({
