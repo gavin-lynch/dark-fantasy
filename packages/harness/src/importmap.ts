@@ -49,3 +49,21 @@ export function importMapJson(source: "cdn" | "local" = "cdn"): string {
       : imports;
   return JSON.stringify({ imports: resolved }, null, 2);
 }
+
+/** a page that runs one module under the local import map (the bakes' pages) */
+export function modulePage(title: string, src: string): string {
+  return `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>${title}</title>
+    <script type="importmap">
+${importMapJson("local")}
+    </script>
+  </head>
+  <body>
+    <script type="module" src="${src}"></script>
+  </body>
+</html>
+`;
+}

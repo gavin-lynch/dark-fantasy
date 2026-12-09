@@ -17,10 +17,10 @@
 // Run with `bun run bake`.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { runPage } from "@df/harness/chrome.ts";
+import { chromeNoise, runPage } from "@df/harness/chrome.ts";
 import { startCollector } from "@df/harness/collector.ts";
 import { startRepoServer } from "@df/harness/serve.ts";
-import { importMapJson } from "@df/harness/importmap.ts";
+import { modulePage } from "@df/harness/importmap.ts";
 import { encodePng } from "@df/render/psx/adapters/png.ts";
 
 const repo = join(import.meta.dir, "..");
@@ -35,20 +35,7 @@ mkdirSync(assets, { recursive: true });
 mkdirSync(join(assets, "sprites"), { recursive: true });
 
 // ---------- the pages ----------
-const html = (key: string) => `<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <title>bake — ${key}</title>
-    <script type="importmap">
-${importMapJson("local")}
-    </script>
-  </head>
-  <body>
-    <script type="module" src="./page-${key}.ts"></script>
-  </body>
-</html>
-`;
+const html = (key: string) => modulePage(`bake — ${key}`, `./page-${key}.ts`);
 
 // paint: the game's own atlas spec through the game's own makeAtlas; the
 // CanvasTexture keeps its canvas in .image, and those pixels are the truth
@@ -238,19 +225,10 @@ async function shoot(
     tries,
   });
   if (!got) {
-    const noise = tail
-      .join("")
-      .split(/\r?\n/)
-      .filter(
-        (line) =>
-          (line.includes("CONSOLE") || line.includes("ERROR")) &&
-          !line.includes("CVDisplayLink") &&
-          !line.includes("task_policy") &&
-          !line.includes("crashpad") &&
-          !line.includes("Crashpad")
-      )
-      .slice(-8)
-      .join("\n");
+    const noise = chromeNoise(tail, {
+      lines: 8,
+      ignore: ["CVDisplayLink", "task_policy", "crashpad", "Crashpad"],
+    });
     console.log(`bake: ${key} page produced no pixels`);
     for (const err of pageErrs) {
       console.log("   page:", err.slice(0, 300));

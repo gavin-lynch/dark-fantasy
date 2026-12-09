@@ -18,10 +18,10 @@
 // pixel proof that loading it back recovers the code-built picture.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { runPage } from "@df/harness/chrome.ts";
+import { chromeNoise, runPage } from "@df/harness/chrome.ts";
 import { startCollector } from "@df/harness/collector.ts";
 import { startRepoServer } from "@df/harness/serve.ts";
-import { importMapJson } from "@df/harness/importmap.ts";
+import { modulePage } from "@df/harness/importmap.ts";
 
 const repo = join(import.meta.dir, "..");
 const bake = join(import.meta.dir, ".bake");
@@ -99,20 +99,7 @@ fetch("http://localhost:${COLLECT}/glb", {
 );
 writeFileSync(
   join(bake, "page-glbexport.html"),
-  `<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <title>bake glb</title>
-    <script type="importmap">
-${importMapJson("local")}
-    </script>
-  </head>
-  <body>
-    <script type="module" src="./page-glbexport.ts"></script>
-  </body>
-</html>
-`
+  modulePage("bake glb", "./page-glbexport.ts")
 );
 
 // ---------- collector: the page POSTs the glb bytes here ----------
@@ -146,12 +133,7 @@ const { got, tail } = await runPage({
 serve.kill("SIGKILL");
 if (!(got && glb)) {
   console.log("bake-gltf: the export page produced no glb");
-  const noise = tail
-    .join("")
-    .split(/\r?\n/)
-    .filter((line) => line.includes("CONSOLE") || line.includes("ERROR"))
-    .slice(-6)
-    .join("\n");
+  const noise = chromeNoise(tail);
   if (noise) {
     console.log(noise);
   }

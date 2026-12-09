@@ -117,13 +117,21 @@ export async function runPage(run: PageRun): Promise<PageOutcome> {
 
 /** the post-mortem lines a silent page left on stderr: CONSOLE/ERROR for
  *  the quick read — but never the only read (the filter's assumptions hid
- *  the runner's first two failure classes; print chromeTail alongside) */
-export function chromeNoise(tail: string[]): string {
+ *  the runner's first two failure classes; print chromeTail alongside).
+ *  The last `lines` of them, less any containing an `ignore` string. */
+export function chromeNoise(
+  tail: string[],
+  { lines = 6, ignore = [] }: { lines?: number; ignore?: string[] } = {}
+): string {
   return tail
     .join("")
     .split(/\r?\n/)
-    .filter((line) => line.includes("CONSOLE") || line.includes("ERROR"))
-    .slice(-6)
+    .filter(
+      (line) =>
+        (line.includes("CONSOLE") || line.includes("ERROR")) &&
+        !ignore.some((noise) => line.includes(noise))
+    )
+    .slice(-lines)
     .join("\n");
 }
 

@@ -30,10 +30,10 @@
 // bake:level`; everything is deterministic, so re-running is a no-op diff.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { runPage } from "@df/harness/chrome.ts";
+import { chromeNoise, runPage } from "@df/harness/chrome.ts";
 import { startCollector } from "@df/harness/collector.ts";
 import { startRepoServer } from "@df/harness/serve.ts";
-import { importMapJson } from "@df/harness/importmap.ts";
+import { modulePage } from "@df/harness/importmap.ts";
 
 const repo = join(import.meta.dir, "..");
 const bake = join(import.meta.dir, ".bake");
@@ -175,20 +175,7 @@ await post("heights", new Uint8Array(W.heights.buffer));
 );
 writeFileSync(
   join(bake, "page-levexport.html"),
-  `<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <title>bake level</title>
-    <script type="importmap">
-${importMapJson("local")}
-    </script>
-  </head>
-  <body>
-    <script type="module" src="./page-levexport.ts"></script>
-  </body>
-</html>
-`
+  modulePage("bake level", "./page-levexport.ts")
 );
 
 // ---------- collector: the page POSTs the artefacts here ----------
@@ -229,12 +216,7 @@ if (!got) {
   for (const err of pageErrs) {
     console.log("   page:", err.slice(0, 300));
   }
-  const noise = tail
-    .join("")
-    .split(/\r?\n/)
-    .filter((line) => line.includes("CONSOLE") || line.includes("ERROR"))
-    .slice(-8)
-    .join("\n");
+  const noise = chromeNoise(tail, { lines: 8 });
   if (noise) {
     console.log(noise);
   }
