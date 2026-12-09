@@ -129,7 +129,8 @@ export function farGable(
     );
   }
 }
-const GLOW = { mode: 2, k: 1.15 };
+// a far window, lit brighter than the village's GLOW so it carries through the fog
+const FAR_GLOW = { mode: 2, k: 1.15 };
 // a lit window on the face of a box
 export function windowOn(
   builder: Builder,
@@ -164,7 +165,7 @@ export function windowOn(
       uRep: 1,
       vRep: 1,
       want: out,
-      hint: GLOW,
+      hint: FAR_GLOW,
     }
   );
 }

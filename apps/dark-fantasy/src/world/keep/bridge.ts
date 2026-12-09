@@ -18,7 +18,7 @@ export const BRIDGE = {
   piers: [-44, -37],
   top: KEEP_Y,
 };
-export function bridge(site: Site, fires: FireSpot[]) {
+export function gorgeBridge(site: Site, fires: FireSpot[]) {
   const { level: builder, twoSided, decals, world } = site;
   const { x0, x1, z, hw: halfWidth, piers } = BRIDGE,
     zMin = z - halfWidth,

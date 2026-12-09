@@ -16,7 +16,7 @@ import { graveyard, gibbet } from "./graveyard.ts";
 import { castle } from "../keep/castle.ts";
 import { keepHall } from "../keep/hall.ts";
 import { grandStair } from "./stair.ts";
-import { bridge } from "../keep/bridge.ts";
+import { gorgeBridge } from "../keep/bridge.ts";
 import { solidBox } from "@df/runtime/world/solid.ts";
 import { noticeRoof } from "../shared/structures.ts";
 import { WATER_Y } from "../../content/heights.ts";
@@ -61,11 +61,11 @@ export function jetty(site: Site, { signs }: { signs: Signs["signs"] }) {
     });
     world.cyl(x, z, 0.2, deck, deck + 0.48);
   }
-  crate(level, world, 4.3, deck, 25.0, 0.9);
-  crate(level, world, 5.25, deck, 25.05, 0.9);
-  crate(level, world, 4.75, deck + 0.9, 25.0, 0.8);
-  barrel(level, world, 3.2, deck, 25.0);
-  barrel(level, world, 1.2, deck, 22.8);
+  crate(4.3, deck, 25.0, 0.9);
+  crate(5.25, deck, 25.05, 0.9);
+  crate(4.75, deck + 0.9, 25.0, 0.8);
+  barrel(3.2, deck, 25.0);
+  barrel(1.2, deck, 22.8);
   {
     const ground = world.H(-0.4, 10.6);
     level.prism(-0.4, 10.6, ground - 0.3, ground + 2.5, 0.08, 0.07, 5, {
@@ -133,7 +133,7 @@ export function westHill(site: Site, { fires }: { fires: BuiltFire[] }) {
   const keep = castle(site, fires);
   const hall = keepHall(site, fires);
   const stair = grandStair(site, fires);
-  const bridgeParts = bridge(site, fires);
+  const bridgeParts = gorgeBridge(site, fires);
   // the gorge under the bridge: glowing mushrooms, rocks, dead trees
   for (const [x, z, count, tile] of [
     [-40, -30, 6, "ember"],

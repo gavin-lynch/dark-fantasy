@@ -120,7 +120,7 @@ export function foundation(frame: TowerFrame) {
   outside.fadeId = 0;
 }
 
-export function bridge(frame: TowerFrame) {
+export function towerBridge(frame: TowerFrame) {
   const {
     BZ0,
     LZ0,

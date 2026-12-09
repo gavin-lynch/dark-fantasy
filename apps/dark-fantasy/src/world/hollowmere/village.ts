@@ -4,7 +4,7 @@ import type { Site } from "../site.ts";
 import type { BuiltFire } from "../shared/types.ts";
 import { enterable, furnishCottage, furnishBakery } from "./houses.ts";
 import { house } from "../shared/structures.ts";
-import { hangSign, allProps } from "../shared/furniture.ts";
+import { signDecal, allProps } from "../shared/furniture.ts";
 import { halfTurn } from "../shared/shapes.ts";
 
 export function villageHouses(site: Site) {
@@ -149,7 +149,7 @@ export function villageSigns(
   const { decals, level, world } = site;
   // signs hung on brackets beside the doors
   const sign = (x: number, y: number, z: number, name: string, axis: string) =>
-    hangSign(decals, x, y, z, name, axis);
+    signDecal(decals, x, y, z, name, axis);
   level.box(-4.46, 4.25, 6.28, -4.38, 4.33, 6.95, { tile: "iron" });
   level.box(-4.84, 4.21, 6.32, -4.0, 4.25, 6.36, { tile: "iron" });
   const signY = tavern.y0 + 2.55;

@@ -32,11 +32,11 @@ import {
 } from "./shell.ts";
 import {
   arches,
-  bridge,
   crystalsOnLedge,
   foundation,
   landing,
   parapets,
+  towerBridge,
 } from "./approach.ts";
 import type { TowerDeps } from "./frame.ts";
 import { towerFrame } from "./frame.ts";
@@ -70,7 +70,7 @@ export function wizardTower(deps: TowerDeps) {
     ballAt,
   } = frame;
   foundation(frame);
-  bridge(frame);
+  towerBridge(frame);
   arches(frame);
   landing(frame);
   parapets(frame);

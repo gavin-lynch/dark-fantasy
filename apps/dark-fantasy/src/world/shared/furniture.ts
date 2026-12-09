@@ -19,8 +19,6 @@ export const addProp = (prop: PropDef) => {
 };
 export const allProps = () => PROPS;
 export function crate(
-  _builder: Builder,
-  _world: World,
   x: number,
   y: number,
   z: number,
@@ -29,13 +27,7 @@ export function crate(
 ) {
   addProp({ kind: "crate", x, y, z, s: scale, ...extra });
 }
-export function barrel(
-  _builder: Builder,
-  _world: World,
-  x: number,
-  y: number,
-  z: number
-) {
+export function barrel(x: number, y: number, z: number) {
   addProp({ kind: "barrel", x, y, z });
 }
 // a lantern's glass: four glowing panes turned to the diagonals, open at the top
@@ -556,7 +548,7 @@ export function netRack(
 }
 
 // a sign hung on a bracket beside a door
-export function hangSign(
+export function signDecal(
   decals: Builder,
   x: number,
   y: number,

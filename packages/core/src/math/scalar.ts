@@ -14,6 +14,9 @@ export const clamp = (x: number, a: number, b: number) =>
 /** the cubic ease 3x² - 2x³ on x already in 0..1 */
 export const ease = (x: number) => x * x * (3 - 2 * x);
 
+/** the cubic ease on any x, held at 0 and 1 outside 0..1 */
+export const easeClamped = (x: number) => ease(clamp(x, 0, 1));
+
 /** 0 below a, 1 above b, eased between */
 export const smoothstep = (a: number, b: number, x: number) => {
   const t = clamp((x - a) / (b - a), 0, 1);

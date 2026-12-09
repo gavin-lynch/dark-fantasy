@@ -53,8 +53,8 @@ export function knockAbout(site: Site) {
   } // in front of the landing piers
 }
 
-export function smash2(site: Site, { deck }: { deck: number }) {
-  const { level, world } = site;
+export function urnsPotsCrates(site: Site, { deck }: { deck: number }) {
+  const { world } = site;
   for (const [x, z, y] of [
     [10, -69.8, KEEP_Y],
     [-10, -69.8, KEEP_Y],
@@ -98,18 +98,17 @@ export function smash2(site: Site, { deck }: { deck: number }) {
     [-14.4, KEEP_Y, -74.6, 0.5],
     [9.0, 1.0, -16.6, 0.6],
   ]) {
-    crate(level, world, x, y, z, scale);
+    crate(x, y, z, scale);
   }
 }
 
-export function smash3(site: Site) {
-  const { level, world } = site;
+export function barrelsBallStack() {
   for (const [x, y, z] of [
     [10.0, 1.0, -16.9],
     [-15.5, KEEP_Y, -90.5],
     [17.6, KEEP_Y, -70.8],
   ]) {
-    barrel(level, world, x, y, z);
+    barrel(x, y, z);
   }
   addProp({
     kind: "ball",
@@ -142,8 +141,7 @@ export function smash3(site: Site) {
   }
 }
 
-export function smash4(site: Site) {
-  const { level, world } = site;
+export function driftAndStores() {
   for (const [x, z] of [
     [8.5, 21],
     [-2.5, 20.5],
@@ -158,13 +156,13 @@ export function smash4(site: Site) {
     [18.6, -84.4, 1.0],
     [17.7, -84.6, 0.8],
   ]) {
-    crate(level, world, x, KEEP_Y + (scale === 0.7 ? 0.9 : 0), z, scale);
+    crate(x, KEEP_Y + (scale === 0.7 ? 0.9 : 0), z, scale);
   }
   for (const [x, z] of [
     [-14.6, -84.6],
     [-13.8, -83.6],
     [16.6, -84.6],
   ]) {
-    barrel(level, world, x, KEEP_Y, z);
+    barrel(x, KEEP_Y, z);
   }
 }

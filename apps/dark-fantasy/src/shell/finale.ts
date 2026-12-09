@@ -8,6 +8,7 @@ import type { Level } from "../world/level.ts";
 import type { MatMesh } from "@df/render/material/material.ts";
 import { mat } from "@df/render/material/material.ts";
 import { setFog } from "@df/render/material/context.ts";
+import { easeClamped } from "@df/core/math/scalar.ts";
 import { Timeline } from "@df/core/time/timeline.ts";
 import { applyEnv, fogHex } from "@df/runtime/env/env.ts";
 import * as THREE from "three";
@@ -32,12 +33,6 @@ export interface FinaleSpark {
   p0: THREE.Vector3;
   from?: THREE.Vector3;
 }
-
-/** Smoothstep, the easing every camera and dawn move uses. */
-export const ease = (x: number) => {
-  const t = Math.max(0, Math.min(1, x));
-  return t * t * (3 - 2 * t);
-};
 
 interface Shot {
   a: THREE.Vector3;
@@ -146,7 +141,7 @@ export function createFinale(deps: FinaleDeps) {
       {
         from: 6.8,
         dur: 2.0,
-        run: (progress) => deps.openDoors(ease(progress)),
+        run: (progress) => deps.openDoors(easeClamped(progress)),
       },
       { from: 0, run: (_progress, t) => finaleCaptions(t) },
     ],
@@ -234,7 +229,7 @@ export function createFinale(deps: FinaleDeps) {
 
   // the beam of light climbing from the spire once the bell has rung
   function climbBeam(u: number, t: number) {
-    const eased = ease(u);
+    const eased = easeClamped(u);
     beam.visible = true;
     beam.scale.set(1, Math.max(0.01, eased), 1);
     beam.position.set(
@@ -284,7 +279,7 @@ export function createFinale(deps: FinaleDeps) {
       if (!spark.from) {
         spark.from = spark.m.position.clone();
       }
-      const eased = ease((elapsed - 1.7) / 1.3);
+      const eased = easeClamped((elapsed - 1.7) / 1.3);
       spark.m.position.lerpVectors(spark.from, level.beamAt, eased);
       spark.m.position.y += Math.sin(eased * Math.PI) * 12;
     }
@@ -300,7 +295,7 @@ export function createFinale(deps: FinaleDeps) {
 
   // a dolly from a to b over the shot, looking at one spot
   function shot({ a, b, look }: Shot, progress: number) {
-    camera.position.lerpVectors(a, b, ease(progress));
+    camera.position.lerpVectors(a, b, easeClamped(progress));
     camera.lookAt(look);
     camera.fov = 56;
     camera.updateProjectionMatrix();

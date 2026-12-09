@@ -1,7 +1,12 @@
 // Hollowmere and Blackspire Keep: the playing area. Built the way PS1 levels were: quads that each pick one tile
 // of a shared texture page, light baked into the vertex colours (moon, night sky, shadows, lantern and fire
 // light, a little ambient occlusion), and a collision world of boxes, cylinders and a height field.
-import { knockAbout, smash2, smash3, smash4 } from "./hollowmere/strewn.ts";
+import {
+  knockAbout,
+  urnsPotsCrates,
+  barrelsBallStack,
+  driftAndStores,
+} from "./hollowmere/strewn.ts";
 import { byWater, drowned, jetty, mere, westHill } from "./hollowmere/shore.ts";
 import { millStairs, terrace } from "./hollowmere/mill.ts";
 import {
@@ -477,9 +482,9 @@ export async function buildLevel(
     const { fireMat, fireMeshes } = makeFlames(fires);
     const { sails, boatGeo } = makeSailsAndBoat(hub);
     knockAbout(site);
-    smash2(site, { deck });
-    smash3(site);
-    smash4(site);
+    urnsPotsCrates(site, { deck });
+    barrelsBallStack();
+    driftAndStores();
     const { dawnSky, sky } = skyPart();
     const spots = () => {
       // --- where things go: the fifteen soul shards ---

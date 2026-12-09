@@ -7,7 +7,7 @@ import type { Mat } from "@df/render/material/material.ts";
 import { mat } from "@df/render/material/material.ts";
 import type { Player } from "../../actors/player/player.ts";
 import type { Sfx } from "../../presentation/sfx.ts";
-import { ease } from "../../shell/finale.ts";
+import { easeClamped } from "@df/core/math/scalar.ts";
 
 /** The slice of game state the crystal reads. */
 export interface CrystalGameStatus {
@@ -432,7 +432,7 @@ export function createBloom(deps: CrystalDeps) {
       }
       clock.t += dt;
       const age = clock.t;
-      const grow = ease(age / 1.6),
+      const grow = easeClamped(age / 1.6),
         bob = Math.sin(time * 1.3) * 0.12;
       spin.scale.setScalar(Math.max(0.001, grow));
       spin.position.y = crystalY + bob;
@@ -448,7 +448,7 @@ export function createBloom(deps: CrystalDeps) {
       for (const soul of souls) {
         const angle = soul.ph + time * soul.sp,
           radius = soul.r * (0.3 + 0.7 * grow),
-          appear = ease((age - 0.4) / 1.6);
+          appear = easeClamped((age - 0.4) / 1.6);
         soul.m.position.set(
           Math.cos(angle) * radius,
           crystalY +
@@ -461,7 +461,7 @@ export function createBloom(deps: CrystalDeps) {
         soul.m.rotation.y = time * 2 + soul.ph;
       }
       for (const flower of flowers) {
-        const unfurl = ease((age - 0.8 - flower.d) / 0.7);
+        const unfurl = easeClamped((age - 0.8 - flower.d) / 0.7);
         flower.m.scale.setScalar(
           Math.max(
             0.001,

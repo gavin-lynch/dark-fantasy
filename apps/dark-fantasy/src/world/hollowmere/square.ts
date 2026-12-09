@@ -27,13 +27,13 @@ export function granary(site: Site) {
     [6.47, 3.0, -12.4],
     { tile: "doorArch", uv: "cell", nu: 1, nv: 1, want: [-1, 0, 0] }
   );
-  crate(level, world, 8.0, 1.0, -8.85, 1, { mass: 140 });
-  crate(level, world, 8.0, 2.0, -8.85, 1, { mass: 140 });
-  crate(level, world, 8.0, 1.0, -7.8, 1, { mass: 140 });
-  crate(level, world, 9.6, 1.0, -8.9, 0.8);
-  barrel(level, world, 5.7, 1.0, -9.0);
-  barrel(level, world, 5.75, 1.0, -10.0);
-  crate(level, world, 9.0, 4.05, -13.2, 0.8);
+  crate(8.0, 1.0, -8.85, 1, { mass: 140 });
+  crate(8.0, 2.0, -8.85, 1, { mass: 140 });
+  crate(8.0, 1.0, -7.8, 1, { mass: 140 });
+  crate(9.6, 1.0, -8.9, 0.8);
+  barrel(5.7, 1.0, -9.0);
+  barrel(5.75, 1.0, -10.0);
+  crate(9.0, 4.05, -13.2, 0.8);
 }
 
 export function fountain(site: Site) {
@@ -192,9 +192,9 @@ export function stall(site: Site, { sign }: { sign: Signs["sign"] }) {
     });
   }
   sign(stallX - 0.37, 1.12, stallZ + 0.4, "signBread", "z");
-  crate(level, world, stallX + 2.6, 1.0, stallZ - 0.6, 0.8);
-  crate(level, world, stallX + 2.6, 1.8, stallZ - 0.6, 0.6);
-  barrel(level, world, stallX - 2.6, 1.0, stallZ - 0.9);
+  crate(stallX + 2.6, 1.0, stallZ - 0.6, 0.8);
+  crate(stallX + 2.6, 1.8, stallZ - 0.6, 0.6);
+  barrel(stallX - 2.6, 1.0, stallZ - 0.9);
   // a candle lantern on the stall
   lanternGlass(level, stallX + 1.2, stallZ, 2.0, 2.3, 0.1, 0.12);
   world.lights.push({
