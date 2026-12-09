@@ -100,7 +100,22 @@ the pure modules.
 | Phase | Commit    | Change                                                                      |
 | ----- | --------- | --------------------------------------------------------------------------- |
 | 6     | `11b182d` | `tools/fingerprint`: the seeded, scripted scene hash (the actors' identity) |
+| 0     | `80cab17` | blank's captain marches: `restAnimState` (behaviour change, blank only)     |
+| 0     | `ee73615` | the bat's hit ring is `rad: 0.5`, the radius the sword always used          |
+| 0     | `171733d` | foes `dropBody`: dawn's buried foes leave the physics world                 |
+| 0     | `95efecc` | the under-water test and ripples read `World.waterY`                        |
+| 1     | `0b681e3` | room records use core's `PointLight` / `RoomWindow` / `Room`                |
+| 1     | `54a5ca3` | the builders' `[x, y, z]` is `Point3`                                       |
+| 1     | `c746125` | `HitDir` once (runtime), `Prop` is sim's, `Person` / `Hero` by name         |
+| 1     | `0982de4` | HUD bark / area card by name; tree, shark, mode states typed                |
+| 1     | `fd3c61f` | name clashes: `gorgeBridge` / `towerBridge`, `signDecal`, `easeClamped`     |
+| 1     | `bfaa1a5` | the build passes return their long names                                    |
+| 1     | `79d4ac7` | package hygiene: peers, workspace specs, psx door, sim no-DOM, tools rule   |
 
 ### Deferred
 
-(filled in as the phases land)
+- `psx/adapters/png.ts` stays a published render entry: it is the Node-side
+  PNG encoder (zlib) the texture bake runs outside the browser, so it can't
+  sit behind the browser door. check-deps leaves the adapters open.
+- `BuiltFire` stays: it narrows `dir`, so it isn't a duplicate of
+  runtime's fire type.
