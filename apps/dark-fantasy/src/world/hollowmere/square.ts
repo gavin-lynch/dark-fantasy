@@ -142,7 +142,7 @@ export function fountain(site: Site) {
     y1: 2.55,
     z1: fountainZ + 0.7,
   });
-  return { fz: fountainZ };
+  return { fountainZ };
 }
 
 export function stall(site: Site, { sign }: { sign: Signs["sign"] }) {
@@ -203,7 +203,7 @@ export function stall(site: Site, { sign }: { sign: Signs["sign"] }) {
     k: 1.0,
     r: 5,
   });
-  return { sx: stallX, sz: stallZ };
+  return { stallX, stallZ };
 }
 
 export function benches(site: Site) {

@@ -128,9 +128,9 @@ export function castle(site: Site, fires: FireSpot[]) {
     const gateZone = (x: number, z: number) =>
       (z > southZ - 4 && Math.abs(x) < 9.5) ||
       (x < -halfWidth + 4 && Math.abs(z - westGateZ) < 6);
-    return { WG: westGateZ, wg0, wg1, towers, nearTower, gateZone };
+    return { westGateZ, wg0, wg1, towers, nearTower, gateZone };
   };
-  const { WG: westGateZ, wg0, wg1, towers, nearTower, gateZone } = cWalls();
+  const { westGateZ, wg0, wg1, towers, nearTower, gateZone } = cWalls();
   const cEdge = () => {
     // the outer edge: a machicolated band on corbels, and merlons on it
     const edges: WallEdge[] = [
@@ -985,9 +985,9 @@ export function castle(site: Site, fires: FireSpot[]) {
       statue(builder, world, side * 4.9, KEEP_Y, -82.4);
     }
     // the bell's place
-    return { wx: wellX, wz: wellZ };
+    return { wellX, wellZ };
   };
-  const { wx: wellX, wz: wellZ } = cCourt();
+  const { wellX, wellZ } = cCourt();
   return {
     wallTop: top,
     wellTop: [wellX, KEEP_Y + 0.8, wellZ],

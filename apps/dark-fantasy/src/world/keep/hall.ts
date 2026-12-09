@@ -563,9 +563,9 @@ export function keepHall(site: Site, fires: FireSpot[]) {
         r: 11,
       });
     }
-    return { R: room };
+    return { room };
   };
-  const { R: room } = kFurn();
+  const { room } = kFurn();
   const kTorches = () => {
     for (const side of [-1, 1]) {
       for (const z of [-89.5, -99.5]) {

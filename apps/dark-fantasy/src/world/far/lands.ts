@@ -195,7 +195,7 @@ export function moor(ctx: FarCtx) {
     k: 1.5,
     r: 16,
   });
-  return { wt: watchTower };
+  return { watchTower };
 }
 
 export function falls(ctx: FarCtx) {

@@ -50,7 +50,7 @@ export function swordIsle(ctx: FarCtx) {
       "seaRock"
     );
   }
-  return { sw: bladeAt, runes };
+  return { bladeAt, runes };
 }
 
 export function chapelIsle(ctx: FarCtx) {

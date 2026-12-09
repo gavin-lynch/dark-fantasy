@@ -56,12 +56,12 @@ export function buildFar(scene: THREE.Scene, level: FarLevel) {
   ground(ctx);
   woods(ctx);
   farWater(ctx);
-  const { sw: bladeAt, runes } = swordIsle(ctx);
+  const { bladeAt, runes } = swordIsle(ctx);
   chapelIsle(ctx);
   farTown(ctx);
   const { lantern } = lanternBearer(ctx);
   const { mills } = farms(ctx);
-  const { wt: watchTower } = moor(ctx);
+  const { watchTower } = moor(ctx);
   duskBase(ctx);
   duskTowers(ctx);
   duskKeep(ctx);

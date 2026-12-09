@@ -315,21 +315,17 @@ export async function buildLevel(
       tavern,
     });
     granary(site);
-    const { fz: fountainZ } = fountain(site);
-    const { sx: stallX, sz: stallZ } = stall(site, { sign });
+    const { fountainZ } = fountain(site);
+    const { stallX, stallZ } = stall(site, { sign });
     benches(site);
     weeds(site);
     millStairs(site);
     const { hub } = terrace(site);
     const { deck } = jetty(site, { signs });
     drowned(site);
-    const {
-      gy: graveyardParts,
-      keep,
-      hall,
-      stair,
-      br: bridgeParts,
-    } = westHill(site, { fires });
+    const { graveyardParts, keep, hall, stair, bridgeParts } = westHill(site, {
+      fires,
+    });
     byWater(site);
     const trees = () => {
       // --- trees: dead ones in the village and the graveyard, black firs on the ridges (placements only: trees.js
@@ -381,9 +377,9 @@ export async function buildLevel(
         world,
         fires,
       });
-      return { TB: towerOut, TI: towerIn, tower };
+      return { towerOut, towerIn, tower };
     };
-    const { TB: towerOut, TI: towerIn, tower } = wizTower();
+    const { towerOut, towerIn, tower } = wizTower();
     mere(site);
     const mats = () => {
       // --- bake and make meshes ---

@@ -150,7 +150,7 @@ export function westHill(site: Site, { fires }: { fires: BuiltFire[] }) {
   ] as [number, number, number, string][]) {
     mushrooms(level, world, x, z, count, tile, rand);
   }
-  return { gy: graveyardParts, keep, hall, stair, br: bridgeParts };
+  return { graveyardParts, keep, hall, stair, bridgeParts };
 }
 
 export function byWater(site: Site) {
