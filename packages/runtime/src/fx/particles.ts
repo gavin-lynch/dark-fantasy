@@ -24,6 +24,8 @@ export function createFx(deps: FxDeps) {
   const { scene, geo } = deps;
 
   const bits: BitMesh[] = [];
+  /** each spray's material and how many of its bits still fly: disposed with the last */
+  const sprayBits = new Map<THREE.Material, number>();
 
   function fx(
     pos: THREE.Vector3,
@@ -64,6 +66,11 @@ export function createFx(deps: FxDeps) {
       scene.add(bit);
       bits.push(bit);
     }
+    if (count > 0) {
+      sprayBits.set(material, count);
+    } else {
+      material.dispose();
+    }
   }
 
   function updateBits(dt: number) {
@@ -75,6 +82,13 @@ export function createFx(deps: FxDeps) {
       if (!alive) {
         scene.remove(bit);
         bits.splice(i, 1);
+        const left = (sprayBits.get(bit.material) ?? 1) - 1;
+        if (left > 0) {
+          sprayBits.set(bit.material, left);
+        } else {
+          sprayBits.delete(bit.material);
+          bit.material.dispose();
+        }
       }
     }
   }

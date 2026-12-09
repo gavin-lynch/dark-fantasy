@@ -33,26 +33,20 @@ export function createEmbers({ scene, fx, sfx, feedback, state }: EmberDeps) {
     geo.computeVertexNormals();
     return geo;
   })();
+  const EMBER_MAT = mat({ color: "#ff3048", amb: 0.9, intensity: 1.35 }),
+    HALO_MAT = mat({
+      color: "#ff6070",
+      mode: "unlit",
+      blend: "add",
+      intensity: 0.35,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
   const embers: Ember[] = [];
   function spawnEmber(pos: THREE.Vector3Like) {
     const ember = new THREE.Group();
-    ember.add(
-      new THREE.Mesh(
-        EMBER_GEO,
-        mat({ color: "#ff3048", amb: 0.9, intensity: 1.35 })
-      )
-    );
-    const halo = new THREE.Mesh(
-      EMBER_GEO,
-      mat({
-        color: "#ff6070",
-        mode: "unlit",
-        blend: "add",
-        intensity: 0.35,
-        side: THREE.DoubleSide,
-        depthWrite: false,
-      })
-    );
+    ember.add(new THREE.Mesh(EMBER_GEO, EMBER_MAT));
+    const halo = new THREE.Mesh(EMBER_GEO, HALO_MAT);
     halo.scale.setScalar(1.9);
     halo.renderOrder = 3;
     ember.add(halo);
