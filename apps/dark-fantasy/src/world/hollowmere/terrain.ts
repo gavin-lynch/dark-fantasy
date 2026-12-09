@@ -55,6 +55,23 @@ export const FLIGHTS = (() => {
   return flights;
 })();
 export const STAIR_TOP = FLIGHTS[2].z1;
+export type Flight = (typeof FLIGHTS)[number];
+// a flight's ramp height at z: y0 at its foot (z0), y1 at its head (z1)
+export function slopeAt(flight: Flight, z: number) {
+  return (
+    flight.y0 +
+    ((flight.y1 - flight.y0) * (flight.z0 - z)) / (flight.z0 - flight.z1)
+  );
+}
+// a flight's steps from the foot up: each tread's z span (za behind, zb at its nosing) and its top
+export function treads(flight: Flight) {
+  const { steps: count, run, rise } = STAIR;
+  return Array.from({ length: count }, (_, k) => ({
+    za: flight.z0 - (k + 1) * run,
+    zb: flight.z0 - k * run,
+    top: flight.y0 + (k + 1) * rise,
+  }));
+}
 // the stair's line: a ramp under each flight, level on the landings
 function stairY(z: number) {
   if (z >= FLIGHTS[0].z0) {
@@ -63,10 +80,7 @@ function stairY(z: number) {
   for (let i = 0; i < 3; i += 1) {
     const flight = FLIGHTS[i];
     if (z >= flight.z1) {
-      return (
-        flight.y0 +
-        ((flight.y1 - flight.y0) * (flight.z0 - z)) / (flight.z0 - flight.z1)
-      );
+      return slopeAt(flight, z);
     }
     if (i < 2 && z >= FLIGHTS[i + 1].z0) {
       return flight.y1;

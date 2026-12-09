@@ -13,11 +13,10 @@ import { statue } from "../shared/furniture.ts";
 import { decal } from "@df/render/mesh/decal.ts";
 import type { FireSpot } from "../shared/types.ts";
 import { KEEP_Y } from "../../content/heights.ts";
-import { FLIGHTS, STAIR, STAIR_TOP } from "./terrain.ts";
+import type { Flight } from "./terrain.ts";
+import { FLIGHTS, STAIR, STAIR_TOP, slopeAt, treads } from "./terrain.ts";
 import { steps } from "@df/core/math/ring.ts";
 import { wallTorch } from "@df/runtime/rooms/kit.ts";
-
-type Flight = (typeof FLIGHTS)[number];
 
 // ---------- the Grand Stair ----------
 export function grandStair(site: Site, fires: FireSpot[]) {
@@ -240,11 +239,8 @@ export function stairFlight(
   flight: Flight,
   tiles: { top: string; side: string }
 ) {
-  const { hw: halfW, steps: treads, run, rise } = STAIR;
-  for (let k = 0; k < treads; k += 1) {
-    const za = flight.z0 - (k + 1) * run,
-      zb = flight.z0 - k * run,
-      top = flight.y0 + (k + 1) * rise;
+  const { hw: halfW } = STAIR;
+  for (const { za, zb, top } of treads(flight)) {
     builder.box(-halfW, top - 0.9, za, halfW, top, zb, {
       tiles,
       scale: 2,
@@ -265,14 +261,11 @@ export function balustrade(
   flight: Flight,
   side: number
 ) {
-  const { hw: halfW, steps: treads, run, rise } = STAIR,
+  const { hw: halfW } = STAIR,
     wallW = 0.55;
-  const slopeY = (z: number) =>
-    flight.y0 +
-    ((flight.y1 - flight.y0) * (flight.z0 - z)) / (flight.z0 - flight.z1);
   const innerX = side * halfW,
     outerX = side * (halfW + wallW),
-    at = (x: number, z: number, dy: number) => [x, slopeY(z) + dy, z];
+    at = (x: number, z: number, dy: number) => [x, slopeAt(flight, z) + dy, z];
   const { z0, z1 } = flight;
   builder.patch(
     at(innerX, z0, -0.9),
@@ -335,10 +328,7 @@ export function balustrade(
       }
     );
   }
-  for (let k = 0; k < treads; k += 1) {
-    const za = z0 - (k + 1) * run,
-      zb = z0 - k * run,
-      top = flight.y0 + (k + 1) * rise;
+  for (const { za, zb, top } of treads(flight)) {
     world.box(
       Math.min(innerX, outerX),
       top - 1.0,
