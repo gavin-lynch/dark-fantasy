@@ -3,6 +3,8 @@
 // cells (wallTile/wallRows), windows and doors are their own cells (wallFace -> houseWallColumn ->
 // doorArch/doorOpening), the roof is gabled over the room (houseRoof), and furnishBakery /
 // furnishCottage dress the inside. enterable() is the shared front door.
+import type { RectFace } from "../shared/faces.ts";
+import { rectFaces } from "../shared/faces.ts";
 import { solidBox } from "@df/runtime/world/solid.ts";
 import * as THREE from "three";
 import type { Builder } from "@df/render/mesh/builder.ts";
@@ -76,13 +78,6 @@ interface House {
   z1: number;
   windows: RoomWindow[];
   doors: HouseDoor[];
-}
-// one wall face: origin corner, the direction along it, its length and its outward normal
-interface WallFace {
-  o: number[];
-  u: number[];
-  L: number;
-  out: number[];
 }
 type Opening = OpenSlot & { col: number };
 export interface EnterableOpts {
@@ -164,7 +159,7 @@ export function wallTile(
 // the rows of one side of one wall cell
 export function wallRows(
   house: House,
-  face: WallFace,
+  face: RectFace,
   opening: OpenSlot | undefined,
   side: string,
   faceOrigin: number[],
@@ -214,7 +209,7 @@ export function wallRows(
 // both faces (outside, inside) of one column of a wall
 export function houseWallColumn(
   house: House,
-  face: WallFace,
+  face: RectFace,
   opening: OpenSlot | undefined,
   col: number,
   colW: number,
@@ -240,7 +235,7 @@ export function houseWallColumn(
 // a round arch: the top corners of the opening filled in, both faces, and a timber soffit under it
 export function doorArch(
   house: House,
-  face: WallFace,
+  face: RectFace,
   outerA: number[],
   outerB: number[],
   innerA: number[],
@@ -301,7 +296,7 @@ export function doorArch(
 // a stone step outside a doorway
 export function houseDoorStep(
   house: House,
-  face: WallFace,
+  face: RectFace,
   faceKey: string,
   outerA: number[],
   outerB: number[]
@@ -337,7 +332,7 @@ export function houseDoorStep(
 export function doorOpening(
   house: House,
   faceKey: string,
-  face: WallFace,
+  face: RectFace,
   col: number,
   colW: number,
   inn: number[]
@@ -397,7 +392,7 @@ export function doorOpening(
 export function wallFace(
   house: House,
   faceKey: string,
-  face: WallFace,
+  face: RectFace,
   open: OpenMap
 ) {
   const { B: builder, T: thick, base, y0, y1, doorH, ids, windows } = house;
@@ -539,12 +534,7 @@ export function enterable(builder: Builder, world: World, opts: EnterableOpts) {
   );
   const rows = [0.8, 1.25, wallH - 2.05],
     doorH = rows[0] + rows[1];
-  const faces = {
-    s: { o: [x0, y0, z1], u: [1, 0, 0], L: x1 - x0, out: [0, 0, 1] },
-    n: { o: [x1, y0, z0], u: [-1, 0, 0], L: x1 - x0, out: [0, 0, -1] },
-    e: { o: [x1, y0, z1], u: [0, 0, -1], L: z1 - z0, out: [1, 0, 0] },
-    w: { o: [x0, y0, z0], u: [0, 0, 1], L: z1 - z0, out: [-1, 0, 0] },
-  };
+  const faces = rectFaces(x0, z0, x1, z1, y0);
   const house: House = {
     B: builder,
     W: world,

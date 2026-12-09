@@ -2,19 +2,13 @@
 // whole cottages you can walk into, their door steps and lamps, timbers, chimneys and the notice
 // board's roof. The graveyard, the keep, the bridge and the houses are assembled from these, the
 // tilted boxes of shapes.ts and the furniture of furniture.ts.
+import { rectFaces } from "./faces.ts";
 import { solidBox } from "@df/runtime/world/solid.ts";
 import * as THREE from "three";
 import type { Builder } from "@df/render/mesh/builder.ts";
 import { add, cross, len, mul, sub } from "@df/core/math/vec3.ts";
 import type { World } from "@df/sim/world.ts";
-import type {
-  FaceEntry,
-  Hint,
-  OpenMap,
-  OpenSlot,
-  Vec3,
-  WallFace,
-} from "./types.ts";
+import type { Hint, OpenMap, OpenSlot, Vec3, WallFace } from "./types.ts";
 
 // one wall's run of cells: its start corner, the direction along it, the cell width and its outward normal
 interface WallFrame {
@@ -59,14 +53,10 @@ export function walls(
   wallH: number,
   open: OpenMap = {}
 ) {
-  const faces: Record<string, FaceEntry> = {
-    s: [[x0, y0, z1], [1, 0, 0], x1 - x0],
-    n: [[x1, y0, z0], [-1, 0, 0], x1 - x0],
-    e: [[x1, y0, z1], [0, 0, -1], z1 - z0],
-    w: [[x0, y0, z0], [0, 0, 1], z1 - z0],
-  };
   const rows = [0.8, 1.25, wallH - 2.05];
-  for (const [face, [start, along, wallLen]] of Object.entries(faces)) {
+  for (const [face, { o: start, u: along, L: wallLen }] of Object.entries(
+    rectFaces(x0, z0, x1, z1, y0)
+  )) {
     const cols = Math.max(1, Math.round(wallLen / 1.25)),
       cellW = wallLen / cols,
       want = cross(along, [0, 1, 0]);

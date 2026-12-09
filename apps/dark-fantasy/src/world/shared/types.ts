@@ -21,7 +21,6 @@ export interface OpenSlot {
   col?: number;
 }
 export type OpenMap = Record<string, OpenSlot[]>;
-export type FaceEntry = [number[], number[], number];
 export interface PropDef {
   kind: string;
   x: number;
