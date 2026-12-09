@@ -10,6 +10,7 @@ import { blobShadow } from "@df/runtime/fx/shadow.ts";
 import * as THREE from "three";
 import type { Player } from "../player/player.ts";
 import type { Sfx } from "../../presentation/sfx.ts";
+import { jointRig } from "@df/runtime/rig/joints.ts";
 
 /** The slice of game state the skulls read and write. */
 export interface SkullGameStatus {
@@ -98,44 +99,35 @@ export function createSkulls(deps: SkullDeps) {
   })();
 
   function makeSkull(col: string) {
-    const group = new THREE.Group(),
-      at2 = (
-        mesh: THREE.Object3D<THREE.Object3DEventMap>,
-        x: number,
-        y: number,
-        z: number
-      ) => {
-        mesh.position.set(x, y, z);
-        group.add(mesh);
-        return mesh;
-      };
-    at2(new THREE.Mesh(SKULL.cranium, BONE), 0, 0, 0);
-    at2(new THREE.Mesh(SKULL.face, BONE), 0, 0, 0);
-    at2(new THREE.Mesh(SKULL.jaw, BONE), 0, 0, 0);
+    const { root: group, part } = jointRig({ bodyLayer: false });
+    part("body", SKULL.cranium, BONE, 0, 0, 0);
+    part("body", SKULL.face, BONE, 0, 0, 0);
+    part("body", SKULL.jaw, BONE, 0, 0, 0);
     const glow = mat({ color: col, mode: "unlit", intensity: 1.2 });
     for (const side of [-1, 1]) {
-      at2(new THREE.Mesh(SKULL.socket, SOCKET), side * 0.085, -0.03, 0.232);
-      at2(new THREE.Mesh(SKULL.eye, glow), side * 0.085, -0.03, 0.245);
+      part("body", SKULL.socket, SOCKET, side * 0.085, -0.03, 0.232);
+      part("body", SKULL.eye, glow, side * 0.085, -0.03, 0.245);
     }
-    at2(new THREE.Mesh(SKULL.nose, SOCKET), 0, -0.11, 0.235);
-    at2(
-      new THREE.Mesh(SKULL.teeth, mat({ color: "#d8ccb0", mode: "unlit" })),
+    part("body", SKULL.nose, SOCKET, 0, -0.11, 0.235);
+    part(
+      "body",
+      SKULL.teeth,
+      mat({ color: "#d8ccb0", mode: "unlit" }),
       0,
       -0.2,
       0.215
     );
-    const halo = at2(
-      new THREE.Mesh(
-        SKULL.halo,
-        mat({
-          color: col,
-          mode: "unlit",
-          blend: "add",
-          intensity: 0.16,
-          side: THREE.DoubleSide,
-          depthWrite: false,
-        })
-      ),
+    const halo = part(
+      "body",
+      SKULL.halo,
+      mat({
+        color: col,
+        mode: "unlit",
+        blend: "add",
+        intensity: 0.16,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      }),
       0,
       0,
       0

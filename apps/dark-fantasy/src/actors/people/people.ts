@@ -11,6 +11,7 @@ import { GEO } from "./geo.ts";
 import type { PersonOpts } from "./looks.ts";
 import { deriveLook } from "./looks.ts";
 import { clearUmb, paint, UMB_COLORS, umbTex } from "./paint.ts";
+import { jointRig } from "@df/runtime/rig/joints.ts";
 
 /** A built person: the rig's joints, its walk state, and the poses held over the walk cycle. */
 export interface Person {
@@ -74,17 +75,13 @@ export function makePerson(
   });
 
   const rig = () => {
-    const root = new THREE.Group();
+    const { root, body, joint, part } = jointRig(); // the body: bob and sway
     const scale =
       (female ? 0.92 : 0.98) *
       (outfit.young ? 0.96 : 1) *
       (0.95 + rand() * 0.08);
     root.scale.setScalar(scale);
-    const body = new THREE.Group();
-    root.add(body); // bob and sway
-    const hips = new THREE.Group();
-    hips.position.y = 0.94;
-    body.add(hips);
+    const hips = joint("hips", "body", 0, 0.94, 0);
     let hipsGeo: GeoName = "hips";
     if (look.hips === "coat") {
       hipsGeo = "coat";
@@ -93,21 +90,15 @@ export function makePerson(
     } else if (look.hips === "gown") {
       hipsGeo = "gown";
     }
-    hips.add(
-      new THREE.Mesh(GEO[hipsGeo], look.hips === "pants" ? bodyMat : doubleMat)
-    );
-    const torso = new THREE.Group();
-    torso.position.y = 0.07;
-    hips.add(torso);
-    torso.add(new THREE.Mesh(GEO[outfit.torso], bodyMat));
-    const head = new THREE.Group();
-    head.position.y = 0.48;
-    torso.add(head);
+    part("hips", GEO[hipsGeo], look.hips === "pants" ? bodyMat : doubleMat);
+    const torso = joint("torso", "hips", 0, 0.07, 0);
+    part("torso", GEO[outfit.torso], bodyMat);
+    const head = joint("head", "torso", 0, 0.48, 0);
     head.scale.setScalar(opts.headScale ?? 1.1); // a slightly big head reads better at this size
-    head.add(new THREE.Mesh(GEO.head, bodyMat));
-    return { root, scale, body, hips, torso, head };
+    part("head", GEO.head, bodyMat);
+    return { root, scale, body, hips, torso, head, joint, part };
   };
-  const { root, scale, body, hips, torso, head } = rig();
+  const { root, scale, body, hips, torso, head, joint, part } = rig();
   const collarGeo = () => {
     const collarByKind: Record<string, GeoName | null> = {
       suit: "collarOpen",
@@ -175,25 +166,22 @@ export function makePerson(
   hairGeo();
   const limbs = () => {
     const limb = (
-      limbParent: THREE.Group<THREE.Object3DEventMap>,
+      name: string,
+      limbParent: "hips" | "torso",
       x: number,
       y: number,
       geoA: GeoName,
       geoB: GeoName,
       lenA: number
     ) => {
-      const upper = new THREE.Group();
-      upper.position.set(x, y, 0);
-      limbParent.add(upper);
-      upper.add(new THREE.Mesh(GEO[geoA], bodyMat));
-      const lower = new THREE.Group();
-      lower.position.y = -lenA;
-      upper.add(lower);
-      lower.add(new THREE.Mesh(GEO[geoB], bodyMat));
+      const upper = joint(name, limbParent, x, y, 0);
+      part(name, GEO[geoA], bodyMat);
+      const lower = joint(`${name}Low`, name, 0, -lenA, 0);
+      part(`${name}Low`, GEO[geoB], bodyMat);
       return [upper, lower];
     };
     const legs = [-1, 1].map((side) =>
-      limb(hips, 0.09 * side, -0.02, "thigh", "shin", 0.42)
+      limb(`leg${side}`, "hips", 0.09 * side, -0.02, "thigh", "shin", 0.42)
     );
     let shoulderX = 0.188;
     if (outfit.torso === "puffer") {
@@ -203,7 +191,8 @@ export function makePerson(
     }
     const arms = [-1, 1].map((side) => {
       const [a, b] = limb(
-        torso,
+        `arm${side}`,
+        "torso",
         shoulderX * side,
         0.4,
         "upper",

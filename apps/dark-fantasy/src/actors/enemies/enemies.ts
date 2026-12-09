@@ -51,8 +51,9 @@ import { arriveVel, yawRate } from "@df/core/motion/steer.ts";
 import { enter } from "@df/core/time/timed.ts";
 import { sweep } from "@df/core/fx/sweep.ts";
 import { isKnockable } from "@df/runtime/combat/hit.ts";
+import { jointRig } from "@df/runtime/rig/joints.ts";
 
-type RigKit = ReturnType<Enemies["rig"]>;
+type RigKit = ReturnType<typeof jointRig>;
 // a walker's arms and legs: shoulder, elbow, wrist off the chest and hip, knee, ankle off the hips, left then right
 interface LimbSpec {
   shoulder: [x: number, y: number];
@@ -196,11 +197,11 @@ export class Enemies {
     foe.eyeCol = new THREE.Color(stats.eye);
     let model: Rig;
     if (foe.kind === "thrall") {
-      model = this.thrall(foe, rand);
+      model = thrallModel(foe, rand);
     } else if (foe.kind === "brute") {
-      model = this.brute(foe, rand);
+      model = bruteModel(foe, rand);
     } else {
-      model = this.bat(foe, rand);
+      model = batModel(foe, rand);
     }
     foe.root = model.root;
     foe.J = model.J;
@@ -239,200 +240,6 @@ export class Enemies {
     this.place(foe);
   }
 
-  // ---- models: joints are Groups; each part is a Mesh on its joint ----
-  rig() {
-    void this.list;
-    const root = new THREE.Group(),
-      body = new THREE.Group();
-    root.add(body);
-    const joints: Record<string, THREE.Object3D> = { body },
-      parts: THREE.Object3D[] = [];
-    const joint = (
-      name: string,
-      parent: string,
-      x: number,
-      y: number,
-      z: number
-    ) => {
-      const node = new THREE.Group();
-      node.position.set(x, y, z);
-      joints[parent].add(node);
-      joints[name] = node;
-      return node;
-    };
-    const part = (
-      jointName: string,
-      geometry: THREE.BufferGeometry,
-      material: THREE.Material,
-      x = 0,
-      y = 0,
-      z = 0
-    ) => {
-      const mesh = new THREE.Mesh(geometry, material);
-      mesh.position.set(x, y, z);
-      joints[jointName].add(mesh);
-      parts.push(mesh);
-      return mesh;
-    };
-    return { root, J: joints, parts, joint, part };
-  }
-  thrall(foe: WalkerFoe, rand: Rng): Rig {
-    const geos = geo(),
-      solidMat = foe.mat,
-      thinMat = foe.thin,
-      { eyeMat } = foe,
-      { root, J: joints, parts, joint, part } = this.rig();
-    joint("hips", "body", 0, 0.92, 0);
-    part("hips", geos.pelvis, solidMat);
-    part("hips", geos.rag, thinMat);
-    joint("spine", "hips", 0, 0.05, -0.01);
-    part("spine", geos.spine, solidMat);
-    joint("chest", "spine", 0, 0.2, 0);
-    part("chest", geos.ribs, thinMat);
-    part("chest", geos.collar, solidMat);
-    joint("neck", "chest", 0, 0.36, 0.01);
-    part("neck", geos.neck, solidMat);
-    joint("head", "neck", 0, 0.07, 0.01);
-    joints.head.scale.setScalar(1.22);
-    part("head", geos.cranium, solidMat);
-    part("head", geos.face, solidMat);
-    for (const side of [-1, 1]) {
-      part("head", geos.eye, eyeMat, side * 0.034, 0.112, 0.128);
-    }
-    if (foe.o.shroud ?? rand() < 0.6) {
-      joint("cape", "chest", 0, 0.35, -0.08);
-      part("cape", geos.shroud, thinMat);
-    }
-    if (foe.o.helm ?? rand() < 0.45) {
-      part("head", geos.helm, solidMat);
-    }
-    joint("jaw", "head", 0, 0.03, 0.02);
-    part("jaw", geos.jaw, solidMat);
-    limbs({ joint, part }, solidMat, {
-      shoulder: [0.21, 0.33],
-      upper: geos.upper,
-      elbow: -0.3,
-      fore: geos.fore,
-      wrist: -0.28,
-      hand: geos.hand,
-      hip: [0.1, -0.03],
-      thigh: geos.thigh,
-      knee: -0.42,
-      shin: geos.shin,
-      ankle: -0.43,
-      foot: geos.foot,
-    });
-    joint("blade", "wrR", 0, -0.08, 0.01);
-    joints.blade.rotation.x = 1.15;
-    part("blade", geos.sword, solidMat); // held point-forward, a little down
-    if (foe.o.shield ?? rand() < 0.4) {
-      part("wrL", geos.buckler, solidMat, 0.06, -0.08, 0.02);
-    }
-    return { root, J: joints, parts };
-  }
-  brute(foe: WalkerFoe, _r: Rng): Rig {
-    const geos = geo(),
-      solidMat = foe.mat,
-      thinMat = foe.thin,
-      { eyeMat } = foe,
-      { root, J: joints, parts, joint, part } = this.rig();
-    joint("hips", "body", 0, 1.24, 0);
-    part("hips", geos.bPelvis, solidMat);
-    part("hips", geos.bLoin, thinMat);
-    joint("spine", "hips", 0, 0.12, 0);
-    part("spine", geos.bBelly, solidMat);
-    joint("chest", "spine", 0, 0.24, 0.02);
-    part("chest", geos.bTorso, solidMat);
-    for (const side of [-1, 1]) {
-      const pauldron = part(
-        "chest",
-        geos.bPaul,
-        solidMat,
-        side * 0.46,
-        0.64,
-        0
-      );
-      pauldron.rotation.z = -side * 0.35;
-    }
-    joint("neck", "chest", 0, 0.68, 0.16);
-    joint("head", "neck", 0, 0.02, 0.02);
-    part("head", geos.bHead, solidMat);
-    part("head", geos.bSlit, eyeMat, 0, 0.16, 0.162);
-    for (const side of [-1, 1]) {
-      const horn = part("head", geos.bHorn, solidMat, side * 0.14, 0.2, 0);
-      horn.rotation.set(-0.3, 0, -side * 0.9);
-    }
-    joint("jaw", "head", 0, 0, 0);
-    limbs({ joint, part }, solidMat, {
-      shoulder: [0.5, 0.58],
-      upper: geos.bUpper,
-      elbow: -0.5,
-      fore: geos.bFore,
-      wrist: -0.48,
-      hand: geos.bHand,
-      hip: [0.2, -0.08],
-      thigh: geos.bThigh,
-      knee: -0.52,
-      shin: geos.bShin,
-      ankle: -0.55,
-      foot: geos.bFoot,
-    });
-    joint("blade", "wrR", 0, -0.1, 0.02);
-    joints.blade.rotation.x = 0.55;
-    part("blade", geos.maul, solidMat);
-    return { root, J: joints, parts };
-  }
-  bat(foe: BatFoe, _r: Rng): Rig {
-    const geos = geo(),
-      solidMat = foe.mat,
-      thinMat = foe.thin,
-      { eyeMat } = foe,
-      { root, J: joints, parts, joint, part } = this.rig();
-    joints.body.scale.setScalar(1.3);
-    joint("torso", "body", 0, 0, 0);
-    part("torso", geos.batBody, solidMat);
-    joint("head", "torso", 0, 0.035, 0.2);
-    part("head", geos.batHead, solidMat);
-    part("head", geos.batSnout, solidMat);
-    part("head", geos.batEars, thinMat);
-    for (const side of [-1, 1]) {
-      part("head", geos.batEye, eyeMat, side * 0.04, 0.03, 0.078);
-    }
-    joint("jaw", "head", 0, -0.02, 0.06);
-    part("jaw", geos.batJaw, solidMat);
-    for (const [tag, side] of [
-      ["L", 1],
-      ["R", -1],
-    ] as [string, number][]) {
-      joint(`leg${tag}`, "torso", side * 0.045, -0.06, -0.15);
-      part(`leg${tag}`, geos.batLeg, solidMat);
-    }
-    joint("tail", "torso", 0, -0.03, -0.2);
-    part("tail", geos.batTail, thinMat);
-    // the wings: rebuilt every frame from the frame of bones (see wing())
-    foe.wings = [1, -1].map((side) => {
-      const geometry = new THREE.BufferGeometry();
-      geometry.setAttribute(
-        "position",
-        new THREE.Float32BufferAttribute(new Float32Array(WING_TRIS * 9), 3)
-      );
-      geometry.setAttribute(
-        "uv",
-        new THREE.Float32BufferAttribute(new Float32Array(WING_TRIS * 6), 2)
-      );
-      geometry.setAttribute(
-        "normal",
-        new THREE.Float32BufferAttribute(new Float32Array(WING_TRIS * 9), 3)
-      );
-      const wingMesh = part("torso", geometry, thinMat);
-      wingMesh.frustumCulled = false;
-      return { sd: side, g: geometry };
-    });
-    foe.wp = { a: 0.4, ao: 0.4, fold: 0.2, sweep: 0 };
-    return { root, J: joints, parts };
-  }
-
-  // ---- what the knight's sword can hit ----
   targets() {
     return this.list.filter(
       (foe) =>
@@ -1240,6 +1047,158 @@ export class Enemies {
     }
   }
 }
+
+// ---- models: joints are Groups; each part is a Mesh on its joint ----
+function thrallModel(foe: WalkerFoe, rand: Rng): Rig {
+  const geos = geo(),
+    solidMat = foe.mat,
+    thinMat = foe.thin,
+    { eyeMat } = foe,
+    { root, J: joints, parts, joint, part } = jointRig();
+  joint("hips", "body", 0, 0.92, 0);
+  part("hips", geos.pelvis, solidMat);
+  part("hips", geos.rag, thinMat);
+  joint("spine", "hips", 0, 0.05, -0.01);
+  part("spine", geos.spine, solidMat);
+  joint("chest", "spine", 0, 0.2, 0);
+  part("chest", geos.ribs, thinMat);
+  part("chest", geos.collar, solidMat);
+  joint("neck", "chest", 0, 0.36, 0.01);
+  part("neck", geos.neck, solidMat);
+  joint("head", "neck", 0, 0.07, 0.01);
+  joints.head.scale.setScalar(1.22);
+  part("head", geos.cranium, solidMat);
+  part("head", geos.face, solidMat);
+  for (const side of [-1, 1]) {
+    part("head", geos.eye, eyeMat, side * 0.034, 0.112, 0.128);
+  }
+  if (foe.o.shroud ?? rand() < 0.6) {
+    joint("cape", "chest", 0, 0.35, -0.08);
+    part("cape", geos.shroud, thinMat);
+  }
+  if (foe.o.helm ?? rand() < 0.45) {
+    part("head", geos.helm, solidMat);
+  }
+  joint("jaw", "head", 0, 0.03, 0.02);
+  part("jaw", geos.jaw, solidMat);
+  limbs({ joint, part }, solidMat, {
+    shoulder: [0.21, 0.33],
+    upper: geos.upper,
+    elbow: -0.3,
+    fore: geos.fore,
+    wrist: -0.28,
+    hand: geos.hand,
+    hip: [0.1, -0.03],
+    thigh: geos.thigh,
+    knee: -0.42,
+    shin: geos.shin,
+    ankle: -0.43,
+    foot: geos.foot,
+  });
+  joint("blade", "wrR", 0, -0.08, 0.01);
+  joints.blade.rotation.x = 1.15;
+  part("blade", geos.sword, solidMat); // held point-forward, a little down
+  if (foe.o.shield ?? rand() < 0.4) {
+    part("wrL", geos.buckler, solidMat, 0.06, -0.08, 0.02);
+  }
+  return { root, J: joints, parts };
+}
+function bruteModel(foe: WalkerFoe, _r: Rng): Rig {
+  const geos = geo(),
+    solidMat = foe.mat,
+    thinMat = foe.thin,
+    { eyeMat } = foe,
+    { root, J: joints, parts, joint, part } = jointRig();
+  joint("hips", "body", 0, 1.24, 0);
+  part("hips", geos.bPelvis, solidMat);
+  part("hips", geos.bLoin, thinMat);
+  joint("spine", "hips", 0, 0.12, 0);
+  part("spine", geos.bBelly, solidMat);
+  joint("chest", "spine", 0, 0.24, 0.02);
+  part("chest", geos.bTorso, solidMat);
+  for (const side of [-1, 1]) {
+    const pauldron = part("chest", geos.bPaul, solidMat, side * 0.46, 0.64, 0);
+    pauldron.rotation.z = -side * 0.35;
+  }
+  joint("neck", "chest", 0, 0.68, 0.16);
+  joint("head", "neck", 0, 0.02, 0.02);
+  part("head", geos.bHead, solidMat);
+  part("head", geos.bSlit, eyeMat, 0, 0.16, 0.162);
+  for (const side of [-1, 1]) {
+    const horn = part("head", geos.bHorn, solidMat, side * 0.14, 0.2, 0);
+    horn.rotation.set(-0.3, 0, -side * 0.9);
+  }
+  joint("jaw", "head", 0, 0, 0);
+  limbs({ joint, part }, solidMat, {
+    shoulder: [0.5, 0.58],
+    upper: geos.bUpper,
+    elbow: -0.5,
+    fore: geos.bFore,
+    wrist: -0.48,
+    hand: geos.bHand,
+    hip: [0.2, -0.08],
+    thigh: geos.bThigh,
+    knee: -0.52,
+    shin: geos.bShin,
+    ankle: -0.55,
+    foot: geos.bFoot,
+  });
+  joint("blade", "wrR", 0, -0.1, 0.02);
+  joints.blade.rotation.x = 0.55;
+  part("blade", geos.maul, solidMat);
+  return { root, J: joints, parts };
+}
+function batModel(foe: BatFoe, _r: Rng): Rig {
+  const geos = geo(),
+    solidMat = foe.mat,
+    thinMat = foe.thin,
+    { eyeMat } = foe,
+    { root, J: joints, parts, joint, part } = jointRig();
+  joints.body.scale.setScalar(1.3);
+  joint("torso", "body", 0, 0, 0);
+  part("torso", geos.batBody, solidMat);
+  joint("head", "torso", 0, 0.035, 0.2);
+  part("head", geos.batHead, solidMat);
+  part("head", geos.batSnout, solidMat);
+  part("head", geos.batEars, thinMat);
+  for (const side of [-1, 1]) {
+    part("head", geos.batEye, eyeMat, side * 0.04, 0.03, 0.078);
+  }
+  joint("jaw", "head", 0, -0.02, 0.06);
+  part("jaw", geos.batJaw, solidMat);
+  for (const [tag, side] of [
+    ["L", 1],
+    ["R", -1],
+  ] as [string, number][]) {
+    joint(`leg${tag}`, "torso", side * 0.045, -0.06, -0.15);
+    part(`leg${tag}`, geos.batLeg, solidMat);
+  }
+  joint("tail", "torso", 0, -0.03, -0.2);
+  part("tail", geos.batTail, thinMat);
+  // the wings: rebuilt every frame from the frame of bones (see wing())
+  foe.wings = [1, -1].map((side) => {
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute(
+      "position",
+      new THREE.Float32BufferAttribute(new Float32Array(WING_TRIS * 9), 3)
+    );
+    geometry.setAttribute(
+      "uv",
+      new THREE.Float32BufferAttribute(new Float32Array(WING_TRIS * 6), 2)
+    );
+    geometry.setAttribute(
+      "normal",
+      new THREE.Float32BufferAttribute(new Float32Array(WING_TRIS * 9), 3)
+    );
+    const wingMesh = part("torso", geometry, thinMat);
+    wingMesh.frustumCulled = false;
+    return { sd: side, g: geometry };
+  });
+  foe.wp = { a: 0.4, ao: 0.4, fold: 0.2, sweep: 0 };
+  return { root, J: joints, parts };
+}
+
+// ---- what the knight's sword can hit ----
 
 function slamProp(prop: Prop, center: THREE.Vector3) {
   if (!isKnockable(prop)) {

@@ -18,6 +18,7 @@
     "./props/banner.ts": "./src/props/banner.ts",
     "./props/props.ts": "./src/props/props.ts",
     "./props/rigging.ts": "./src/props/rigging.ts",
+    "./rig/joints.ts": "./src/rig/joints.ts",
     "./rooms/kit.ts": "./src/rooms/kit.ts",
     "./rooms/rooms.ts": "./src/rooms/rooms.ts",
     "./shell/boot.ts": "./src/shell/boot.ts",
