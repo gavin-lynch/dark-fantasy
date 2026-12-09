@@ -5,7 +5,7 @@
 // lay out, paint and quantize a grid of tiles.
 import * as THREE from "three";
 import { rng } from "@df/core/math/random.ts";
-import { ps1Texture } from "../material/psx.ts";
+import { pointSample, ps1Texture } from "../material/psx.ts";
 import { canvas2d, texFromCanvas } from "./canvas.ts";
 
 const ATLAS_W = 512,
@@ -73,12 +73,7 @@ export function layoutAtlas({ tiles }: AtlasSpec) {
 // painted one: nearest, no mips, display values. The bake's identity check
 // and golden pair four prove these pixels equal the painted ones.
 export async function loadBakedAtlas(file: string): Promise<THREE.Texture> {
-  const tex = await new THREE.TextureLoader().loadAsync(file);
-  tex.magFilter = THREE.NearestFilter;
-  tex.minFilter = THREE.NearestFilter;
-  tex.generateMipmaps = false;
-  tex.colorSpace = THREE.NoColorSpace;
-  return tex;
+  return pointSample(await new THREE.TextureLoader().loadAsync(file));
 }
 
 export function makeAtlas({

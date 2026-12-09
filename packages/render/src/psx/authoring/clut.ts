@@ -7,6 +7,7 @@
 // way down, alpha cut to on/off. The GPU-side dither-before-cut is the blit
 // pass's job (shaders.ts); this bakes the *texture's* palette at author time.
 import { or32, shr32, u32, xor32 } from "./bits.ts";
+import { BAYER4 } from "../core/dither.ts";
 
 /** The game's seeded generator (uint32 stream): same seed, same noise. */
 export function rng(seed: number): () => number {
@@ -18,9 +19,6 @@ export function rng(seed: number): () => number {
     return u32(xor32(t, shr32(t, 14))) / 4_294_967_296;
   };
 }
-
-// the PS1's own 4x4 ordered-dither table, as in the blit shader's GLSL twin
-const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 
 // a soft painted mottle: two layers of smooth value noise nudge each
 // pixel's brightness — flat vector art ages into something painted by hand

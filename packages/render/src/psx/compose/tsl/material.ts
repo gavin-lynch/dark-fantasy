@@ -35,6 +35,7 @@ import { TslLowering } from "../../ir/tsl.ts";
 import { FRAGMENT, VERTEX } from "../../shaders/material.ts";
 
 import type { TslNode } from "./nodes.ts";
+import { pointSample } from "../../core/texels.ts";
 
 export type { TslNode } from "./nodes.ts";
 
@@ -160,12 +161,7 @@ const bindMaterial = (u: Bound, opts: PSXMaterialOptions): MaterialState => {
   if (map) {
     // the PS1 filtered nothing and did not decode colour: nearest texels,
     // no mipmaps, no sRGB — material()'s contract, no sugar here
-    map.magFilter = THREE.NearestFilter;
-    map.minFilter = THREE.NearestFilter;
-    map.generateMipmaps = false;
-    map.wrapS = THREE.RepeatWrapping;
-    map.wrapT = THREE.RepeatWrapping;
-    map.colorSpace = THREE.NoColorSpace;
+    pointSample(map, THREE.RepeatWrapping);
     map.needsUpdate = true;
   }
   u.uColor = uniform(new THREE.Color(color));

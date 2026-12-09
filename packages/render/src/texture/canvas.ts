@@ -3,6 +3,7 @@
 // on userData.g for painters that redraw in place.
 import "../color.ts";
 import * as THREE from "three";
+import { pointSample } from "../material/psx.ts";
 
 /** a canvas of this size and its 2d context; readback (the default) tells the browser the
  * painter reads its pixels back (getImageData, ps1Texture), so it keeps them on the CPU */
@@ -35,14 +36,10 @@ export function canvasTex(
   return texFromCanvas(canvas, repeat);
 }
 export function texFromCanvas(canvas: HTMLCanvasElement, repeat = false) {
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.magFilter = THREE.NearestFilter;
-  texture.minFilter = THREE.NearestFilter;
-  texture.generateMipmaps = false;
-  const wrap = repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
-  texture.wrapS = wrap;
-  texture.wrapT = wrap;
-  texture.colorSpace = THREE.NoColorSpace;
+  const texture = pointSample(
+    new THREE.CanvasTexture(canvas),
+    repeat ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping
+  );
   texture.userData.g = canvas.getContext("2d");
   return texture;
 }

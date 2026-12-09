@@ -15,6 +15,7 @@ export {
   type PSXSharedUniforms,
 } from "./context/context.ts";
 export { rng, ps1Texture, type Ps1TextureOptions } from "./authoring/clut.ts";
+export { pointSample } from "./core/texels.ts";
 export {
   PSXFrame,
   RES,

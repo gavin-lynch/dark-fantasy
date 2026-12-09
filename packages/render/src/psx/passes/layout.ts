@@ -2,6 +2,7 @@
 // apart from PSXFrame's pass scheduling so it can be tested without a renderer.
 import * as THREE from "three";
 import type { FrameView } from "./graph.ts";
+import { psxTarget } from "../core/texels.ts";
 
 /**
  * The output box (device pixels) and where the 4:3 picture sits inside it: the largest 4:3 that fits, centred
@@ -35,11 +36,5 @@ export function fitView(
 
 /** a glow target: half the internal picture, linear, no depth */
 export function glowTarget(size: THREE.Vector2): THREE.WebGLRenderTarget {
-  return new THREE.WebGLRenderTarget(size.x, size.y, {
-    minFilter: THREE.LinearFilter,
-    magFilter: THREE.LinearFilter,
-    depthBuffer: false,
-    generateMipmaps: false,
-    colorSpace: THREE.NoColorSpace,
-  });
+  return psxTarget(size.x, size.y, THREE.LinearFilter, false);
 }

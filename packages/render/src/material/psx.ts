@@ -8,6 +8,7 @@ export {
   PSXContext,
   PSXFrame,
   RES,
+  pointSample,
   ps1Texture,
   renameAuthoredSlots,
   toAuthoredSlots,

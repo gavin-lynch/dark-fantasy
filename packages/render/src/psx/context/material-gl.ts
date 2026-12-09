@@ -12,6 +12,7 @@ import { deriveFeatures } from "../core/shared.ts";
 import type { PSXMaterialOptions, PSXSharedUniforms } from "../core/shared.ts";
 import { applyDrawFlags } from "./gltf.ts";
 import { contextUniforms } from "./state.ts";
+import { pointSample } from "../core/texels.ts";
 
 export function glMaterial(
   shared: PSXSharedUniforms,
@@ -39,12 +40,7 @@ export function glMaterial(
   if (map && filter) {
     // the PS1 filtered nothing and did not decode colour: nearest texels,
     // no mipmaps, no sRGB (the blit pass does no re-encode either)
-    map.magFilter = THREE.NearestFilter;
-    map.minFilter = THREE.NearestFilter;
-    map.generateMipmaps = false;
-    map.wrapS = THREE.RepeatWrapping;
-    map.wrapT = THREE.RepeatWrapping;
-    map.colorSpace = THREE.NoColorSpace;
+    pointSample(map, THREE.RepeatWrapping);
     map.needsUpdate = true;
   }
 

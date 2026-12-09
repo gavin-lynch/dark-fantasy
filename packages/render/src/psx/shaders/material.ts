@@ -18,9 +18,7 @@ import {
   vec3,
   viewportSize,
 } from "../compose/tsl/nodes.ts";
-
-// the PS1's screen-door matrix, the FADE chunk's own 16 values
-const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+import { BAYER4 } from "../core/dither.ts";
 
 // the whole uniform head stays shared: v0's features branch at runtime (as
 // three-psx did), so these declarations never change
@@ -362,7 +360,7 @@ export const FRAGMENT: Chunk[] = [
         `
 if (vFade > 0.0) {
   ivec2 q = ivec2(mod(gl_FragCoord.xy, 4.0));
-  int m[16] = int[16](${BAYER.join(", ")});
+  int m[16] = int[16](${BAYER4.join(", ")});
   if (vFade * 16.0 > float(m[q.x + q.y * 4]) + 0.5) discard;
 }`,
         (scope) => {
@@ -373,7 +371,7 @@ if (vFade > 0.0) {
           );
           const cellXY = fragYUp.mod(4.0);
           const cell = cellXY.x.toInt().add(cellXY.y.toInt().mul(4));
-          const matrix = array(BAYER.map((v) => float(v)));
+          const matrix = array(BAYER4.map((v) => float(v)));
           If(vFade.greaterThan(0.0), () => {
             vFade
               .mul(16.0)

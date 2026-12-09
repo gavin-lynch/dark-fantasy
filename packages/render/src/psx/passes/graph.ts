@@ -32,6 +32,7 @@ import {
   tslPrimePass,
   tslQuantPass,
 } from "./tsl/frame.ts";
+import { psxTarget } from "../core/texels.ts";
 
 /** The hardware's internal picture: 320 wide, 4:3. */
 export const RES = new THREE.Vector2(320, 240);
@@ -200,19 +201,8 @@ export class PSXFrame {
     this.size = new THREE.Vector2(internalW, internalH);
     this.gameSize = new THREE.Vector2(internalW, internalW / this.aspect);
 
-    const makeTarget = (
-      filter: THREE.MagnificationTextureFilter,
-      depth: boolean
-    ) =>
-      new THREE.WebGLRenderTarget(internalW, internalH, {
-        minFilter: filter,
-        magFilter: filter,
-        depthBuffer: depth,
-        generateMipmaps: false,
-        colorSpace: THREE.NoColorSpace,
-      });
-    this.rtScene = makeTarget(THREE.NearestFilter, true);
-    this.rtOut = makeTarget(THREE.LinearFilter, false);
+    this.rtScene = psxTarget(internalW, internalH, THREE.NearestFilter, true);
+    this.rtOut = psxTarget(internalW, internalH, THREE.LinearFilter, false);
     this.lastLook = look;
     if (backend !== "tsl") {
       const quant = glQuantPass(this.size, this.rtScene.texture);
@@ -326,12 +316,7 @@ export class PSXFrame {
       prime.material
     );
     (this as unknown as { glowPrime: THREE.WebGLRenderTarget }).glowPrime =
-      new THREE.WebGLRenderTarget(1, 1, {
-        minFilter: THREE.NearestFilter,
-        magFilter: THREE.NearestFilter,
-        generateMipmaps: false,
-        colorSpace: THREE.NoColorSpace,
-      });
+      psxTarget(1, 1, THREE.NearestFilter, true);
     this.brightScene = fullTri(this.brightMat);
     this.blurScene = fullTri(this.blurMat);
     this.blitScene = fullTri(this.blitMat);

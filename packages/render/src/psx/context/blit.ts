@@ -9,6 +9,7 @@ import {
   DEFAULT_BLIT,
 } from "../compose/glsl/compose.ts";
 import type { DitherMode, ScaleMode } from "../presets/looks.ts";
+import { psxTarget } from "../core/texels.ts";
 
 export interface PSXBlitOptions {
   width: number;
@@ -41,11 +42,7 @@ export class PSXBlit {
     this.scaleMode = opts.scaleMode;
     this.outputWidth = opts.outputWidth;
     this.outputHeight = opts.outputHeight;
-    this.target = new THREE.WebGLRenderTarget(opts.width, opts.height, {
-      magFilter: THREE.NearestFilter,
-      minFilter: THREE.NearestFilter,
-      depthBuffer: true,
-    });
+    this.target = psxTarget(opts.width, opts.height, THREE.NearestFilter, true);
     this.material = new THREE.ShaderMaterial({
       vertexShader: composeBlitVertex(),
       fragmentShader: composeBlitFragment(DEFAULT_BLIT),
