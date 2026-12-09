@@ -5,10 +5,10 @@
   "description": "Hollowmere: the dark-fantasy PS1-style game — content, the knight shape, its assets, its page. Composes @df/core, @df/render, @df/sim and @df/runtime.",
   "type": "module",
   "dependencies": {
-    "@df/core": "workspace:*",
-    "@df/render": "workspace:*",
-    "@df/runtime": "workspace:*",
-    "@df/sim": "workspace:*",
+    "@df/core": "workspace:^",
+    "@df/render": "workspace:^",
+    "@df/runtime": "workspace:^",
+    "@df/sim": "workspace:^",
     "@dimforge/rapier3d-compat": "^0.21.0",
     "three": "^0.180.0"
   }

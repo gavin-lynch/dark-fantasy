@@ -1,16 +1,8 @@
 {
+  "extends": "../../tsconfig.json",
   "compilerOptions": {
-    "target": "ES2022",
-    "module": "ESNext",
-    "moduleResolution": "bundler",
-    "lib": ["ES2022", "DOM", "DOM.Iterable"],
-    "strict": true,
-    "noEmit": true,
-    "skipLibCheck": true,
-    "allowImportingTsExtensions": true,
-    "noUncheckedIndexedAccess": false,
-    "exactOptionalPropertyTypes": false,
     "types": ["bun"]
   },
-  "include": ["src/**/*.ts", "example/**/*.ts", "test/**/*.ts"]
+  "include": ["src/**/*.ts", "example/**/*.ts", "test/**/*.ts"],
+  "exclude": ["node_modules"]
 }

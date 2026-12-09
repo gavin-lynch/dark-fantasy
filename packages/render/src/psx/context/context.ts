@@ -26,7 +26,11 @@ export type {
   PSXMaterialOptions,
   PSXSharedUniforms,
 } from "../core/shared.ts";
-export { applyDrawFlags, renameAuthoredSlots } from "./gltf.ts";
+export {
+  applyDrawFlags,
+  renameAuthoredSlots,
+  toAuthoredSlots,
+} from "./gltf.ts";
 
 export interface PSXOptions {
   /** Bring your own renderer (e.g. from React Three Fiber). */

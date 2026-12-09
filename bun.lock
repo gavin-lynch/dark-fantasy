@@ -9,11 +9,11 @@
       },
       "devDependencies": {
         "@biomejs/biome": "^2.6.9",
-        "@df/core": "workspace:*",
-        "@df/harness": "workspace:*",
-        "@df/render": "workspace:*",
-        "@df/runtime": "workspace:*",
-        "@df/sim": "workspace:*",
+        "@df/core": "workspace:^",
+        "@df/harness": "workspace:^",
+        "@df/render": "workspace:^",
+        "@df/runtime": "workspace:^",
+        "@df/sim": "workspace:^",
         "@types/bun": "^1.4.5",
         "@types/three": "0.180.0",
         "lil-gui": "^0.21.0",
@@ -25,17 +25,17 @@
       "name": "@df/dark-fantasy",
       "version": "0.1.0",
       "dependencies": {
-        "@df/core": "workspace:*",
-        "@df/render": "workspace:*",
-        "@df/runtime": "workspace:*",
-        "@df/sim": "workspace:*",
+        "@df/core": "workspace:^",
+        "@df/render": "workspace:^",
+        "@df/runtime": "workspace:^",
+        "@df/sim": "workspace:^",
         "@dimforge/rapier3d-compat": "^0.21.0",
         "three": "^0.180.0",
       },
     },
     "packages/core": {
       "name": "@df/core",
-      "version": "0.2.0",
+      "version": "0.3.0",
     },
     "packages/harness": {
       "name": "@df/harness",
@@ -43,13 +43,13 @@
     },
     "packages/render": {
       "name": "@df/render",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "dependencies": {
         "@df/core": "workspace:^",
       },
       "peerDependencies": {
         "lil-gui": ">=0.19.0",
-        "three": ">=0.150.0",
+        "three": "^0.180.0",
       },
       "optionalPeers": [
         "lil-gui",
@@ -57,7 +57,7 @@
     },
     "packages/runtime": {
       "name": "@df/runtime",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "dependencies": {
         "@df/core": "workspace:^",
         "@df/render": "workspace:^",
@@ -65,18 +65,18 @@
       },
       "peerDependencies": {
         "@dimforge/rapier3d-compat": "^0.21.0",
-        "three": ">=0.150.0",
+        "three": "^0.180.0",
       },
     },
     "packages/sim": {
       "name": "@df/sim",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "dependencies": {
         "@df/core": "workspace:^",
       },
       "peerDependencies": {
         "@dimforge/rapier3d-compat": "^0.21.0",
-        "three": ">=0.150.0",
+        "three": "^0.180.0",
       },
     },
   },

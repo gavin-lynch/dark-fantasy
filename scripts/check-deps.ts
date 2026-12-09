@@ -12,12 +12,15 @@
 // render and sim never import each other: the picture and the simulation
 // meet only in the layers above them.
 //   harness  nothing; and nothing imports it           (tooling only)
+//   tools    anything, harness included               (tools/, scripts/, serve.ts, render's tests)
 //
 // Inside render, the psx renderer is walled: only material/psx.ts (and
-// psx's own demos) enter it — the one auditable door.
+// psx's own demos and tests) enter it — the one auditable door. Its
+// adapters (png, lil-gui) are published entries and stay open.
+// A served page's absolute "/packages/..." import is judged like any other.
 //
-// Core's no-DOM rule is the compiler's: packages/core/tsconfig.json has no
-// DOM lib. The served pages' import maps must equal importmap.json. Run with `bun run deps` (part of `bun run verify`).
+// The no-DOM rules are the compiler's: packages/core/tsconfig.json has no
+// DOM lib, and packages/sim/tsconfig.json only the worker one (fetch). The served pages' import maps must equal importmap.json. Run with `bun run deps` (part of `bun run verify`).
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { cdnPackage, readImportMap } from "@df/harness/importmap.ts";
@@ -35,6 +38,8 @@ interface Rule {
   allow: string[];
   /** bare externals (three, rapier) are allowed unless this is set */
   noExternals?: boolean;
+  /** may reach files in no package (tooling) */
+  outside?: boolean;
 }
 
 const pkg = (...parts: string[]) => resolve(HERE, ...parts);
@@ -85,27 +90,43 @@ const RULES: Record<string, Rule> = {
     names: ["@df/harness"],
     allow: [],
   },
+  tools: {
+    root: pkg("tools"),
+    dirs: [
+      pkg("tools"),
+      pkg("scripts"),
+      pkg("serve.ts"),
+      pkg("packages", "render", "test"),
+    ],
+    names: [],
+    allow: ["core", "render", "sim", "runtime", "game", "blank", "harness"],
+    outside: true,
+  },
 };
 
-/** a folder only its gates (files or folders, and itself) may import from, whoever is asking */
-const WALLS: { dir: string; gates: string[] }[] = [
+/** a folder only its gates (files or folders, and itself) may import from, whoever is asking; its open entries anyone may */
+const WALLS: { dir: string; gates: string[]; open: string[] }[] = [
   {
     dir: pkg("packages", "render", "src", "psx"),
     gates: [
       pkg("packages", "render", "src", "material", "psx.ts"),
       pkg("packages", "render", "example"),
+      pkg("packages", "render", "test"),
     ],
+    open: [pkg("packages", "render", "src", "psx", "adapters")],
   },
 ];
 
 const walk = (dir: string): string[] =>
-  readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const full = join(dir, entry.name);
-    if (entry.isDirectory()) {
-      return walk(full);
-    }
-    return entry.name.endsWith(".ts") ? [full] : [];
-  });
+  dir.endsWith(".ts")
+    ? [dir]
+    : readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+        const full = join(dir, entry.name);
+        if (entry.isDirectory() && !entry.name.startsWith(".")) {
+          return walk(full);
+        }
+        return entry.name.endsWith(".ts") ? [full] : [];
+      });
 const isUnder = (path: string, root: string) =>
   path === root || path.startsWith(`${root}/`);
 const specifiers = (text: string) =>
@@ -115,8 +136,10 @@ const specifiers = (text: string) =>
 
 /** where an import lands: its package (a name, "external", or "outside": a path in no package) and, inside a package, the file */
 function targetOf(file: string, spec: string): { pkg: string; path?: string } {
-  if (spec.startsWith("./") || spec.startsWith("../")) {
-    const path = resolve(dirname(file), spec);
+  if (spec.startsWith("./") || spec.startsWith("../") || spec.startsWith("/")) {
+    const path = spec.startsWith("/")
+      ? join(HERE, spec)
+      : resolve(dirname(file), spec);
     const owner = Object.entries(RULES).find(([, rule]) =>
       isUnder(path, rule.root)
     );
@@ -144,7 +167,11 @@ function wallBreach(file: string, path: string | undefined): string | null {
   const wall = WALLS.find(
     (candidate) => isUnder(path, candidate.dir) && !isUnder(file, candidate.dir)
   );
-  if (!wall || wall.gates.some((gate) => isUnder(file, gate))) {
+  if (
+    !wall ||
+    wall.gates.some((gate) => isUnder(file, gate)) ||
+    wall.open.some((entry) => isUnder(path, entry))
+  ) {
     return null;
   }
   return `only ${wall.gates.map((gate) => relative(HERE, gate)).join(", ")} may enter ${relative(HERE, wall.dir)}`;
@@ -173,9 +200,9 @@ function verdict(name: string, rule: Rule, target: string): string | null {
     return rule.noExternals ? `${name} imports no external package` : null;
   }
   if (target === "outside") {
-    return `${name} may not reach outside the packages`;
+    return rule.outside ? null : `${name} may not reach outside the packages`;
   }
-  if (target === "harness") {
+  if (target === "harness" && !rule.allow.includes("harness")) {
     return "harness is tooling — no package or app imports it";
   }
   if (!rule.allow.includes(target)) {

@@ -38,7 +38,7 @@ writeFileSync(
 import * as THREE from "three";
 import { GLTFExporter } from "/node_modules/three/examples/jsm/exporters/GLTFExporter.js";
 import { authored, pageTex } from "/packages/render/test/golden/glb-scene.ts";
-import { toAuthoredSlots } from "/packages/render/src/psx/context/gltf.ts";
+import { toAuthoredSlots } from "/packages/render/src/material/psx.ts";
 
 // the checker page, embedded in the glb (PNG, lossless) so the file opens
 // textured anywhere; the golden oracle binds the very same canvas, so the

@@ -42,7 +42,7 @@
     "@df/sim": "workspace:^"
   },
   "peerDependencies": {
-    "three": ">=0.150.0",
+    "three": "^0.180.0",
     "@dimforge/rapier3d-compat": "^0.21.0"
   },
   "repository": {

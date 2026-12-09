@@ -6,6 +6,7 @@
 export {
   PSXContext,
   renameAuthoredSlots,
+  toAuthoredSlots,
   type ContextFeatureName,
   type ContextFeatures,
   type PSXMaterial,
