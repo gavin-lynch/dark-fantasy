@@ -48,6 +48,7 @@ import type {
   WalkerIntent,
 } from "./types.ts";
 import { arriveVel, yawRate } from "@df/core/motion/steer.ts";
+import { enter } from "@df/core/time/timed.ts";
 
 type RigKit = ReturnType<Enemies["rig"]>;
 // a walker's arms and legs: shoulder, elbow, wrist off the chest and hip, knee, ankle off the hips, left then right
@@ -539,8 +540,7 @@ export class Enemies {
     if (foe.state === newState && newState !== "stagger") {
       return;
     }
-    foe.state = newState;
-    foe.st = 0;
+    enter(foe, newState);
     foe.struck = false;
     if (newState === "alert") {
       this.sfx?.[

@@ -15,6 +15,8 @@ import type { Player } from "../player/player.ts";
 import type { Sfx } from "../../presentation/sfx.ts";
 import { arriveVel, turnEase } from "@df/core/motion/steer.ts";
 import { Timer } from "@df/core/time/timer.ts";
+import type { Timed } from "@df/core/time/timed.ts";
+import { enter } from "@df/core/time/timed.ts";
 
 type SkinPainter = (
   x: number,
@@ -345,13 +347,11 @@ interface School {
   fish: Minnow[];
 }
 
-interface Shark {
+interface Shark extends Timed<"patrol" | "stalk" | "charge" | "retreat"> {
   m: THREE.Group;
   p: THREE.Vector3;
   yaw: number;
   th: number;
-  state: "patrol" | "stalk" | "charge" | "retreat";
-  st: number;
   wake: Timer;
   ph: number;
   jaw: number;
@@ -711,8 +711,7 @@ export class Fish {
       54 + Math.sin(shark.th) * 11
     );
     if (inWater && dist < 14 && this.player.downedT <= 0) {
-      shark.state = "stalk";
-      shark.st = 0;
+      enter(shark, "stalk");
       this.sfx?.sharkCue?.();
     }
     return { tgt, sp: 2.0 };
@@ -729,11 +728,9 @@ export class Fish {
       playerPos.z + Math.cos(angle) * 5.5
     );
     if (!inWater || dist > 22) {
-      shark.state = "patrol";
-      shark.st = 0;
+      enter(shark, "patrol");
     } else if (shark.st > 2.6) {
-      shark.state = "charge";
-      shark.st = 0;
+      enter(shark, "charge");
     }
     return { tgt, sp: 3.2 };
   }
@@ -756,8 +753,7 @@ export class Fish {
 
   sharkRetreat(toP: THREE.Vector3) {
     const { shark } = this;
-    shark.state = "retreat";
-    shark.st = 0;
+    enter(shark, "retreat");
     shark.away = toP.clone().normalize().multiplyScalar(-1);
   }
 }

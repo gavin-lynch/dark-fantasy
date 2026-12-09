@@ -26,6 +26,7 @@
     "./time/clock.ts": "./src/time/clock.ts",
     "./time/events.ts": "./src/time/events.ts",
     "./time/scheduler.ts": "./src/time/scheduler.ts",
+    "./time/timed.ts": "./src/time/timed.ts",
     "./time/timeline.ts": "./src/time/timeline.ts",
     "./time/timer.ts": "./src/time/timer.ts",
     "./ui/theme.ts": "./src/ui/theme.ts",

@@ -5,6 +5,7 @@ import type { PoseMap } from "@df/core/anim/pose.ts";
 import type { Rng } from "@df/core/math/random.ts";
 import type { Collider, RigidBody } from "@dimforge/rapier3d-compat";
 import type { Mat } from "@df/render/material/material.ts";
+import type { Timed } from "@df/core/time/timed.ts";
 
 export type Vec2 = [number, number];
 export type Axis = "x" | "y" | "z";
@@ -95,7 +96,7 @@ export interface Rig {
   parts: THREE.Object3D[];
 }
 
-interface FoeBase {
+interface FoeBase extends Timed<FoeState> {
   kind: FoeKind;
   home: THREE.Vector3;
   o: SpawnOpts;
@@ -106,8 +107,6 @@ interface FoeBase {
   pos: THREE.Vector3;
   vel: THREE.Vector3;
   yaw: number;
-  state: FoeState;
-  st: number;
   cd: number;
   flash: number;
   phase: number;
