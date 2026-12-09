@@ -14,6 +14,30 @@ import { makeCloth, makeRibbon } from "./cloth.ts";
 
 export type Tuple3 = [number, number, number];
 export type BoneDef = [string, number, Tuple3];
+/** the biped skeleton the Hero's bones and the pose keys name: [name, parent index, offset from the parent],
+ * in the rest pose with the feet at 0, facing +z, x > 0 the left; a HeroShape may bring its own proportions */
+export const BIPED_BONES: BoneDef[] = [
+  ["hips", -1, [0, 0.94, 0]],
+  ["torso", 0, [0, 0.1, 0]],
+  ["head", 1, [0, 0.46, 0.01]],
+  ["hair", 2, [0, 0.27, -0.2]],
+  ["pack", 0, [0.235, 0.02, 0.03]],
+  ["shL", 1, [0.235, 0.38, 0]],
+  ["elL", 5, [0, -0.3, 0]],
+  ["wrL", 6, [0, -0.26, 0]],
+  ["shR", 1, [-0.235, 0.38, 0]],
+  ["elR", 8, [0, -0.3, 0]],
+  ["wrR", 9, [0, -0.26, 0]],
+  ["thL", 0, [0.1, -0.02, 0]],
+  ["knL", 11, [0, -0.42, 0]],
+  ["ankL", 12, [0, -0.41, 0]],
+  ["thR", 0, [-0.1, -0.02, 0]],
+  ["knR", 14, [0, -0.42, 0]],
+  ["ankR", 15, [0, -0.41, 0]],
+];
+export const BIPED_INDEX: Record<string, number> = Object.fromEntries(
+  BIPED_BONES.map((b, i) => [b[0], i])
+);
 /** a skinned mesh's raw data: p positions, uv, b the bone per vertex, s the smoothing group per vertex (0 = flat) */
 export interface HeroMesh {
   p: number[];

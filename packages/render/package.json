@@ -19,6 +19,7 @@
     "./psx/compose/tsl/material.ts": "./src/psx/compose/tsl/material.ts",
     "./psx/index.ts": "./src/psx/index.ts",
     "./texture/canvas.ts": "./src/texture/canvas.ts",
+    "./texture/page.ts": "./src/texture/page.ts",
     "./texture/paint.ts": "./src/texture/paint.ts",
     "./texture/textures.ts": "./src/texture/textures.ts"
   },

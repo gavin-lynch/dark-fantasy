@@ -1,5 +1,6 @@
 // The knight's modelling kit: rings and lofts of shaped polygons, fins and boxes, each vertex tied
 // to one bone and mapped into a region of a page, plus the masks that pick the trim and the glow.
+import { pageUV } from "@df/render/texture/page.ts";
 import * as THREE from "three";
 import {
   add,
@@ -222,10 +223,7 @@ export function tri(
   mesh.b.push(boneA, bb2, bc2);
   mesh.s.push(smoothGroup, smoothGroup, smoothGroup);
 }
-export const regionUV = (reg: number[], u: number, v: number) => [
-  (reg[0] + u * reg[2]) / TEX_SIZE,
-  1 - (reg[1] + v * reg[3]) / TEX_SIZE,
-];
+export const regionUV = pageUV(TEX_SIZE);
 // Loft through rings ({ pts, bone, v }). The front (ring point 0) lands in the middle of the region (shift 0.5).
 interface LoftRing {
   pts: Tuple3[];

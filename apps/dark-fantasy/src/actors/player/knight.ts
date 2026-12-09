@@ -11,20 +11,21 @@
 // knight-atlas, -kit, -model and -paint siblings decide what the hero LOOKS like.
 // Pass KNIGHT to the runtime's makeHero and the rig assembles any such HeroShape
 // definition.
+import { BIPED_BONES } from "@df/runtime/hero/rig.ts";
 import { PAGE_A, PAGE_B, TEX_SIZE } from "./knight-atlas.ts";
 import { KNIGHT_CLIPS } from "./knight-clips.ts";
-import { BONES, buildModel, SWORD, swordGeometry } from "./knight-model.ts";
+import { buildModel, SWORD, swordGeometry } from "./knight-model.ts";
 import { paintBody, paintHead } from "./knight-paint.ts";
 
 // ---------- the knight as a HeroShape ----------
 // Everything the runtime's rig machinery needs to assemble this hero: the bone
 // tree, the two paint pages, the mesh, the sword's hit geometry, and its
-// motion clips (knight-clips.ts). The animation's pose keys (thL/knL/shL/helm...) name bones from BONES.
+// motion clips (knight-clips.ts). The animation's pose keys (thL/knL/shL/helm...) name bones from BIPED_BONES.
 export const KNIGHT = {
   ts: TEX_SIZE,
   ra: PAGE_A,
   rb: PAGE_B,
-  bones: BONES,
+  bones: BIPED_BONES,
   sword: SWORD,
   buildModel,
   swordGeometry,

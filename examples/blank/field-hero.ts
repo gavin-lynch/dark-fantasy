@@ -5,9 +5,11 @@
 // are no attack clips. The rig always hangs a scarf, plume and cloak: the
 // pages paint the scarf and cloak and leave the plume clear, and the cloth
 // only moves for a title that runs it, which this one does not.
+import { pageUV } from "@df/render/texture/page.ts";
 import type { CycleKeys } from "@df/core/anim/pose.ts";
 import type { Gait, HeroClips } from "@df/runtime/hero/anim.ts";
-import type { BoneDef, HeroMesh, HeroShape } from "@df/runtime/hero/rig.ts";
+import type { HeroMesh, HeroShape } from "@df/runtime/hero/rig.ts";
+import { BIPED_BONES, BIPED_INDEX } from "@df/runtime/hero/rig.ts";
 import { canvas2d, texFromCanvas } from "@df/render/texture/canvas.ts";
 import { rng } from "@df/core/math/random.ts";
 import * as THREE from "three";
@@ -31,33 +33,8 @@ const PAGE_B = {
   hair: [32, 112, 32, 16],
 };
 
-// the biped contract: the same joints, lengths and parents the rig's pose keys name
-const BONES: BoneDef[] = [
-  ["hips", -1, [0, 0.94, 0]],
-  ["torso", 0, [0, 0.1, 0]],
-  ["head", 1, [0, 0.46, 0.01]],
-  ["hair", 2, [0, 0.27, -0.2]],
-  ["pack", 0, [0.235, 0.02, 0.03]],
-  ["shL", 1, [0.235, 0.38, 0]],
-  ["elL", 5, [0, -0.3, 0]],
-  ["wrL", 6, [0, -0.26, 0]],
-  ["shR", 1, [-0.235, 0.38, 0]],
-  ["elR", 8, [0, -0.3, 0]],
-  ["wrR", 9, [0, -0.26, 0]],
-  ["thL", 0, [0.1, -0.02, 0]],
-  ["knL", 11, [0, -0.42, 0]],
-  ["ankL", 12, [0, -0.41, 0]],
-  ["thR", 0, [-0.1, -0.02, 0]],
-  ["knR", 14, [0, -0.42, 0]],
-  ["ankR", 15, [0, -0.41, 0]],
-];
-const BONE = Object.fromEntries(BONES.map((b, i) => [b[0], i]));
-
 const emptyMesh = (): HeroMesh => ({ p: [], uv: [], b: [], s: [] });
-const uvAt = (reg: number[], u: number, v: number) => [
-  (reg[0] + u * reg[2]) / TS,
-  1 - (reg[1] + v * reg[3]) / TS,
-];
+const uvAt = pageUV(TS);
 
 // one quad, a b c d anticlockwise seen from outside, the whole region on it
 function quad(
@@ -88,7 +65,7 @@ function box(
   [x1, y1, z1]: number[],
   reg: number[]
 ) {
-  const b = BONE[bone];
+  const b = BIPED_INDEX[bone];
   quad(
     mesh,
     b,
@@ -218,7 +195,7 @@ function buildModel() {
   box(head, "head", [-0.12, 1.56, -0.12], [0.12, 1.72, -0.08], PAGE_B.hair);
   quad(
     glow,
-    BONE.head,
+    BIPED_INDEX.head,
     [
       [-0.09, 1.57, 0.112],
       [0.09, 1.57, 0.112],
@@ -367,7 +344,7 @@ export const CAPTAIN: HeroShape = {
   ts: TS,
   ra: PAGE_A,
   rb: PAGE_B,
-  bones: BONES,
+  bones: BIPED_BONES,
   sword: { base: [0, 0, 0], tip: [0, 0, 0.4] },
   buildModel,
   swordGeometry,

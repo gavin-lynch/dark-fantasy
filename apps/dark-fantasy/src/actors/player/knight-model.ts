@@ -2,7 +2,8 @@
 // rest pose, and the longsword's geometry in the right wrist's frame.
 import * as THREE from "three";
 import { add, lerp3, mul, norm as nrm } from "@df/core/math/vec3.ts";
-import type { BoneDef, HeroMesh, Tuple3 } from "@df/runtime/hero/rig.ts";
+import type { HeroMesh, Tuple3 } from "@df/runtime/hero/rig.ts";
+import { BIPED_INDEX } from "@df/runtime/hero/rig.ts";
 import { PAGE_A, PAGE_B } from "./knight-atlas.ts";
 import type { Point, RingOptions } from "./knight-kit.ts";
 import {
@@ -18,26 +19,6 @@ import {
 } from "./knight-kit.ts";
 
 // ---------- the model (rest pose, feet at 0, facing +z; x > 0 is his left). About 1.82 m to the helm top.
-export const BONES: BoneDef[] = [
-  ["hips", -1, [0, 0.94, 0]],
-  ["torso", 0, [0, 0.1, 0]],
-  ["head", 1, [0, 0.46, 0.01]],
-  ["hair", 2, [0, 0.27, -0.2]],
-  ["pack", 0, [0.235, 0.02, 0.03]],
-  ["shL", 1, [0.235, 0.38, 0]],
-  ["elL", 5, [0, -0.3, 0]],
-  ["wrL", 6, [0, -0.26, 0]],
-  ["shR", 1, [-0.235, 0.38, 0]],
-  ["elR", 8, [0, -0.3, 0]],
-  ["wrR", 9, [0, -0.26, 0]],
-  ["thL", 0, [0.1, -0.02, 0]],
-  ["knL", 11, [0, -0.42, 0]],
-  ["ankL", 12, [0, -0.41, 0]],
-  ["thR", 0, [-0.1, -0.02, 0]],
-  ["knR", 14, [0, -0.42, 0]],
-  ["ankR", 15, [0, -0.41, 0]],
-];
-const BONE_INDEX = Object.fromEntries(BONES.map((b, i) => [b[0], i]));
 const HELM_Y = 1.5; // the helm sits on the neck here
 
 export function buildModel() {
@@ -45,8 +26,8 @@ export function buildModel() {
     head = makeMesh(),
     glow = makeMesh(),
     hilt = makeMesh();
-  const torsoBone = BONE_INDEX.torso,
-    hipsBone = BONE_INDEX.hips;
+  const torsoBone = BIPED_INDEX.torso,
+    hipsBone = BIPED_INDEX.hips;
   // torso: a breastplate with squared shoulders and a chest that comes to a ridge, a flared fauld, belt, a mail skirt
   const torsoV = (y: number) => (1.53 - y) / 0.71;
   loft(
@@ -158,7 +139,7 @@ export function buildModel() {
   );
   // the longsword in its scabbard, hanging from the left hip and swinging (the hanger bone)
   {
-    const hangBone = BONE_INDEX.pack,
+    const hangBone = BIPED_INDEX.pack,
       hip = [0.235, 0.96, 0.03],
       rot = [0.5, 0, 0.05],
       quat = new THREE.Quaternion().setFromEuler(new THREE.Euler(...rot));
@@ -213,12 +194,12 @@ export function buildModel() {
 
   for (const side of [1, -1]) {
     const sideTag = side > 0 ? "L" : "R",
-      thighBone = BONE_INDEX[`th${sideTag}`],
-      kneeBone = BONE_INDEX[`kn${sideTag}`],
-      ankleBone = BONE_INDEX[`ank${sideTag}`],
-      shoulderBone = BONE_INDEX[`sh${sideTag}`],
-      elbowBone = BONE_INDEX[`el${sideTag}`],
-      wristBone = BONE_INDEX[`wr${sideTag}`];
+      thighBone = BIPED_INDEX[`th${sideTag}`],
+      kneeBone = BIPED_INDEX[`kn${sideTag}`],
+      ankleBone = BIPED_INDEX[`ank${sideTag}`],
+      shoulderBone = BIPED_INDEX[`sh${sideTag}`],
+      elbowBone = BIPED_INDEX[`el${sideTag}`],
+      wristBone = BIPED_INDEX[`wr${sideTag}`];
     // pauldron: an upper shell and a lame below it, squared off
     const pauldX = side * 0.258,
       pauldRing = (
@@ -434,7 +415,7 @@ export function buildModel() {
 
   // the helm: a faceted great helm with a proud brow, a pointed visor that comes to a prow down the front, and a
   // rim that flares out at the back over the neck
-  const headBone = BONE_INDEX.head,
+  const headBone = BIPED_INDEX.head,
     helmTop = 0.36,
     HBOT = 0.015,
     helmV = (rel: number) => (helmTop - rel) / (helmTop - HBOT);
