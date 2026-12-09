@@ -2,9 +2,10 @@
 // card shows on the enter edge and fades with the eased weight, and the spots
 // you can act on, found by reach (Hon-Meo's door and examination prompts, in
 // miniature). The overlay is plain DOM: the blank game has no HUD.
-import { decay } from "@df/core/anim/feel.ts";
 import type { Volume } from "@df/core/volumes/volumes.ts";
 import { VolumeField, nearest } from "@df/core/volumes/volumes.ts";
+import type { HudAreaCard } from "@df/runtime/ui/hud.ts";
+import { tickNotice } from "@df/runtime/ui/notices.ts";
 
 export interface Place extends Volume {
   name: string;
@@ -48,29 +49,27 @@ export function createPlaces() {
   const card = label("top:8%;letter-spacing:2px");
   const prompt = label("bottom:10%");
   let shown: Place | null | undefined = null,
-    cardT = 0,
-    reply = "",
-    replyT = 0;
+    shownCard: HudAreaCard | null | undefined = null,
+    reply: HudAreaCard | null | undefined = null;
 
   return {
     update(dt: number, pos: { x: number; y: number; z: number }, use: boolean) {
       const { entered, best, bestW } = field.update(pos, dt);
       if (entered.length > 0) {
         shown = entered.at(-1);
-        cardT = 2.5;
+        shownCard = shown ? { text: shown.name, t: 2.5 } : null;
       }
-      cardT = decay(cardT, 1, dt);
-      card.textContent = cardT > 0 && shown ? shown.name : "";
+      shownCard = tickNotice(shownCard, dt);
+      card.textContent = shownCard ? shownCard.text : "";
       card.style.opacity = String(shown === best ? bestW : 0);
 
       const spot = nearest(pos, SPOTS, REACH, (s) => s);
       if (spot && use) {
-        ({ reply } = spot);
-        replyT = 2;
+        reply = { text: spot.reply, t: 2 };
       }
-      replyT = decay(replyT, 1, dt);
-      if (replyT > 0) {
-        prompt.textContent = reply;
+      reply = tickNotice(reply, dt);
+      if (reply) {
+        prompt.textContent = reply.text;
       } else {
         prompt.textContent = spot ? `${spot.prompt} [F]` : "";
       }

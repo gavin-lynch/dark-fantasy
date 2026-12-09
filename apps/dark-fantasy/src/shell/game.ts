@@ -58,7 +58,7 @@ export interface Game {
   modes: ModeStack<GameMode>;
   sfx: Sfx;
   feedback: Feedback;
-  toast: (msg: string | null) => void;
+  toast: (msg: string | null, ttl?: number) => void;
   // the input and the title/pause flow
   input: Input;
   toggle: Input["toggle"];

@@ -26,6 +26,7 @@
     "./shell/boot.ts": "./src/shell/boot.ts",
     "./shell/loop.ts": "./src/shell/loop.ts",
     "./ui/hud.ts": "./src/ui/hud.ts",
+    "./ui/notices.ts": "./src/ui/notices.ts",
     "./ui/touch.ts": "./src/ui/touch.ts",
     "./world/load-world.ts": "./src/world/load-world.ts",
     "./world/site.ts": "./src/world/site.ts",

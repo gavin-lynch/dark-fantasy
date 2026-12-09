@@ -7,6 +7,7 @@ import { uniforms } from "@df/render/material/uniforms.ts";
 import { Scheduler } from "@df/core/time/scheduler.ts";
 import * as THREE from "three";
 import type { Game } from "./game.ts";
+import { tickNotice } from "@df/runtime/ui/notices.ts";
 
 export type SystemsDeps = Pick<
   Game,
@@ -71,10 +72,11 @@ export function createFrameSystems({
     enemies.calm();
     state.dying = null;
     const lost = finale.started() ? 0 : returnSkulls(state);
-    toast(lost ? `${lost} SKULL${lost > 1 ? "S" : ""} LOST` : "YOU RISE AGAIN"); // short: it sits top right, clear of the soul meter
-    if (lost) {
-      state.toastT = 4; // long enough to read
-    }
+    // short: it sits top right, clear of the soul meter; a loss stays long enough to read
+    toast(
+      lost ? `${lost} SKULL${lost > 1 ? "S" : ""} LOST` : "YOU RISE AGAIN",
+      lost ? 4 : undefined
+    );
   }
   function worldStep(dt: number) {
     // the world moving
@@ -94,12 +96,7 @@ export function createFrameSystems({
         0.14 * Math.sin(state.t * 17.3) * Math.sin(state.t * 6.1) +
         0.08 * Math.sin(state.t * 31)
     );
-    if (state.area) {
-      state.area.t -= dt;
-      if (state.area.t <= 0) {
-        state.area = null;
-      }
-    }
+    state.area = tickNotice(state.area, dt);
     uniforms.uTime.value = state.t;
     sfx.sea(Math.max(0, Math.min(1, (player.pos.z - 2) / 16)), state.t);
     sfx.tick(
@@ -110,12 +107,7 @@ export function createFrameSystems({
     state.flash = decay(state.flash, 2.2, dt);
     state.toastT -= dt;
     state.allDone = decay(state.allDone, 1, dt);
-    if (state.bark) {
-      state.bark.t -= dt;
-      if (state.bark.t <= 0) {
-        state.bark = null;
-      }
-    }
+    state.bark = tickNotice(state.bark, dt);
   }
   function dyingStep(dt: number) {
     // falling: the knight sinks to one knee, the picture goes dark red, and he rises again in the square (revive())

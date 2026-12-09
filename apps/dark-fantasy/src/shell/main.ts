@@ -59,6 +59,7 @@ import { newGameState } from "./state.ts";
 import { createGameStep, NONE } from "./step.ts";
 import { createFrameSystems } from "./systems.ts";
 import type { GameMode } from "./types.ts";
+import { showToast } from "@df/runtime/ui/notices.ts";
 
 const flags = readFlags(location.search);
 const look = pickLook(flags.look);
@@ -189,9 +190,8 @@ const { enemies, trees } = createFoes({
 const embers = createEmbers({ scene, fx, sfx, feedback, state });
 
 let { fps30 } = flags;
-function toast(msg: string | null) {
-  state.toast = msg;
-  state.toastT = 2.2;
+function toast(msg: string | null, ttl?: number) {
+  showToast(state, msg, ttl);
 }
 
 // ---------- the night's small motions (crows, smoke, wisps), and the keep's furniture (bell, doors, beam, ghost) ----------

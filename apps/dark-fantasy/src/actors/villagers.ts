@@ -24,6 +24,7 @@ import { makeVillager, seat } from "./people/people.ts";
 import type { Player } from "./player/player.ts";
 import { turnEase } from "@df/core/motion/steer.ts";
 import { followAt } from "@df/sim/body.ts";
+import { showIfIdle } from "@df/runtime/ui/notices.ts";
 
 type Person = Npc["p"];
 
@@ -353,11 +354,10 @@ export function createVillagerAI({
       dist < 8 &&
       Math.abs(player.pos.y - person.root.position.y) < 3 &&
       !state.dialog &&
-      !state.bark &&
-      state.mode === "play"
+      state.mode === "play" &&
+      showIfIdle(state, { name: npc.name, text: npc.cheer, t: 3.5 })
     ) {
       npc.cheered = true;
-      state.bark = { name: npc.name, text: npc.cheer, t: 3.5 };
       sfx.blip();
     }
   }
