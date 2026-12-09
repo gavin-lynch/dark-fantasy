@@ -132,6 +132,10 @@ geometry → joint tree → pose map → per-frame animation.
 | 3     | `6cf6bd9` | `solidBox` in runtime (25 adjacent identical mesh + collider pairs)                                                   |
 | 3     | `bfd9388` | `level.ts`'s code build split into `hollowmere/` passes over a `Site`; `WATER_Y` in `content/heights.ts`              |
 | 3     | `8353a7a` | `tower.ts` split into its frame and approach / shell / interior passes                                                |
+| 2     | `d23017a` | `rectFaces`: a rectangle's s/n/e/w wall frames (houses, structures)                                                   |
+| 4     | `cf4aa3a` | `BIPED_BONES` / `BIPED_INDEX` in the runtime rig; render `pageUV(size)` (the knight and blank's walker)               |
+| 6     | `245d773` | Harness `modulePage`; `chromeNoise` takes a line count and an ignore list (three bakes)                               |
+| 6     | `244eaf9` | `toAuthoredSlots` beside its inverse `renameAuthoredSlots` (two export pages)                                         |
 
 ### Deferred (fail byte-identity or the stop rule as they stand)
 
