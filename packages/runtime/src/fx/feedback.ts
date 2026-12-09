@@ -6,6 +6,9 @@
 // meter falls is the title's (FeelRates).
 import { decay, jolt, kick } from "@df/core/anim/feel.ts";
 
+/** what is left of a stop after its last whole frame is float residue (0.05 − 3/60 ≈ 7e-18), not another frame */
+const STOP_RESIDUE = 1e-6;
+
 /** each meter's fall, per second */
 export interface FeelRates {
   shake: number;
@@ -54,7 +57,7 @@ export class Feedback {
 
   /** the hit-stop countdown, on the steps that simulate; true = frozen */
   freezeTick(dt: number) {
-    const frozen = this.hitstop > 0;
+    const frozen = this.hitstop > STOP_RESIDUE;
     if (frozen) {
       this.hitstop -= dt;
     }

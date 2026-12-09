@@ -48,6 +48,14 @@ describe("Feedback", () => {
     expect(feedback.freezeTick(1 / 60)).toBe(true);
     expect(feedback.freezeTick(1 / 60)).toBe(false);
   });
+  test("a stop of exactly n frames freezes n, not n + 1", () => {
+    const feedback = new Feedback(rates);
+    feedback.hit(0.05);
+    expect(feedback.freezeTick(1 / 60)).toBe(true);
+    expect(feedback.freezeTick(1 / 60)).toBe(true);
+    expect(feedback.freezeTick(1 / 60)).toBe(true);
+    expect(feedback.freezeTick(1 / 60)).toBe(false);
+  });
   test("a weaker shake never cuts a stronger one short", () => {
     const feedback = new Feedback(rates);
     feedback.hit(0, 0.3);
