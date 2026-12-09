@@ -3,7 +3,7 @@
 // mushrooms and net racks.
 import * as THREE from "three";
 import type { Rng } from "@df/core/math/random.ts";
-import type { Builder } from "@df/render/mesh/builder.ts";
+import type { Builder, PrismOpts } from "@df/render/mesh/builder.ts";
 import { add, cross, mul, norm } from "@df/core/math/vec3.ts";
 import type { World } from "@df/sim/world.ts";
 import { rbox } from "./shapes.ts";
@@ -38,6 +38,25 @@ export function barrel(
 ) {
   addProp({ kind: "barrel", x, y, z });
 }
+// a lantern's glass: four glowing panes turned to the diagonals, open at the top
+export function lanternGlass(
+  builder: Pick<Builder, "prism">,
+  x: number,
+  z: number,
+  y0: number,
+  y1: number,
+  radius0: number,
+  radius1: number,
+  extra: PrismOpts = {}
+) {
+  builder.prism(x, z, y0, y1, radius0, radius1, 4, {
+    tile: "lamp",
+    a0: Math.PI / 4,
+    top: false,
+    hint: { mode: 2, k: 1.3 },
+    ...extra,
+  });
+}
 // an iron lantern post; its light is baked into the ground round it
 export function lamp(
   builder: Builder,
@@ -51,12 +70,9 @@ export function lamp(
     tile: "iron",
     top: false,
   });
-  builder.prism(x, z, groundY + 3.0, groundY + 3.45, 0.2, 0.24, 4, {
-    tile: "lamp",
-    a0: Math.PI / 4,
+  lanternGlass(builder, x, z, groundY + 3.0, groundY + 3.45, 0.2, 0.24, {
     uRep: 4,
     vRep: 1,
-    top: false,
     hint: { mode: 2, k: 1.25 },
   });
   builder.prism(x, z, groundY + 3.45, groundY + 3.75, 0.32, 0.02, 4, {

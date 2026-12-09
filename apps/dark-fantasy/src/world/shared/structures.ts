@@ -2,6 +2,7 @@
 // whole cottages you can walk into, their door steps and lamps, timbers, chimneys and the notice
 // board's roof. The graveyard, the keep, the bridge and the houses are assembled from these, the
 // tilted boxes of shapes.ts and the furniture of furniture.ts.
+import { lanternGlass } from "./furniture.ts";
 import { rectFaces } from "./faces.ts";
 import { solidBox } from "@df/runtime/world/solid.ts";
 import * as THREE from "three";
@@ -635,20 +636,14 @@ export function doorLamp(
     bracketMax[2],
     { tile: "iron" }
   );
-  builder.prism(
+  lanternGlass(
+    builder,
     lampPos[0],
     lampPos[2],
     mount[1] - 0.05,
     mount[1] + 0.25,
     0.11,
-    0.13,
-    4,
-    {
-      tile: "lamp",
-      a0: Math.PI / 4,
-      top: false,
-      hint: { mode: 2, k: 1.3 },
-    }
+    0.13
   );
   builder.prism(
     lampPos[0],

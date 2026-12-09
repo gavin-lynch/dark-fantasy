@@ -3,7 +3,7 @@ import { solidBox } from "@df/runtime/world/solid.ts";
 import * as THREE from "three";
 import type { Builder } from "@df/render/mesh/builder.ts";
 import type { World } from "@df/sim/world.ts";
-import { decal } from "../shared/furniture.ts";
+import { decal, lanternGlass } from "../shared/furniture.ts";
 import { rbox } from "../shared/shapes.ts";
 import { gable } from "../shared/structures.ts";
 
@@ -61,20 +61,14 @@ export function graveyard(site: Site) {
   }
   {
     const ground = world.H(yardX1, -6.9);
-    builder.prism(
+    lanternGlass(
+      builder,
       yardX1 + 0.32,
       -6.9,
       ground + 1.3,
       ground + 1.62,
       0.12,
-      0.14,
-      4,
-      {
-        tile: "lamp",
-        a0: Math.PI / 4,
-        top: false,
-        hint: { mode: 2, k: 1.3 },
-      }
+      0.14
     );
     world.lights.push({
       p: [yardX1 + 0.6, ground + 1.5, -6.9],

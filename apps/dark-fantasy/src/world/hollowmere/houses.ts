@@ -3,6 +3,7 @@
 // cells (wallTile/wallRows), windows and doors are their own cells (wallFace -> houseWallColumn ->
 // doorArch/doorOpening), the roof is gabled over the room (houseRoof), and furnishBakery /
 // furnishCottage dress the inside. enterable() is the shared front door.
+import { lanternGlass } from "../shared/furniture.ts";
 import type { RectFace } from "../shared/faces.ts";
 import { rectFaces } from "../shared/faces.ts";
 import { solidBox } from "@df/runtime/world/solid.ts";
@@ -739,13 +740,9 @@ export function furnishBakery(
         tile: "iron",
       }
     );
-    builder.prism(x, z, y1 - 1.1, y1 - 0.8, 0.14, 0.17, 4, {
-      tile: "lamp",
-      a0: Math.PI / 4,
+    lanternGlass(builder, x, z, y1 - 1.1, y1 - 0.8, 0.14, 0.17, {
       uRep: 4,
       vRep: 1,
-      top: false,
-      hint: { mode: 2, k: 1.3 },
     });
     builder.prism(x, z, y1 - 0.8, y1 - 0.7, 0.2, 0.02, 4, {
       tile: "iron",

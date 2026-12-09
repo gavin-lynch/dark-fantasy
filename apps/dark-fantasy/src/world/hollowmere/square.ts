@@ -3,7 +3,13 @@
 import type { Signs } from "./village.ts";
 import type { Site } from "../site.ts";
 import { solidBox } from "@df/runtime/world/solid.ts";
-import { crate, barrel, addProp, lamp } from "../shared/furniture.ts";
+import {
+  crate,
+  barrel,
+  addProp,
+  lamp,
+  lanternGlass,
+} from "../shared/furniture.ts";
 import { add } from "@df/core/math/vec3.ts";
 import * as THREE from "three";
 
@@ -190,12 +196,7 @@ export function stall(site: Site, { sign }: { sign: Signs["sign"] }) {
   crate(level, world, stallX + 2.6, 1.8, stallZ - 0.6, 0.6);
   barrel(level, world, stallX - 2.6, 1.0, stallZ - 0.9);
   // a candle lantern on the stall
-  level.prism(stallX + 1.2, stallZ, 2.0, 2.3, 0.1, 0.12, 4, {
-    tile: "lamp",
-    a0: Math.PI / 4,
-    top: false,
-    hint: { mode: 2, k: 1.3 },
-  });
+  lanternGlass(level, stallX + 1.2, stallZ, 2.0, 2.3, 0.1, 0.12);
   world.lights.push({
     p: [stallX + 1.2, 2.5, stallZ + 0.4],
     col: new THREE.Color("#ffb060"),
