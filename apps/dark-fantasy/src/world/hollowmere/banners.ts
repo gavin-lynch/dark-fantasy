@@ -8,7 +8,7 @@ import type { Physics } from "@df/sim/physics.ts";
 import type { World } from "@df/sim/world.ts";
 import { bannerTexture } from "../../presentation/banner-art.ts";
 import type { Sfx } from "../../presentation/sfx.ts";
-import { KEEP_Y } from "./terrain.ts";
+import { KEEP_Y } from "../../content/heights.ts";
 
 type BannerUpdate = Parameters<Banner["update"]>;
 

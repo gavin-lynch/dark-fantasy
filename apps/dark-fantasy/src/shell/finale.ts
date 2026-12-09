@@ -12,7 +12,7 @@ import { Timeline } from "@df/core/time/timeline.ts";
 import { applyEnv, fogHex } from "@df/runtime/env/env.ts";
 import * as THREE from "three";
 import type { Enemies } from "../actors/enemies/enemies.ts";
-import { KEEP_Y } from "../world/hollowmere/terrain.ts";
+import { KEEP_Y } from "../content/heights.ts";
 import type { Player } from "../actors/player/player.ts";
 import type { ChaseInput, FollowCam } from "../presentation/policies/camera.ts";
 import { HOLLOWMERE_CLIMATE } from "../presentation/policies/climate.ts";

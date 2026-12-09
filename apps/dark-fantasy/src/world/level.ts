@@ -31,12 +31,8 @@ import {
   furnishCottage,
 } from "./hollowmere/houses.ts";
 import { grandStair } from "./hollowmere/stair.ts";
-import {
-  buildTerrain,
-  FLIGHTS,
-  KEEP_Y,
-  STAIR_TOP,
-} from "./hollowmere/terrain.ts";
+import { buildTerrain, FLIGHTS, STAIR_TOP } from "./hollowmere/terrain.ts";
+import { KEEP_Y } from "../content/heights.ts";
 import { bridge } from "./keep/bridge.ts";
 import { castle } from "./keep/castle.ts";
 import { HALL, keepHall } from "./keep/hall.ts";

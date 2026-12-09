@@ -1,6 +1,6 @@
 // Hollowmere's named places and planted spots: the regions whose cards slide in as you arrive, and
 // where the fellable trees, pines, dead trees and bushes stand ([x, z, scale]).
-import { KEEP_Y } from "../world/hollowmere/terrain.ts";
+import { KEEP_Y } from "./heights.ts";
 
 // named places, for the cards that slide in as you arrive; the bake files
 // these verbatim (level.json's regions) and the data boot reads them back

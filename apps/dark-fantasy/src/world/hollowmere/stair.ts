@@ -7,7 +7,8 @@ import type { Builder } from "@df/render/mesh/builder.ts";
 import type { World } from "@df/sim/world.ts";
 import { brazier, decal, lamp, statue } from "../shared/furniture.ts";
 import type { FireSpot, Vec3 } from "../shared/types.ts";
-import { FLIGHTS, KEEP_Y, STAIR, STAIR_TOP } from "./terrain.ts";
+import { KEEP_Y } from "../../content/heights.ts";
+import { FLIGHTS, STAIR, STAIR_TOP } from "./terrain.ts";
 
 type Flight = (typeof FLIGHTS)[number];
 

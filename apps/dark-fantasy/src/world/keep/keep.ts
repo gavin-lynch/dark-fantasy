@@ -11,7 +11,7 @@ import type { MatMesh } from "@df/render/material/material.ts";
 import { mat } from "@df/render/material/material.ts";
 import { makePerson, seat } from "../../actors/people/people.ts";
 import { villager } from "../../content/villagers.ts";
-import { KEEP_Y } from "../hollowmere/terrain.ts";
+import { KEEP_Y } from "../../content/heights.ts";
 import { HALL } from "./hall.ts";
 
 export interface GhostNpc {

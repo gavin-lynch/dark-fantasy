@@ -70,14 +70,3 @@ export interface GameState {
   tipHurt?: unknown;
   touch?: unknown;
 }
-
-export interface FoeOpts {
-  buried?: boolean;
-  feet?: number;
-  helm?: boolean;
-  shield?: boolean;
-  alt?: number;
-  yaw?: number;
-}
-
-export type FoeEntry = [string, number, number, FoeOpts?];

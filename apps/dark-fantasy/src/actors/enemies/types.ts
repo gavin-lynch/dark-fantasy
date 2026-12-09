@@ -6,7 +6,6 @@ import type { Rng } from "@df/core/math/random.ts";
 import type { Collider, RigidBody } from "@dimforge/rapier3d-compat";
 import type { Physics } from "@df/sim/physics.ts";
 import type { Mat } from "@df/render/material/material.ts";
-import type { FoeOpts } from "../../shell/types.ts";
 
 export type Vec2 = [number, number];
 export type Prop = Physics["props"][number];
@@ -56,6 +55,18 @@ export interface BatStats {
   sight: number;
   eye: string;
 }
+
+/** where and how a foe is planted: buried, its feet height, its kit, a bat's altitude, a facing */
+export interface FoeOpts {
+  buried?: boolean;
+  feet?: number;
+  helm?: boolean;
+  shield?: boolean;
+  alt?: number;
+  yaw?: number;
+}
+/** one planted foe: its kind, x, z and options */
+export type FoeEntry = [string, number, number, FoeOpts?];
 
 /** spawn options: FoeOpts, plus whether a thrall wears its shroud */
 export interface SpawnOpts extends FoeOpts {

@@ -7,6 +7,7 @@
 // field (W.heights, which world.ts's queries read) and lays down its ground tiles.
 import type { Rng } from "@df/core/math/random.ts";
 import { rng } from "@df/core/math/random.ts";
+import { KEEP_Y } from "../../content/heights.ts";
 import { cross, norm, sub } from "@df/core/math/vec3.ts";
 import { clamp, smoothstep } from "@df/core/math/scalar.ts";
 import type { Builder } from "@df/render/mesh/builder.ts";
@@ -16,7 +17,6 @@ type PathPoint = readonly [x: number, z: number];
 type RoadPoint = readonly [x: number, z: number, y: number | null];
 type SegmentVisitor = (dist: number, i: number, t: number) => void;
 
-export const KEEP_Y = 12; // the hilltop the keep stands on
 // [x, z, height]; null = the ground's own height there
 const ROAD: RoadPoint[] = [
   [-12.5, -14.6, 1.0],

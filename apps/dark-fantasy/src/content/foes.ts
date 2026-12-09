@@ -1,8 +1,8 @@
 // The dead of the valley, where each one waits: the graveyard's buried
 // thralls, the bluff road and its brute before the great bridge, the gorge,
 // the bats round the Grand Stair, the keep's courtyard and the eastern ridge.
-import type { FoeEntry } from "../shell/types.ts";
-import { KEEP_Y } from "../world/hollowmere/terrain.ts";
+import type { FoeEntry } from "../actors/enemies/types.ts";
+import { KEEP_Y } from "./heights.ts";
 
 export const FOES: FoeEntry[] = [
   // the graveyard: three lie under the turf, and claw their way up when you come near
