@@ -1,10 +1,11 @@
 // The atlas's tile painters for plants: bark, leaves, dead and live trees, bushes, reeds, fronds,
 // pines, canopies, blades and hay.
+import { grain } from "@df/render/texture/motifs.ts";
 import { shadeRgb } from "@df/render/texture/paint.ts";
 import { pick } from "@df/core/math/random.ts";
 import type { Rng } from "@df/core/math/random.ts";
 import type { Ctx } from "./kit.ts";
-import { branch, grain } from "./kit.ts";
+import { branch } from "./kit.ts";
 import { wrapPainter } from "@df/render/texture/pen.ts";
 
 export const PLANTS = {

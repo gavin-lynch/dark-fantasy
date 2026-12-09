@@ -1,4 +1,4 @@
-// The tile painters' kit (their pen is render's texture/pen.ts): grain, branches, and the slate, rock lump, castle block, lancet, glass and smoke motifs
+// The tile painters' kit (their pen and marks are render's texture/pen.ts and motifs.ts): branches, and the slate, rock lump, castle block, lancet, glass and smoke motifs
 // several tiles share.
 import { shadeRgb } from "@df/render/texture/paint.ts";
 import type { Pen } from "@df/render/texture/pen.ts";
@@ -11,18 +11,6 @@ export type Ctx = CanvasRenderingContext2D;
 // ---------- the tile painters (64x64 unless noted) ----------
 // Hollowmere at dusk: cool, weathered stone and timber, moorland grass, slate roofs, black water; warm colour
 // only where there is fire (windows, lanterns, braziers). Kept in the mid-tones so the night still reads.
-export const grain = (
-  pen: Pen,
-  width: number,
-  height: number,
-  rand: Rng,
-  cols: string[],
-  count: number
-) => {
-  for (let i = 0; i < count; i += 1) {
-    pen.px(rand() * width, rand() * height, pick(rand, cols));
-  }
-};
 // a dead, twisted branch (recursive) for the bare trees
 export function branch(
   ctx: Pick<Ctx, "fillStyle" | "fillRect">,

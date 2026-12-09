@@ -1,5 +1,6 @@
 // The atlas's tile painters for cloth: awnings, sails, tatters, banners, rugs, sacks, quilts and
 // nets.
+import { bevel, speckle } from "@df/render/texture/motifs.ts";
 import { shadeRgb } from "@df/render/texture/paint.ts";
 import { pick } from "@df/core/math/random.ts";
 import type { Rng } from "@df/core/math/random.ts";
@@ -105,9 +106,7 @@ export const CLOTH = {
         medallionPixel(pen, x, y);
       }
     }
-    for (let i = 0; i < 160; i += 1) {
-      pen.px(rand() * width, rand() * height, "#521820");
-    }
+    speckle(pen, rand, "#521820", 160, width, height);
   },
   sack(ctx: Ctx, width: number, height: number, _rand: Rng) {
     const pen = wrapPainter(ctx, width, height);
@@ -144,9 +143,7 @@ export const CLOTH = {
           "#5a3a5a",
           "#8a5a32",
         ]);
-        pen.rect(x * 16, y * 16, 16, 16, col);
-        pen.rect(x * 16, y * 16, 16, 1, shadeRgb(col, 0.75));
-        pen.rect(x * 16, y * 16, 1, 16, shadeRgb(col, 0.75));
+        bevel(pen, x * 16, y * 16, 16, 16, col, { top: 0.75, left: 0.75 });
         if ((x + y) % 2) {
           for (let i = 2; i < 14; i += 3) {
             pen.px(x * 16 + i, y * 16 + i, shadeRgb(col, 1.25));

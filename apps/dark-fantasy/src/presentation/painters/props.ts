@@ -1,5 +1,6 @@
 // The atlas's tile painters for props, signs and effects: iron, lamps, balls, books, skulls, the
 // shop signs, bronze, pumpkins, urns, candles, fire, smoke, embers and the blob shadow.
+import { speckle } from "@df/render/texture/motifs.ts";
 import { shadeRgb } from "@df/render/texture/paint.ts";
 import { pick } from "@df/core/math/random.ts";
 import type { Rng } from "@df/core/math/random.ts";
@@ -198,9 +199,7 @@ export const PROPS = {
         0.7 + 0.5 * Math.max(0, Math.cos((x / width - 0.35) * 6.283));
       pen.rect(x, 0, 1, height, shadeRgb("#c89040", shine));
     }
-    for (let i = 0; i < 30; i += 1) {
-      pen.px(rand() * width, rand() * height, "#ffe8a0");
-    }
+    speckle(pen, rand, "#ffe8a0", 30, width, height);
     for (const y of [10, 11, 40, 41]) {
       pen.rect(0, y, width, 1, "#6a4818");
     }
@@ -226,9 +225,7 @@ export const PROPS = {
         }
       }
     }
-    for (let i = 0; i < 40; i += 1) {
-      pen.px(rand() * width, 12 + rand() * 50, "#ffb46a");
-    }
+    speckle(pen, rand, "#ffb46a", 40, width, 50, 0, 12);
   },
   urn(ctx: Ctx, width: number, height: number, rand: Rng) {
     // a glazed urn: deep blue, gold bands, a gold meander
@@ -255,9 +252,7 @@ export const PROPS = {
     for (const y of [20, 21, 40, 41]) {
       pen.rect(0, y, width, 1, "#c89030");
     }
-    for (let i = 0; i < 20; i += 1) {
-      pen.px(rand() * width, rand() * height, "#a8c0ff");
-    }
+    speckle(pen, rand, "#a8c0ff", 20, width, height);
   },
   signTankard(ctx: Ctx, width: number, height: number, _rand: Rng) {
     // 32x32

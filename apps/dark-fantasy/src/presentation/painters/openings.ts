@@ -1,5 +1,6 @@
 // The atlas's tile painters for openings: windows, doors and their arches, gates, the portcullis,
 // lancets, slits and stained glass.
+import { speckle } from "@df/render/texture/motifs.ts";
 import { shadeRgb } from "@df/render/texture/paint.ts";
 import type { Rng } from "@df/core/math/random.ts";
 import type { Ctx } from "./kit.ts";
@@ -31,9 +32,7 @@ export const OPENINGS = {
     pen.rect(30, 7, 4, 50, "#2e241c");
     pen.rect(7, 30, 50, 4, "#2e241c");
     pen.rect(31, 7, 1, 50, "#4a3a2c");
-    for (let i = 0; i < 6; i += 1) {
-      pen.px(10 + rand() * 44, 10 + rand() * 44, "#fff0c8");
-    }
+    speckle(pen, rand, "#fff0c8", 6, 44, 44, 10, 10);
   },
   windowIn(ctx: Ctx, width: number, height: number, rand: Rng) {
     // the same window from inside: night outside
@@ -54,9 +53,7 @@ export const OPENINGS = {
       }
     }
     pen.disc(44, 18, 3, "#c8d0e8");
-    for (let i = 0; i < 8; i += 1) {
-      pen.px(10 + rand() * 44, 8 + rand() * 20, "#8a9ac8");
-    }
+    speckle(pen, rand, "#8a9ac8", 8, 44, 20, 10, 8);
     pen.rect(30, 7, 4, 50, "#4a3424");
     pen.rect(7, 30, 50, 4, "#4a3424");
   },

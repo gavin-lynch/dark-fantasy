@@ -1,5 +1,6 @@
 // The atlas's tile painters for roofs and timber: slate in four colours, planks, crates, barrels,
 // wood, hulls and fences.
+import { bevel } from "@df/render/texture/motifs.ts";
 import { shadeRgb } from "@df/render/texture/paint.ts";
 import { pick } from "@df/core/math/random.ts";
 import type { Rng } from "@df/core/math/random.ts";
@@ -52,9 +53,7 @@ export const TIMBER = {
       const y = row * 8,
         col = pick(rand, ["#5a4632", "#504030", "#624c38", "#56442f"]),
         cut = Math.trunc(rand() * width);
-      pen.rect(0, y, width, 7, col);
-      pen.rect(0, y, width, 1, shadeRgb(col, 1.2));
-      pen.rect(0, y + 6, width, 1, shadeRgb(col, 0.76));
+      bevel(pen, 0, y, width, 7, col, { top: 1.2, bottom: 0.76 });
       for (let k = 0; k < 3; k += 1) {
         const grainY = y + 2 + Math.trunc(rand() * 3);
         const x = rand() * width;

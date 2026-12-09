@@ -1,10 +1,11 @@
 // The atlas's tile painters for ground and water: moss, dirt, cobbles, sand, mud, rock, snow,
 // fields and the mere.
+import { blotches, grain, speckle } from "@df/render/texture/motifs.ts";
 import { shadeRgb } from "@df/render/texture/paint.ts";
 import { pick } from "@df/core/math/random.ts";
 import type { Rng } from "@df/core/math/random.ts";
 import type { Ctx } from "./kit.ts";
-import { grain, paintRockLump } from "./kit.ts";
+import { paintRockLump } from "./kit.ts";
 import { wrapPainter } from "@df/render/texture/pen.ts";
 
 export const GROUND = {
@@ -12,14 +13,16 @@ export const GROUND = {
     // moorland moss: rich teal-green tufts, a little heather
     const pen = wrapPainter(ctx, width, height);
     pen.fill("#4e8a52");
-    for (let i = 0; i < 16; i += 1) {
-      pen.disc(
-        rand() * width,
-        rand() * height,
-        3 + rand() * 6,
-        pick(rand, ["#468048", "#5a9858", "#4a8650", "#62a060"])
-      );
-    }
+    blotches(
+      pen,
+      width,
+      height,
+      rand,
+      ["#468048", "#5a9858", "#4a8650", "#62a060"],
+      16,
+      3,
+      6
+    );
     for (let i = 0; i < 300; i += 1) {
       const x = Math.trunc(rand() * width),
         y = Math.trunc(rand() * height),
@@ -30,13 +33,7 @@ export const GROUND = {
         pen.px(x, y - len, "#a8e08a");
       }
     }
-    for (let i = 0; i < 14; i += 1) {
-      pen.px(
-        rand() * width,
-        rand() * height,
-        pick(rand, ["#b07ae0", "#d090f0"])
-      );
-    }
+    grain(pen, width, height, rand, ["#b07ae0", "#d090f0"], 14);
   },
 
   grassDark(ctx: Ctx, width: number, height: number, rand: Rng) {
@@ -74,14 +71,16 @@ export const GROUND = {
     // the road: warm trodden earth, soft patches, pebbles, grit, the odd tuft
     const pen = wrapPainter(ctx, width, height); // (kept calm: no long streaks, nothing that lines up into rows as it repeats)
     pen.fill("#8e6e4e");
-    for (let i = 0; i < 22; i += 1) {
-      pen.disc(
-        rand() * width,
-        rand() * height,
-        3 + rand() * 7,
-        pick(rand, ["#86684a", "#967656", "#8a6a4c", "#9c7c5a"])
-      );
-    }
+    blotches(
+      pen,
+      width,
+      height,
+      rand,
+      ["#86684a", "#967656", "#8a6a4c", "#9c7c5a"],
+      22,
+      3,
+      7
+    );
     for (let i = 0; i < 26; i += 1) {
       const x = rand() * width,
         y = rand() * height,
@@ -90,9 +89,7 @@ export const GROUND = {
       pen.px(x, y, shadeRgb(col, 1.18));
       pen.px(x + 1, y + 1, shadeRgb(col, 0.8));
     }
-    for (let i = 0; i < 30; i += 1) {
-      pen.px(rand() * width, rand() * height, "#6e5236");
-    }
+    speckle(pen, rand, "#6e5236", 30, width, height);
     for (let i = 0; i < 5; i += 1) {
       const x = rand() * width,
         y = rand() * height;
@@ -163,14 +160,16 @@ export const GROUND = {
     // the lake shore: grey-violet shingle
     const pen = wrapPainter(ctx, width, height);
     pen.fill("#7a7470");
-    for (let i = 0; i < 14; i += 1) {
-      pen.disc(
-        rand() * width,
-        rand() * height,
-        3 + rand() * 6,
-        pick(rand, ["#74706a", "#86807a", "#6e6a66"])
-      );
-    }
+    blotches(
+      pen,
+      width,
+      height,
+      rand,
+      ["#74706a", "#86807a", "#6e6a66"],
+      14,
+      3,
+      6
+    );
     for (let i = 0; i < 70; i += 1) {
       const x = rand() * width,
         y = rand() * height,
@@ -250,23 +249,14 @@ export const GROUND = {
         pen.rect(x, fringe, 1, 2 + rand() * 4, "#3e7244");
       }
     }
-    for (let i = 0; i < 30; i += 1) {
-      pen.px(rand() * width, rand() * 7, "#a8e08a");
-    }
+    speckle(pen, rand, "#a8e08a", 30, width, 7);
   },
 
   water(ctx: Ctx, width: number, height: number, rand: Rng) {
     // the mere: deep teal, moonlight glinting on the ripples
     const pen = wrapPainter(ctx, width, height);
     pen.fill("#1e5a74");
-    for (let i = 0; i < 10; i += 1) {
-      pen.disc(
-        rand() * width,
-        rand() * height,
-        4 + rand() * 6,
-        pick(rand, ["#1c5470", "#22647e"])
-      );
-    }
+    blotches(pen, width, height, rand, ["#1c5470", "#22647e"], 10, 4, 6);
     for (let y = 2; y < height; y += 8) {
       for (let x = 0; x < width; x += 1) {
         const waveY =
@@ -301,14 +291,16 @@ export const GROUND = {
     // the far peaks: wind-packed snow, blue in the hollows, rock showing through
     const pen = wrapPainter(ctx, width, height);
     pen.fill("#dcdcf0");
-    for (let i = 0; i < 18; i += 1) {
-      pen.disc(
-        rand() * width,
-        rand() * height,
-        3 + rand() * 7,
-        pick(rand, ["#e8e8f8", "#d0d4ee", "#f4f4ff", "#c4c8e8"])
-      );
-    }
+    blotches(
+      pen,
+      width,
+      height,
+      rand,
+      ["#e8e8f8", "#d0d4ee", "#f4f4ff", "#c4c8e8"],
+      18,
+      3,
+      7
+    );
     for (let i = 0; i < 10; i += 1) {
       const x = rand() * width,
         y = rand() * height;
@@ -340,9 +332,7 @@ export const GROUND = {
       for (let y = y0 + 2; y < y0 + 32; y += 3) {
         pen.rect(x0, y, 32, 1, furrow);
       }
-      for (let i = 0; i < 20; i += 1) {
-        pen.px(x0 + rand() * 32, y0 + rand() * 32, shadeRgb(base, 1.25));
-      }
+      speckle(pen, rand, shadeRgb(base, 1.25), 20, 32, 32, x0, y0);
     }
     for (const hedge of [0, 31, 32, 63]) {
       pen.rect(hedge, 0, 1, 64, "#2e5a34");
