@@ -63,7 +63,7 @@ export interface SwordDeps {
     opts?: Spray
   ) => void;
   /** seconds since the finale started (the villagers' lines change after dawn) */
-  finaleT: () => number;
+  finaleStarted: () => boolean;
   /** what the villagers cry when a swing comes too close, by name; the dawn
    * table (optional) takes over once the bells have rung */
   ouch: Record<string, string>;
@@ -230,7 +230,7 @@ export function createSword(deps: SwordDeps) {
       swing.warned = true;
       state.bark = {
         name: npc.name,
-        text: (deps.finaleT() >= 0 && OUCH_DAWN?.[npc.name]) || OUCH[npc.name],
+        text: (deps.finaleStarted() && OUCH_DAWN?.[npc.name]) || OUCH[npc.name],
         t: 3.0,
       };
       npc.p.root.rotation.y = Math.atan2(-dx, -dz);

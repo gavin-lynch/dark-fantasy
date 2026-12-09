@@ -187,14 +187,19 @@ describe("time", () => {
         },
       }
     );
+    expect(timeline.started).toBe(false);
     expect(timeline.start()).toBe(true);
     expect(timeline.start()).toBe(false);
+    expect(timeline.started).toBe(true);
     timeline.update(1);
     timeline.update(0.5);
     expect(log).toEqual(["cue"]);
     expect(k).toBe(0.75);
+    expect(timeline.ended).toBe(false);
     timeline.update(0.5);
     expect(ended).toBe(1);
+    expect(timeline.ended).toBe(true);
+    expect(timeline.started).toBe(true);
   });
 
   test("envelope rises, holds and falls back to 0", () => {

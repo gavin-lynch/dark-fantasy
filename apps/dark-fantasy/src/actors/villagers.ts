@@ -220,7 +220,7 @@ export interface VillagerDeps {
   state: GameState;
   player: Player;
   sfx: Sfx;
-  finaleT: () => number;
+  finaleEnded: () => boolean;
 }
 
 export function createVillagerAI({
@@ -228,7 +228,7 @@ export function createVillagerAI({
   state,
   player,
   sfx,
-  finaleT,
+  finaleEnded,
 }: VillagerDeps) {
   function walkNpc(npc: Npc, dt: number, dist: number) {
     // every walker got its body alongside its path (WALKS, above)
@@ -350,7 +350,7 @@ export function createVillagerAI({
   // once the bells have rung, each villager calls out to you the first time you come near
   function villagerCheer(npc: Npc, person: Person, dist: number) {
     if (
-      finaleT() > 1e8 &&
+      finaleEnded() &&
       npc.cheer &&
       !npc.cheered &&
       dist < 8 &&

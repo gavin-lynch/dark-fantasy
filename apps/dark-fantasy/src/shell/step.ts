@@ -132,7 +132,7 @@ export function createGameStep({
       state,
       player,
       sfx,
-      finaleT: () => finale.t(),
+      finaleStarted: () => finale.started(),
     });
     if (playing && !near && inp.use && navigator.getGamepads?.()[0]) {
       inp.attack = true;

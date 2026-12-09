@@ -37,7 +37,7 @@ export interface CrystalDeps {
     }
   ) => void;
   /** seconds since the finale started; the crystal waits for it to be done (past 1e8) */
-  finaleT: () => number;
+  finaleEnded: () => boolean;
 }
 
 /** One flower in a cluster: where it sits (cluster-local), its turn, size and colour; petal count, tip lift and height optional. */
@@ -409,7 +409,7 @@ export function createBloom(deps: CrystalDeps) {
       if (clock.t < 0) {
         // waiting: the bells must have rung, and you must be back in the square
         if (
-          !(deps.finaleT() > 1e8) ||
+          !deps.finaleEnded() ||
           state.mode !== "play" ||
           Math.hypot(player.pos.x - fountainX, player.pos.z - fountainZ) > 30
         ) {

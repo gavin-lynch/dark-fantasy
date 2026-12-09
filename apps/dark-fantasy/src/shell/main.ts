@@ -159,7 +159,7 @@ const villagerAI = createVillagerAI({
   state,
   player,
   sfx,
-  finaleT: () => finale.t(),
+  finaleEnded: () => finale.ended(),
 });
 
 const ripples = createRipples(scene, world);
@@ -215,7 +215,7 @@ const bloom = createBloom({
   gemGeo,
   gemCols: GEM_COLS,
   fx,
-  finaleT: () => finale.t(),
+  finaleEnded: () => finale.ended(),
 });
 
 // ---------- the sword: its trail, what a hit looks and sounds like, villagers' opinions of it ----------
@@ -228,7 +228,7 @@ const sword = createSword({
   player,
   npcs,
   fx,
-  finaleT: () => finale.t(),
+  finaleStarted: () => finale.started(),
   ouch: SWORD_OUCH,
   ouchDawn: SWORD_OUCH_DAWN,
   sword: KNIGHT.sword,

@@ -23,6 +23,8 @@ export type Track = Cue | Span;
 export class Timeline {
   /** seconds since start; -1 before it */
   t = -1;
+  /** true from the update that reaches `end` (onEnd's) until the next start */
+  ended = false;
   readonly tracks: readonly Track[];
   /** the clock time the sequence ends at (onEnd fires on the first update at or past it) */
   readonly end: number;
@@ -45,6 +47,7 @@ export class Timeline {
       return false;
     }
     this.t = 0;
+    this.ended = false;
     this.fired.fill(false);
     return true;
   }
@@ -67,8 +70,14 @@ export class Timeline {
       }
     });
     if (t >= this.end) {
+      this.ended = true;
       this.onEnd?.();
     }
+  }
+
+  /** whether the clock has started (it stays started once ended) */
+  get started() {
+    return this.t >= 0;
   }
 }
 

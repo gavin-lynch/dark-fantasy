@@ -31,7 +31,7 @@ export interface DialogDeps {
   };
   player: { canClimb: boolean };
   sfx: { select: () => void; blip: () => void };
-  finaleT: () => number;
+  finaleStarted: () => boolean;
 }
 
 /** The dialog box and the TALK/CLIMB prompts; true while the knight is busy talking. */
@@ -47,7 +47,7 @@ export function talkStep(
   },
   deps: DialogDeps
 ): boolean {
-  const { state, player, sfx, finaleT } = deps;
+  const { state, player, sfx, finaleStarted } = deps;
   let talked = false;
   if (playing && state.dialog) {
     talked = true;
@@ -62,7 +62,7 @@ export function talkStep(
       state.dialog = {
         npc: near,
         name: near.name,
-        lines: pages(finaleT() >= 0 && near.happy ? near.happy : near.lines),
+        lines: pages(finaleStarted() && near.happy ? near.happy : near.lines),
         i: 0,
         chars: 0,
         done: false,

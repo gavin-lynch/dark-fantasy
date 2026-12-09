@@ -262,7 +262,6 @@ export function createFinale(deps: FinaleDeps) {
     state.allDone = 7;
     deps.onFinaleEnd();
     state.area = { text: "THE GREAT HALL IS OPEN", t: 2.8 };
-    timeline.t = 1e9;
   }
 
   function finaleSpark(spark: FinaleSpark, i: number, t: number, dt: number) {
@@ -307,7 +306,9 @@ export function createFinale(deps: FinaleDeps) {
     stepDawn,
     /** how far the dawn has come, 0 to 1 (the wisps and other readers follow it) */
     dawnK: () => dawnK,
-    /** seconds since the finale started; -1 before it, 1e9 after it ends */
-    t: () => timeline.t,
+    /** whether the finale has begun (the world is saved from here on) */
+    started: () => timeline.started,
+    /** whether it has played out (the bells have rung, the hall is open) */
+    ended: () => timeline.ended,
   };
 }

@@ -70,7 +70,7 @@ export function createFrameSystems({
     cam.snap(player);
     enemies.calm();
     state.dying = null;
-    const lost = finale.t() < 0 ? returnSkulls(state) : 0;
+    const lost = finale.started() ? 0 : returnSkulls(state);
     toast(lost ? `${lost} SKULL${lost > 1 ? "S" : ""} LOST` : "YOU RISE AGAIN"); // short: it sits top right, clear of the soul meter
     if (lost) {
       state.toastT = 4; // long enough to read
@@ -82,7 +82,7 @@ export function createFrameSystems({
     ambient.updateNight(dt, state.t);
     keep.update(dt, state.t);
     finale.stepDawn(dt);
-    if (keep.beam.visible && finale.t() > 50) {
+    if (keep.beam.visible && finale.ended()) {
       keep.beam.material.setColor(
         "#ffe8a8",
         0.3 + 0.06 * Math.sin(state.t * 2)
