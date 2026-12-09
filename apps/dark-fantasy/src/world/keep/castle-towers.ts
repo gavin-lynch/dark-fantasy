@@ -5,7 +5,7 @@ import { cross, norm } from "@df/core/math/vec3.ts";
 import { KEEP_Y } from "../../content/heights.ts";
 import { decal } from "@df/render/mesh/decal.ts";
 import { rbox } from "@df/render/mesh/shapes.ts";
-import { GLOW } from "../shared/structures.ts";
+import { GLOW } from "../shared/walls.ts";
 import { ringAngle } from "@df/core/math/ring.ts";
 
 export function cTowers(c: CastleCtx) {

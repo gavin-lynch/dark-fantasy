@@ -8,7 +8,7 @@ import type { World } from "@df/sim/world.ts";
 import { lanternGlass } from "../shared/furniture.ts";
 import { decal } from "@df/render/mesh/decal.ts";
 import { rbox } from "@df/render/mesh/shapes.ts";
-import { gable } from "../shared/structures.ts";
+import { gable } from "../shared/roofs.ts";
 import { pushLight } from "@df/runtime/rooms/kit.ts";
 
 // ---------- the graveyard on the west hill ----------

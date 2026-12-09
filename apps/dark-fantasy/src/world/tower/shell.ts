@@ -3,7 +3,7 @@
 // colliders. Passes over the tower's frame (frame.ts).
 import { rbox } from "@df/render/mesh/shapes.ts";
 import { decal } from "@df/render/mesh/decal.ts";
-import { GLOW } from "../shared/structures.ts";
+import { GLOW } from "../shared/walls.ts";
 import type { TowerFrame } from "./frame.ts";
 import { lerp3, norm, mul, add } from "@df/core/math/vec3.ts";
 import type { Builder } from "@df/render/mesh/builder.ts";

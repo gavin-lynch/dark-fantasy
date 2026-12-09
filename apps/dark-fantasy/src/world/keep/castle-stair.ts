@@ -6,7 +6,7 @@ import type { World } from "@df/sim/world.ts";
 import { KEEP, KEEP_Y } from "../../content/heights.ts";
 import { brazier } from "../shared/furniture.ts";
 import { decal } from "@df/render/mesh/decal.ts";
-import { GLOW } from "../shared/structures.ts";
+import { GLOW } from "../shared/walls.ts";
 import type { FireSpot } from "../shared/types.ts";
 
 export function castleStair(

@@ -8,7 +8,8 @@ import * as THREE from "three";
 import { KEEP_Y } from "../../content/heights.ts";
 import { brazier } from "../shared/furniture.ts";
 import { decal } from "@df/render/mesh/decal.ts";
-import { archSpandrels, GLOW } from "../shared/structures.ts";
+import { archSpandrels } from "../shared/arches.ts";
+import { GLOW } from "../shared/walls.ts";
 import type { FireSpot } from "../shared/types.ts";
 import { ringAngle, steps } from "@df/core/math/ring.ts";
 import {

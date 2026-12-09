@@ -18,7 +18,7 @@ import { keepHall } from "../keep/hall.ts";
 import { grandStair } from "./stair.ts";
 import { gorgeBridge } from "../keep/bridge.ts";
 import { solidBox } from "@df/runtime/world/solid.ts";
-import { noticeRoof } from "../shared/structures.ts";
+import { noticeRoof } from "../shared/roofs.ts";
 import { WATER_Y } from "../../content/heights.ts";
 
 export function jetty(site: Site, { signs }: { signs: Signs["signs"] }) {

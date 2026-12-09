@@ -11,7 +11,8 @@ import type { Builder } from "@df/render/mesh/builder.ts";
 import { add, dot, len, lerp3, mul, norm, sub } from "@df/core/math/vec3.ts";
 import type { World } from "@df/sim/world.ts";
 import type { Room, RoomWindow } from "@df/core/world/data.ts";
-import { chimney, gable, GLOW, timbers } from "../shared/structures.ts";
+import { chimney, gable } from "../shared/roofs.ts";
+import { GLOW, timbers } from "../shared/walls.ts";
 import type { FadeDoor, Hint, OpenMap, OpenSlot } from "../shared/types.ts";
 
 // fade group per wall face ("s", "n", "e", "w") and the roof
