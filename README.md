@@ -53,7 +53,7 @@ To play on a phone or tablet, run `bun run lan` (or `bun serve.ts 8181 --lan`) i
   - if the phone suspends it (a call, another app, the screen locking), it comes back on the next touch.
   - the sea and wind are mixed much softer. A phone's small speaker can't play the deep drone, so their noise used to come across as loud static. The sea is now a low rumble everywhere, and on phones both are under half as loud again.
 
-The number keys switch each PS1 feature on and off, so you can compare (listed on the pause screen's System page): `1` vertex snap, `2` affine textures, `3` 15-bit colour with dither, `4` 320×240 vs full resolution, `5` 30 vs 60 fps, `6` the CRT look (on by default; see below).
+The number keys switch each PS1 feature on and off, so you can compare (listed on the pause screen's System page): `1` vertex snap, `2` affine textures, `3` 15-bit colour with dither, `4` 320×240 vs full resolution, `5` 30 vs 60 fps, `6` the CRT look (on by default; see below). `7` inverts the camera's up and down (mouse, arrow keys, a pad's right stick and touch drags); the game remembers it between visits. On the pause screen's System page you can also click or tap any of these to switch it.
 
 ## The valley
 
@@ -249,7 +249,7 @@ The mere is physical for the knight and for props.
 
 - **In play:** a MediEvil-like soul meter (a bone skull, a gold-and-iron bar that fills with cold light, and the count), the life embers under it (they pulse when you're down to two), and a brute's name and life bar along the bottom while you fight one. During the finale: letterbox bars and a caption.
 - **Prompts and dialogue:** prompts use PlayStation face-button glyphs next to the keyboard key (on a touch screen, just the glyph of the matching on-screen button). Dialogue sits in a framed panel with the speaker's name on a tab; villagers' remarks when you swing near them use the same panel without stopping play.
-- **Pause:** a "Knight's Condition" screen in the style of the era's status pages. It has a stats panel, a Profile panel on its own tab, skulls and play time along the bottom, and L1 / R1 tabs. The knight himself turns slowly on the right: he and a leather-and-swirl backdrop are rendered on their own layer. The second page, System, lists the controls and the PS1 switches.
+- **Pause:** a "Knight's Condition" screen in the style of the era's status pages. It has a stats panel, a Profile panel on its own tab, skulls and play time along the bottom, and L1 / R1 tabs. The knight himself turns slowly on the right: he and a leather-and-swirl backdrop are rendered on their own layer. The second page, System, lists the controls and the settings (the PS1 switches and invert camera Y), and a click or tap on a setting switches it.
 - **Title and cards:** the title screen and the place-name cards are framed banners.
 - **Loading:** the world takes a few seconds to build (longer on a phone or a first visit), so `index.html` shows "NOW LOADING" with stepping dots under the soul meter's little bone skull, which bobs and has glowing soul-blue eyes. It is drawn in a tiny pixel font by an inline script, so it appears at once and needs nothing else to load. It fades out as the first frame is drawn. If the game fails to load, it reads "LOAD FAILED / TAP TO RETRY" (the skull's eyes turn red), and a tap reloads the page. The first frame always comes after one update, so it opens straight on the title camera.
 
@@ -284,32 +284,22 @@ Most of this is in `ps1.js`:
 
 ## Files
 
-All the game's modules live in `src/`, sorted into three tiers — `engine/`
-(the game-agnostic machinery), `std/` (third-person genre scaffolding) and
-`game/` (Hollowmere itself); `serve.ts` stays at the root and transpiles `.ts`
-on the fly. Names below are bare; each lives under one of the three tiers (the
-placement of every module, and the rules between them, are in
-`docs/engine-split-plan.md`).
+The game lives in `apps/dark-fantasy/src/`. Shared machinery is four packages, each at 0.3.0, imported by deep path. `serve.ts` stays at the root and transpiles `.ts` on the fly.
 
-- `ps1.js`: the material, the CLUT texture cut, and `Frame`.
-- `textures.ts`: the atlas painters (including the three slate colours and verdigris), the dusk sky, and `FOG_COLOR`.
-- `level.ts`: the geometry builder; the terrain (the hill, the Grand Stair's cut, the gorge, the bluff and its road); the half-timbered houses with arched doorways; the graveyard and gibbet; `grandStair`, `castle` (walls, towers, both gatehouses, the courtyard stairs, the bell tower), `keepHall` and `bridge`; the enterable houses and their furniture; the light bake (moon, sky, afterglow, lantern and fire pools); and the collision world. `CY`, `HALL`, `KEEP`, `BRIDGE`, `STAIR`, `DAWN` are exported for main.ts.
-- `player.ts`: the knight on the character controller, the sword attacks and their hit tests, the blob shadow and the follow camera.
-- `hero.ts`: the knight's mesh, pages, skinning, animation (including the sword swings) and cloth, and the sword.
-- `physics.ts`: the Rapier world and props.
-- `enemies.ts`: the dead: their painted page, segmented models, state machines, poses, hits and falling bones.
-- `tower.ts`: the Stargazer's Tower: its stone drums, roof, balcony, door, inside and furniture, colliders, room record and the spots main.ts hangs the magic on.
-- `trees.ts`: the fellable trees: each built and baked on its own, shudder, fall, logs and stump.
-- `fish.ts`: the schools, the carp and the shark.
-- `cloth.ts`: the cloth banners: the verlet cloth, the wind, the knight and the blade pushing it, the painted banner.
-- `far.ts`: the lands beyond the valley: the ring terrain, the lake bed, the firs, and the landmarks (with their beacons, the Lantern Bearer's fire, sails, ships and the falls).
-- `people.ts`: segmented PS1 people (with `baker`, `fisher`, `peasant`, `robe` and `guard` outfits for the villagers).
-- `hud.ts`: the interface.
-- `touch.ts`: the touch controls (the stick, the camera drag, the face buttons, START and SELECT) and their pixel art.
-- `audio.ts`: the score, ambience and effects.
-- `main.ts`: setup, input, where the dead are placed, life embers, falling (and rising again in the square), the skulls, villagers and their lines, crows, chimney smoke and wisps, the bell, the keep's doors, the ghost, the finale (and the dawn it brings), place cards, the pause view, and the loop.
-- `media/title.png`: the title screen at the top of this README (the game's own 320×240 frame, scaled up 4× with square pixels).
-- `work/`: contact sheets of test views and the demo-video build (kept out of the repo).
+- `@df/core`: three-free contracts (maths, time, input intents, camera framing, locomotion, volumes, animation, environment, particles). No three.js, no physics, no DOM.
+- `@df/render`: the PSX renderer (`psx/`, one shader IR lowered to GLSL and TSL), the material door, mesh building, canvas textures, the vertex-light bake and the compiled-level loader.
+- `@df/sim`: the heightfield collision world, Rapier bodies, water, the kinematic mover and the shared verlet. It draws nothing.
+- `@df/runtime`: what a title runs on. Boot and the fixed-step loop, input devices, audio, camera and effect runners, rooms, the hero rig (a game injects its shape), props and banners, the HUD primitives and the world boot.
+
+The game itself is split by job:
+
+- `shell/`: boot, the loop, menus, flags and how a frame is drawn (`main.ts`, `step.ts`, `systems.ts`).
+- `world/`: Hollowmere. The level and its bake, the keep, the Stargazer's Tower, the far lands, and where things are planted.
+- `actors/`: the knight, the dead, the villagers and the fauna.
+- `content/`: places, lights, outfits, dialogue, walks and foe kinds. Data, not behaviour.
+- `presentation/`: the look, the HUD screens, the painters, the pause view, the score and the effects.
+
+`media/title.png` is the title screen at the top of this README (the game's own 320×240 frame, scaled up 4× with square pixels). `work/` holds contact sheets and the demo-video build, and stays out of the repo.
 
 ## Testing from the console
 

@@ -1,0 +1,82 @@
+# The pixel-parity contract is the project's acceptance bar — it must not
+# live in one laptop's session memory. Same suite as locally: the golden
+# harness carries its own attempt discipline (retry, log every flake), so
+# a green run here means the SAME bytes drew on a second machine, on
+# Chrome's software stacks (SwiftShader GL + Dawn), not just Metal.
+name: lopoly golden
+
+on:
+  push:
+    branches: [ lopoly ]
+  pull_request:
+    branches: [ lopoly ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lopoly-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: typecheck, unit tests, pixel-parity golden suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      # the harness reads CHROME; GitHub's ubuntu images ship stable here
+      CHROME: /usr/bin/google-chrome-stable
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # the legacy pair (roadmap 3's oracle) git-shows a pre-flip commit:
+          # full history, or that pair skips quietly on a shallow clone
+          fetch-depth: 0
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: vendor the three-psx oracle (sibling checkout, pinned)
+        # the harness looks for ../three-psx relative to the repo root —
+        # pinned to the exact commit the parity pairs were minted against,
+        # so an upstream move cannot masquerade as a regression (or hide one)
+        run: |
+          git clone --quiet https://github.com/codedgar/three-psx ../three-psx
+          git -C ../three-psx checkout --quiet 72950152885a66406b344053c0566f5ce8644ffc
+
+      - run: bun install --frozen-lockfile
+
+      - name: bake assets on this machine
+        # the font-touching pairs (baked atlas vs repaint) compare a
+        # committed PNG against live canvas text: the committed bakes
+        # carry macOS raster, and Linux freetype re-paints them 137 bytes
+        # apart at delta 9 (first CI run). The pair's real contract is
+        # same-machine identity, so the runner re-bakes before judging —
+        # which also proves the bake pipeline itself works headless
+        run: |
+          bun run bake
+          bun run bake:gltf
+          bun run bake:level
+
+      - name: verify
+        run: bun run verify
+
+      - name: boot smoke (the game and the blank example run clean)
+        run: bun run smoke
+
+      - name: golden
+        run: bun run render:golden
+
+      - name: golden again (two consecutive greens, machine-enforced)
+        run: bun run render:golden
+
+      - name: harness artifacts on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: golden-pages
+          path: packages/render/test/golden/.golden/
+          if-no-files-found: ignore
+          retention-days: 5

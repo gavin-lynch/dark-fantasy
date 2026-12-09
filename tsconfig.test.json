@@ -1,0 +1,8 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["bun"]
+  },
+  "include": ["globals.d.ts", "packages/*/test/**/*.ts"],
+  "exclude": ["node_modules", "packages/render"]
+}

@@ -41,6 +41,15 @@ way; the adapters provide a small emit vocabulary (`mul`, `saturate`,
 `flatVarying`, `uniformVec3`…) so chunks are written once per backend but
 assembled once overall.
 
+> **Gate cleared (2026-12-03):** the spike landed in `lopoly/spike/tsl/`
+> and the verdict is **backend**. All three hard chunks (plus the
+> affineLight path's binary snap) port to TSL and render **byte-identical**
+> to the GLSL composer on the same WebGL2 GPU (0/307200 px); on native
+> WebGPU the delta is 55/307200 px (0.018%, max 136) — raster-backend
+> edge tiebreaks, not logic. See [roadmap.md](./roadmap.md) Done for the
+> three API facts the adapter must honour (vec4-packed uniform arrays,
+> the `mix` chain's rotated args, TSL's y-down `screenCoordinate`).
+
 ### D3 — Feature model: assembled materials, not one shader
 
 three-psx's mistake and ps1.ts's are mirrored: each hardcodes one pipeline.
@@ -84,41 +93,76 @@ just pass consumers). `readFrame()` survives (golden images, stills).
   defaults, the wobble settings compose into named looks ("period",
   "hollowmere", "clean-hd"); tuning a look is editing data, which is how
   every construct in this repo has worked.
+  _(Landed 2026-12-03: the `LOOKS` table in `lopoly/src/presets/looks.ts`,
+  applied by `PSXFrame.setLook`/`PSXContext.setLook`, picked by the game
+  via `?look=`; hollowmere's numbers are the former hardcoded values and
+  the golden pairs stayed byte-identical across the move.)_
 - the lil-gui panel and R3F bindings survive as thin adapters over the
   context (optional deps, as three-psx does).
 
 ### D6 — Toggles belong to the game, switches to the context
 
 ps1.ts's 1–6 keys are dark-fantasy's UI, not renderer policy. The context
-exposes `setFeature(name, value)` and a readable snapshot; the game maps
-keys, menus, or a URL query string onto it. (The bindings table built here
-is the pattern.)
+exposes `setFeature(name, value)` / `features()` for snap and affine; the
+frame exposes the same pair for quantize, lowRes, and crt. The game maps
+keys, menus, or a URL query string onto them — never mutates uniforms or
+frame fields directly. (The bindings table built here is the pattern.)
 
 ## Package shape
 
-New repo (both parents are frozen LLM-era projects; this is the successor):
+Single publishable package first (multi-package split only when a second
+consumer needs subset installs). Internal layout — folders + named
+exports, not a wide `./*` surface:
 
 ```
-lopoly/                (working name — see Name)
-  src/context.ts         D1
-  src/features.ts        D3  the typed feature union — the public surface
-  src/compose/           D3  chunk composer + program cache
-    chunks/*.ts          ~15 chunks, ported from ps1.ts VS/FS and shaders.ts
-  src/passes.ts          D4  pass graph, RT pool
-  src/authoring/clut.ts  D5  (from engine/ps1.ts)
-  src/authoring/gltf.ts  D5  (from three-psx)
-  src/presets.ts         D5
-  adapters/gl/           D2  GLSL backend (phase 1)
-  adapters/react/        D5  R3F bindings (from three-psx/react)
-  adapters/gui/          D5  lil-gui panel (optional peer dep)
-  backends/tsl/          D2  gated by the spike
+packages/lopoly/
+  package.json           exports: "." | "./gui" | "./png" | "./backends/tsl"
+  src/
+    index.ts             stable barrel (Context, Frame, Features, LOOKS, …)
+    core/
+      features.ts        D3  typed feature union — the public surface
+      shared.ts          uniforms / MatOpts / deriveFeatures
+    context/
+      context.ts         D1  PSXContext
+      gltf.ts            D5  name flags / applyToGLTF helpers
+    compose/
+      glsl/              D3  chunk tables + compose* (WebGL)
+      tsl/               D2  TSL material emitter (backend)
+    passes/
+      graph.ts           D4  PSXFrame orchestration
+      gl/ · tsl/         post passes (quant / glow / blit / prime)
+      dialect.ts         WebGPU store-order flip
+    authoring/
+      bits.ts, clut.ts   D5  CLUT / rng
+    presets/
+      hardware.ts        resolutions, color bits, dither, scale
+      looks.ts           Look data; default look = period (hosts pass
+                         hollowmere / clean-hd by name)
+    adapters/
+      gui.ts             D5  lil-gui (optional peer)
+      png.ts             Node bake helper
+      # react/ later when a consumer asks
 ```
 
 Bun + biome + golden-image tests: a fixed procedural scene renders through
 the library and must match `readFrame()` baselines within tolerance — the
 same "browser check is the real safety net" role that guard plays here.
+Default look is **`period`** (hardware-faithful); game titles inject their
+own look at construction.
 
 ## Migration of the two consumers
+
+**Acceptance for the combined library: both demos run on it.** From this
+repo's server, `/lopoly/example/cube.html` (the three-psx fidelity demo) and
+`/` (the dark-fantasy game, through the `ps1.ts` adapter) must both render
+and play through the same `PSXContext`. The cube proves we absorbed
+three-psx faithfully; the game proves we absorbed `ps1.ts`. Neither is a
+throwaway harness — they are the library's two regression eyes, browser-
+checked at every port step.
+
+> **Met (2026-12-03):** the adapter flip landed (`8e9cbe1`) and golden
+> pairs one/two/three are byte-identical (cube, frame graph, game adapter —
+> see [roadmap.md](./roadmap.md) for the live queue).
 
 - **dark-fantasy (dogfood gate):** `engine/ps1.ts` shrinks to an adapter —
   create one context at boot, `mat(o)` maps `MatOpts` onto feature unions,
@@ -183,7 +227,19 @@ of the brief ("lo-fi" + "low-poly"). Considered and passed over: `lolpoly`
 - **TSL/WebGPU gate:** after dark-fantasy dogfoods on GL — the dogfood proves
   the feature model; the WebGPU adapter then reuses it, proving the
   backend-neutral API. (2026-12-03)
+- **Asset formats:** textures bake to indexed PNG (palette = CLUT; three.js
+  `TextureLoader`, no custom loader), meshes are glTF (three.js `GLTFLoader`
+  - an `applyToGLTF` rebind — the look lives in materials, not geometry),
+    level _semantics_ (rooms/regions/doors/lights) are hand-rolled JSON and
+    the builder stays a compiler that exports. Rely on three.js for
+    interchange; hand-roll only game data. (2026-12-03; queue: roadmap 1–3)
+- **hon-meo-murders: on hold.** A design target, not a work item — nothing
+  starts there without an explicit go; the queue above stays compatible
+  with it by construction. (2026-12-03)
 
 ## Open questions
 
-1. Name and home of the new repo — shortlist above, awaiting pick.
+1. ~~Name and home of the new repo~~ — name chosen (`lopoly`); home:
+   in-repo package until it's published.
+2. Does the level export (roadmap item 3) keep the analytic `W.ground`
+   alongside the baked height field, or retire it once the grid is proven?

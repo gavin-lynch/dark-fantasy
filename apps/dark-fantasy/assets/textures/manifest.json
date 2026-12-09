@@ -1,0 +1,183 @@
+{
+  "atlas": {
+    "file": "atlas.png",
+    "w": 512,
+    "h": 576,
+    "mode": "truecolor",
+    "colors": -1,
+    "bytes": 96735
+  },
+  "sprites": {
+    "enemies-page": {
+      "file": "sprites/enemies-page.png",
+      "w": 128,
+      "h": 128,
+      "mode": "indexed",
+      "colors": 122,
+      "bytes": 5387,
+      "repeat": false
+    },
+    "fish-minnow": {
+      "file": "sprites/fish-minnow.png",
+      "w": 32,
+      "h": 16,
+      "mode": "indexed",
+      "colors": 9,
+      "bytes": 204,
+      "repeat": false
+    },
+    "fish-carp": {
+      "file": "sprites/fish-carp.png",
+      "w": 32,
+      "h": 16,
+      "mode": "indexed",
+      "colors": 6,
+      "bytes": 159,
+      "repeat": false
+    },
+    "fish-shark": {
+      "file": "sprites/fish-shark.png",
+      "w": 32,
+      "h": 16,
+      "mode": "indexed",
+      "colors": 7,
+      "bytes": 206,
+      "repeat": false
+    },
+    "banner": {
+      "file": "sprites/banner.png",
+      "w": 64,
+      "h": 128,
+      "mode": "indexed",
+      "colors": 15,
+      "bytes": 1374,
+      "repeat": false
+    },
+    "person-baker": {
+      "file": "sprites/person-baker.png",
+      "w": 128,
+      "h": 128,
+      "mode": "truecolor",
+      "colors": -1,
+      "bytes": 30698,
+      "repeat": true
+    },
+    "person-fisher": {
+      "file": "sprites/person-fisher.png",
+      "w": 128,
+      "h": 128,
+      "mode": "truecolor",
+      "colors": -1,
+      "bytes": 27801,
+      "repeat": true
+    },
+    "person-digger": {
+      "file": "sprites/person-digger.png",
+      "w": 128,
+      "h": 128,
+      "mode": "truecolor",
+      "colors": -1,
+      "bytes": 22771,
+      "repeat": true
+    },
+    "person-warden": {
+      "file": "sprites/person-warden.png",
+      "w": 128,
+      "h": 128,
+      "mode": "truecolor",
+      "colors": -1,
+      "bytes": 28854,
+      "repeat": true
+    },
+    "person-wizard": {
+      "file": "sprites/person-wizard.png",
+      "w": 128,
+      "h": 128,
+      "mode": "truecolor",
+      "colors": -1,
+      "bytes": 27269,
+      "repeat": true
+    },
+    "person-ghost": {
+      "file": "sprites/person-ghost.png",
+      "w": 128,
+      "h": 128,
+      "mode": "truecolor",
+      "colors": -1,
+      "bytes": 23603,
+      "repeat": true
+    },
+    "umbrella-clear": {
+      "file": "sprites/umbrella-clear.png",
+      "w": 16,
+      "h": 8,
+      "mode": "indexed",
+      "colors": 2,
+      "bytes": 91,
+      "repeat": true
+    },
+    "umbrella-1a1a20": {
+      "file": "sprites/umbrella-1a1a20.png",
+      "w": 16,
+      "h": 8,
+      "mode": "indexed",
+      "colors": 4,
+      "bytes": 101,
+      "repeat": true
+    },
+    "umbrella-2a2a6a": {
+      "file": "sprites/umbrella-2a2a6a.png",
+      "w": 16,
+      "h": 8,
+      "mode": "indexed",
+      "colors": 4,
+      "bytes": 101,
+      "repeat": true
+    },
+    "umbrella-c02a3a": {
+      "file": "sprites/umbrella-c02a3a.png",
+      "w": 16,
+      "h": 8,
+      "mode": "indexed",
+      "colors": 4,
+      "bytes": 101,
+      "repeat": true
+    },
+    "umbrella-e05aa0": {
+      "file": "sprites/umbrella-e05aa0.png",
+      "w": 16,
+      "h": 8,
+      "mode": "indexed",
+      "colors": 4,
+      "bytes": 101,
+      "repeat": true
+    },
+    "umbrella-2a6a4a": {
+      "file": "sprites/umbrella-2a6a4a.png",
+      "w": 16,
+      "h": 8,
+      "mode": "indexed",
+      "colors": 4,
+      "bytes": 101,
+      "repeat": true
+    },
+    "umbrella-e0c040": {
+      "file": "sprites/umbrella-e0c040.png",
+      "w": 16,
+      "h": 8,
+      "mode": "indexed",
+      "colors": 4,
+      "bytes": 101,
+      "repeat": true
+    },
+    "umbrella-3a3a3a": {
+      "file": "sprites/umbrella-3a3a3a.png",
+      "w": 16,
+      "h": 8,
+      "mode": "indexed",
+      "colors": 4,
+      "bytes": 101,
+      "repeat": true
+    }
+  }
+}

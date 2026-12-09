@@ -5,8 +5,6 @@
     "moduleResolution": "bundler",
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "strict": true,
-    "noImplicitAny": false,
-    "strictNullChecks": false,
     "noEmit": true,
     "skipLibCheck": true,
     "allowImportingTsExtensions": true,
@@ -14,6 +12,13 @@
     "exactOptionalPropertyTypes": false,
     "types": []
   },
-  "include": ["src/**/*.ts", "examples/**/*.ts"],
-  "exclude": ["node_modules", "serve.ts"]
+  "include": [
+    "apps/dark-fantasy/**/*.ts",
+    "globals.d.ts",
+    "packages/core/**/*.ts",
+    "packages/runtime/**/*.ts",
+    "packages/sim/**/*.ts",
+    "examples/**/*.ts"
+  ],
+  "exclude": ["node_modules", "serve.ts", "packages/*/test"]
 }

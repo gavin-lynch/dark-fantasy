@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>scene fingerprint</title>
+    <style>
+    html,
+    body,
+    iframe {
+      margin: 0;
+      border: 0;
+      width: 640px;
+      height: 360px;
+    }
+    </style>
+  </head>
+  <body>
+    <iframe
+      id="app"
+      title="app under test"
+      sandbox="allow-scripts allow-same-origin allow-pointer-lock"
+    ></iframe>
+    <!-- ?app=<page path>&script=<json>&collect=<port>: see print.ts -->
+    <script type="module" src="./print.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,64 @@
+{
+  "name": "@df/render",
+  "version": "0.3.0",
+  "description": "dark-fantasy rendering: the PSX renderer (psx/, ex-lopoly: lo-fi + low-poly, a hardware-faithful PS1 feature model over an instance-based pipeline), the material door over it, mesh building, canvas textures, vertex-light baking and the compiled-level mesh loader. Built on @df/core.",
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    "./bake/bake.ts": "./src/bake/bake.ts",
+    "./load/load-compiled.ts": "./src/load/load-compiled.ts",
+    "./material/context.ts": "./src/material/context.ts",
+    "./material/frame.ts": "./src/material/frame.ts",
+    "./material/material.ts": "./src/material/material.ts",
+    "./material/psx.ts": "./src/material/psx.ts",
+    "./material/uniforms.ts": "./src/material/uniforms.ts",
+    "./mesh/builder.ts": "./src/mesh/builder.ts",
+    "./mesh/decal.ts": "./src/mesh/decal.ts",
+    "./mesh/dome.ts": "./src/mesh/dome.ts",
+    "./mesh/shapes.ts": "./src/mesh/shapes.ts",
+    "./mesh/tris.ts": "./src/mesh/tris.ts",
+    "./psx/adapters/gui.ts": "./src/psx/adapters/gui.ts",
+    "./psx/adapters/png.ts": "./src/psx/adapters/png.ts",
+    "./texture/atlas.ts": "./src/texture/atlas.ts",
+    "./texture/canvas.ts": "./src/texture/canvas.ts",
+    "./texture/motifs.ts": "./src/texture/motifs.ts",
+    "./texture/page.ts": "./src/texture/page.ts",
+    "./texture/paint.ts": "./src/texture/paint.ts",
+    "./texture/pen.ts": "./src/texture/pen.ts",
+    "./texture/sprites.ts": "./src/texture/sprites.ts",
+    "./texture/textures.ts": "./src/texture/textures.ts"
+  },
+  "dependencies": {
+    "@df/core": "workspace:^"
+  },
+  "peerDependencies": {
+    "three": "^0.180.0",
+    "lil-gui": ">=0.19.0"
+  },
+  "peerDependenciesMeta": {
+    "lil-gui": {
+      "optional": true
+    }
+  },
+  "files": [
+    "src",
+    "example",
+    "README.md",
+    "LICENSE"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gavin-lynch/dark-fantasy.git",
+    "directory": "packages/render"
+  },
+  "keywords": [
+    "three.js",
+    "webgpu",
+    "ps1",
+    "retro",
+    "renderer",
+    "low-poly",
+    "dither",
+    "clut"
+  ]
+}

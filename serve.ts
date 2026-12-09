@@ -54,25 +54,21 @@ function contentType(path: string): string {
 
 async function serveStatic(pathname: string): Promise<Response> {
   let rel = decodeURIComponent(pathname);
+  // redirect so the browser URL owns the app base — otherwise
+  // ./src/shell/main.ts on a / URL resolves to /src/shell/main.ts and 404s
+  if (rel === "/" || rel === "/game" || rel === "/game/") {
+    return Response.redirect("/apps/dark-fantasy/", 302);
+  }
   if (rel.endsWith("/")) {
     rel += "index.html";
   }
-  if (rel === "/") {
-    rel = "/index.html";
-  }
 
-  let full = resolve(HERE, `.${rel}`);
+  const full = resolve(HERE, `.${rel}`);
   if (full !== HERE && !full.startsWith(HERE + sep)) {
     return new Response("Forbidden", { status: 403, headers: NO_CACHE });
   }
 
-  // the game's modules live in src/; their relative imports resolve to the root, so fall back there
-  if (!(await Bun.file(full).exists())) {
-    const inSrc = resolve(HERE, "src", `.${rel}`);
-    if (inSrc.startsWith(HERE + sep) && (await Bun.file(inSrc).exists())) {
-      full = inSrc;
-    }
-  }
+  // the Phase-2 layout put every stratum at the root; nothing falls back
 
   const file = Bun.file(full);
   if (!(await file.exists())) {

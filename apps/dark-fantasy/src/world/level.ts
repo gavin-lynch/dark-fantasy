@@ -1,0 +1,553 @@
+// Hollowmere and Blackspire Keep: the playing area. Built the way PS1 levels were: quads that each pick one tile
+// of a shared texture page, light baked into the vertex colours (moon, night sky, shadows, lantern and fire
+// light, a little ambient occlusion), and a collision world of boxes, cylinders and a height field.
+import {
+  knockAbout,
+  urnsPotsCrates,
+  barrelsBallStack,
+  driftAndStores,
+} from "./hollowmere/strewn.ts";
+import { byWater, drowned, jetty, mere, westHill } from "./hollowmere/shore.ts";
+import { millSails, millStairs, terrace } from "./hollowmere/mill.ts";
+import { boatBerth, boatGeometry } from "./hollowmere/boat.ts";
+import {
+  benches,
+  fountain,
+  granary,
+  stall,
+  weeds,
+} from "./hollowmere/square.ts";
+import { villageHouses, villageSigns } from "./hollowmere/village.ts";
+import type { Site } from "@df/runtime/world/site.ts";
+import * as THREE from "three";
+import { bakedMesh } from "@df/render/bake/bake.ts";
+import { bakeLayer, fileLayer } from "@df/runtime/world/static-layer.ts";
+import { Builder } from "@df/render/mesh/builder.ts";
+import type { LevelContent } from "@df/core/world/data.ts";
+import { loadCompiledMeshes } from "@df/render/load/load-compiled.ts";
+import { parseWorldState } from "@df/sim/load-level.ts";
+import { loadWorld } from "@df/runtime/world/load-world.ts";
+import type { MatMesh } from "@df/render/material/material.ts";
+import { mat } from "@df/render/material/material.ts";
+import { rng } from "@df/core/math/random.ts";
+import { World } from "@df/sim/world.ts";
+import type { WorldSpec } from "@df/runtime/world/world-spec.ts";
+import { DAWN_SUN, LIGHT, SUN } from "../content/lights.ts";
+import type { NpcRole } from "../content/places.ts";
+import {
+  BUSH_SPOTS,
+  DEAD_SPOTS,
+  NPC_YAW,
+  PINE_SPOTS,
+  REGIONS,
+  TREE_SPOTS,
+} from "../content/places.ts";
+import { makeSky, SKY_EL0, SKY_EL1 } from "../presentation/painters/sky.ts";
+import { buildTerrain, STAIR_TOP } from "./hollowmere/terrain.ts";
+import { KEEP_Y } from "../content/heights.ts";
+import { HALL } from "./keep/hall.ts";
+import { bush, reeds } from "./shared/nature.ts";
+import type { PropDef } from "@df/core/world/data.ts";
+import { wizardTower } from "./tower/tower.ts";
+import { steps } from "@df/core/math/ring.ts";
+import { WATER_WAVE } from "@df/core/env/wave.ts";
+import { skyDome } from "@df/render/mesh/dome.ts";
+import { flameCards } from "@df/runtime/fx/glow.ts";
+
+// a gem's x, y (null: on the ground there) and z
+type GemSpot = [number, number | null, number];
+
+// the four named places people stand, and the ghost's haunt — the record
+// carries them concretely, so both build paths must shape them the same
+interface NpcSpot {
+  pos: THREE.Vector3;
+  yaw: number;
+}
+type NpcSpots = Record<NpcRole, NpcSpot>;
+
+// ---------- the whole place ----------
+export type Level = Awaited<ReturnType<typeof buildLevel>>;
+
+export async function buildLevel(
+  scene: THREE.Scene,
+  spec: WorldSpec,
+  compiled: "auto" | "never" = "auto"
+) {
+  const { world, atlas } = await loadWorld(spec);
+  // roadmap 3b: the compiled level decides the builders BEFORE they run.
+  // When the bake is served, the six static builders are made idle — the
+  // whole build sequence below still runs for its side effects (collision,
+  // rooms, doors, lights, fires, props, anchors) but emits no geometry; the
+  // static layer comes from the file instead. Any miss (no bake, torn file,
+  // 404) leaves `loaded` null and the builders paint exactly as they always
+  // did, so the fallback is the same picture from the other source.
+  const loaded =
+    compiled === "never"
+      ? null
+      : await loadCompiledMeshes(atlas, spec.levelFiles);
+  const files = loaded && Object.keys(loaded).length > 0 ? loaded : null;
+  const idle = files !== null;
+  // roadmap 3c B2: the content graph rides in level.json beside the
+  // world. When it serves, the whole build sequence stands down and
+  // dataBuild assembles the level from files — no builder that touches
+  // W runs, because the parsed W already carries its collision, rooms,
+  // doors and lights. The extra fetch happens only when the meshes
+  // actually loaded, so a plain checkout pays nothing new.
+  const state = files ? await parseWorldState(spec.levelFiles) : null;
+  const dataBoot = !!(
+    state?.content.fires &&
+    state.content.props &&
+    state.content.trees &&
+    state.content.chimneys &&
+    state.content.signs &&
+    state.content.gemSpots &&
+    state.content.hub &&
+    state.content.bell &&
+    state.content.npcSpots &&
+    state.regions.length > 0
+  );
+
+  // the shared dynamic consumers: the live extras that sit ON the static
+  // layer — flames, sails, the boat, the sky dome. Both paths call them;
+  // they consume placements, never builder state.
+  const makeSailsAndBoat = (hub: THREE.Vector3) => {
+    // --- moving things: the mill's torn sails and the boat (lit by the GTE lights, not baked) ---
+    const sails = millSails(hub, atlas);
+    scene.add(sails);
+
+    const boatGeo = boatGeometry();
+    return { sails, boatGeo };
+  };
+  const skyPart = () => {
+    // --- sky dome: follows the camera, no fog, drawn first ---
+    const skyTex = makeSky(SUN),
+      dawnSky = makeSky(DAWN_SUN, true);
+    const sky = new THREE.Mesh(
+      skyDome({
+        rings: [SKY_EL0, -8, 0, 8, 20, 36, 56, 76, 90],
+        el0: SKY_EL0,
+        el1: SKY_EL1,
+      }),
+      mat({
+        map: skyTex,
+        mode: "unlit",
+        fog: false,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+        alphaTest: -1,
+      })
+    );
+    sky.renderOrder = -10;
+    sky.frustumCulled = false;
+    scene.add(sky);
+    return { dawnSky, sky };
+  };
+
+  // the physics props by where they start and the chimney tops: the code
+  // path's passes push them through the site, the data path from the file
+  const props: PropDef[] = [];
+  const chimneys: Site["chimneys"] = [];
+
+  // the code path: the whole build sequence, exactly as it has always
+  // run — the golden oracle's source, call order and all
+  const codeBuild = () => {
+    const level = new Builder(idle),
+      twoSided = new Builder(idle),
+      water = new Builder(idle),
+      decals = new Builder(idle);
+    const rand = rng(2024);
+    const site: Site = {
+      level,
+      twoSided,
+      water,
+      decals,
+      world,
+      rand,
+      props,
+      chimneys,
+    };
+
+    buildTerrain(level, world);
+    const { fires, cottage, bakery, tavern } = villageHouses(site);
+    const { sign, signs } = villageSigns(site, {
+      bakery,
+      cottage,
+      fires,
+      tavern,
+    });
+    granary(site);
+    const { fountainZ } = fountain(site);
+    const { stallX, stallZ } = stall(site, { sign });
+    benches(site);
+    weeds(site);
+    millStairs(site);
+    const { hub } = terrace(site);
+    const { deck } = jetty(site, { signs });
+    drowned(site);
+    const { graveyardParts, keep, hall, stair, bridgeParts } = westHill(site, {
+      fires,
+    });
+    byWater(site);
+    const trees = () => {
+      // --- trees: dead ones in the village and the graveyard, black firs on the ridges (placements only: actors/fauna/trees.ts
+      //     builds each one on its own, so it can be felled) ---
+      const TREES = [
+        ...TREE_SPOTS.map(([x, z, scale]) => ({
+          variant: "tree",
+          x,
+          z,
+          s: scale,
+        })),
+        ...PINE_SPOTS.map(([x, z, scale]) => ({
+          variant: "pine",
+          x,
+          z,
+          s: scale,
+        })),
+        ...DEAD_SPOTS.map(([x, z, scale]) => ({
+          variant: "dead",
+          x,
+          z,
+          s: scale,
+        })),
+      ];
+      for (const [x, z, scale] of BUSH_SPOTS) {
+        bush(twoSided, world, x, z, scale, rand);
+      }
+      steps(-24, 26, 2.6, (x) => {
+        if ((x > -0.5 && x < 4.5) || (x > -10.5 && x < -0.5)) {
+          return;
+        }
+        const z = 12.2 + rand() * 2.2;
+        if (world.H(x, z) > 0.4 || world.H(x, z) < -0.9) {
+          return;
+        }
+        reeds(twoSided, world, x + (rand() - 0.5), z, 0.8 + rand() * 0.5, rand);
+      });
+      return { TREES };
+    };
+    const { TREES } = trees();
+    const wizTower = () => {
+      // --- the Stargazer's tower on the mill terrace (tower/tower.ts): its own builders, baked outside / inside apart ---
+      const towerOut = new Builder(idle),
+        towerIn = new Builder(idle);
+      const tower = wizardTower({
+        outside: towerOut,
+        inside: towerIn,
+        decals,
+        world,
+        fires,
+      });
+      return { towerOut, towerIn, tower };
+    };
+    const { towerOut, towerIn, tower } = wizTower();
+    mere(site);
+    const mats = () => {
+      // --- bake and make meshes ---
+      const levelMat = mat({
+        map: atlas,
+        tiled: true,
+        mode: "prelit",
+        fade: true,
+      });
+      const dsMat = mat({
+        map: atlas,
+        tiled: true,
+        mode: "prelit",
+        side: THREE.DoubleSide,
+        fade: true,
+      });
+      const decalMat = mat({
+        map: atlas,
+        tiled: true,
+        mode: "prelit",
+        decal: true,
+        fade: true,
+      });
+      const waterMat = mat({
+        map: atlas,
+        tiled: true,
+        mode: "prelit",
+        blend: "half",
+        scroll: [0.035, 0.02],
+        wave: WATER_WAVE.amp,
+        side: THREE.DoubleSide,
+      });
+      const meshes: Record<string, MatMesh> = {};
+      return { levelMat, dsMat, decalMat, waterMat, meshes };
+    };
+    const { levelMat, dsMat, decalMat, waterMat, meshes } = mats();
+    const towerMeshes = () => {
+      // the tower: outside lit like the valley (no room), inside lit only by its own candles, cauldron and crystal
+      const outW = Object.create(world, { rooms: { value: [] } }),
+        big = {
+          ...tower.room,
+          x0: -1e9,
+          x1: 1e9,
+          z0: -1e9,
+          z1: 1e9,
+          y0: -1e9,
+          y1: 1e9,
+        },
+        inW = Object.create(world, { rooms: { value: [big] } });
+      for (const [key, builder, lightWorld] of [
+        ["towerOut", towerOut, outW],
+        ["towerIn", towerIn, inW],
+      ] as const) {
+        const mesh = bakedMesh(builder, lightWorld, LIGHT, SUN, levelMat);
+        scene.add(mesh);
+        meshes[key] = mesh; // part of the static layer: the export files it
+      }
+    };
+    const meshing = () => {
+      if (files) {
+        fileLayer(scene, files, meshes);
+        // the builders above ran idle: the whole build sequence kept its
+        // books (collision, rooms, doors, lights, fires, props) and emitted
+        // no geometry — the file carries the static layer, every float32 of
+        // it, materials shared by identity as the code shares them
+        return;
+      }
+      bakeLayer(
+        scene,
+        [
+          { name: "level", builder: level, material: levelMat },
+          { name: "foliage", builder: twoSided, material: dsMat },
+          { name: "decals", builder: decals, material: decalMat },
+          {
+            name: "water",
+            builder: water,
+            material: waterMat,
+            flat: 0.95,
+            renderOrder: 2,
+          },
+        ],
+        world,
+        LIGHT,
+        SUN,
+        meshes
+      );
+      towerMeshes();
+    };
+    meshing();
+    const { fireMat, fireMeshes } = flameCards(scene, atlas, fires);
+    const { sails, boatGeo } = makeSailsAndBoat(hub);
+    knockAbout(site);
+    urnsPotsCrates(site, { deck });
+    barrelsBallStack(site);
+    driftAndStores(site);
+    const { dawnSky, sky } = skyPart();
+    const spots = () => {
+      // --- where things go: the fifteen soul shards ---
+      const gemSpots = (
+        [
+          [0, 3.3, fountainZ],
+          [8.5, 4.9, -12],
+          [4.75, deck + 1.7 + 0.85, 25.0],
+          [-5.6, 1.35, 25.0],
+          [-18.8, 2.85 + 0.85, 23.6],
+          [28.8, null, -12.5],
+          [stair.landing2[0], stair.landing2[1] + 0.85, stair.landing2[2]],
+          [graveyardParts.crypt[0] + 0.4, null, graveyardParts.crypt[2]],
+          [tower.bridge.x, tower.bridge.y + 0.85, tower.bridge.z],
+          [-61.6, null, -33],
+          [bridgeParts.mid[0], KEEP_Y + 0.85, bridgeParts.mid[2]],
+          [-40.5, null, -31.5],
+          [keep.wellTop[0], KEEP_Y + 3.1, keep.wellTop[2]],
+          [0, keep.wallTop + 0.85, -67.5],
+          [22.5, keep.wallTop + 0.85, -106.5],
+        ] satisfies GemSpot[]
+      ).map(
+        ([x, y, z]) =>
+          new THREE.Vector3(x, y ?? world.ground(x, z, 99).y + 0.85, z)
+      );
+
+      // named places, for the cards that slide in as you arrive
+      return { gemSpots, regions: REGIONS };
+    };
+    const { gemSpots, regions } = spots();
+    const diggerY = world.H(-29.0, -10.6);
+    return {
+      W: world,
+      meshes,
+      fires,
+      TREES,
+      signs,
+      gemSpots,
+      regions,
+      tower,
+      bell: keep.bell,
+      hall,
+      npcSpots: {
+        baker: {
+          pos: new THREE.Vector3(stallX, 1.0, stallZ - 1.0),
+          yaw: NPC_YAW.baker,
+        },
+        fisher: {
+          pos: new THREE.Vector3(7.28, deck, 26.4),
+          yaw: NPC_YAW.fisher,
+        },
+        digger: {
+          pos: new THREE.Vector3(-29.0, diggerY, -10.6),
+          yaw: NPC_YAW.digger,
+        },
+        warden: {
+          pos: new THREE.Vector3(3.0, KEEP_Y, STAIR_TOP - 1.8),
+          yaw: NPC_YAW.warden,
+        },
+        ghost: {
+          pos: new THREE.Vector3(0, KEEP_Y + 0.6, -101.9),
+          yaw: NPC_YAW.ghost,
+        },
+      },
+      sky,
+      dawnSky,
+      fireMat,
+      fireMeshes,
+      sails,
+      boatGeo,
+      via: "code",
+    };
+  };
+
+  // the data path (roadmap 3c): the files serve everything. The content
+  // graph becomes the live registries (props, chimneys) and the placement
+  // arrays (fires, trees, signs, gems, anchors); the static meshes are the
+  // glb's; the shared consumers dress them. One thing stays code's: the
+  // wizard tower's mechanism — its orrery, vane, windows and the anchors
+  // magic.ts hangs the magic on — so wizardTower runs against a SCRATCH
+  // world seeded with the file's heights. It reads the same ground, but
+  // its books (rooms, lights, collision, fires) land on the scratch and
+  // are dropped: the real W already carries them. Its room record is then
+  // grafted from the file, so the fade ids the rooms (@df/runtime/rooms) query are the ones
+  // the baked geometry in the glb actually carries (16..20).
+  const dataBuild = (worldState: {
+    W: World;
+    content: LevelContent;
+    regions: unknown[];
+  }) => {
+    const { W: fileWorld, content } = worldState;
+    for (const prop of content.props ?? []) {
+      props.push(prop as unknown as PropDef);
+    }
+    for (const chimney of content.chimneys ?? []) {
+      chimneys.push(chimney as [number, number, number]);
+    }
+    const fires = content.fires ?? [];
+    const TREES = content.trees ?? [];
+    const signs = content.signs ?? [];
+    const gemSpots = (content.gemSpots ?? []).map(
+      (v) => new THREE.Vector3(v[0], v[1], v[2])
+    );
+    const hub = new THREE.Vector3(...(content.hub ?? [0, 0, 0]));
+    const bell = new THREE.Vector3(...(content.bell ?? [0, 0, 0]));
+    const toVec3 = (a: number[]) => new THREE.Vector3(a[0], a[1], a[2]);
+    const spotData = content.npcSpots ?? {};
+    const spot = (role: NpcRole): NpcSpot =>
+      spotData[role]
+        ? { pos: toVec3(spotData[role].pos), yaw: spotData[role].yaw }
+        : { pos: new THREE.Vector3(0, 1, 0), yaw: NPC_YAW[role] };
+    const npcSpots: NpcSpots = {
+      baker: spot("baker"),
+      fisher: spot("fisher"),
+      digger: spot("digger"),
+      warden: spot("warden"),
+      ghost: spot("ghost"),
+    };
+    const scratchWorld = new World(spec.sun, fileWorld);
+    scratchWorld.waterY = fileWorld.waterY;
+    scratchWorld.heights = fileWorld.heights;
+    const tower = wizardTower({
+      outside: new Builder(true),
+      inside: new Builder(true),
+      decals: new Builder(true),
+      world: scratchWorld,
+      fires: [],
+    });
+    const fileRoom = fileWorld.rooms.find(
+      (room) => room.name === "THE STARGAZER'S TOWER"
+    );
+    if (fileRoom) {
+      tower.room = fileRoom as typeof tower.room;
+    }
+    const meshes: Record<string, MatMesh> = {};
+    fileLayer(scene, files as Record<string, MatMesh>, meshes);
+    const { fireMat, fireMeshes } = flameCards(scene, atlas, fires);
+    const { sails, boatGeo } = makeSailsAndBoat(hub);
+    const { dawnSky, sky } = skyPart();
+    return {
+      W: fileWorld,
+      meshes,
+      fires,
+      TREES,
+      signs,
+      gemSpots,
+      regions: worldState.regions as typeof REGIONS,
+      tower,
+      bell,
+      hall: null,
+      npcSpots,
+      sky,
+      dawnSky,
+      fireMat,
+      fireMeshes,
+      sails,
+      boatGeo,
+      via: "data",
+    };
+  };
+
+  const built = dataBoot
+    ? dataBuild(state as NonNullable<typeof state>)
+    : codeBuild();
+  const {
+    W: builtWorld,
+    meshes,
+    fires,
+    TREES,
+    signs,
+    gemSpots,
+    regions,
+    tower,
+    bell,
+    hall,
+    npcSpots,
+    sky,
+    dawnSky,
+    fireMat,
+    fireMeshes,
+    sails,
+    boatGeo,
+    via,
+  } = built;
+  return {
+    world: builtWorld,
+    atlas,
+    meshes,
+    sails,
+    sky,
+    dawnSky,
+    gemSpots,
+    fires,
+    props,
+    trees: TREES,
+    tower,
+    signs,
+    bridge: null,
+    boatGeo,
+    hall,
+    bell,
+    rooms: builtWorld.rooms,
+    fireMat,
+    fireMeshes,
+    regions,
+    chimneys: chimneys.slice(),
+    boat: boatBerth(),
+    spawn: new THREE.Vector3(...spec.spawn),
+    spawnYaw: spec.spawnYaw,
+    keepTop: new THREE.Vector3(0, HALL.KT + 22, -95),
+    beamAt: new THREE.Vector3(0, HALL.KT + 23.5, -95),
+    npcSpots,
+    via,
+  };
+}

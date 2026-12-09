@@ -1,0 +1,99 @@
+// The picture, once a frame: the condition screen's framing (the knight alone
+// on layer 1), the sky dome riding the camera, under water (blue-green fog, a
+// wavy picture, muffled sound), the HUD over it all, and a tall picture's
+// wider vertical view. The first frame up fades the loading card.
+import { setFog } from "@df/render/material/context.ts";
+import { waveY } from "@df/sim/water.ts";
+import { createPauseView } from "../presentation/pause-view.ts";
+import type { Game } from "./game.ts";
+
+export interface FogTail {
+  a: number;
+  near: number;
+  far: number;
+}
+export type FogArgs = [string, number, number, FogTail | null];
+
+export function createRender(game: Game) {
+  const {
+    scene,
+    camera,
+    frame,
+    level,
+    state,
+    sfx,
+    hud,
+    feedback,
+    player,
+    fog: FOG,
+    ready,
+    input,
+  } = game;
+  // the camera's fov is always set as it would be for a 4:3 picture; a taller picture (a phone held upright) keeps the
+  // same view across and widens the vertical angle to match, so it sees more above and below (applied in render())
+  const vfov = (fov: number) =>
+    frame.aspect >= 4 / 3 - 1e-3
+      ? fov
+      : (2 *
+          Math.atan(
+            (Math.tan((fov * Math.PI) / 360) * (4 / 3)) / frame.aspect
+          ) *
+          180) /
+        Math.PI;
+  const pauseView = createPauseView({ scene, camera, player, vfov });
+  let under = false;
+  function render() {
+    camera.aspect = frame.aspect;
+    const paused = state.mode === "paused",
+      heldCam = paused && {
+        pos: camera.position.clone(),
+        q: camera.quaternion.clone(),
+        fov: camera.fov,
+      };
+    if (paused) {
+      pauseView.place(state.t);
+      camera.layers.set(1);
+    }
+    level.sky.position.copy(camera.position);
+    // under water: blue-green tint, a wavy picture, close murky fog, muffled sound
+    const isUnder =
+      !paused &&
+      camera.position.y <
+        waveY(
+          camera.position.x,
+          camera.position.z,
+          state.t,
+          level.world.waterY
+        );
+    if (isUnder !== under) {
+      under = isUnder;
+      if (isUnder) {
+        setFog("#1e5a74", 1.5, 18);
+      } else {
+        setFog(...FOG);
+      }
+      sfx.underwater(isUnder);
+    }
+    frame.underwater = isUnder ? 1 : 0;
+    frame.time = state.t;
+    state.toggles = input.settingRows();
+    hud.draw(state, feedback);
+    hud.tex.needsUpdate = true;
+    frame.hud = hud.tex;
+    const { fov } = camera;
+    camera.fov = vfov(fov);
+    camera.updateProjectionMatrix();
+    frame.render(scene, camera);
+    camera.fov = fov;
+    camera.updateProjectionMatrix();
+    ready(); // the first frame is up: NOW LOADING fades
+    if (heldCam) {
+      camera.layers.set(0);
+      camera.position.copy(heldCam.pos);
+      camera.quaternion.copy(heldCam.q);
+      camera.fov = heldCam.fov;
+      camera.updateProjectionMatrix();
+    }
+  }
+  return { render, under: () => under };
+}

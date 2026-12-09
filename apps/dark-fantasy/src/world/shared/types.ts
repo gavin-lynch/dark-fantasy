@@ -1,0 +1,22 @@
+// The shapes the building vocabulary speaks in: points, fire spots, wall faces and the openings in
+// them, the props a level places, and the options of patches and prisms.
+import type { FireSpot, RoomDoor } from "@df/core/world/data.ts";
+
+export type { Hint, PatchOpts, PrismOpts } from "@df/render/mesh/builder.ts";
+export type { FireSpot } from "@df/core/world/data.ts";
+/** an [x, y, z] the builders fill in (core's Triple is the read-only view; core's Point3 is {x, y, z}) */
+export type Point3 = number[];
+export interface OpenSlot {
+  at: number;
+  k: string;
+  dark?: boolean;
+  up?: boolean;
+  col?: number;
+}
+export type OpenMap = Record<string, OpenSlot[]>;
+// the code path's fires: every build pass gives its flame a facing vector
+export interface BuiltFire extends FireSpot {
+  dir?: Point3;
+}
+// a door in a faded wall: core's RoomDoor with its wall's fade id always known
+export type FadeDoor = RoomDoor & { fade: number };

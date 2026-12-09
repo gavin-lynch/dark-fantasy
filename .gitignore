@@ -7,3 +7,6 @@ node_modules/
 __pycache__/
 .playwright-mcp/
 .vscode/
+packages/render/test/golden/.golden/
+# generated bake pages and the chrome profile (tools/bake-textures.ts)
+tools/.bake/

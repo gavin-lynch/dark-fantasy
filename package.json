@@ -1,12 +1,27 @@
 {
+  "name": "dark-fantasy",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
   "scripts": {
     "start": "bun serve.ts",
     "lan": "bun serve.ts --lan",
     "check": "ultracite check",
     "fix": "ultracite fix",
-    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.serve.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p packages/core/tsconfig.json && tsc --noEmit -p packages/sim/tsconfig.json && tsc --noEmit -p tsconfig.serve.json && tsc --noEmit -p packages/render/tsconfig.json && tsc --noEmit -p tsconfig.tools.json && tsc --noEmit -p tsconfig.test.json",
     "deps": "bun scripts/check-deps.ts",
-    "verify": "bun run typecheck && bun run deps && ultracite check"
+    "test": "bun test packages",
+    "smoke": "bun tools/smoke.ts",
+    "fingerprint": "bun tools/fingerprint.ts",
+    "render:test": "bun test packages/render/test",
+    "render:golden": "bun packages/render/test/golden/golden.ts",
+    "bake": "bun tools/bake-textures.ts",
+    "bake:gltf": "bun tools/bake-gltf.ts",
+    "bake:level": "bun tools/bake-level.ts",
+    "check-glb": "bun tools/check-glb.ts",
+    "verify": "bun run typecheck && bun run deps && bun run check-glb && bun run test && ultracite check"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",
@@ -14,7 +29,14 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.9",
+    "@df/core": "workspace:^",
+    "@df/harness": "workspace:^",
+    "@df/render": "workspace:^",
+    "@df/runtime": "workspace:^",
+    "@df/sim": "workspace:^",
     "@types/bun": "^1.4.5",
+    "@types/three": "0.180.0",
+    "lil-gui": "^0.21.0",
     "typescript": "^7.0.2",
     "ultracite": "^8.3.2"
   }
