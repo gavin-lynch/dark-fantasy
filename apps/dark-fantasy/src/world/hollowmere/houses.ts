@@ -310,7 +310,10 @@ export function houseDoorStep(
       Math.abs(face.u[2]) * 0.8 + Math.abs(face.out[2]) * 0.31,
     ];
   builder.fadeId = 0;
-  builder.box(
+  // flush with the floor: no lip at the threshold
+  solidBox(
+    builder,
+    world,
     stepCenter[0] - halfSize[0],
     base - 0.6,
     stepCenter[2] - halfSize[2],
@@ -318,14 +321,6 @@ export function houseDoorStep(
     y0,
     stepCenter[2] + halfSize[2],
     { tile: "stone", skip: ["bottom"] }
-  ); // flush with the floor: no lip at the threshold
-  world.box(
-    stepCenter[0] - halfSize[0],
-    base - 0.6,
-    stepCenter[2] - halfSize[2],
-    stepCenter[0] + halfSize[0],
-    y0,
-    stepCenter[2] + halfSize[2]
   );
   builder.fadeId = ids[faceKey];
 }
