@@ -14,6 +14,7 @@
     "deps": "bun scripts/check-deps.ts",
     "test": "bun test packages",
     "smoke": "bun tools/smoke.ts",
+    "fingerprint": "bun tools/fingerprint.ts",
     "render:test": "bun test packages/render/test",
     "render:golden": "bun packages/render/test/golden/golden.ts",
     "bake": "bun tools/bake-textures.ts",
