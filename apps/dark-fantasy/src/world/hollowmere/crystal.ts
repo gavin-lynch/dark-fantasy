@@ -2,6 +2,7 @@
 // fifteen freed souls circling it, and flowers open round the basin's rim and on its water. It all grows in the first
 // time you come back to the square.
 import type { GameMode } from "../../shell/types.ts";
+import { FOUNTAIN } from "../../content/heights.ts";
 import * as THREE from "three";
 import type { Mat } from "@df/render/material/material.ts";
 import { mat } from "@df/render/material/material.ts";
@@ -54,8 +55,7 @@ interface FlowerHead {
 
 export function createBloom(deps: CrystalDeps) {
   const { scene, level, state, player, sfx, gemGeo, gemCols } = deps;
-  const fountainX = 0,
-    fountainZ = -4,
+  const { x: fountainX, z: fountainZ, rimY } = FOUNTAIN,
     crystalY = 4.9,
     toColor = (hex: THREE.ColorRepresentation | undefined) =>
       new THREE.Color(hex);
@@ -354,7 +354,7 @@ export function createBloom(deps: CrystalDeps) {
         col: HUES[(k * 2 + j) % HUES.length],
       });
     }
-    cluster(x, 1.62, z, heads, ["#4aa848", "#2e7a36"], undefined);
+    cluster(x, rimY, z, heads, ["#4aa848", "#2e7a36"], undefined);
   }
   // water lilies on the basin, and a few small blossoms afloat in the top bowl
   for (let k = 0; k < 6; k += 1) {

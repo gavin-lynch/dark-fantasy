@@ -8,6 +8,7 @@ import { lamp, lanternGlass } from "../shared/lamps.ts";
 import { add } from "@df/core/math/vec3.ts";
 import { ringAngle } from "@df/core/math/ring.ts";
 import { pushLight } from "@df/runtime/rooms/kit.ts";
+import { FOUNTAIN } from "../../content/heights.ts";
 
 export function granary(site: Site) {
   const { decals, level, world } = site;
@@ -35,14 +36,18 @@ export function granary(site: Site) {
 export function fountain(site: Site) {
   const { level, water, world } = site;
   // --- the fountain in the square ---
-  const fountainX = 0,
-    fountainZ = -4;
+  const { x: fountainX, z: fountainZ, rimY } = FOUNTAIN;
+  const rimPoint = (angle: number, radius: number) => [
+    fountainX + Math.cos(angle) * radius,
+    rimY,
+    fountainZ + Math.sin(angle) * radius,
+  ];
   level.prism(fountainX, fountainZ, 0.6, 1.55, 2.4, 2.4, 8, {
     tile: "stone",
     top: false,
     a0: Math.PI / 8,
   });
-  level.prism(fountainX, fountainZ, 1.55, 1.62, 2.5, 2.5, 8, {
+  level.prism(fountainX, fountainZ, 1.55, rimY, 2.5, 2.5, 8, {
     tile: "stone",
     top: false,
     a0: Math.PI / 8,
@@ -50,11 +55,6 @@ export function fountain(site: Site) {
   for (let k = 0; k < 8; k += 1) {
     const angle0 = ringAngle(k, 8, 0, Math.PI / 8),
       angle1 = ringAngle(k, 8, 1, Math.PI / 8);
-    const rimPoint = (angle: number, radius: number) => [
-      fountainX + Math.cos(angle) * radius,
-      1.62,
-      fountainZ + Math.sin(angle) * radius,
-    ];
     level.patch(
       rimPoint(angle0, 2.5),
       rimPoint(angle1, 2.5),
@@ -69,16 +69,8 @@ export function fountain(site: Site) {
         want: [0, 1, 0],
       }
     );
-    const inner0 = [
-        fountainX + Math.cos(angle0) * 2.05,
-        1.62,
-        fountainZ + Math.sin(angle0) * 2.05,
-      ],
-      inner1 = [
-        fountainX + Math.cos(angle1) * 2.05,
-        1.62,
-        fountainZ + Math.sin(angle1) * 2.05,
-      ];
+    const inner0 = rimPoint(angle0, 2.05),
+      inner1 = rimPoint(angle1, 2.05);
     level.patch(
       add(inner0, [0, -0.6, 0]),
       add(inner1, [0, -0.6, 0]),
@@ -124,7 +116,7 @@ export function fountain(site: Site) {
     a0: Math.PI / 8,
     uRep: 1,
   });
-  world.cyl(fountainX, fountainZ, 2.5, 0.5, 1.62, {
+  world.cyl(fountainX, fountainZ, 2.5, 0.5, rimY, {
     ri: 2.05,
     innerTop: 1.18,
   });
