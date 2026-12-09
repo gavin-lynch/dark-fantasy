@@ -1,7 +1,5 @@
 // The shapes the building vocabulary speaks in: points, fire spots, wall faces and the openings in
-// them, the props a level places, and the options of patches, boxes and prisms.
-import type { BoxOpts as MeshBoxOpts } from "@df/render/mesh/builder.ts";
-import type { WorldBoxOpts } from "@df/sim/world.ts";
+// them, the props a level places, and the options of patches and prisms.
 import type { FireSpot, RoomDoor } from "@df/core/world/data.ts";
 
 export type { Hint, PatchOpts, PrismOpts } from "@df/render/mesh/builder.ts";
@@ -16,8 +14,6 @@ export interface OpenSlot {
   col?: number;
 }
 export type OpenMap = Record<string, OpenSlot[]>;
-// a box as the level speaks of it: the mesh's options and the collider's in one bag
-export type BoxOpts = MeshBoxOpts & WorldBoxOpts;
 // the code path's fires: every build pass gives its flame a facing vector
 export interface BuiltFire extends FireSpot {
   dir?: Point3;

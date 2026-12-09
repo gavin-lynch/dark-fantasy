@@ -470,8 +470,16 @@ export function keepHall(site: Site, fires: FireSpot[]) {
       ],
     };
     for (const side of [-1, 1]) {
-      brazier(builder, world, fires, side * 3.4, KEEP_Y + 0.6, -100.5, 1.0);
-      world.lights.pop();
+      brazier(
+        builder,
+        world,
+        fires,
+        side * 3.4,
+        KEEP_Y + 0.6,
+        -100.5,
+        1.0,
+        null
+      );
       pushLight(
         room.lights,
         [side * 3.4, KEEP_Y + 2.4, -100.5],

@@ -59,7 +59,9 @@ export function brazier(
   x: number,
   y: number,
   z: number,
-  scale = 1
+  scale = 1,
+  /** where its light goes; null: the caller lights it */
+  lights: Parameters<typeof pushLight>[0] | null = world.lights
 ) {
   builder.prism(x, z, y, y + 0.95 * scale, 0.09, 0.07, 4, {
     tile: "iron",
@@ -88,5 +90,7 @@ export function brazier(
     dir: [0, 0, 1],
   });
   world.cyl(x, z, 0.42 * scale, y, y + 1.25 * scale);
-  pushLight(world.lights, [x, y + 1.8 * scale, z], "#ff8a3a", 1.7, 8.5);
+  if (lights) {
+    pushLight(lights, [x, y + 1.8 * scale, z], "#ff8a3a", 1.7, 8.5);
+  }
 }

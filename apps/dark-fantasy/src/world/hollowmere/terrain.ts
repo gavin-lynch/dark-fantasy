@@ -257,17 +257,13 @@ const ROADY = ROAD.map(([x, z, y]) => y ?? natural(x, z));
 // the road's own height where it runs (it cuts into slopes and runs on banks), and how much it holds the ground
 function roadAt(x: number, z: number) {
   let best = 99,
-    y = 0,
-    b2 = 99,
-    y2 = 0;
+    y = 0;
   segDist(x, z, ROAD, (dist, i, t) => {
     if (dist < best) {
       best = dist;
       y = ROADY[i] + (ROADY[i + 1] - ROADY[i]) * t;
     }
   });
-  void b2;
-  void y2;
   return { y, w: 1 - smoothstep(2.2, 4.6, best) };
 }
 function baseH(x: number, z: number) {
