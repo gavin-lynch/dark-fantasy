@@ -13,6 +13,7 @@ import type { PhysicsWorld } from "./static.ts";
 import { buildStatic } from "./static.ts";
 import type { FloatSpec } from "./water.ts";
 import { buoy } from "./water.ts";
+import { sweep } from "@df/core/fx/sweep.ts";
 
 export interface PropOpts {
   float?: FloatSpec | null;
@@ -239,9 +240,7 @@ export class Physics {
       }
     }
     // shards fade
-    for (let i = this.shards.length - 1; i >= 0; i -= 1) {
-      this.fadeShard(i, dt);
-    }
+    sweep(this.shards, (shard) => this.fadeShard(shard, dt));
     this.sync();
   }
   // one floating prop: buoyancy at each sample point, then water drag
@@ -292,8 +291,8 @@ export class Physics {
       this.sfx?.thud(Math.min(1, force / (prop.thudF * 5)), prop.kind);
     }
   }
-  fadeShard(index: number, dt: number) {
-    const shard = this.shards[index];
+  /** one shard's frame; false once it has faded and left the world */
+  fadeShard(shard: Shard, dt: number) {
     shard.life -= dt;
     if (shard.mesh) {
       const pos = shard.body.translation(),
@@ -307,8 +306,9 @@ export class Physics {
       if (shard.mesh) {
         this.scene.remove(shard.mesh);
       }
-      this.shards.splice(index, 1);
+      return false;
     }
+    return true;
   }
   syncOne(prop: Prop) {
     void this;

@@ -20,6 +20,7 @@ import { HOLLOWMERE_CLIMATE } from "../presentation/policies/climate.ts";
 import type { Sfx } from "../presentation/sfx.ts";
 import type { GameMode, GameState } from "./types.ts";
 import type { ModeStack } from "@df/core/shell/modes.ts";
+import { sweep } from "@df/core/fx/sweep.ts";
 
 /** The slice of game state the finale reads and writes. */
 export type FinaleGameStatus = Pick<
@@ -116,8 +117,10 @@ export function createFinale(deps: FinaleDeps) {
       {
         from: 0,
         run: (_progress, t, dt) => {
-          for (let i = sparks.length - 1; i >= 0; i -= 1) {
-            finaleSpark(sparks[i], i, t, dt);
+          const had = sparks.length;
+          sweep(sparks, (spark) => finaleSpark(spark, t, dt));
+          if (had && !sparks.length) {
+            deps.burst(level.beamAt, "#fff0b0");
           }
         },
       },
@@ -264,7 +267,8 @@ export function createFinale(deps: FinaleDeps) {
     state.area = { text: "THE GREAT HALL IS OPEN", t: 2.8 };
   }
 
-  function finaleSpark(spark: FinaleSpark, i: number, t: number, dt: number) {
+  /** one spark's frame; false once it has reached the spire */
+  function finaleSpark(spark: FinaleSpark, t: number, dt: number) {
     const elapsed = t - spark.i * 0.06;
     if (elapsed < 1.7) {
       const a = elapsed * 5 + spark.i * 0.42,
@@ -285,11 +289,9 @@ export function createFinale(deps: FinaleDeps) {
     spark.m.rotation.y += dt * 8;
     if (elapsed > 3.0) {
       scene.remove(spark.m);
-      sparks.splice(i, 1);
-      if (!sparks.length) {
-        deps.burst(level.beamAt, "#fff0b0");
-      }
+      return false;
     }
+    return true;
   }
 
   // a dolly from a to b over the shot, looking at one spot

@@ -11,6 +11,7 @@ import {
   stepParticle,
 } from "@df/core/fx/particles.ts";
 import type { Particle, Spray } from "@df/core/fx/particles.ts";
+import { sweep } from "@df/core/fx/sweep.ts";
 
 export type BitMesh = MatMesh & { userData: Particle };
 
@@ -74,14 +75,12 @@ export function createFx(deps: FxDeps) {
   }
 
   function updateBits(dt: number) {
-    for (let i = bits.length - 1; i >= 0; i -= 1) {
-      const bit = bits[i];
+    sweep(bits, (bit) => {
       const alive = stepParticle(bit.userData, bit.position, dt);
       bit.rotation.y += dt * 9;
       bit.scale.setScalar(particleScale(bit.userData));
       if (!alive) {
         scene.remove(bit);
-        bits.splice(i, 1);
         const left = (sprayBits.get(bit.material) ?? 1) - 1;
         if (left > 0) {
           sprayBits.set(bit.material, left);
@@ -90,7 +89,8 @@ export function createFx(deps: FxDeps) {
           bit.material.dispose();
         }
       }
-    }
+      return alive;
+    });
   }
 
   return { fx, updateBits };

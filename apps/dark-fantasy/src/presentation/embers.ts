@@ -7,6 +7,7 @@ import * as THREE from "three";
 import type { Player } from "../actors/player/player.ts";
 import type { GameState } from "../shell/types.ts";
 import type { Sfx } from "./sfx.ts";
+import { sweep } from "@df/core/fx/sweep.ts";
 
 type Fx = ReturnType<typeof createFx>["fx"];
 interface Ember {
@@ -65,9 +66,7 @@ export function createEmbers({ scene, fx, sfx, feedback, state }: EmberDeps) {
       player.pos.y + 1.0,
       player.pos.z
     );
-    for (let i = embers.length - 1; i >= 0; i -= 1) {
-      updateEmber(embers[i], i, dt, chest, player);
-    }
+    sweep(embers, (ember, i) => updateEmber(ember, i, dt, chest, player));
   }
   function updateEmber(
     ember: Ember,
@@ -77,11 +76,9 @@ export function createEmbers({ scene, fx, sfx, feedback, state }: EmberDeps) {
     player: Player
   ) {
     ember.t += dt;
-    if (ember.pull) {
-      pullEmber(ember, ember.pull, i, dt, chest, player);
-    } else {
-      idleEmber(ember, i, dt, chest, player);
-    }
+    return ember.pull
+      ? pullEmber(ember, ember.pull, dt, chest, player)
+      : idleEmber(ember, i, dt, chest, player);
   }
   // bobbing where it fell, until the knight comes near and it starts to fly
   function idleEmber(
@@ -118,14 +115,14 @@ export function createEmbers({ scene, fx, sfx, feedback, state }: EmberDeps) {
       sfx.emberPull();
     } else if (ember.t > 30) {
       scene.remove(ember.g);
-      embers.splice(i, 1);
+      return false;
     }
+    return true;
   }
   // flying to the knight: pulled harder and harder, then taken
   function pullEmber(
     ember: Ember,
     pull: NonNullable<Ember["pull"]>,
-    i: number,
     dt: number,
     chest: THREE.Vector3,
     player: Player
@@ -172,8 +169,9 @@ export function createEmbers({ scene, fx, sfx, feedback, state }: EmberDeps) {
         grav: -2,
       });
       scene.remove(ember.g);
-      embers.splice(i, 1);
+      return false;
     }
+    return true;
   }
   return { spawn: spawnEmber, update: updateEmbers };
 }

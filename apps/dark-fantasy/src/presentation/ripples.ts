@@ -7,6 +7,7 @@ import type { World } from "@df/sim/world.ts";
 import * as THREE from "three";
 import type { Player } from "../actors/player/player.ts";
 import { ringAngle } from "@df/core/math/ring.ts";
+import { sweep } from "@df/core/fx/sweep.ts";
 
 export function createRipples(
   scene: THREE.Scene,
@@ -67,11 +68,10 @@ export function createRipples(
     rings.push({ m: mesh, t: -delay, size });
   }
   function updateRings(dt: number, t: number) {
-    for (let i = rings.length - 1; i >= 0; i -= 1) {
-      const ring = rings[i];
+    sweep(rings, (ring) => {
       ring.t += dt;
       if (ring.t < 0) {
-        continue;
+        return true;
       }
       ring.m.visible = true;
       const progress = ring.t / 1.3;
@@ -82,9 +82,10 @@ export function createRipples(
       if (progress >= 1) {
         scene.remove(ring.m);
         ring.m.material.dispose();
-        rings.splice(i, 1);
+        return false;
       }
-    }
+      return true;
+    });
   }
   // rings on the water round a swimmer
   function wake(dt: number, player: Player) {

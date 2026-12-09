@@ -49,6 +49,7 @@ import type {
 } from "./types.ts";
 import { arriveVel, yawRate } from "@df/core/motion/steer.ts";
 import { enter } from "@df/core/time/timed.ts";
+import { sweep } from "@df/core/fx/sweep.ts";
 
 type RigKit = ReturnType<Enemies["rig"]>;
 // a walker's arms and legs: shoulder, elbow, wrist off the chest and hip, knee, ankle off the hips, left then right
@@ -605,9 +606,7 @@ export class Enemies {
       this.updateOne(foe, dt, t, active, able, playerPos);
     }
     // bones: thrown, bouncing, settling, then sinking away
-    for (let i = this.debris.length - 1; i >= 0; i -= 1) {
-      this.updateBone(this.debris[i], i, dt);
-    }
+    sweep(this.debris, (bone) => this.updateBone(bone, dt));
   }
   updateOne(
     foe: Foe,
@@ -658,7 +657,8 @@ export class Enemies {
       foe.shadow.scale.setScalar(Math.max(0.45, 1.3 - height * 0.12));
     }
   }
-  updateBone(bone: Bone, i: number, dt: number) {
+  /** one bone's frame; false once it has sunk away */
+  updateBone(bone: Bone, dt: number) {
     const { m: mesh } = bone;
     bone.t += dt;
     if (bone.t < 4) {
@@ -667,8 +667,9 @@ export class Enemies {
       mesh.position.y -= dt * 0.35;
     } else {
       this.scene.remove(mesh);
-      this.debris.splice(i, 1);
+      return false;
     }
+    return true;
   }
   flyBone(bone: Bone, dt: number) {
     const { m: mesh } = bone;

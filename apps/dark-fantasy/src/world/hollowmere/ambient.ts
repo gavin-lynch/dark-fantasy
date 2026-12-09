@@ -8,6 +8,7 @@ import type { World } from "@df/sim/world.ts";
 import { Builder } from "@df/render/mesh/builder.ts";
 import { WATER_Y } from "../../content/heights.ts";
 import { Timer } from "@df/core/time/timer.ts";
+import { sweep } from "@df/core/fx/sweep.ts";
 
 /** Everything in main.ts the ambient life needs, passed in explicitly. */
 export interface AmbientDeps {
@@ -231,8 +232,7 @@ export function createAmbient(deps: AmbientDeps) {
         });
       }
     }
-    for (let i = smoke.length - 1; i >= 0; i -= 1) {
-      const puff = smoke[i];
+    sweep(smoke, (puff) => {
       puff.age += dt;
       puff.m.position.addScaledVector(puff.v, dt);
       puff.v.x += dt * 0.05;
@@ -242,9 +242,10 @@ export function createAmbient(deps: AmbientDeps) {
       puff.m.scale.setScalar(0.7 + Math.floor(puff.age / 0.5) * 0.24); // grows in steps, not smoothly
       if (puff.age > 4) {
         scene.remove(puff.m);
-        smoke.splice(i, 1);
+        return false;
       }
-    }
+      return true;
+    });
   }
 
   function updateWisps(dt: number, time: number) {

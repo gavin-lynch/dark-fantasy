@@ -10,6 +10,7 @@
     "./env/env.ts": "./src/env/env.ts",
     "./fx/feedback.ts": "./src/fx/feedback.ts",
     "./fx/particles.ts": "./src/fx/particles.ts",
+    "./fx/sweep.ts": "./src/fx/sweep.ts",
     "./hero/channels.ts": "./src/hero/channels.ts",
     "./hero/poses.ts": "./src/hero/poses.ts",
     "./input/bindings.ts": "./src/input/bindings.ts",
