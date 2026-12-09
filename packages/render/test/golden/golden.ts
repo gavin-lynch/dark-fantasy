@@ -74,18 +74,7 @@ const page = (key: string, ctor: string, imp: string) => `
 import * as THREE from "three";
 import { ${ctor} } from "${imp}";
 
-function checker(a: string, b: string): THREE.Texture {
-  const c = document.createElement("canvas");
-  c.width = 64;
-  c.height = 64;
-  const g = c.getContext("2d")!;
-  for (let y = 0; y < 8; y += 1)
-    for (let x = 0; x < 8; x += 1) {
-      g.fillStyle = (x + y) % 2 ? a : b;
-      g.fillRect(x * 8, y * 8, 8, 8);
-    }
-  return new THREE.CanvasTexture(c);
-}
+import { checker } from "/packages/render/test/golden/pages/kit.ts";
 
 const canvas = document.createElement("canvas");
 canvas.width = ${WIDTH};
@@ -122,8 +111,7 @@ const cube = new THREE.Mesh(
 cube.position.y = 1.6;
 scene.add(cube);
 
-// one fixed moment of the example's orbit, no clock, no rAF
-const T = 4.2;
+import { T } from "/packages/render/test/golden/pages/kit.ts"; // one fixed moment of the orbit
 cube.rotation.y = T * 0.6;
 camera.position.set(Math.sin(T * 0.25) * 7, 3, Math.cos(T * 0.25) * 7);
 camera.lookAt(0, 1.2, 0);
@@ -198,18 +186,7 @@ console.error = (...a: unknown[]) => {
 };
 window.addEventListener("error", (e) => say(e.message));
 
-function checker(a: string, b: string): THREE.Texture {
-  const c = document.createElement("canvas");
-  c.width = 64;
-  c.height = 64;
-  const g = c.getContext("2d")!;
-  for (let y = 0; y < 8; y += 1)
-    for (let x = 0; x < 8; x += 1) {
-      g.fillStyle = (x + y) % 2 ? a : b;
-      g.fillRect(x * 8, y * 8, 8, 8);
-    }
-  return new THREE.CanvasTexture(c);
-}
+import { checker } from "/packages/render/test/golden/pages/kit.ts";
 
 // a per-vertex attribute filled from a repeating pattern
 function attr(
@@ -341,7 +318,7 @@ const sticker = new THREE.Mesh(
 sticker.position.set(4, 2.2, -1.49);
 scene.add(sticker);
 
-const T = 4.2;
+import { T } from "/packages/render/test/golden/pages/kit.ts";
 cube.rotation.y = T * 0.6;
 (flame.material as THREE.ShaderMaterial).uniforms.uUvOff.value.set(
   Math.sin(T) * 0.2,
@@ -371,23 +348,9 @@ const frameScene = /* ts */ `
 import * as THREE from "three";
 THREE.ColorManagement.enabled = false; // plain display values, like the hardware
 
-function checker(a: string, b: string): THREE.Texture {
-  const c = document.createElement("canvas");
-  c.width = 64;
-  c.height = 64;
-  const g = c.getContext("2d")!;
-  for (let y = 0; y < 8; y += 1)
-    for (let x = 0; x < 8; x += 1) {
-      g.fillStyle = (x + y) % 2 ? a : b;
-      g.fillRect(x * 8, y * 8, 8, 8);
-    }
-  const t = new THREE.CanvasTexture(c);
-  t.magFilter = THREE.NearestFilter;
-  t.minFilter = THREE.NearestFilter;
-  t.generateMipmaps = false;
-  t.colorSpace = THREE.NoColorSpace;
-  return t;
-}
+import { checker as kitChecker } from "/packages/render/test/golden/pages/kit.ts";
+const checker = (a: string, b: string) =>
+  kitChecker(a, b, { nearest: true });
 
 function hudTex(): THREE.Texture {
   const c = document.createElement("canvas");
@@ -1350,11 +1313,8 @@ const spriteList7 = [
   "person-ghost",
 ];
 const spritePair = (key: string, load: boolean) => /* ts */ `
-const report = (m) =>
-  fetch("http://localhost:${COLLECT}/err?k=${key}", {
-    method: "POST",
-    body: "${key}: " + m,
-  });
+import { reporter } from "/packages/render/test/golden/pages/kit.ts";
+const report = reporter(${COLLECT}, "${key}");
 window.addEventListener("error", (e) =>
   report(e.message + " @ " + e.filename + ":" + e.lineno)
 );
@@ -1500,11 +1460,8 @@ ${imports}
 import * as THREE from "three";
 import { PSXContext } from "/packages/render/src/psx/index.ts";
 
-const report = (msg: string) =>
-  fetch("http://localhost:${COLLECT}/err?k=${key}", {
-    method: "POST",
-    body: "${key}: " + msg,
-  }).catch(() => undefined);
+import { reporter } from "/packages/render/test/golden/pages/kit.ts";
+const report = reporter(${COLLECT}, "${key}");
 window.addEventListener("error", (e) =>
   report(e.message + " @ " + e.filename + ":" + e.lineno)
 );
@@ -1513,20 +1470,7 @@ window.addEventListener("unhandledrejection", (e) =>
 );
 THREE.ColorManagement.enabled = false;
 
-function checker(a: string, b: string): THREE.Texture {
-  const c = document.createElement("canvas");
-  c.width = 64;
-  c.height = 64;
-  const g = c.getContext("2d");
-  if (g) {
-    for (let y = 0; y < 8; y += 1)
-      for (let x = 0; x < 8; x += 1) {
-        g.fillStyle = (x + y) % 2 ? a : b;
-        g.fillRect(x * 8, y * 8, 8, 8);
-      }
-  }
-  return new THREE.CanvasTexture(c);
-}
+import { checker } from "/packages/render/test/golden/pages/kit.ts";
 
 // one PSXContext owns the shared state; its own renderer never draws
 const psx = new PSXContext({ width: ${WIDTH}, height: ${HEIGHT} });
@@ -1767,11 +1711,8 @@ ${imports}
 import * as THREE from "three";
 import { PSXContext } from "/packages/render/src/psx/index.ts";
 
-const report = (msg: string) =>
-  fetch("http://localhost:${COLLECT}/err?k=${key}", {
-    method: "POST",
-    body: "${key}: " + msg,
-  }).catch(() => undefined);
+import { reporter } from "/packages/render/test/golden/pages/kit.ts";
+const report = reporter(${COLLECT}, "${key}");
 window.addEventListener("error", (e) =>
   report(e.message + " @ " + e.filename + ":" + e.lineno)
 );
@@ -1780,20 +1721,7 @@ window.addEventListener("unhandledrejection", (e) =>
 );
 THREE.ColorManagement.enabled = false;
 
-function checker(a: string, b: string): THREE.Texture {
-  const c = document.createElement("canvas");
-  c.width = 64;
-  c.height = 64;
-  const g = c.getContext("2d");
-  if (g) {
-    for (let y = 0; y < 8; y += 1)
-      for (let x = 0; x < 8; x += 1) {
-        g.fillStyle = (x + y) % 2 ? a : b;
-        g.fillRect(x * 8, y * 8, 8, 8);
-      }
-  }
-  return new THREE.CanvasTexture(c);
-}
+import { checker } from "/packages/render/test/golden/pages/kit.ts";
 
 // one PSXContext owns the shared state; its own renderer never draws
 const psx = new PSXContext({ width: ${WIDTH}, height: ${HEIGHT} });
@@ -1873,7 +1801,7 @@ const ghost = new THREE.Mesh(
 ghost.position.set(0.4, 1.7, 1.6);
 scene.add(ghost);
 
-const T = 4.2;
+import { T } from "/packages/render/test/golden/pages/kit.ts";
 cube.rotation.y = T * 0.6;
 camera.position.set(Math.sin(T * 0.25) * 7, 3, Math.cos(T * 0.25) * 7);
 camera.lookAt(0, 1.2, 0);
