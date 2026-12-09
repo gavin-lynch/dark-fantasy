@@ -1,6 +1,7 @@
 // The Stargazer's Tower's shell: the eight-sided lower drum, the door through it, the glowing lancets, the
 // string course, the leaning upper drum with its balcony and telescope, the crooked roof, and the walls'
 // colliders. Passes over the tower's frame (frame.ts).
+import { archFan } from "../shared/arches.ts";
 import { rbox } from "@df/render/mesh/shapes.ts";
 import { decal } from "@df/render/mesh/decal.ts";
 import { GLOW } from "../shared/walls.ts";
@@ -147,23 +148,7 @@ export function door(frame: TowerFrame) {
           (q[0] * doorDir[0] + q[2] * doorDir[2]) / 2,
           q[1] / 2,
         ];
-      for (let k = 0; k < 8; k += 1) {
-        const arcA = arc(base, (k / 8) * Math.PI),
-          arcB = arc(base, ((k + 1) / 8) * Math.PI),
-          corner = k < 4 ? topL : topR;
-        builder.tri(
-          corner,
-          arcA,
-          arcB,
-          uvq(corner),
-          uvq(arcA),
-          uvq(arcB),
-          "castle",
-          {
-            want: nrm,
-          }
-        );
-      }
+      archFan(builder, (th) => arc(base, th), topL, topR, uvq, "castle", nrm);
     }
     for (let k = 0; k < 8; k += 1) {
       const arcA = arc(outL, (k / 8) * Math.PI),
