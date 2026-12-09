@@ -10,7 +10,8 @@ import type { GeoName } from "./geo.ts";
 import { GEO } from "./geo.ts";
 import type { PersonOpts } from "./looks.ts";
 import { deriveLook } from "./looks.ts";
-import { clearUmb, paint, UMB_COLORS, umbTex } from "./paint.ts";
+import { paint } from "./paint.ts";
+import { clearUmb, UMB_COLORS, umbTex } from "./umbrella.ts";
 import { jointRig } from "@df/runtime/rig/joints.ts";
 
 /** A built person: the rig's joints, its walk state, and the poses held over the walk cycle. */
