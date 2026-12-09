@@ -15,7 +15,6 @@ import type { HitDir } from "@df/runtime/combat/hit.ts";
 import { decay } from "@df/core/anim/feel.ts";
 import * as THREE from "three";
 import type { KinematicCharacterController } from "@dimforge/rapier3d-compat";
-import { clamp, ease } from "@df/core/math/scalar.ts";
 import type { Physics } from "@df/sim/physics.ts";
 import { flags, GRAVITY, GROUP, groups, RAPIER } from "@df/sim/rapier.ts";
 import { mat } from "@df/render/material/material.ts";
@@ -41,7 +40,7 @@ import { sweep } from "@df/core/fx/sweep.ts";
 import { thrallModel, bruteModel, batModel } from "./build.ts";
 import { think } from "./walker-brain.ts";
 import { thinkBat } from "./bat-brain.ts";
-import { poseFoe } from "./posing.ts";
+import { placeFoe, poseFoe } from "./posing.ts";
 
 export class Enemies {
   world: World;
@@ -187,7 +186,7 @@ export class Enemies {
         foe.col.setEnabled(false);
       }
     }
-    this.place(foe);
+    placeFoe(foe);
   }
 
   targets() {
@@ -197,12 +196,6 @@ export class Enemies {
         foe.state !== "buried" &&
         !(foe.state === "rise" && foe.st < 0.5)
     );
-  }
-  center(foe: Foe) {
-    void this.list;
-    return foe.kind === "bat"
-      ? foe.pos
-      : new THREE.Vector3(foe.pos.x, foe.pos.y + foe.K.h * 0.5, foe.pos.z);
   }
   // a sword hit: dir is the push direction (x, z), dmg 1 or 2; returns whether it was destroyed
   hurt(foe: Foe, dir: HitDir, power: number, dmg: number, step: number) {
@@ -262,7 +255,7 @@ export class Enemies {
     if (foe.shadow) {
       this.scene.remove(foe.shadow);
     }
-    this.events.push({ die: this.center(foe).clone(), kind: foe.kind });
+    this.events.push({ die: foeCenter(foe).clone(), kind: foe.kind });
     if (Math.random() < (foe.kind === "brute" ? 1 : 0.4)) {
       this.events.push({
         drop: new THREE.Vector3(
@@ -453,17 +446,6 @@ export class Enemies {
       bone.w.multiplyScalar(0.8);
     }
   }
-  place(foe: Foe) {
-    void this.list;
-    foe.root.position.copy(foe.pos);
-    foe.root.rotation.y = foe.yaw;
-    if (foe.state === "buried") {
-      foe.root.position.y -= 1.95;
-    }
-    if (foe.state === "rise") {
-      foe.root.position.y -= 1.95 * (1 - ease(clamp(foe.st / 1.3, 0, 1)));
-    }
-  }
   // can it step forward this way? (not off a ledge, not into deep water)
   safe(foe: Foe, dx: number, dz: number) {
     const rayStart = {
@@ -480,4 +462,11 @@ export class Enemies {
     );
     return hit && rayStart.y - hit.timeOfImpact > -0.7;
   }
+}
+
+// where a foe's body is centred: a bat's position, a walker's halfway up its height
+function foeCenter(foe: Foe) {
+  return foe.kind === "bat"
+    ? foe.pos
+    : new THREE.Vector3(foe.pos.x, foe.pos.y + foe.K.h * 0.5, foe.pos.z);
 }

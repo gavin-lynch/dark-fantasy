@@ -7,6 +7,18 @@ import { batWings, manBodyPose, manStatePose, manWalkPose } from "./pose.ts";
 import type { Axis, BatFoe, Foe, FoeState, WalkerFoe } from "./types.ts";
 import { yawRate } from "@df/core/motion/steer.ts";
 
+// set a foe's root where it stands and the way it faces, sunk into the ground while buried and rising out of it
+export function placeFoe(foe: Foe) {
+  foe.root.position.copy(foe.pos);
+  foe.root.rotation.y = foe.yaw;
+  if (foe.state === "buried") {
+    foe.root.position.y -= 1.95;
+  }
+  if (foe.state === "rise") {
+    foe.root.position.y -= 1.95 * (1 - ease(clamp(foe.st / 1.3, 0, 1)));
+  }
+}
+
 // ---- poses ----
 export function poseFoe(foes: Enemies, foe: Foe, dt: number, t: number) {
   const goal =

@@ -1,6 +1,7 @@
 // The walkers' brains, thralls and brutes: buried, idle, chasing, striking
 // and going home, the step that moves them, the strike and the brute's slam.
 import type { Enemies } from "./enemies.ts";
+import { placeFoe } from "./posing.ts";
 import type { Prop } from "@df/sim/physics.ts";
 import { turnAt } from "@df/core/motion/locomotion.ts";
 import * as THREE from "three";
@@ -58,7 +59,7 @@ export function think(
   foe.vel.z += (wantVZ - foe.vel.z) * blend;
   if (foe.state === "rise" || foe.state === "buried") {
     foe.vel.set(0, 0, 0);
-    foes.place(foe);
+    placeFoe(foe);
     return;
   }
   moveThrall(foes, foe, dt);
@@ -93,7 +94,7 @@ export function moveThrall(foes: Enemies, foe: WalkerFoe, dt: number) {
     z: foe.pos.z,
   });
   foe.speed = Math.hypot(moved.x, moved.z) / dt;
-  foes.place(foe);
+  placeFoe(foe);
 }
 
 // one state's thinking: sets the wanted speed, facing and turn rate in c, and moves between states
