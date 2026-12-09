@@ -6,7 +6,7 @@
 // only moves for a title that runs it, which this one does not.
 import { pageUV } from "@df/render/texture/page.ts";
 import type { CycleKeys } from "@df/core/anim/pose.ts";
-import type { Gait, HeroClips } from "@df/runtime/hero/channels.ts";
+import type { Gait, HeroClips } from "@df/core/hero/channels.ts";
 import type { HeroCloth, HeroMesh, HeroShape } from "@df/runtime/hero/rig.ts";
 import { BIPED_BONES, BIPED_INDEX } from "@df/runtime/hero/rig.ts";
 import { canvas2d, texFromCanvas } from "@df/render/texture/canvas.ts";

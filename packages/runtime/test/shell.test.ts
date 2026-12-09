@@ -1,8 +1,8 @@
 // The mode stack and the hit-feel meters: small state machines the shell and
 // the HUD read every frame, pinned so a title can rely on their order.
 import { describe, expect, test } from "bun:test";
-import { Feedback } from "../src/fx/feedback.ts";
-import { ModeStack } from "../src/shell/modes.ts";
+import { Feedback } from "@df/core/fx/feedback.ts";
+import { ModeStack } from "@df/core/shell/modes.ts";
 
 type Mode = "title" | "play" | "paused" | "finale";
 

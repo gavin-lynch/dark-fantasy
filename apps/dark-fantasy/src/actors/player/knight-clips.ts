@@ -5,7 +5,7 @@
 // @df/core/anim/pose.ts.
 import { prepareClip } from "@df/core/anim/pose.ts";
 import type { PoseMap } from "@df/core/anim/pose.ts";
-import type { Gait, HeroClips } from "@df/runtime/hero/channels.ts";
+import type { Gait, HeroClips } from "@df/core/hero/channels.ts";
 
 export type AttackKey = [number, PoseMap];
 export interface AttackDef {

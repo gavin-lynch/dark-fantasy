@@ -1,7 +1,7 @@
 // The hero's poses as plain functions of the state: the walk/run cycle blended by speed, the idle actions, the roll,
 // pushing, the skid, landings, and the ground pose they make together. HeroAnim (anim.ts) eases the joints toward them.
-import type { CycleKeys, PoseMap } from "@df/core/anim/pose.ts";
-import { cycle, mixPose } from "@df/core/anim/pose.ts";
+import type { CycleKeys, PoseMap } from "../anim/pose.ts";
+import { cycle, mixPose } from "../anim/pose.ts";
 import type { AnimState, Gait, HeroClips } from "./channels.ts";
 import { CHANNELS, SIDES } from "./channels.ts";
 

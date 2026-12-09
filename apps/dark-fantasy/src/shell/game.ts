@@ -1,11 +1,11 @@
 // The running game as main.ts puts it together: every service, actor and system by the name main gives it. The
 // shell's builders (the picture, the frame's work list, the step, window.game) each take the slice they use, as
 // Pick<Game, ...>, so a service's type is written once here rather than once per builder.
-import type { Feedback } from "@df/runtime/fx/feedback.ts";
+import type { Feedback } from "@df/core/fx/feedback.ts";
 import type { createFx } from "@df/runtime/fx/particles.ts";
 import type { createRooms } from "@df/runtime/rooms/rooms.ts";
 import type { boot } from "@df/runtime/shell/boot.ts";
-import type { ModeStack } from "@df/runtime/shell/modes.ts";
+import type { ModeStack } from "@df/core/shell/modes.ts";
 import type { Physics } from "@df/sim/physics.ts";
 import type { World } from "@df/sim/world.ts";
 import type * as THREE from "three";

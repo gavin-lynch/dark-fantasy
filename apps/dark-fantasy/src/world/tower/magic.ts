@@ -10,7 +10,7 @@ import { uniforms } from "@df/render/material/uniforms.ts";
 import { mat } from "@df/render/material/material.ts";
 import { spriteTex } from "@df/render/texture/textures.ts";
 import type { createFx } from "@df/runtime/fx/particles.ts";
-import type { Feedback } from "@df/runtime/fx/feedback.ts";
+import type { Feedback } from "@df/core/fx/feedback.ts";
 import type { World } from "@df/sim/world.ts";
 import { makePerson } from "../../actors/people/people.ts";
 import type { Player } from "../../actors/player/player.ts";

@@ -4,7 +4,7 @@
 // go(x, z, yaw) to put the knight somewhere.
 import { uniforms } from "@df/render/material/uniforms.ts";
 import type { Clock } from "@df/core/time/clock.ts";
-import type { ModeStack } from "@df/runtime/shell/modes.ts";
+import type { ModeStack } from "@df/core/shell/modes.ts";
 import * as THREE from "three";
 import type { GameMode } from "./types.ts";
 import type { Game } from "./game.ts";

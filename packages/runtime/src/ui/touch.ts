@@ -26,8 +26,8 @@ import {
   panelArt,
   show,
 } from "./touch-art.ts";
-import type { UiTheme } from "./theme.ts";
-import { PERIOD_THEME } from "./theme.ts";
+import type { UiTheme } from "@df/core/ui/theme.ts";
+import { PERIOD_THEME } from "@df/core/ui/theme.ts";
 
 // Phones zooming in. iPhone Safari ignores the page's "no zooming" (it has since iOS 10, for accessibility), so a quick
 // double tap on the buttons could zoom in on them, and with every touch going to the game there was no pinch left to

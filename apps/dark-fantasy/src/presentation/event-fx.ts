@@ -3,7 +3,7 @@
 // fall; and the knight's own — the sword's hits, getting hurt, clangs off a
 // shield, landings, splashes, dust and bubbles.
 import { EventRouter } from "@df/core/time/events.ts";
-import type { Feedback } from "@df/runtime/fx/feedback.ts";
+import type { Feedback } from "@df/core/fx/feedback.ts";
 import type { createFx } from "@df/runtime/fx/particles.ts";
 import * as THREE from "three";
 import type { EnemyEvent } from "../actors/enemies/types.ts";

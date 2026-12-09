@@ -4,7 +4,7 @@
 // the sword, the enemies' events, a skull coming in — call in; the game step
 // ticks it once per frame; the HUD and the camera read it. How fast each
 // meter falls is the title's (FeelRates).
-import { decay, jolt, kick } from "@df/core/anim/feel.ts";
+import { decay, jolt, kick } from "../anim/feel.ts";
 
 /** what is left of a stop after its last whole frame is float residue (0.05 − 3/60 ≈ 7e-18), not another frame */
 const STOP_RESIDUE = 1e-6;

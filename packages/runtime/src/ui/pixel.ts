@@ -1,5 +1,5 @@
 // The HUD's pixel-art pieces that the touch controls draw too: the little face-button glyph and the framed panel.
-import type { UiTheme } from "./theme.ts";
+import type { UiTheme } from "@df/core/ui/theme.ts";
 
 export type FaceGlyph = "x" | "o" | "t" | "s";
 

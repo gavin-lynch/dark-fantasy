@@ -24,7 +24,7 @@ import type { Spray } from "@df/core/fx/particles.ts";
 import { CameraRunner, worldCameraEnv } from "@df/runtime/camera/camera.ts";
 import { applyEnv, fogHex } from "@df/runtime/env/env.ts";
 import { createFx } from "@df/runtime/fx/particles.ts";
-import { restAnimState } from "@df/runtime/hero/channels.ts";
+import { restAnimState } from "@df/core/hero/channels.ts";
 import { makeHero, skinHero } from "@df/runtime/hero/rig.ts";
 import { InputDevices } from "@df/runtime/input/devices.ts";
 import { boot } from "@df/runtime/shell/boot.ts";

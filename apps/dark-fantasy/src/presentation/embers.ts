@@ -1,6 +1,6 @@
 // life embers: dropped by the dead and now and then by smashed pots and urns; each gives back three. Come near
 // and one comes to you, the way a gem flies to a little dragon (you can take them at full health too)
-import type { Feedback } from "@df/runtime/fx/feedback.ts";
+import type { Feedback } from "@df/core/fx/feedback.ts";
 import type { createFx } from "@df/runtime/fx/particles.ts";
 import { mat } from "@df/render/material/material.ts";
 import * as THREE from "three";

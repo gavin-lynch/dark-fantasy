@@ -13,8 +13,8 @@ import type {
 import { composeIntents } from "@df/core/input/intents.ts";
 import type { TouchHandlers } from "../ui/touch.ts";
 import { Touch } from "../ui/touch.ts";
-import type { UiTheme } from "../ui/theme.ts";
-import { PERIOD_THEME } from "../ui/theme.ts";
+import type { UiTheme } from "@df/core/ui/theme.ts";
+import { PERIOD_THEME } from "@df/core/ui/theme.ts";
 
 export interface DeviceHooks {
   /** what the touch controls' non-held buttons do (start, pause, resume, page, tap, layout) */

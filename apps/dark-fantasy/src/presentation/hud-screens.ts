@@ -1,7 +1,7 @@
 // Hollowmere HUD chrome — title / pause / victory / soul meter / pause
 // system pages. Kit keeps draw primitives + life/boss bars; this subclass
 // paints the game.
-import type { Feedback } from "@df/runtime/fx/feedback.ts";
+import type { Feedback } from "@df/core/fx/feedback.ts";
 import { Hud } from "@df/runtime/ui/hud.ts";
 import type { GameState } from "../shell/types.ts";
 

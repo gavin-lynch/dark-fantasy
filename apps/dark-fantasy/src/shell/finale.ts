@@ -19,7 +19,7 @@ import type { ChaseInput, FollowCam } from "../presentation/policies/camera.ts";
 import { HOLLOWMERE_CLIMATE } from "../presentation/policies/climate.ts";
 import type { Sfx } from "../presentation/sfx.ts";
 import type { GameMode, GameState } from "./types.ts";
-import type { ModeStack } from "@df/runtime/shell/modes.ts";
+import type { ModeStack } from "@df/core/shell/modes.ts";
 
 /** The slice of game state the finale reads and writes. */
 export type FinaleGameStatus = Pick<

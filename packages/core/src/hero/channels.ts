@@ -1,7 +1,7 @@
 // The hero's animation contract: the joint channels every pose names, a gait's and a title's clips, the state the
 // animation reads each frame, and the face's expression slots (2 columns x 3 rows of 64x32 on the head page: the
 // atlas contract a head painter must honour). A title writes its clips against these; HeroAnim plays them.
-import type { Clip, CycleKeys, PoseMap } from "@df/core/anim/pose.ts";
+import type { Clip, CycleKeys, PoseMap } from "../anim/pose.ts";
 
 /** the biped rig's joint channels: every pose this rig mixes names these */
 export const CHANNELS = [

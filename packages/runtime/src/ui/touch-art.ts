@@ -3,7 +3,7 @@
 // small resolution, then shown scaled up with no smoothing so it sits with the 320x240 picture.
 import type { TouchButton } from "@df/core/input/intents.ts";
 import { FACE_COLOR, faceGlyph, framedPanel } from "./pixel.ts";
-import type { UiTheme } from "./theme.ts";
+import type { UiTheme } from "@df/core/ui/theme.ts";
 
 type FaceBtn = TouchButton;
 

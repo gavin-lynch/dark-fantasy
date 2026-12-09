@@ -11,8 +11,8 @@ import { sampleClip } from "@df/core/anim/pose.ts";
 import { ease } from "@df/core/math/scalar.ts";
 import { clamp } from "@df/core/math/scalar.ts";
 import * as THREE from "three";
-import type { AnimState, SideLR } from "./channels.ts";
-import { CHANNELS, EXPR, SIDES } from "./channels.ts";
+import type { AnimState, SideLR } from "@df/core/hero/channels.ts";
+import { CHANNELS, EXPR, SIDES } from "@df/core/hero/channels.ts";
 import {
   actionPose,
   dashPose,
@@ -21,7 +21,7 @@ import {
   locoPose,
   mix,
   zero,
-} from "./poses.ts";
+} from "@df/core/hero/poses.ts";
 import type { HeroRig } from "./rig.ts";
 
 type HeroIdleAction = "stretch" | "shade" | "tap" | "gauntlet" | "shrug" | null;

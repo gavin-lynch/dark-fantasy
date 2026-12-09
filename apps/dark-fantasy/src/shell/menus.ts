@@ -8,8 +8,8 @@ import { features, setFeature } from "@df/render/material/context.ts";
 import type { Frame } from "@df/render/material/frame.ts";
 import type { Audio } from "@df/runtime/audio/audio.ts";
 import { InputDevices } from "@df/runtime/input/devices.ts";
-import type { ModeStack } from "@df/runtime/shell/modes.ts";
-import type { UiTheme } from "@df/runtime/ui/theme.ts";
+import type { ModeStack } from "@df/core/shell/modes.ts";
+import type { UiTheme } from "@df/core/ui/theme.ts";
 import type { GameMode } from "./types.ts";
 import type { PartToggle } from "../presentation/hud-screens.ts";
 
