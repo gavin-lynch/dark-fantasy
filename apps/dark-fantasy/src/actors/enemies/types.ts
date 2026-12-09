@@ -51,7 +51,8 @@ export interface WalkerStats {
 export interface BatStats {
   hp: number;
   h: number;
-  r: number;
+  /** the sword's reach is measured to this ring round the bat */
+  rad: number;
   sight: number;
   eye: string;
 }

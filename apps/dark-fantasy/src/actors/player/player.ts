@@ -52,7 +52,7 @@ export interface SwordTarget {
   pos: THREE.Vector3;
   kind?: string;
   tree?: boolean;
-  K: { rad?: number };
+  K: { rad: number };
 }
 
 /** how a sword hit on a target lands; true when it broke (killed/felled) it */
@@ -569,7 +569,7 @@ export class Player {
       dz = target.z - this.pos.z,
       dy = target.y - this.pos.y,
       dist = Math.hypot(dx, dz),
-      rad = foe.K.rad ?? 0.5;
+      { rad } = foe.K;
     if (dist - rad > spec.reach || dy < -0.8 || dy > 3.0) {
       return;
     }

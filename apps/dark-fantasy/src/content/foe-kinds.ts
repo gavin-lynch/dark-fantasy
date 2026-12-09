@@ -44,7 +44,7 @@ export const KIND: { thrall: WalkerStats; brute: WalkerStats; bat: BatStats } =
       lunge: 2.0,
       eye: "#ffa040",
     },
-    bat: { hp: 1, h: 0.4, r: 0.6, sight: 13, eye: "#ff4060" },
+    bat: { hp: 1, h: 0.4, rad: 0.5, sight: 13, eye: "#ff4060" },
   };
 export const LEASH = 24;
 /** how the walkers climb: slope limits in degrees, the autostep and the ground snap */
