@@ -115,22 +115,6 @@ export function brazier(
     r: 8.5,
   });
 }
-export function _pine(
-  twoSided: Pick<Builder, "cards">,
-  world: Pick<World, "H" | "cyl" | "sphere">,
-  x: number,
-  z: number,
-  scale = 1,
-  rand: Rng = Math.random
-) {
-  const groundY = world.H(x, z) - 0.15;
-  twoSided.cards(x, groundY, z, 3.0 * scale, 5.6 * scale, "pine", {
-    n: 3,
-    a0: rand() * Math.PI,
-  });
-  world.cyl(x, z, 0.3 * scale, groundY, groundY + 4 * scale, { cast: false });
-  world.sphere(x, groundY + 2.6 * scale, z, 1.2 * scale);
-}
 export function bush(
   twoSided: Builder,
   world: World,
