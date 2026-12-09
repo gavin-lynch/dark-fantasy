@@ -1,6 +1,9 @@
 // The Stargazer's Tower's shell: the eight-sided lower drum, the door through it, the glowing lancets, the
 // string course, the leaning upper drum with its balcony and telescope, the crooked roof, and the walls'
 // colliders. Passes over the tower's frame (frame.ts).
+import { rbox } from "../shared/shapes.ts";
+import { decal } from "../shared/furniture.ts";
+import { GLOW } from "../shared/structures.ts";
 import type { TowerFrame } from "./frame.ts";
 import { lerp3, norm, mul, add } from "@df/core/math/vec3.ts";
 import type { Builder } from "@df/render/mesh/builder.ts";
@@ -200,19 +203,8 @@ export function door(frame: TowerFrame) {
 }
 
 export function lancets(frame: TowerFrame) {
-  const {
-    BDec,
-    FACE,
-    GLOW,
-    cornerAt,
-    decal,
-    floorY,
-    ids,
-    innerR,
-    outN,
-    outerR,
-    room,
-  } = frame;
+  const { decals, FACE, cornerAt, floorY, ids, innerR, outN, outerR, room } =
+    frame;
   // tall lancets, lit, on the east, south and north faces
   for (const i of [0, 2, 4]) {
     const outMid = lerp3(
@@ -220,9 +212,9 @@ export function lancets(frame: TowerFrame) {
       cornerAt(i + 1, outerR, 0),
       0.5
     );
-    BDec.fadeId = ids[FACE[i]];
+    decals.fadeId = ids[FACE[i]];
     decal(
-      BDec,
+      decals,
       [outMid[0], floorY + 2.6, outMid[2]],
       outN(i),
       0.9,
@@ -231,7 +223,7 @@ export function lancets(frame: TowerFrame) {
       GLOW
     );
     decal(
-      BDec,
+      decals,
       [outMid[0], floorY + 6.6, outMid[2]],
       outN(i),
       0.7,
@@ -304,8 +296,7 @@ export function stringCourse(frame: TowerFrame) {
 
 export function upperDrum(frame: TowerFrame) {
   const {
-    BDec,
-    decal,
+    decals,
     deckY,
     drumY,
     ids,
@@ -326,15 +317,15 @@ export function upperDrum(frame: TowerFrame) {
     uRep: 8,
     vRep: 2.2,
   });
-  BDec.fadeId = ids.roof;
+  decals.fadeId = ids.roof;
   {
     const spot = [ucx - upperTopR * 0.98, deckY - 2.2, ucz];
-    decal(BDec, spot, [-1, 0, 0], 0.9, 1.8, "doorArch");
+    decal(decals, spot, [-1, 0, 0], 0.9, 1.8, "doorArch");
   }
 }
 
 export function balcony(frame: TowerFrame) {
-  const { deckY, outside, rbox, ucx, ucz, upperTopR } = frame;
+  const { deckY, outside, ucx, ucz, upperTopR } = frame;
   // the balcony: a plank deck on brackets, posts and a rail; a brass telescope on a tripod
   outside.prism(
     ucx,
@@ -416,7 +407,7 @@ export function balcony(frame: TowerFrame) {
 }
 
 export function telescope(frame: TowerFrame) {
-  const { deckY, outside, rbox, ucx, ucz } = frame;
+  const { deckY, outside, ucx, ucz } = frame;
   {
     const footX = ucx + 3.9,
       footZ = ucz - 1.2;

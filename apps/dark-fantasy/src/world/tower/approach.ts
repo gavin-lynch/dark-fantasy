@@ -1,6 +1,8 @@
 // The way out to the Stargazer's Tower: its foundation rising out of the water with the ledge, rocks and
 // buttresses, the arched stone bridge from the terrace on its piers, the landing at the door with its parapets
 // and lamps, and the glowing crystals crowding the ledge. Passes over the tower's frame (frame.ts).
+import { rbox } from "../shared/shapes.ts";
+import { lamp } from "../shared/furniture.ts";
 import type { TowerFrame } from "./frame.ts";
 import { solidBox } from "@df/runtime/world/solid.ts";
 import { norm } from "@df/core/math/vec3.ts";
@@ -17,7 +19,6 @@ export function foundation(frame: TowerFrame) {
     ledgeR,
     outerR,
     outside,
-    rbox,
     sides,
     startAngle,
     towerX,
@@ -306,7 +307,6 @@ export function parapets(frame: TowerFrame) {
     NZc,
     floorY,
     halfW,
-    lamp,
     landingHalfW,
     outside,
     towerX,

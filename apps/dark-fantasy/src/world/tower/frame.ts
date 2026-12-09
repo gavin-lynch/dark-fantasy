@@ -2,9 +2,6 @@
 // door, the bridge's piers, the leaning upper drum, the roof), its room record, and the helpers its parts are
 // built with (cornerAt, piece, wall, slab, wallSpot). Every pass in tower.ts works against it.
 import * as THREE from "three";
-import type * as Furniture from "../shared/furniture.ts";
-import type * as Shapes from "../shared/shapes.ts";
-import type * as Structures from "../shared/structures.ts";
 import { lerp3, mul, norm } from "@df/core/math/vec3.ts";
 import type { Builder } from "@df/render/mesh/builder.ts";
 import type { World } from "@df/sim/world.ts";
@@ -12,18 +9,14 @@ import type { FireSpot, WallFace } from "../shared/types.ts";
 
 export const TOWER = { x: 31.0, z: 24.0 };
 
-// B: outside; BI: inside; BD: cut-out cards; BDec: decals. helpers from level.js: rbox, decal, lamp, GLOW
+// the tower's own two builders (baked apart: the outside, and the room that fades), the level's decals, the
+// collision world and the fires the tower lights
 export interface TowerDeps {
-  B: Builder;
-  BI: Builder;
-  BD: Builder;
-  BDec: Builder;
-  W: World;
+  outside: Builder;
+  inside: Builder;
+  decals: Builder;
+  world: World;
   fires: FireSpot[];
-  rbox: typeof Shapes.rbox;
-  decal: typeof Furniture.decal;
-  lamp: typeof Furniture.lamp;
-  GLOW: typeof Structures.GLOW;
 }
 
 interface TowerWindow {
@@ -47,16 +40,11 @@ interface TowerLight {
 }
 
 export function towerFrame({
-  B: outside,
-  BI: inside,
-  BD: _BD,
-  BDec,
-  W: world,
+  outside,
+  inside,
+  decals,
+  world,
   fires,
-  rbox,
-  decal,
-  lamp,
-  GLOW,
 }: TowerDeps) {
   const towerX = TOWER.x,
     towerZ = TOWER.z,
@@ -292,13 +280,9 @@ export function towerFrame({
   return {
     outside,
     inside,
-    BDec,
+    decals,
     world,
     fires,
-    rbox,
-    decal,
-    lamp,
-    GLOW,
     towerX,
     towerZ,
     ground,

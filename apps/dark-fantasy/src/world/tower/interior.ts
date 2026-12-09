@@ -1,6 +1,7 @@
 // Inside the Stargazer's Tower: the flagstones and the inner walls (fade groups 16-20), the beamed ceiling,
 // the bookcases, the potion shelf, the desk under the window, the cauldron over its fire, the crystal ball,
 // the ladder up to the hatch, the rug. Passes over the tower's frame (frame.ts).
+import { rbox } from "../shared/shapes.ts";
 import type { TowerFrame } from "./frame.ts";
 import * as THREE from "three";
 
@@ -59,18 +60,8 @@ export function floorAndWalls(frame: TowerFrame) {
 }
 
 export function ceiling(frame: TowerFrame) {
-  const {
-    ang,
-    ceilY,
-    cornerAt,
-    ids,
-    innerR,
-    inside,
-    rbox,
-    sides,
-    towerX,
-    towerZ,
-  } = frame;
+  const { ang, ceilY, cornerAt, ids, innerR, inside, sides, towerX, towerZ } =
+    frame;
   // the ceiling, beams radiating from a boss
   inside.fadeId = ids.roof;
   for (let i = 0; i < sides; i += 1) {
@@ -107,8 +98,7 @@ export function ceiling(frame: TowerFrame) {
 }
 
 export function bookcases(frame: TowerFrame) {
-  const { FACE, facing, fires, floorY, ids, inside, rbox, wallSpot, world } =
-    frame;
+  const { FACE, facing, fires, floorY, ids, inside, wallSpot, world } = frame;
   // bookcases on two faces, candles on them
   for (const i of [1, 5]) {
     const [x, z] = wallSpot(i, 0.28),
@@ -148,7 +138,7 @@ export function bookcases(frame: TowerFrame) {
 }
 
 export function potions(frame: TowerFrame) {
-  const { FACE, bottles, floorY, ids, inside, rbox, shelf, syaw } = frame;
+  const { FACE, bottles, floorY, ids, inside, shelf, syaw } = frame;
   // the potion shelf (the bottles themselves glow: main.js)
   inside.fadeId = ids[FACE[7]];
   for (const shelfH of [1.1, 1.75]) {
@@ -185,7 +175,6 @@ export function desk(frame: TowerFrame) {
     fires,
     floorY,
     inside,
-    rbox,
     room,
     world,
   } = frame;
@@ -374,18 +363,8 @@ export function ball(frame: TowerFrame) {
 }
 
 export function ladder(frame: TowerFrame) {
-  const {
-    FACE,
-    ceilH,
-    ceilY,
-    facing,
-    floorY,
-    ids,
-    inside,
-    rbox,
-    wallSpot,
-    world,
-  } = frame;
+  const { FACE, ceilH, ceilY, facing, floorY, ids, inside, wallSpot, world } =
+    frame;
   // a ladder up to a hatch in the ceiling
   {
     const [ladderX, ladderZ] = wallSpot(3, 0.2, 0.5),
@@ -445,7 +424,6 @@ export function rug(frame: TowerFrame) {
     dyaw,
     floorY,
     inside,
-    rbox,
     room,
     towerX,
     towerZ,

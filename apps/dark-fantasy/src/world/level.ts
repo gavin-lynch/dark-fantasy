@@ -43,13 +43,10 @@ import {
   addProp,
   allProps,
   bush,
-  decal,
-  lamp,
   reeds,
   resetProps,
 } from "./shared/furniture.ts";
-import { rbox } from "./shared/shapes.ts";
-import { CHIMNEYS, GLOW } from "./shared/structures.ts";
+import { CHIMNEYS } from "./shared/structures.ts";
 import type { FireSpot, Vec3 } from "./shared/types.ts";
 import { wizardTower } from "./tower/tower.ts";
 
@@ -373,16 +370,11 @@ export async function buildLevel(
       const towerOut = new Builder(idle),
         towerIn = new Builder(idle);
       const tower = wizardTower({
-        B: towerOut,
-        BI: towerIn,
-        BD: twoSided,
-        BDec: decals,
-        W: world,
+        outside: towerOut,
+        inside: towerIn,
+        decals,
+        world,
         fires,
-        rbox,
-        decal,
-        lamp,
-        GLOW,
       });
       return { TB: towerOut, TI: towerIn, tower };
     };
@@ -612,16 +604,11 @@ export async function buildLevel(
     scratchWorld.waterY = fileWorld.waterY;
     scratchWorld.heights = fileWorld.heights;
     const tower = wizardTower({
-      B: new Builder(true),
-      BI: new Builder(true),
-      BD: new Builder(true),
-      BDec: new Builder(true),
-      W: scratchWorld,
+      outside: new Builder(true),
+      inside: new Builder(true),
+      decals: new Builder(true),
+      world: scratchWorld,
       fires: [],
-      rbox,
-      decal,
-      lamp,
-      GLOW,
     });
     const fileRoom = fileWorld.rooms.find(
       (room) => room.name === "THE STARGAZER'S TOWER"
