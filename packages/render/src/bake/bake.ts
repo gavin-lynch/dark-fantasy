@@ -4,7 +4,8 @@
 // its vertex colours by all of that. What the light IS (a moonlit dusk, a dawn) is the caller's
 // BakeLight; the world is anything that answers the few queries below.
 
-import type { Vector3, Vector3Like } from "three";
+import type { BufferGeometry, Material, Vector3, Vector3Like } from "three";
+import { Mesh } from "three";
 import type { Builder } from "../mesh/builder.ts";
 import { add, dot, len, mul, norm, sub } from "@df/core/math/vec3.ts";
 import { smoothstep } from "@df/core/math/scalar.ts";
@@ -250,4 +251,29 @@ export function bake(
     out[v * 3 + 2] = color[2] * shade;
   }
   return out;
+}
+
+/** a world with nothing in the way: every point sunlit, no ground, no rooms, only its lights (the far lands' bake) */
+export const openSky = (lights: readonly PointLight[]): BakeWorld => ({
+  sunlit: () => true,
+  H: () => -1e9,
+  boxes: [],
+  rooms: [],
+  lights,
+});
+
+/** a builder's geometry lit by the bake, as a static mesh (its matrix never recomputed) */
+export function bakedMesh<M extends Material | Material[]>(
+  builder: Builder,
+  world: BakeWorld,
+  light: BakeLight,
+  sun: Vector3,
+  material: M
+): Mesh<BufferGeometry, M> {
+  const mesh = new Mesh(
+    builder.geometry({ colors: bake(builder, world, light, sun) }),
+    material
+  );
+  mesh.matrixAutoUpdate = false;
+  return mesh;
 }

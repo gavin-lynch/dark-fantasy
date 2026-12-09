@@ -19,7 +19,7 @@ import {
 import { villageHouses, villageSigns } from "./hollowmere/village.ts";
 import type { Site } from "./site.ts";
 import * as THREE from "three";
-import { bake } from "@df/render/bake/bake.ts";
+import { bake, bakedMesh } from "@df/render/bake/bake.ts";
 import { Builder } from "@df/render/mesh/builder.ts";
 import type { LevelContent } from "@df/core/world/data.ts";
 import { loadCompiledMeshes } from "@df/render/load/load-compiled.ts";
@@ -440,11 +440,7 @@ export async function buildLevel(
         ["towerOut", towerOut, outW],
         ["towerIn", towerIn, inW],
       ] as const) {
-        const mesh = new THREE.Mesh(
-          builder.geometry({ colors: bake(builder, lightWorld, LIGHT, SUN) }),
-          levelMat
-        );
-        mesh.matrixAutoUpdate = false;
+        const mesh = bakedMesh(builder, lightWorld, LIGHT, SUN, levelMat);
         scene.add(mesh);
         meshes[key] = mesh; // part of the static layer: the export files it
       }

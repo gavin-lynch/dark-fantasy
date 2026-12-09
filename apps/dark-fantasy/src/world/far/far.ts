@@ -11,11 +11,10 @@
 // The ground is a ring mesh round the valley's own height field (the grid in level-spec.ts: x -72..112, z -120..64): the
 // first ring tucks just under the valley's edge, then it blends out into the far landscape over 70 m.
 import * as THREE from "three";
-import { bake } from "@df/render/bake/bake.ts";
+import { bakedMesh, openSky } from "@df/render/bake/bake.ts";
 import { Builder } from "@df/render/mesh/builder.ts";
 import { mat } from "@df/render/material/material.ts";
 import { rng } from "@df/core/math/random.ts";
-import type { World } from "@df/sim/world.ts";
 import { DUSK, FALLS, STONES, WATCH } from "../../content/far-places.ts";
 import { LIGHT, SUN } from "../../content/lights.ts";
 import { lanternBearer } from "./bearer.ts";
@@ -70,13 +69,7 @@ export function buildFar(scene: THREE.Scene, level: FarLevel) {
   const { mists } = falls(ctx);
   const bakeMeshes = () => {
     // --- bake and make meshes ---
-    const stub: Pick<World, "sunlit" | "H" | "boxes" | "rooms" | "lights"> = {
-      sunlit: () => true,
-      H: () => -1e9,
-      boxes: [],
-      rooms: [],
-      lights,
-    };
+    const sky = openSky(lights);
     const farMat = mat({ map: atlas, tiled: true, mode: "prelit" }),
       cardMat = mat({
         map: atlas,
@@ -88,12 +81,7 @@ export function buildFar(scene: THREE.Scene, level: FarLevel) {
       [landBuilder, farMat],
       [cardBuilder, cardMat],
     ] as const) {
-      const mesh = new THREE.Mesh(
-        b.geometry({ colors: bake(b, stub as World, LIGHT, SUN) }),
-        material
-      );
-      mesh.matrixAutoUpdate = false;
-      group.add(mesh);
+      group.add(bakedMesh(b, sky, LIGHT, SUN, material));
     }
     const water = new THREE.Mesh(
       waterBuilder.geometry({

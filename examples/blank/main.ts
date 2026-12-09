@@ -7,7 +7,7 @@
 // It imports nothing from apps/, so if this boots and plays, the boundary is real.
 
 import { solidBox } from "@df/runtime/world/solid.ts";
-import { bake } from "@df/render/bake/bake.ts";
+import { bakedMesh } from "@df/render/bake/bake.ts";
 import { Builder } from "@df/render/mesh/builder.ts";
 import { mat } from "@df/render/material/material.ts";
 import { LOOKS } from "@df/render/material/psx.ts";
@@ -114,12 +114,7 @@ const hut = new Builder();
 solidBox(hut, solids, -2, 0, -1.5, 2, 2.2, 1.5, { tile: "grass" });
 hut.prism(0, -1.5, 2.2, 3, 2.6, 0.3, 4, { tile: "grass" });
 for (const mesh of [ground, hut]) {
-  scene.add(
-    new THREE.Mesh(
-      mesh.geometry({ colors: bake(mesh, world, LIGHT, SUN) }),
-      fieldMat
-    )
-  );
+  scene.add(bakedMesh(mesh, world, LIGHT, SUN, fieldMat));
 }
 
 const phys = new Physics(solids, scene, null);
