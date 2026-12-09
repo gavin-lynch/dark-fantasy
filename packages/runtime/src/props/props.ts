@@ -8,6 +8,7 @@
 import type * as RapierNS from "@dimforge/rapier3d-compat";
 import * as THREE from "three";
 import { Builder } from "@df/render/mesh/builder.ts";
+import type { RoomDoor } from "@df/core/world/data.ts";
 import type { MatOpts } from "@df/render/material/material.ts";
 import { mat } from "@df/render/material/material.ts";
 import type { Physics, Prop, PropOpts } from "@df/sim/physics.ts";
@@ -16,14 +17,10 @@ import type { ShardSpec } from "@df/sim/shatter.ts";
 import { boxPoints, ringPoints, rot } from "@df/sim/water.ts";
 
 /** a door the level hands over: centre, width/height, the direction along it, its sill and fade group */
-export interface DoorSpec {
-  center: number[];
-  w: number;
-  h: number;
-  u: number[];
-  y0: number;
-  fade?: number;
-}
+export type DoorSpec = Pick<
+  RoomDoor,
+  "center" | "w" | "h" | "u" | "y0" | "fade"
+>;
 
 /** one mooring rope: the dock post (world), the boat's cleat (body-local), the rope length */
 export type MooringLine = [

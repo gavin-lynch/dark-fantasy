@@ -8,6 +8,7 @@
 import { damp } from "@df/core/math/scalar.ts";
 import { uniforms } from "@df/render/material/uniforms.ts";
 import { smoothstep as smooth } from "@df/core/math/scalar.ts";
+import type { RoomPlane } from "@df/core/world/data.ts";
 import type { Volume } from "@df/core/volumes/volumes.ts";
 import { crosses, VolumeField } from "@df/core/volumes/volumes.ts";
 import type { World } from "@df/sim/world.ts";
@@ -51,48 +52,13 @@ export interface RoomsDeps {
 }
 
 type WorldRoom = RoomsLevel["rooms"][number];
-/** the fade group of each of a room's walls and its roof */
-interface RoomFadeIds {
-  s: number;
-  n: number;
-  e: number;
-  w: number;
-  roof: number;
-  [face: string]: number;
-}
-/** a doorway, by its centre (the glow reaches out from it) */
-interface RoomDoor {
-  center: number[];
-  noPhys?: boolean;
-  [key: string]: unknown;
-}
-/** the house's outer footprint and roof top: the bulk that blocks sight lines */
-interface RoomOuter {
-  x0: number;
-  x1: number;
-  z0: number;
-  z1: number;
-  top?: number;
-}
-type RoomPlane = NonNullable<WorldRoom["planes"]>[number];
 /** a box room fades by its box faces; a round room by its own planes about its centre */
 type RoomShape =
   | { round?: undefined; planes?: undefined }
-  | { round: { x: number; z: number; r: number }; planes: RoomPlane[] };
-/** a room as the level's builders make it: every one has these */
-type Room = WorldRoom &
-  RoomShape & {
-    x0: number;
-    x1: number;
-    z0: number;
-    z1: number;
-    y0: number;
-    y1: number;
-    name: string;
-    doors: RoomDoor[];
-    outer: RoomOuter;
-    ids: RoomFadeIds;
-  };
+  | { round: NonNullable<WorldRoom["round"]>; planes: RoomPlane[] };
+/** a room as the level's builders make it, checked once on the way in (a
+ * compiled level's rooms come from JSON) */
+type Room = WorldRoom & RoomShape;
 
 function assertBuilt(room: WorldRoom): asserts room is Room {
   const { x0, x1, z0, z1, y0, y1, name, doors, outer, ids, planes, round } =
@@ -179,7 +145,7 @@ export function createRooms(deps: RoomsDeps) {
   function beyondFaces(
     room: Room,
     camPos: { z: number; x: number },
-    outer: RoomOuter
+    outer: Room["outer"]
   ) {
     let beyond: Record<string, boolean> = {
       s: camPos.z > outer.z1 - 0.05,
