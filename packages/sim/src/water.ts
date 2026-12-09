@@ -5,16 +5,12 @@
 import type * as RapierNS from "@dimforge/rapier3d-compat";
 import * as THREE from "three";
 import { GRAVITY } from "./rapier.ts";
+import { waveSum } from "@df/core/env/wave.ts";
 import { ringAngle } from "@df/core/math/ring.ts";
 
 /** level is the water's rest height, which the game decides (the mere's WATER_Y) */
 export function waveY(x: number, z: number, t: number, level = 0) {
-  return (
-    level +
-    (Math.sin(t * 1.3 + x * 0.55 + z * 0.35) +
-      Math.sin(t * 0.9 - x * 0.23 + z * 0.71) * 0.6) *
-      0.06
-  );
+  return level + waveSum(x, z, t);
 }
 
 /** buoyancy sample points (body-local), lift strength and the depth for full lift */

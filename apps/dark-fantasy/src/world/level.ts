@@ -55,6 +55,7 @@ import { CHIMNEYS } from "./shared/structures.ts";
 import type { FireSpot, Point3 } from "./shared/types.ts";
 import { wizardTower } from "./tower/tower.ts";
 import { ringAngle, steps, turn } from "@df/core/math/ring.ts";
+import { WATER_WAVE } from "@df/core/env/wave.ts";
 
 // a gem's x, y (null: on the ground there) and z
 type GemSpot = [number, number | null, number];
@@ -410,7 +411,7 @@ export async function buildLevel(
         mode: "prelit",
         blend: "half",
         scroll: [0.035, 0.02],
-        wave: 0.06,
+        wave: WATER_WAVE.amp,
         side: THREE.DoubleSide,
       });
       const meshes: Record<string, MatMesh> = {};

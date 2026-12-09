@@ -8,6 +8,7 @@
     "./anim/pose.ts": "./src/anim/pose.ts",
     "./camera/framing.ts": "./src/camera/framing.ts",
     "./env/env.ts": "./src/env/env.ts",
+    "./env/wave.ts": "./src/env/wave.ts",
     "./fx/feedback.ts": "./src/fx/feedback.ts",
     "./fx/particles.ts": "./src/fx/particles.ts",
     "./fx/sweep.ts": "./src/fx/sweep.ts",
