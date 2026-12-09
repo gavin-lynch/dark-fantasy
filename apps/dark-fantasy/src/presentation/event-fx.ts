@@ -4,7 +4,7 @@
 // shield, landings, splashes, dust and bubbles.
 import { EventRouter } from "@df/core/time/events.ts";
 import type { Feedback } from "@df/core/fx/feedback.ts";
-import type { createFx } from "@df/runtime/fx/particles.ts";
+import type { Fx } from "@df/runtime/fx/particles.ts";
 import * as THREE from "three";
 import type { EnemyEvent } from "../actors/enemies/types.ts";
 import type { TreeEvent } from "../actors/fauna/trees.ts";
@@ -15,7 +15,6 @@ import type { GameState } from "../shell/types.ts";
 import type { hollowmereFx } from "./policies/fx.ts";
 import type { Sfx } from "./sfx.ts";
 
-type Fx = ReturnType<typeof createFx>["fx"];
 type Sprays = ReturnType<typeof hollowmereFx>;
 
 export interface EventFxDeps {

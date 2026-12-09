@@ -170,9 +170,6 @@ export const OPENINGS = {
       ctx.fillRect(0, y, width, 1);
     }
   },
-  window_(_ctx: Ctx) {
-    /* no-op */
-  },
   castleWin(ctx: Ctx, width: number, height: number, _rand: Rng) {
     // 32x64, cut out: a lancet window, fire-lit from within (drawn full-bright), in a thin stone frame
     const pen = wrapPainter(ctx, width, height);

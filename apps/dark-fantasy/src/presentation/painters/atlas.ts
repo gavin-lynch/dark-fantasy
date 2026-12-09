@@ -22,7 +22,6 @@ const PAINT = {
   ...CLOTH,
   ...PROPS,
 };
-(PAINT as Partial<typeof PAINT>).window_ = undefined;
 const CUT = new Set([
   "doorArch",
   "leaves",

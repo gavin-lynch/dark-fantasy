@@ -95,3 +95,5 @@ export function createFx(deps: FxDeps) {
 
   return { fx, updateBits };
 }
+/** the particle spawner createFx hands out */
+export type Fx = ReturnType<typeof createFx>["fx"];
