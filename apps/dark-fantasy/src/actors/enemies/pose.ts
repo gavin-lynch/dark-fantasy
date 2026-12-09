@@ -10,7 +10,7 @@ import {
 } from "../../content/foe-kinds.ts";
 import { wing } from "./geo.ts";
 import type { PoseMap } from "@df/core/anim/pose.ts";
-import { legGait } from "@df/core/anim/pose.ts";
+import { easePose, legGait } from "@df/core/anim/pose.ts";
 import type { BatFoe, FoeState, WalkerFoe, WingPose } from "./types.ts";
 
 // the walk cycle: legs, arm swing, hips
@@ -77,13 +77,6 @@ export function manBodyPose(
         Math.max(0, Math.sin(t * 19 + foe.seed));
 }
 
-// pull the pose toward a state's pose by u
-function blendPose(pose: PoseMap, goal: PoseMap, u: number) {
-  for (const [key, v] of Object.entries(goal)) {
-    pose[key] = (pose[key] ?? 0) + (v - (pose[key] ?? 0)) * u;
-  }
-}
-
 export function manStatePose(
   foe: WalkerFoe,
   pose: PoseMap,
@@ -93,11 +86,11 @@ export function manStatePose(
   const { K: stats } = foe;
   switch (state) {
     case "windup":
-      blendPose(pose, brute ? BRUTE_WINDUP : THRALL_WINDUP, 1);
+      easePose(pose, brute ? BRUTE_WINDUP : THRALL_WINDUP, 1);
       return;
     case "strike":
     case "recover":
-      blendPose(
+      easePose(
         pose,
         brute ? BRUTE_STRIKE : THRALL_STRIKE,
         state === "recover"
@@ -107,10 +100,10 @@ export function manStatePose(
       );
       return;
     case "stagger":
-      blendPose(pose, STAGGER_POSE, 1 - clamp(foe.st / stats.stag - 0.5, 0, 1));
+      easePose(pose, STAGGER_POSE, 1 - clamp(foe.st / stats.stag - 0.5, 0, 1));
       return;
     case "alert":
-      blendPose(
+      easePose(
         pose,
         {
           "head.x": -0.2,
@@ -179,10 +172,7 @@ export function batWings(
         fold: down ? 0.04 : 0.55 * Math.sin(((beat - 0.4) / 0.6) * Math.PI),
         sweep: climb ? 0.15 : 0,
       };
-  const blend = damp(swoop ? 8 : 30, dt);
-  for (const key of ["a", "ao", "fold", "sweep"] as const) {
-    foe.wp[key] += (want[key] - foe.wp[key]) * blend;
-  }
+  easePose(foe.wp, want, damp(swoop ? 8 : 30, dt));
   for (const w of foe.wings) {
     wing(w, foe.wp);
   }

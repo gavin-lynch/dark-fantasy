@@ -7,7 +7,7 @@
 import { decay } from "@df/core/anim/feel.ts";
 import { damp } from "@df/core/math/scalar.ts";
 import type { PoseMap } from "@df/core/anim/pose.ts";
-import { sampleClip } from "@df/core/anim/pose.ts";
+import { easePose, sampleClip } from "@df/core/anim/pose.ts";
 import { ease } from "@df/core/math/scalar.ts";
 import { clamp } from "@df/core/math/scalar.ts";
 import * as THREE from "three";
@@ -278,9 +278,7 @@ export class HeroAnim {
   easeJoints(base: PoseMap, state: AnimState, speed: number, dt: number) {
     // the drawn sword held ready
     if (state.drawn && !state.swim) {
-      for (const [chan, v] of Object.entries(this.h.shape.clips.guard)) {
-        base[chan] += (v - base[chan]) * 0.85;
-      }
+      easePose(base, this.h.shape.clips.guard, 0.85);
     }
     const fast = animFast(state, speed),
       blend = damp(fast, dt);
@@ -303,10 +301,7 @@ export class HeroAnim {
     if (state.attack) {
       const clip = this.h.shape.clips.attacks[state.attack.step],
         pose = sampleClip(clip, state.attack.f);
-      for (const chan of clip.chans ?? []) {
-        this.current[chan] +=
-          (pose[chan] - this.current[chan]) * state.attack.w;
-      }
+      easePose(this.current, pose, state.attack.w, clip.chans ?? []);
     } else if (Math.abs(this.current["body.ry"]) > 3) {
       this.current["body.ry"] = 0;
     }

@@ -42,6 +42,21 @@ export function cycle(keys: CycleKeys, phaseIn: number) {
   );
 }
 
+/** pull `pose` toward `goal` by u on `keys` (default: the goal's own), in
+ * place; a channel the pose lacks starts from 0. No clamp and no early out:
+ * u = 0 still writes every key. */
+export function easePose<P extends { [K in keyof P]: number }>(
+  pose: Partial<P>,
+  goal: Readonly<P>,
+  u: number,
+  keys: readonly (keyof P)[] = Object.keys(goal) as (keyof P)[]
+): void {
+  for (const k of keys) {
+    const from = pose[k] ?? 0;
+    pose[k] = (from + (goal[k] - from) * u) as P[keyof P];
+  }
+}
+
 /** lay `b` over `a` by weight `w` (clamped to 1) on the given channels; in place */
 export function mixPose(
   base: PoseMap,
@@ -52,10 +67,7 @@ export function mixPose(
   if (weight <= 0) {
     return base;
   }
-  const amount = Math.min(1, weight);
-  for (const k of chans) {
-    base[k] += (over[k] - base[k]) * amount;
-  }
+  easePose(base, over, Math.min(1, weight), chans);
   return base;
 }
 
