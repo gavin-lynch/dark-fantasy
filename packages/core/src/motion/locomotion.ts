@@ -5,7 +5,7 @@
 // a captain's carry pace — are the title's. Everything here is three.js-free.
 import { decay } from "../anim/feel.ts";
 import type { Vec3 } from "../math/vec3.ts";
-import { damp, wrapA } from "../math/scalar.ts";
+import { clamp, damp, wrapA } from "../math/scalar.ts";
 
 /** where on the body a contact sits: under the feet, on the crown, or beside */
 export type Band = "feet" | "head" | "side";
@@ -113,6 +113,14 @@ export const turnToward = (
   rate: number,
   dt: number
 ) => facing + wrapA(Math.atan2(x, z) - facing) * damp(rate, dt);
+
+/** a heading turned toward the heading `target` at no more than `rate` radians a second */
+export const turnAt = (
+  facing: number,
+  target: number,
+  rate: number,
+  dt: number
+) => facing + clamp(wrapA(target - facing), -rate * dt, rate * dt);
 
 /** a contact's band from its height above the feet on a body `height` tall */
 export function contactBand(heightAbove: number, height: number): Band {

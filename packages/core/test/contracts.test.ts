@@ -14,6 +14,7 @@ import {
   contactBand,
   jumpGate,
   stickWish,
+  turnAt,
   turnToward,
 } from "../src/motion/locomotion.ts";
 import { damp, lerp, wrapA } from "../src/math/scalar.ts";
@@ -320,6 +321,12 @@ describe("locomotion", () => {
   test("turnToward eases the heading", () => {
     expect(turnToward(0, 1, 0, 0, 1)).toBe(0);
     expect(turnToward(0, 1, 0, 1e9, 1)).toBeCloseTo(Math.PI / 2);
+  });
+
+  test("turnAt turns at most rate·dt, the short way round", () => {
+    expect(turnAt(0, 1, 2, 0.1)).toBeCloseTo(0.2);
+    expect(turnAt(0, 0.05, 2, 0.1)).toBeCloseTo(0.05);
+    expect(turnAt(3, -3, 2, 0.1)).toBeCloseTo(3.2);
   });
 
   test("contactBand splits feet, side and head", () => {

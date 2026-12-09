@@ -4,6 +4,7 @@
 // leaving a wake. Swim out near it and it stalks you, then charges and bites, and backs off before it tries again.
 // All low-poly and flat shaded, painted in code, seen through the half-clear water.
 
+import { turnAt } from "@df/core/motion/locomotion.ts";
 import { damp, wrapA } from "@df/core/math/scalar.ts";
 import { mat } from "@df/render/material/material.ts";
 import { ps1Texture } from "@df/render/material/psx.ts";
@@ -645,10 +646,7 @@ export class Fish {
       tgt.set(tgt.x * 0.7, 0, Math.max(tgt.z, 40));
     }
     const want = Math.atan2(tgt.x - shark.p.x, tgt.z - shark.p.z);
-    shark.yaw += Math.max(
-      -1.6 * dt,
-      Math.min(1.6 * dt, wrapA(want - shark.yaw))
-    );
+    shark.yaw = turnAt(shark.yaw, want, 1.6, dt);
     shark.p.x += Math.sin(shark.yaw) * speed * dt;
     shark.p.z += Math.cos(shark.yaw) * speed * dt;
     if (!this.wet(shark.p, 1.8)) {
