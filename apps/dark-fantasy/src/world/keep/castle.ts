@@ -4,7 +4,7 @@
 // keep.ts's), and the courtyard with its well, braziers, cart, hay, weapon rack, training dummy and
 // statues. KEEP's coordinates are the keep's footprint; everything else reads them from there.
 import type { Site } from "@df/runtime/world/site.ts";
-import { solidBox } from "@df/runtime/world/solid.ts";
+import { solidBox, solids } from "@df/runtime/world/solid.ts";
 import * as THREE from "three";
 import { add, cross, norm } from "@df/core/math/vec3.ts";
 import type { Builder } from "@df/render/mesh/builder.ts";
@@ -14,7 +14,7 @@ import { brazier, cart, statue } from "../shared/furniture.ts";
 import { decal } from "@df/render/mesh/decal.ts";
 import { rbox } from "@df/render/mesh/shapes.ts";
 import { archSpandrels, GLOW } from "../shared/structures.ts";
-import type { BoxOpts, FireSpot, Point3 } from "../shared/types.ts";
+import type { FireSpot, Point3 } from "../shared/types.ts";
 import { ringAngle, steps } from "@df/core/math/ring.ts";
 
 // one outer face of the curtain wall: its run along `axis`, the fixed coordinate across it, and which way is out
@@ -40,29 +40,11 @@ export function castle(site: Site, fires: FireSpot[]) {
   const { level: builder, twoSided, decals, world } = site;
   const { X: halfWidth, ZS: southZ, ZN: northZ, T: wallThick } = KEEP,
     top = KEEP_Y + 10;
-  const cast = (
-    x0: number,
-    y0: number,
-    z0: number,
-    x1: number,
-    y1: number,
-    z1: number,
-    scale = 3,
-    under = false,
-    opts: BoxOpts = {}
-  ) => {
-    builder.box(x0, y0, z0, x1, y1, z1, {
-      tiles: { side: "castle", top: "castleTop", bottom: "castleTop" },
-      scale,
-      skip: under ? [] : ["bottom"],
-    });
-    if (opts.solid !== false) {
-      world.box(x0, y0, z0, x1, y1, z1, {
-        cast: opts.cast ?? true,
-        house: opts.house ?? null,
-      });
-    }
-  };
+  const cast = solids(builder, world, {
+    tiles: { side: "castle", top: "castleTop", bottom: "castleTop" },
+    scale: 3,
+    skip: ["bottom"],
+  });
   const deco = (
     x0: number,
     y0: number,
@@ -80,7 +62,9 @@ export function castle(site: Site, fires: FireSpot[]) {
     // --- the curtain walls ---
     cast(-halfWidth, KEEP_Y - 5, southZ - wallThick, -2.8, top, southZ);
     cast(2.8, KEEP_Y - 5, southZ - wallThick, halfWidth, top, southZ);
-    cast(-2.8, KEEP_Y + 6.5, southZ - wallThick, 2.8, top, southZ, 3, true);
+    cast(-2.8, KEEP_Y + 6.5, southZ - wallThick, 2.8, top, southZ, {
+      skip: [],
+    });
     cast(-halfWidth, KEEP_Y - 5, northZ, halfWidth, top, northZ + wallThick);
     const westGateZ = -96,
       wg0 = westGateZ - 2.6,
@@ -101,16 +85,9 @@ export function castle(site: Site, fires: FireSpot[]) {
       top,
       southZ - wallThick
     );
-    cast(
-      -halfWidth,
-      KEEP_Y + 5.5,
-      wg0,
-      -halfWidth + wallThick,
-      top,
-      wg1,
-      3,
-      true
-    );
+    cast(-halfWidth, KEEP_Y + 5.5, wg0, -halfWidth + wallThick, top, wg1, {
+      skip: [],
+    });
     cast(
       halfWidth - wallThick,
       KEEP_Y - 5,
@@ -193,9 +170,7 @@ export function castle(site: Site, fires: FireSpot[]) {
         Math.max(ax, bx),
         top + 1.3,
         Math.max(az, bz),
-        2,
-        false,
-        { cast: false }
+        { scale: 2, cast: false }
       );
     };
     for (const edge of edges) {
@@ -256,19 +231,10 @@ export function castle(site: Site, fires: FireSpot[]) {
         if (stairGap(midX, midZ)) {
           continue;
         }
-        cast(
-          segBox[0],
-          top,
-          segBox[1],
-          segBox[2],
-          top + 0.9,
-          segBox[3],
-          2,
-          false,
-          {
-            cast: false,
-          }
-        );
+        cast(segBox[0], top, segBox[1], segBox[2], top + 0.9, segBox[3], {
+          scale: 2,
+          cast: false,
+        });
       }
     }
   };
@@ -442,35 +408,17 @@ export function castle(site: Site, fires: FireSpot[]) {
         deco(a, KEEP_Y + 13.0, GZ1, a + 0.3, KEEP_Y + 14, GZ1 + 0.4);
       });
       steps(xMin - 0.3, xMax, 1.6, (a) => {
-        cast(
-          a,
-          KEEP_Y + 15,
-          GZ1 - 0.25,
-          a + 0.9,
-          KEEP_Y + 16.4,
-          GZ1 + 0.4,
-          2,
-          false,
-          {
-            cast: false,
-          }
-        );
+        cast(a, KEEP_Y + 15, GZ1 - 0.25, a + 0.9, KEEP_Y + 16.4, GZ1 + 0.4, {
+          scale: 2,
+          cast: false,
+        });
       });
       steps(GZ0 + 0.4, GZ1 - 0.6, 1.6, (a) => {
         const merlonX = side < 0 ? xMin - 0.4 : xMax - 0.3;
-        cast(
-          merlonX,
-          KEEP_Y + 15,
-          a,
-          merlonX + 0.7,
-          KEEP_Y + 16.4,
-          a + 0.9,
-          2,
-          false,
-          {
-            cast: false,
-          }
-        );
+        cast(merlonX, KEEP_Y + 15, a, merlonX + 0.7, KEEP_Y + 16.4, a + 0.9, {
+          scale: 2,
+          cast: false,
+        });
       });
     };
     const gateTower = (side: number) => {
@@ -512,7 +460,7 @@ export function castle(site: Site, fires: FireSpot[]) {
     for (const side of [-1, 1]) {
       gateTower(side);
     }
-    cast(-2.8, KEEP_Y + 6.5, GZ0, 2.8, KEEP_Y + 15, GZ1, 3, true);
+    cast(-2.8, KEEP_Y + 6.5, GZ0, 2.8, KEEP_Y + 15, GZ1, { skip: [] });
     steps(-2.8, 2.6, 0.9, (a) => {
       deco(a + 0.1, KEEP_Y + 13.0, GZ1, a + 0.4, KEEP_Y + 14, GZ1 + 0.4);
     });
@@ -582,19 +530,10 @@ export function castle(site: Site, fires: FireSpot[]) {
       cast(WX0, KEEP_Y - 6, zMin, WX1, KEEP_Y + 13, zMax);
       deco(WX0 - 0.4, KEEP_Y + 12, zMin - 0.4, WX1, KEEP_Y + 13, zMax + 0.4);
       steps(zMin - 0.3, zMax, 1.5, (a) => {
-        cast(
-          WX0 - 0.4,
-          KEEP_Y + 13,
-          a,
-          WX0 + 0.3,
-          KEEP_Y + 14.3,
-          a + 0.8,
-          2,
-          false,
-          {
-            cast: false,
-          }
-        );
+        cast(WX0 - 0.4, KEEP_Y + 13, a, WX0 + 0.3, KEEP_Y + 14.3, a + 0.8, {
+          scale: 2,
+          cast: false,
+        });
       });
       steps(zMin + 0.4, zMax - 0.3, 0.9, (a) => {
         deco(WX0 - 0.4, KEEP_Y + 11, a, WX0, KEEP_Y + 12, a + 0.3);
@@ -624,21 +563,12 @@ export function castle(site: Site, fires: FireSpot[]) {
     ]) {
       westTower(zMin, zMax);
     }
-    cast(WX0, KEEP_Y + 5.5, wg0, WX1, KEEP_Y + 13, wg1, 3, true);
+    cast(WX0, KEEP_Y + 5.5, wg0, WX1, KEEP_Y + 13, wg1, { skip: [] });
     steps(wg0, wg1 - 0.5, 1.5, (z) => {
-      cast(
-        WX0 - 0.4,
-        KEEP_Y + 13,
-        z + 0.2,
-        WX0 + 0.3,
-        KEEP_Y + 14.3,
-        z + 1.0,
-        2,
-        false,
-        {
-          cast: false,
-        }
-      );
+      cast(WX0 - 0.4, KEEP_Y + 13, z + 0.2, WX0 + 0.3, KEEP_Y + 14.3, z + 1.0, {
+        scale: 2,
+        cast: false,
+      });
     });
     deco(WX0 - 0.4, KEEP_Y + 12, wg0, WX0, KEEP_Y + 13, wg1);
     const westArch = (faceX: number, normalX: number) => {
@@ -742,7 +672,9 @@ export function castle(site: Site, fires: FireSpot[]) {
       [bx0, bz1 - 0.9],
       [bx1 - 0.9, bz1 - 0.9],
     ]) {
-      cast(px, KEEP_Y + 17, pz, px + 0.9, KEEP_Y + 22.6, pz + 0.9, 2);
+      cast(px, KEEP_Y + 17, pz, px + 0.9, KEEP_Y + 22.6, pz + 0.9, {
+        scale: 2,
+      });
     }
     cast(
       bx0 - 0.3,
@@ -751,8 +683,7 @@ export function castle(site: Site, fires: FireSpot[]) {
       bx1 + 0.3,
       KEEP_Y + 23.4,
       bz1 + 0.3,
-      2,
-      true
+      { scale: 2, skip: [] }
     );
     builder.prism(bcx, bcz, KEEP_Y + 23.4, KEEP_Y + 30.5, 4.2, 0.0, 4, {
       tile: "roofTeal",

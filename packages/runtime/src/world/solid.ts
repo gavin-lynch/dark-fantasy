@@ -23,3 +23,23 @@ export function solidBox(
   mesh.box(x0, y0, z0, x1, y1, z1, meshOpts);
   world.box(x0, y0, z0, x1, y1, z1, { solid, cast, house });
 }
+
+/** a solid-box maker with a run's shared options set once (the masonry's
+ * tiles, scale, skip and house); each box may override any of them. No
+ * collider at all is `{ solid: false, cast: false }`. */
+export const solids =
+  (
+    mesh: Pick<Builder, "box">,
+    world: Pick<World, "box">,
+    defaults: SolidOpts
+  ) =>
+  (
+    x0: number,
+    y0: number,
+    z0: number,
+    x1: number,
+    y1: number,
+    z1: number,
+    opts: SolidOpts = {}
+  ) =>
+    solidBox(mesh, world, x0, y0, z0, x1, y1, z1, { ...defaults, ...opts });

@@ -3,7 +3,7 @@
 // over the doors. HALL's coordinates are the room's footprint (keep.ts's great doors read them too).
 import type { PointLight } from "@df/core/world/data.ts";
 import type { Site } from "@df/runtime/world/site.ts";
-import { solidBox } from "@df/runtime/world/solid.ts";
+import { solidBox, solids } from "@df/runtime/world/solid.ts";
 import * as THREE from "three";
 import { KEEP_Y } from "../../content/heights.ts";
 import { brazier } from "../shared/furniture.ts";
@@ -33,22 +33,12 @@ export function keepHall(site: Site, fires: FireSpot[]) {
   const { x0, x1, z0, z1, wall, ceil, KT: keepTop, door, doorH } = HALL,
     houseId = 2,
     ids = { s: 11, n: 12, e: 13, w: 14, roof: 15 };
-  const cast = (
-    a0: number,
-    y0: number,
-    b0: number,
-    a1: number,
-    y1: number,
-    b1: number,
-    under = false
-  ) => {
-    solidBox(builder, world, a0, y0, b0, a1, y1, b1, {
-      tiles: { side: "castle", top: "castleTop", bottom: "planks" },
-      scale: 3,
-      skip: under ? [] : ["bottom"],
-      house: houseId,
-    });
-  };
+  const cast = solids(builder, world, {
+    tiles: { side: "castle", top: "castleTop", bottom: "planks" },
+    scale: 3,
+    skip: ["bottom"],
+    house: houseId,
+  });
   const deco = (
     a0: number,
     y0: number,
@@ -71,7 +61,7 @@ export function keepHall(site: Site, fires: FireSpot[]) {
     fadeAll(ids.s);
     cast(x0, KEEP_Y - 1, z1 - wall, -door, ceil, z1);
     cast(door, KEEP_Y - 1, z1 - wall, x1, ceil, z1);
-    cast(-door, doorH, z1 - wall, door, ceil, z1, true);
+    cast(-door, doorH, z1 - wall, door, ceil, z1, { skip: [] });
     // the door arch, front and back, and its soffit
     for (const [faceZ, normalZ] of [
       [z1, 1],
@@ -160,7 +150,7 @@ export function keepHall(site: Site, fires: FireSpot[]) {
   const kUpper = () => {
     // the upper keep, its battlements, turrets, spire and windows: all one fade group with the hall's ceiling
     fadeAll(ids.roof);
-    cast(x0, ceil, z0, x1, keepTop, z1, true);
+    cast(x0, ceil, z0, x1, keepTop, z1, { skip: [] });
     deco(x0 - 0.35, keepTop - 1.2, z0 - 0.35, x1 + 0.35, keepTop, z1 + 0.35);
     steps(x0 + 1.6, x1 - 2.0, 1.8, (a) => {
       builder.box(a, keepTop, z1 - 0.2, a + 0.9, keepTop + 1.2, z1 + 0.35, {

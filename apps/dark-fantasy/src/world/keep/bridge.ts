@@ -2,6 +2,7 @@
 // deck with edge walls, lamp posts, and the approach that lands at the keep's west gate. BRIDGE's numbers
 // are the span; the west gate towers themselves are castle.ts's.
 import type { Site } from "@df/runtime/world/site.ts";
+import { solids } from "@df/runtime/world/solid.ts";
 import { norm } from "@df/core/math/vec3.ts";
 import { KEEP_Y } from "../../content/heights.ts";
 import { brazier, deco2 } from "../shared/furniture.ts";
@@ -27,25 +28,11 @@ export function gorgeBridge(site: Site, fires: FireSpot[]) {
     zMax = z + halfWidth,
     deck = KEEP_Y,
     under = deck - 1.3;
-  const cast = (
-    fromX: number,
-    fromY: number,
-    fromZ: number,
-    toX: number,
-    toY: number,
-    toZ: number,
-    scale = 3,
-    solid = true
-  ) => {
-    builder.box(fromX, fromY, fromZ, toX, toY, toZ, {
-      tiles: { side: "castle", top: "castleTop" },
-      scale,
-      skip: ["bottom"],
-    });
-    if (solid) {
-      world.box(fromX, fromY, fromZ, toX, toY, toZ);
-    }
-  };
+  const cast = solids(builder, world, {
+    tiles: { side: "castle", top: "castleTop" },
+    scale: 3,
+    skip: ["bottom"],
+  });
   cast(x0, under, zMin, x1, deck, zMax);
   const bDeck = () => {
     builder.box(x0, under - 0.01, zMin, x1, under, zMax, {
@@ -56,7 +43,7 @@ export function gorgeBridge(site: Site, fires: FireSpot[]) {
       [zMin, zMin + 0.45],
       [zMax - 0.45, zMax],
     ]) {
-      cast(x0, deck, wallZ0, x1, deck + 0.95, wallZ1, 2);
+      cast(x0, deck, wallZ0, x1, deck + 0.95, wallZ1, { scale: 2 });
       builder.box(
         x0,
         deck + 0.95,
@@ -238,18 +225,13 @@ export function gorgeBridge(site: Site, fires: FireSpot[]) {
         z + side * (halfWidth + 0.05) + (side > 0 ? 1.3 : 0)
       );
     }
-    cast(x0 - 1.4, deck + 5.0, zMin - 1.3, x0, deck + 6.4, zMax + 1.3, 3);
+    cast(x0 - 1.4, deck + 5.0, zMin - 1.3, x0, deck + 6.4, zMax + 1.3);
     steps(zMin - 1.3, zMax + 1.2, 1.4, (merlonZ) => {
-      cast(
-        x0 - 1.4,
-        deck + 6.4,
-        merlonZ,
-        x0,
-        deck + 7.4,
-        merlonZ + 0.8,
-        2,
-        false
-      );
+      cast(x0 - 1.4, deck + 6.4, merlonZ, x0, deck + 7.4, merlonZ + 0.8, {
+        scale: 2,
+        solid: false,
+        cast: false,
+      });
     });
     for (const facing of [1, -1]) {
       decal(
