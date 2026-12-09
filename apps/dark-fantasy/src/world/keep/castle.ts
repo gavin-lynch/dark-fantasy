@@ -7,7 +7,7 @@ import type { World } from "@df/sim/world.ts";
 import { KEEP_Y } from "../../content/heights.ts";
 import { brazier, cart, decal, statue } from "../shared/furniture.ts";
 import { rbox } from "../shared/shapes.ts";
-import { GLOW } from "../shared/structures.ts";
+import { archSpandrels, GLOW } from "../shared/structures.ts";
 import type { BoxOpts, FireSpot, Vec3 } from "../shared/types.ts";
 
 // one outer face of the curtain wall: its run along `axis`, the fixed coordinate across it, and which way is out
@@ -511,45 +511,19 @@ export function castle(site: Site, fires: FireSpot[]) {
     }
     deco(-2.8, KEEP_Y + 14, GZ1, 2.8, KEEP_Y + 15, GZ1 + 0.4);
     // the pointed arch: spandrels in the top corners of the opening, front and back
-    const archSpandrels = (
-      faceZ: number,
-      normalZ: number,
-      openHalfW: number,
-      springY: number,
-      apexY: number
-    ) => {
-      for (const side of [-1, 1]) {
-        const pts: Vec3[] = [];
-        for (let i = 0; i <= 7; i += 1) {
-          const t = i / 7,
-            sweep = (Math.PI / 2) * 0.86;
-          pts.push([
-            side *
-              (openHalfW -
-                (openHalfW * (1 - Math.cos(t * sweep))) /
-                  (1 - Math.cos(sweep))),
-            springY +
-              ((apexY - springY) * Math.sin(t * sweep)) / Math.sin(sweep),
-            faceZ + normalZ * 0.01,
-          ]);
-        }
-        const corner = [side * openHalfW, apexY, faceZ + normalZ * 0.01];
-        for (let i = 0; i < 7; i += 1) {
-          builder.tri(
-            corner,
-            pts[i],
-            pts[i + 1],
-            [corner[0] / 3, corner[1] / 3],
-            [pts[i][0] / 3, pts[i][1] / 3],
-            [pts[i + 1][0] / 3, pts[i + 1][1] / 3],
-            "castle",
-            { want: [0, 0, normalZ] }
-          );
-        }
-      }
-    };
-    archSpandrels(GZ1, 1, 2.8, KEEP_Y + 3.9, KEEP_Y + 6.5);
-    archSpandrels(southZ - wallThick, -1, 2.8, KEEP_Y + 3.9, KEEP_Y + 6.5);
+    const gateSpandrels = (faceZ: number, normalZ: number) =>
+      archSpandrels(builder, {
+        faceZ,
+        normalZ,
+        halfW: 2.8,
+        springY: KEEP_Y + 3.9,
+        rise: KEEP_Y + 6.5 - (KEEP_Y + 3.9),
+        cornerY: KEEP_Y + 6.5,
+        sweep: 0.86,
+        uvScale: 3,
+      });
+    gateSpandrels(GZ1, 1);
+    gateSpandrels(southZ - wallThick, -1);
     twoSided.patch(
       [-2.8, KEEP_Y + 3.4, southZ + 2.4],
       [2.8, KEEP_Y + 3.4, southZ + 2.4],

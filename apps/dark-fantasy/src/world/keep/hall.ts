@@ -3,7 +3,7 @@ import { solidBox } from "@df/runtime/world/solid.ts";
 import * as THREE from "three";
 import { KEEP_Y } from "../../content/heights.ts";
 import { brazier, decal } from "../shared/furniture.ts";
-import { GLOW } from "../shared/structures.ts";
+import { archSpandrels, GLOW } from "../shared/structures.ts";
 import type { FireSpot, Vec3 } from "../shared/types.ts";
 
 // a point light baked into the hall's room
@@ -79,36 +79,16 @@ export function keepHall(site: Site, fires: FireSpot[]) {
       [z1, 1],
       [z1 - wall, -1],
     ]) {
-      for (const side of [-1, 1]) {
-        const pts: Vec3[] = [];
-        for (let i = 0; i <= 7; i += 1) {
-          const frac = i / 7,
-            arcAngle = (Math.PI / 2) * 0.86;
-          pts.push([
-            side *
-              (door -
-                (door * (1 - Math.cos(frac * arcAngle))) /
-                  (1 - Math.cos(arcAngle))),
-            KEEP_Y +
-              4.4 +
-              (1.6 * Math.sin(frac * arcAngle)) / Math.sin(arcAngle),
-            faceZ + normalZ * 0.01,
-          ]);
-        }
-        const corner = [side * door, doorH, faceZ + normalZ * 0.01];
-        for (let i = 0; i < 7; i += 1) {
-          builder.tri(
-            corner,
-            pts[i],
-            pts[i + 1],
-            [corner[0] / 3, corner[1] / 3],
-            [pts[i][0] / 3, pts[i][1] / 3],
-            [pts[i + 1][0] / 3, pts[i + 1][1] / 3],
-            "castle",
-            { want: [0, 0, normalZ] }
-          );
-        }
-      }
+      archSpandrels(builder, {
+        faceZ,
+        normalZ,
+        halfW: door,
+        springY: KEEP_Y + 4.4,
+        rise: 1.6,
+        cornerY: doorH,
+        sweep: 0.86,
+        uvScale: 3,
+      });
     }
   };
   kWalls();

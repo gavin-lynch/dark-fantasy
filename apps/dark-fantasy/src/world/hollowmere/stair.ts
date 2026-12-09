@@ -1,10 +1,11 @@
+import { archSpandrels } from "../shared/structures.ts";
 import type { Site } from "../site.ts";
 import { solidBox } from "@df/runtime/world/solid.ts";
 import * as THREE from "three";
 import type { Builder } from "@df/render/mesh/builder.ts";
 import type { World } from "@df/sim/world.ts";
 import { brazier, decal, lamp, statue } from "../shared/furniture.ts";
-import type { FireSpot, Vec3 } from "../shared/types.ts";
+import type { FireSpot } from "../shared/types.ts";
 import { KEEP_Y } from "../../content/heights.ts";
 import { FLIGHTS, STAIR, STAIR_TOP } from "./terrain.ts";
 
@@ -177,33 +178,16 @@ export function pilgrimGate(
     [gz1, 1],
     [gz0, -1],
   ]) {
-    for (const side of [-1, 1]) {
-      const pts: Vec3[] = [];
-      for (let i = 0; i <= 7; i += 1) {
-        const frac = i / 7,
-          sweep = (Math.PI / 2) * 0.8;
-        pts.push([
-          side *
-            (5.0 -
-              (5.0 * (1 - Math.cos(frac * sweep))) / (1 - Math.cos(sweep))),
-          4.3 + (1.4 * Math.sin(frac * sweep)) / Math.sin(sweep),
-          faceZ + normalZ * 0.01,
-        ]);
-      }
-      const corner = [side * 5.0, 5.7, faceZ + normalZ * 0.01];
-      for (let i = 0; i < 7; i += 1) {
-        builder.tri(
-          corner,
-          pts[i],
-          pts[i + 1],
-          [corner[0] / 2, corner[1] / 2],
-          [pts[i][0] / 2, pts[i][1] / 2],
-          [pts[i + 1][0] / 2, pts[i + 1][1] / 2],
-          "castle",
-          { want: [0, 0, normalZ] }
-        );
-      }
-    }
+    archSpandrels(builder, {
+      faceZ,
+      normalZ,
+      halfW: 5.0,
+      springY: 4.3,
+      rise: 1.4,
+      cornerY: 5.7,
+      sweep: 0.8,
+      uvScale: 2,
+    });
   }
   for (const side of [-1, 1]) {
     decal(

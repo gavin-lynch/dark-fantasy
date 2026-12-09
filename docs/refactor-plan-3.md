@@ -144,9 +144,14 @@ geometry → joint tree → pose map → per-frame animation.
   after firing. Adopting it changes behaviour — a separate commit if wanted.
 - **Arrive / wander / leash.** The copies differ in their edge cases
   (`gap > 0.05` vs `gap || 1`) and constants; one helper changes some of them.
-- **One arch.** The rise is computed in one copy and written as 2.1 in
+- **One arch.** The spandrels of the three openings centred on x = 0 (the
+  keep's gate, the hall door, the pilgrim gate) are one `archSpandrels`. The
+  other arches stay: the rise is computed in one copy and written as 2.1 in
   another (they differ in the last bit), a centre offset turns `-0` into
-  `+0`, and the sweeps (0.86 / 0.8) and UV divisors differ.
+  `+0`, and the UV divisors differ.
+- **The local `cast` helpers** (castle, hall, bridge). Their tile sets, scale
+  defaults and collider flags differ, and the castle's passes `house: null`
+  where the others leave it out (`level.json` can tell them apart).
 - **`solidBox` beyond adjacent pairs.** The other mesh/collider pairs differ
   in extent or are split by other code; folding them moves geometry.
 - **`ring` / `along`.** The copies write the angle three ways — `(k·π)/4`,
