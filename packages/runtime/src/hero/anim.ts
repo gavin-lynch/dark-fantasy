@@ -23,6 +23,7 @@ import {
   zero,
 } from "@df/core/hero/poses.ts";
 import type { HeroRig } from "./rig.ts";
+import { Timer } from "@df/core/time/timer.ts";
 
 type HeroIdleAction = "stretch" | "shade" | "tap" | "gauntlet" | "shrug" | null;
 
@@ -44,7 +45,8 @@ export class HeroAnim {
   actionT: number;
   action: HeroIdleAction;
   airTime: number;
-  blinkT: number;
+  /** to the next blink; under 0.12 s left, the eyes are shut */
+  blink: Timer;
   capeAccel: THREE.Vector2;
   capeVel: THREE.Vector2;
   celebrate: number;
@@ -55,7 +57,7 @@ export class HeroAnim {
   headVel: THREE.Vector3;
   idleT: number;
   leadLeg: number;
-  look: { y: number; x: number; ty: number; tx: number; next: number };
+  look: { y: number; x: number; ty: number; tx: number; next: Timer };
   nextAct: number;
   phase: number;
   prevHead: THREE.Vector3;
@@ -75,8 +77,14 @@ export class HeroAnim {
     this.action = null;
     this.actionT = 0;
     this.nextAct = 5 + Math.random() * 3;
-    this.look = { y: 0, x: 0, ty: 0, tx: 0, next: 1 };
-    this.blinkT = 2;
+    this.look = {
+      y: 0,
+      x: 0,
+      ty: 0,
+      tx: 0,
+      next: new Timer(() => 1.4 + Math.random() * 2.6, 1, { strict: true }),
+    };
+    this.blink = new Timer(() => 2.5 + Math.random() * 4, 2, { strict: true });
     this.forceExpr = null;
     this.celebrate = 0;
     this.wasGrounded = true;
@@ -150,9 +158,7 @@ export class HeroAnim {
         this.forceExpr = null;
       }
     }
-    this.look.next -= dt;
-    if (this.look.next < 0) {
-      this.look.next = 1.4 + Math.random() * 2.6;
+    if (this.look.next.tick(dt)) {
       this.look.ty = (Math.random() - 0.5) * 1.1;
       this.look.tx = (Math.random() - 0.6) * 0.22;
     }
@@ -513,12 +519,9 @@ export class HeroAnim {
     if (this.forceExpr !== null) {
       expr = this.forceExpr;
     }
-    this.blinkT -= dt;
-    if (this.blinkT < 0) {
-      this.blinkT = 2.5 + Math.random() * 4;
-    }
+    this.blink.tick(dt);
     if (
-      this.blinkT < 0.12 &&
+      this.blink.t < 0.12 &&
       (expr === EXPR.neutral || expr === EXPR.determined)
     ) {
       expr = EXPR.blink;

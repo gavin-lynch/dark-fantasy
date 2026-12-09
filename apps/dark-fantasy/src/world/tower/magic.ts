@@ -20,6 +20,7 @@ import type { Sfx } from "../../presentation/sfx.ts";
 import type { GameState, Npc } from "../../shell/types.ts";
 import type { Level } from "../level.ts";
 import { placeAt } from "../shared/mesh.ts";
+import { Timer } from "@df/core/time/timer.ts";
 
 /** Osric: a villager who always carries his staff and its flare, and remembers his last heal */
 export type Wizard = Npc & Required<Pick<Npc, "staff" | "flare" | "healT">>;
@@ -451,8 +452,8 @@ export function createMagic({ scene, tower, fx, sfx, wizard }: MagicDeps) {
     new THREE.Mesh(new THREE.IcosahedronGeometry(0.4, 0), glow("#ffe090", 0.3))
   );
   starGlow.position.copy(tower.doorStar);
-  let spellT = 3,
-    flash = 0;
+  const spell = new Timer(() => 5 + Math.random() * 3, 3, { strict: true });
+  let flash = 0;
   // the three orbs and the books circle the wizard
   const circleOrbs = (time: number, speed: number) => {
     orbs.forEach((orb, i) => {
@@ -488,29 +489,25 @@ export function createMagic({ scene, tower, fx, sfx, wizard }: MagicDeps) {
   const castSpell = (dt: number, talking: boolean, knight: THREE.Vector3) => {
     // the spell: every few seconds (unless he's talking to you): the staff flares, sparks spiral up, a chime
     flash = decay(flash, 1.6, dt);
-    if (!talking) {
-      spellT -= dt;
-      if (spellT < 0) {
-        spellT = 5 + Math.random() * 3;
-        flash = 1;
-        const top = stand.clone().add(new THREE.Vector3(0, 2.2, 0));
-        fx(top, "#b8a0ff", 16, {
-          speed: 1.8,
-          up: 3.2,
-          size: 0.09,
-          life: 1.0,
-          grav: -1.5,
-        });
-        fx(top, "#7af0ff", 10, {
-          speed: 1.2,
-          up: 4,
-          size: 0.07,
-          life: 1.2,
-          grav: -2,
-        });
-        if (knight.distanceTo(stand) < 16) {
-          sfx.spell();
-        }
+    if (!talking && spell.tick(dt)) {
+      flash = 1;
+      const top = stand.clone().add(new THREE.Vector3(0, 2.2, 0));
+      fx(top, "#b8a0ff", 16, {
+        speed: 1.8,
+        up: 3.2,
+        size: 0.09,
+        life: 1.0,
+        grav: -1.5,
+      });
+      fx(top, "#7af0ff", 10, {
+        speed: 1.2,
+        up: 4,
+        size: 0.07,
+        life: 1.2,
+        grav: -2,
+      });
+      if (knight.distanceTo(stand) < 16) {
+        sfx.spell();
       }
     }
   };

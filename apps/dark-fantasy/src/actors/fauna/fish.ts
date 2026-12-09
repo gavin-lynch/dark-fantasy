@@ -14,6 +14,7 @@ import type { World } from "@df/sim/world.ts";
 import type { Player } from "../player/player.ts";
 import type { Sfx } from "../../presentation/sfx.ts";
 import { arriveVel, turnEase } from "@df/core/motion/steer.ts";
+import { Timer } from "@df/core/time/timer.ts";
 
 type SkinPainter = (
   x: number,
@@ -304,7 +305,8 @@ interface Minnow extends FishActor {
 interface Carp extends FishActor {
   home: THREE.Vector3;
   tgt: THREE.Vector3;
-  t: number;
+  /** the next new spot */
+  timer: Timer;
 }
 
 type SplashFn = (pos: THREE.Vector3, big: boolean) => void;
@@ -350,7 +352,7 @@ interface Shark {
   th: number;
   state: "patrol" | "stalk" | "charge" | "retreat";
   st: number;
-  wakeT: number;
+  wake: Timer;
   ph: number;
   jaw: number;
   away?: THREE.Vector3;
@@ -359,7 +361,7 @@ interface Shark {
 export class Fish {
   world: World;
   carp: Carp[];
-  leapT: number;
+  leapTimer: Timer;
   player: Player;
   ripple: RippleFn | null;
   scene: THREE.Scene;
@@ -381,7 +383,9 @@ export class Fish {
     this.ripple = ripple;
     this.schools = [];
     this.carp = [];
-    this.leapT = 3;
+    this.leapTimer = new Timer(() => 3.5 + Math.random() * 6, 3, {
+      strict: true,
+    });
     const homes = [
       [-8, 22],
       [5, 30],
@@ -436,7 +440,7 @@ export class Fish {
         v: new THREE.Vector3(),
         home: new THREE.Vector3(x, -1.4, z),
         tgt: new THREE.Vector3(x, -1.4, z),
-        t: 0,
+        timer: new Timer(() => 4 + Math.random() * 5, 0, { strict: true }),
         ph: Math.random() * 6,
       });
     }
@@ -449,7 +453,7 @@ export class Fish {
       th: 0,
       state: "patrol",
       st: 0,
-      wakeT: 0,
+      wake: new Timer(0.55, 0, { strict: true }),
       ph: 0,
       jaw: 0,
     };
@@ -546,11 +550,9 @@ export class Fish {
 
   // now and then one leaps (only where someone might see it)
   maybeLeap(dt: number, playerPos: THREE.Vector3) {
-    this.leapT -= dt;
-    if (this.leapT >= 0) {
+    if (!this.leapTimer.tick(dt)) {
       return;
     }
-    this.leapT = 3.5 + Math.random() * 6;
     const school =
         this.schools[Math.trunc(Math.random() * this.schools.length)],
       fish = school.fish[Math.trunc(Math.random() * school.fish.length)];
@@ -571,9 +573,7 @@ export class Fish {
   }
 
   carpStep(carp: Carp, dt: number, t: number) {
-    carp.t -= dt;
-    if (carp.t < 0) {
-      carp.t = 4 + Math.random() * 5;
+    if (carp.timer.tick(dt)) {
       this.carpPickSpot(carp);
     }
     const want = carp.tgt.clone().sub(carp.p),
@@ -661,9 +661,7 @@ export class Fish {
     shark.jaw += ((shark.state === "charge" ? 1 : 0) - shark.jaw) * damp(6, dt);
     mesh.userData.jaw.rotation.x = shark.jaw * 0.5;
     // its fin's wake
-    shark.wakeT -= dt * (speed / 2);
-    if (shark.wakeT < 0) {
-      shark.wakeT = 0.55;
+    if (shark.wake.tick(dt * (speed / 2))) {
       this.ripple?.(
         new THREE.Vector3(
           shark.p.x + Math.sin(shark.yaw) * 0.6,

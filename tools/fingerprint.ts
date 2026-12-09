@@ -5,7 +5,10 @@
 // hashes every scene it drew (matrices, geometry, materials) plus the game
 // state and the 2D canvases. `--save` records the lists as the baseline
 // (tools/.bake/fingerprint/); a plain run compares against it and names the
-// first frame that differs.
+// first frame that differs. `--no-state` leaves the state hash out of the
+// comparison: a change that only reshapes the state (a field renamed, a
+// countdown made a Timer) shows the scenes and canvases identical before
+// the baseline is re-saved.
 import {
   existsSync,
   mkdirSync,
@@ -116,6 +119,15 @@ interface PrintReport {
 
 const args = process.argv.slice(2);
 const save = args.includes("--save");
+const noState = args.includes("--no-state");
+/** frame:scene:state:canvas, the state dropped under --no-state */
+const compared = (line: string | undefined) => {
+  if (!(noState && line)) {
+    return line;
+  }
+  const [frame, scene, , canvas] = line.split(":");
+  return `${frame}:${scene}:${canvas}`;
+};
 const only = args.filter((a) => !a.startsWith("--"));
 const pages = only.length ? PAGES.filter((p) => only.includes(p.name)) : PAGES;
 
@@ -173,10 +185,12 @@ async function print(page: (typeof PAGES)[number]): Promise<boolean> {
     return report.errors.length === 0;
   }
   const want = JSON.parse(readFileSync(file, "utf8")) as string[];
-  const first = want.findIndex((w, i) => w !== report.prints[i]);
+  const first = want.findIndex(
+    (w, i) => compared(w) !== compared(report.prints[i])
+  );
   if (first < 0 && want.length === report.prints.length) {
     console.log(
-      `fingerprint: ${page.name} identical (${want.length} prints, ${report.scenes} scenes)`
+      `fingerprint: ${page.name} identical${noState ? " (state not compared)" : ""} (${want.length} prints, ${report.scenes} scenes)`
     );
     return report.errors.length === 0;
   }

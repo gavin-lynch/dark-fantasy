@@ -7,6 +7,7 @@ import { mat } from "@df/render/material/material.ts";
 import type { World } from "@df/sim/world.ts";
 import { Builder } from "@df/render/mesh/builder.ts";
 import { WATER_Y } from "../../content/heights.ts";
+import { Timer } from "@df/core/time/timer.ts";
 
 /** Everything in main.ts the ambient life needs, passed in explicitly. */
 export interface AmbientDeps {
@@ -139,7 +140,7 @@ export function createAmbient(deps: AmbientDeps) {
     fog: true,
     side: THREE.DoubleSide,
   }); // solid cut-out puffs, dithered as they thin, like the era's sprites
-  let smokeT = 0;
+  const puffTimer = new Timer(0.35, 0, { strict: true });
 
   // wisps: little lights drifting over the graveyard, the gorge and the shore
   const wisps: { m: THREE.Mesh; base: THREE.Vector3; ph: number }[] = [];
@@ -212,9 +213,7 @@ export function createAmbient(deps: AmbientDeps) {
   }
 
   function updateSmoke(dt: number) {
-    smokeT -= dt;
-    if (smokeT < 0) {
-      smokeT = 0.35;
+    if (puffTimer.tick(dt)) {
       for (const chimney of level.chimneys) {
         const puff = new THREE.Mesh(SMOKE_GEO[0], SMOKE_MAT);
         puff.position.set(chimney[0], chimney[1], chimney[2]);
