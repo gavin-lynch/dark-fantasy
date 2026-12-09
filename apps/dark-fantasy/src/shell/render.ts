@@ -73,7 +73,13 @@ export function createRender({
     // under water: blue-green tint, a wavy picture, close murky fog, muffled sound
     const isUnder =
       !paused &&
-      camera.position.y < waveY(camera.position.x, camera.position.z, state.t);
+      camera.position.y <
+        waveY(
+          camera.position.x,
+          camera.position.z,
+          state.t,
+          level.world.waterY
+        );
     if (isUnder !== under) {
       under = isUnder;
       if (isUnder) {

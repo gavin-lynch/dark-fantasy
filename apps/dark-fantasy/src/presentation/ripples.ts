@@ -3,10 +3,14 @@
 import { mat } from "@df/render/material/material.ts";
 import type { MatMesh } from "@df/render/material/material.ts";
 import { waveY } from "@df/sim/water.ts";
+import type { World } from "@df/sim/world.ts";
 import * as THREE from "three";
 import type { Player } from "../actors/player/player.ts";
 
-export function createRipples(scene: THREE.Scene) {
+export function createRipples(
+  scene: THREE.Scene,
+  world: Pick<World, "waterY">
+) {
   const rings: { m: MatMesh; t: number; size: number }[] = [];
   let rippleT = 0;
   const RING_GEO = (() => {
@@ -71,7 +75,8 @@ export function createRipples(scene: THREE.Scene) {
       ring.m.visible = true;
       const progress = ring.t / 1.3;
       ring.m.scale.setScalar(0.25 + progress * ring.size);
-      ring.m.position.y = waveY(ring.m.position.x, ring.m.position.z, t) + 0.02;
+      ring.m.position.y =
+        waveY(ring.m.position.x, ring.m.position.z, t, world.waterY) + 0.02;
       ring.m.material.setColor("#a8d8f0", Math.max(0, 1 - progress) * 0.8);
       if (progress >= 1) {
         scene.remove(ring.m);

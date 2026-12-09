@@ -162,7 +162,7 @@ const villagerAI = createVillagerAI({
   finaleT: () => finale.t(),
 });
 
-const ripples = createRipples(scene);
+const ripples = createRipples(scene, world);
 const { ripple } = ripples;
 
 // ---------- life in the mere: schools of little fish, big carp, and a shark further out (actors/fauna/fish.ts) ----------
