@@ -166,19 +166,11 @@ function segDist(
 }
 function pathDist(x: number, z: number) {
   let best = 99;
+  const nearer = (dist: number) => {
+    best = Math.min(best, dist);
+  };
   for (const polyline of PATHS) {
-    for (let i = 0; i < polyline.length - 1; i += 1) {
-      const [ax, az] = polyline[i],
-        [bx, bz] = polyline[i + 1],
-        vx = bx - ax,
-        vz = bz - az;
-      const t = clamp(
-        ((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz),
-        0,
-        1
-      );
-      best = Math.min(best, Math.hypot(x - ax - vx * t, z - az - vz * t));
-    }
+    segDist(x, z, polyline, nearer);
   }
   return best;
 }
