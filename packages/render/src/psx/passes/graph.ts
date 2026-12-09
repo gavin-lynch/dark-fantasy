@@ -18,6 +18,7 @@ import { CRT, LOOKS } from "../presets/looks.ts";
 import { CRT_UNIFORMS, GLOW_BLUR } from "./constants.ts";
 import { dialectFlip } from "./dialect.ts";
 import { fullTri } from "./fullscreen.ts";
+import { fitView, glowTarget } from "./layout.ts";
 import {
   glBlitPass,
   glBlurPass,
@@ -221,16 +222,8 @@ export class PSXFrame {
     }
 
     this.glowSize = new THREE.Vector2(internalW / 2, internalH / 2);
-    const grt = () =>
-      new THREE.WebGLRenderTarget(this.glowSize.x, this.glowSize.y, {
-        minFilter: THREE.LinearFilter,
-        magFilter: THREE.LinearFilter,
-        depthBuffer: false,
-        generateMipmaps: false,
-        colorSpace: THREE.NoColorSpace,
-      });
-    this.glowA = grt();
-    this.glowB = grt();
+    this.glowA = glowTarget(this.glowSize);
+    this.glowB = glowTarget(this.glowSize);
     // the tsl pass graph defers to buildTslPasses (first awaited frame):
     // its sample-flip law depends on the backend init() chooses, and the
     // glow ring (bright→A, H blur A→B, V blur B→C) plus the
@@ -282,17 +275,7 @@ export class PSXFrame {
     this.quantMat = quant.material;
     this.quantState = quant.state as unknown as Record<string, THREE.IUniform>;
     this.quantScene = fullTri(this.quantMat);
-    const glowC = new THREE.WebGLRenderTarget(
-      this.glowSize.x,
-      this.glowSize.y,
-      {
-        minFilter: THREE.LinearFilter,
-        magFilter: THREE.LinearFilter,
-        depthBuffer: false,
-        generateMipmaps: false,
-        colorSpace: THREE.NoColorSpace,
-      }
-    );
+    const glowC = glowTarget(this.glowSize);
     (this as unknown as { glowC: THREE.WebGLRenderTarget }).glowC = glowC;
     const bright = tslBrightPass(
       this.glowSize,
@@ -382,25 +365,8 @@ export class PSXFrame {
     const outW = Math.max(1, Math.round(width));
     const outH = Math.max(1, Math.round(height));
     this.out.set(outW, outH);
-    let viewW = outW;
-    let viewH = Math.round((outW * 3) / 4);
-    if (viewH > outH) {
-      viewH = outH;
-      viewW = Math.round((outH * 4) / 3);
-    }
-    let y = Math.floor((outH - viewH) / 2);
-    if (this.tall && outH > outW) {
-      const reserved = this.reserve?.() || { top: 0, bottom: 0 };
-      const room =
-        outH - Math.round(reserved.top) - Math.round(reserved.bottom);
-      if (room > viewH) {
-        viewH = Math.min(room, Math.round(outW * this.tall));
-        viewW = outW;
-        y = Math.round(reserved.bottom) + Math.floor((room - viewH) / 2);
-      }
-    }
-    this.view = { x: Math.floor((outW - viewW) / 2), y, w: viewW, h: viewH }; // y counts up from the bottom, as GL's viewport does
-    this.aspect = viewW / viewH;
+    this.view = fitView(outW, outH, this.tall, this.reserve);
+    this.aspect = this.view.w / this.view.h;
     this.setLow(this.lowRes);
     return this;
   }
@@ -500,12 +466,7 @@ export class PSXFrame {
     renderer.setClearColor(0x00_00_00, 1);
     renderer.render(scene, camera);
 
-    const quant = this.quantState;
-    quant.uQuant.value = this.quantize ? 1 : 0;
-    quant.uUnder.value = this.underwater || 0;
-    quant.uTime.value = this.time || 0;
-    quant.tHud.value = this.hud;
-    quant.uHud.value = this.hud ? 1 : 0;
+    this.writeQuant();
     renderer.setRenderTarget(this.rtOut);
     renderer.render(this.quantScene, this.blitCamera);
 
@@ -600,17 +561,7 @@ export class PSXFrame {
     renderer.setClearColor(0x00_00_00, 1);
     await renderer.renderAsync(scene, camera);
 
-    const quant = this.quantState;
-    quant.uQuant.value = this.quantize ? 1 : 0;
-    quant.uUnder.value = this.underwater || 0;
-    quant.uTime.value = this.time || 0;
-    // on "tsl" a null value throws at the node builder's first compile
-    // (texture() demands a real THREE.Texture; the fallback tolerates
-    // nulls and stays as-is) — the 1x1 dummy stays bound, gated by uHud
-    if (this.hud || this.backend !== "tsl") {
-      quant.tHud.value = this.hud;
-    }
-    quant.uHud.value = this.hud ? 1 : 0;
+    this.writeQuant();
     renderer.setRenderTarget(this.rtOut);
     await renderer.renderAsync(this.quantScene, this.blitCamera);
 
@@ -664,6 +615,21 @@ export class PSXFrame {
     await renderer.renderAsync(this.blitScene, this.blitCamera);
     renderer.autoClear = true;
     return this;
+  }
+
+  /** the quantise pass's per-frame switches, the sway and the HUD */
+  private writeQuant(): void {
+    const quant = this.quantState;
+    quant.uQuant.value = this.quantize ? 1 : 0;
+    quant.uUnder.value = this.underwater || 0;
+    quant.uTime.value = this.time || 0;
+    // on "tsl" a null value throws at the node builder's first compile
+    // (texture() demands a real THREE.Texture; the fallback tolerates
+    // nulls and stays as-is) — the 1x1 dummy stays bound, gated by uHud
+    if (this.hud || this.backend !== "tsl") {
+      quant.tHud.value = this.hud;
+    }
+    quant.uHud.value = this.hud ? 1 : 0;
   }
 
   /** the classic-path glow chain (tSrc swaps between the two blurs —
