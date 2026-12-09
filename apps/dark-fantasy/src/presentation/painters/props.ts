@@ -3,8 +3,21 @@
 import { shadeRgb } from "@df/render/texture/paint.ts";
 import { pick } from "@df/core/math/random.ts";
 import type { Rng } from "@df/core/math/random.ts";
-import type { Ctx } from "./kit.ts";
+import type { Ctx, Pen } from "./kit.ts";
 import { smokeShade, wrapPainter } from "./kit.ts";
+
+// a shop sign's blank (32x32): planks in a dark frame; the sign's picture goes on it
+function signBoard(pen: Pen) {
+  pen.fill("#5a4028");
+  pen.rect(0, 0, 32, 2, "#2e2014");
+  pen.rect(0, 30, 32, 2, "#2e2014");
+  pen.rect(0, 0, 2, 32, "#2e2014");
+  pen.rect(30, 0, 2, 32, "#2e2014");
+  for (let y = 4; y < 30; y += 6) {
+    pen.rect(2, y, 28, 1, "#4e3620");
+  }
+  return pen;
+}
 
 export const PROPS = {
   iron(ctx: Ctx, width: number, height: number, _rand: Rng) {
@@ -125,15 +138,7 @@ export const PROPS = {
   },
   signFish(ctx: Ctx, width: number, height: number, _rand: Rng) {
     // 32x32
-    const pen = wrapPainter(ctx, width, height);
-    pen.fill("#5a4028");
-    pen.rect(0, 0, 32, 2, "#2e2014");
-    pen.rect(0, 30, 32, 2, "#2e2014");
-    pen.rect(0, 0, 2, 32, "#2e2014");
-    pen.rect(30, 0, 2, 32, "#2e2014");
-    for (let y = 4; y < 30; y += 6) {
-      pen.rect(2, y, 28, 1, "#4e3620");
-    }
+    const pen = signBoard(wrapPainter(ctx, width, height));
     for (let y = -6; y <= 6; y += 1) {
       for (let x = -9; x <= 9; x += 1) {
         if ((x * x) / 81 + (y * y) / 30 <= 1) {
@@ -151,15 +156,7 @@ export const PROPS = {
   },
   signBread(ctx: Ctx, width: number, height: number, _rand: Rng) {
     // 32x32
-    const pen = wrapPainter(ctx, width, height);
-    pen.fill("#5a4028");
-    pen.rect(0, 0, 32, 2, "#2e2014");
-    pen.rect(0, 30, 32, 2, "#2e2014");
-    pen.rect(0, 0, 2, 32, "#2e2014");
-    pen.rect(30, 0, 2, 32, "#2e2014");
-    for (let y = 4; y < 30; y += 6) {
-      pen.rect(2, y, 28, 1, "#4e3620");
-    }
+    const pen = signBoard(wrapPainter(ctx, width, height));
     for (let y = -7; y <= 7; y += 1) {
       for (let x = -11; x <= 11; x += 1) {
         if ((x * x) / 121 + (y * y) / 49 <= 1 && y < 5) {
@@ -262,15 +259,7 @@ export const PROPS = {
   },
   signTankard(ctx: Ctx, width: number, height: number, _rand: Rng) {
     // 32x32
-    const pen = wrapPainter(ctx, width, height);
-    pen.fill("#5a4028");
-    pen.rect(0, 0, 32, 2, "#2e2014");
-    pen.rect(0, 30, 32, 2, "#2e2014");
-    pen.rect(0, 0, 2, 32, "#2e2014");
-    pen.rect(30, 0, 2, 32, "#2e2014");
-    for (let y = 4; y < 30; y += 6) {
-      pen.rect(2, y, 28, 1, "#4e3620");
-    }
+    const pen = signBoard(wrapPainter(ctx, width, height));
     pen.rect(9, 10, 11, 15, "#a8a8b4");
     pen.rect(9, 10, 2, 15, "#d8d8e0");
     pen.rect(9, 13, 11, 1, "#6a6a76");

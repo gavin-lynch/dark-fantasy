@@ -79,7 +79,7 @@ export function wrapPainter(
     },
   };
 }
-type Pen = ReturnType<typeof wrapPainter>;
+export type Pen = ReturnType<typeof wrapPainter>;
 
 // ---------- the tile painters (64x64 unless noted) ----------
 // Hollowmere at dusk: cool, weathered stone and timber, moorland grass, slate roofs, black water; warm colour
