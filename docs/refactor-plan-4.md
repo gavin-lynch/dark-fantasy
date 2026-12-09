@@ -121,6 +121,13 @@ the pure modules.
 | 2     | `7773301` | `easePose` under `mixPose`; the foe, wing, guard and attack blends               |
 | 2     | `80b9ba9` | `env/wave.ts`: `WATER_WAVE`, `waveSum`, the shader guard test                    |
 | 2     | `d4d2fba` | `frames.ts`, `noise.ts`, `parkMiller`, `sinStream` into core                     |
+| 3     | `f1b5d73` | `sim/body.ts`: `rot`, `asRotation`, `followAt`; `breakPot` dropped               |
+| 3     | `6d40465` | `mesh/shapes.ts`, `mesh/decal.ts`, `mesh/dome.ts` into render                    |
+| 3     | `e4efdc8` | `mesh/tris.ts`: `trisGeometry` (foes, fish, knight, people)                      |
+| 3     | `ec02fbc` | `bakedMesh`, `openSky` (far lands, tower layers, blank's field)                  |
+| 3     | `a35b593` | texture `atlas.ts` / `sprites.ts`; `pen.ts` (fish skins, blank's grass)          |
+| 3     | `5bdbf01` | psx `core/dither.ts`, `core/texels.ts` (`pointSample`, `psxTarget`)              |
+| 3     | `4213b48` | `PSXFrame.steps()`, `buildGlPasses`, the tsl extras record                       |
 
 ### Deferred
 
@@ -137,3 +144,10 @@ the pure modules.
   can run at u = 0, so the shared piece is `easePose` beneath it.
 - `BuiltFire` stays: it narrows `dir`, so it isn't a duplicate of
   runtime's fire type.
+- `KinematicBody` became the smaller `followAt(body, pos, lift)`: the mover
+  and the villagers share it, but the thrall adds its lift in a different
+  float order, so it keeps its own line.
+- The enemy page's `disc` stays local: it tests `r * r` with no `+ 0.3` and
+  doesn't wrap, so the pen's disc would paint different pixels.
+- Blank's grass takes the snapped painter, not the wrapping pen: wrapping
+  would add pixels at the tile edge.
