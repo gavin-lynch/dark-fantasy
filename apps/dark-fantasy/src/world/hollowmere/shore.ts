@@ -126,14 +126,14 @@ export function drowned(site: Site) {
 }
 
 export function westHill(site: Site, { fires }: { fires: BuiltFire[] }) {
-  const { decals, level, rand, twoSided, world } = site;
+  const { level, rand, twoSided, world } = site;
   // --- the west hill: the graveyard; the keep road with its gibbet; the keep on its crag ---
-  const graveyardParts = graveyard(level, twoSided, decals, world, fires, rand);
+  const graveyardParts = graveyard(site);
   gibbet(level, twoSided, world, -55.5, -27.5);
-  const keep = castle(level, twoSided, decals, world, fires);
-  const hall = keepHall(level, twoSided, decals, world, fires);
-  const stair = grandStair(level, twoSided, decals, world, fires);
-  const bridgeParts = bridge(level, twoSided, decals, world, fires);
+  const keep = castle(site, fires);
+  const hall = keepHall(site, fires);
+  const stair = grandStair(site, fires);
+  const bridgeParts = bridge(site, fires);
   // the gorge under the bridge: glowing mushrooms, rocks, dead trees
   for (const [x, z, count, tile] of [
     [-40, -30, 6, "ember"],

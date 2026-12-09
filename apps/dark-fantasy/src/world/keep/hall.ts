@@ -1,10 +1,6 @@
-// The keep's ground floor is the great hall: a long vaulted room, trestle tables and a dais with the
-// throne at its far end, a hearth at each side, banners and shields on the walls, and the rose window
-// over the doors. HALL's coordinates are the room's footprint (keep.ts's great doors read them too).
+import type { Site } from "../site.ts";
 import { solidBox } from "@df/runtime/world/solid.ts";
 import * as THREE from "three";
-import type { Builder } from "@df/render/mesh/builder.ts";
-import type { World } from "@df/sim/world.ts";
 import { KEEP_Y } from "../../content/heights.ts";
 import { brazier, decal } from "../shared/furniture.ts";
 import { GLOW } from "../shared/structures.ts";
@@ -34,13 +30,8 @@ export const HALL = {
   door: 2.4,
   doorH: KEEP_Y + 6,
 };
-export function keepHall(
-  builder: Builder,
-  twoSided: Builder,
-  decals: Builder,
-  world: World,
-  fires: FireSpot[]
-) {
+export function keepHall(site: Site, fires: FireSpot[]) {
+  const { level: builder, twoSided, decals, world } = site;
   const { x0, x1, z0, z1, wall, ceil, KT: keepTop, door, doorH } = HALL,
     houseId = 2,
     ids = { s: 11, n: 12, e: 13, w: 14, roof: 15 };

@@ -1,7 +1,4 @@
-// The Grand Stair: three flights of solid stone steps between sloping balustrades with copings; pedestals at
-// the ends of every flight, braziers burning on the landings' corner pillars, banners on poles, stone knights
-// at the top looking down, a paved forecourt at the foot behind the bakery, and an arched gate in the alley
-// that leads to it. (The stair's own geometry — the flights it climbs — is terrain.ts's STAIR.)
+import type { Site } from "../site.ts";
 import { solidBox } from "@df/runtime/world/solid.ts";
 import * as THREE from "three";
 import type { Builder } from "@df/render/mesh/builder.ts";
@@ -14,13 +11,8 @@ import { FLIGHTS, STAIR, STAIR_TOP } from "./terrain.ts";
 type Flight = (typeof FLIGHTS)[number];
 
 // ---------- the Grand Stair ----------
-export function grandStair(
-  builder: Builder,
-  twoSided: Builder,
-  _decals: Builder,
-  world: World,
-  fires: FireSpot[]
-) {
+export function grandStair(site: Site, fires: FireSpot[]) {
+  const { level: builder, twoSided, world } = site;
   const { hw: halfW } = STAIR,
     tiles = { top: "castleTop", side: "stone" };
   for (const flight of FLIGHTS) {

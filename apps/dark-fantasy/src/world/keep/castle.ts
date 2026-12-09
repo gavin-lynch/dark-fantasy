@@ -1,8 +1,4 @@
-// Blackspire Keep on its crag: the curtain walls, the four battered corner towers with their verdigris
-// spire and flag, the gatehouse with its portcullis, the west gate out over the gorge with the great
-// bridge coming straight in, the grand stairs inside each side wall, the open belfry (the bell itself is
-// keep.ts's), and the courtyard with its well, braziers, cart, hay, weapon rack, training dummy and
-// statues. KEEP's coordinates are the keep's footprint; everything else reads them from there.
+import type { Site } from "../site.ts";
 import { solidBox } from "@df/runtime/world/solid.ts";
 import * as THREE from "three";
 import { add, cross, norm } from "@df/core/math/vec3.ts";
@@ -33,13 +29,8 @@ type EdgePoint = (along: number, depth: number) => [number, number];
 // corner turrets, a spire tower and a rose window. Its ground floor is the great hall (see keepHall), shut
 // behind a pair of great doors until the shards are found.
 export const KEEP = { X: 24, ZS: -66, ZN: -108, T: 3 };
-export function castle(
-  builder: Builder,
-  twoSided: Builder,
-  decals: Builder,
-  world: World,
-  fires: FireSpot[]
-) {
+export function castle(site: Site, fires: FireSpot[]) {
+  const { level: builder, twoSided, decals, world } = site;
   const { X: halfWidth, ZS: southZ, ZN: northZ, T: wallThick } = KEEP,
     top = KEEP_Y + 10;
   const cast = (

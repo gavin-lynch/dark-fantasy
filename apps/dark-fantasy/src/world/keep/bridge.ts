@@ -1,9 +1,5 @@
-// The great bridge over the gorge: two piers standing in the gorge, stone rib arches between them, a plank
-// deck with edge walls, lamp posts, and the approach that lands at the keep's west gate. BRIDGE's numbers
-// are the span; the west gate towers themselves are castle.ts's.
+import type { Site } from "../site.ts";
 import { norm } from "@df/core/math/vec3.ts";
-import type { Builder } from "@df/render/mesh/builder.ts";
-import type { World } from "@df/sim/world.ts";
 import { KEEP_Y } from "../../content/heights.ts";
 import { brazier, decal, deco2 } from "../shared/furniture.ts";
 import type { FireSpot, Vec3 } from "../shared/types.ts";
@@ -19,13 +15,8 @@ export const BRIDGE = {
   piers: [-44, -37],
   top: KEEP_Y,
 };
-export function bridge(
-  builder: Builder,
-  twoSided: Builder,
-  decals: Builder,
-  world: World,
-  fires: FireSpot[]
-) {
+export function bridge(site: Site, fires: FireSpot[]) {
+  const { level: builder, twoSided, decals, world } = site;
   const { x0, x1, z, hw: halfWidth, piers } = BRIDGE,
     zMin = z - halfWidth,
     zMax = z + halfWidth,
