@@ -163,6 +163,12 @@ geometry → joint tree → pose map → per-frame animation.
 | 4     | `4b3b8f0` | The people's loft and small parts through `pageUV` (the last copies)                                                   |
 | 4     | `ec25ee1` | `HeroShape.cloth` (`HeroCloth`): scarf, plume and cloak as the shape's data; `ra` / `rb` gone                          |
 | 4     | `63d7b43` | **Behaviour:** blank's captain hangs no plume (three invisible ribbons fewer)                                          |
+| 6     | `21b12c8` | Unit tests: collision, verlet, framing, `legGait`, mode stack, feedback, harness helpers, `pageUV` (98 tests)          |
+| 6     | `7b7f869` | `ui/touch-art.ts`: the touch controls' pixel art out of `touch.ts` (880 → 572 lines)                                   |
+| 6     | `7070b2b` | `hero/channels.ts` (the pose contract) and `hero/poses.ts` (the free pose builders) out of `anim.ts`                   |
+| 6     | `158bfef` | `props/rigging.ts`: rope bridge, hanging sign, moored boat, rope lines; `Props` methods delegate                       |
+| 6     | `495f196` | `passes/layout.ts`: `fitView` (tested) and `glowTarget`; one quantise-uniform write in `PSXFrame`                      |
+| 6     | `fe97c7f` | Harness `bakePage`: the glTF and level bakes' server, page run and failure report                                      |
 
 ### Deferred (fail byte-identity or the stop rule as they stand)
 
@@ -222,5 +228,15 @@ geometry → joint tree → pose map → per-frame animation.
 - **One mesh part kit.** The people's loft is indexed rings with an angle
   window; the knight's is skinned triangles round a band centroid. A kit
   over both would be a switch between them.
+- **Grid cloth shared by the cloak and the banners.** The banner solves a
+  precomputed flat link list (stretch, shear, bend, with stiffness) through
+  `solveLinks`; the cloak relaxes `Vector3` points in place in a fixed
+  Gauss-Seidel order with pin weights and no bend links. One solver changes
+  the order, so the pixels move. The mesh setup is already shared (`clothMesh`).
+- **`PSXFrame` beyond `layout.ts`.** The constructor and `buildTslPasses`
+  write the same fields (some through readonly casts) per backend; splitting
+  them moves state ownership on the golden path for no second consumer.
+- **The texture bake on `bakePage`.** It shoots several pages through one
+  server with its own retry loop; only the glTF and level bakes run one page.
 - **An optional sword.** It would put null checks on the knight's path (the
   trail, the hilt, the step's blade) to save blank a three-line stub.
