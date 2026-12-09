@@ -3,16 +3,10 @@
 // wavy picture, muffled sound), the HUD over it all, and a tall picture's
 // wider vertical view. The first frame up fades the loading card.
 import { features, setFog } from "@df/render/material/context.ts";
-import type { Feedback } from "@df/runtime/fx/feedback.ts";
-import type { boot } from "@df/runtime/shell/boot.ts";
 import { waveY } from "@df/sim/water.ts";
-import type * as THREE from "three";
-import type { Player } from "../actors/player/player.ts";
-import type { HollowmereHud, PartToggle } from "../presentation/hud-screens.ts";
+import type { PartToggle } from "../presentation/hud-screens.ts";
 import { createPauseView } from "../presentation/pause-view.ts";
-import type { Sfx } from "../presentation/sfx.ts";
-import type { Level } from "../world/level.ts";
-import type { GameState } from "./types.ts";
+import type { Game } from "./game.ts";
 
 export interface FogTail {
   a: number;
@@ -21,18 +15,21 @@ export interface FogTail {
 }
 export type FogArgs = [string, number, number, FogTail | null];
 
-export interface RenderDeps {
-  scene: THREE.Scene;
-  camera: THREE.PerspectiveCamera;
-  frame: Awaited<ReturnType<typeof boot>>["frame"];
-  level: Level;
-  state: GameState;
-  sfx: Sfx;
-  hud: HollowmereHud;
-  feedback: Feedback;
-  player: Player;
-  fog: FogArgs;
-  ready: () => void;
+export interface RenderDeps
+  extends Pick<
+    Game,
+    | "scene"
+    | "camera"
+    | "frame"
+    | "level"
+    | "state"
+    | "sfx"
+    | "hud"
+    | "feedback"
+    | "player"
+    | "fog"
+    | "ready"
+  > {
   fps30: () => boolean;
   invertY: () => boolean;
 }

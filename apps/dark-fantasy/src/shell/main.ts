@@ -49,6 +49,7 @@ import { populate } from "../world/populate.ts";
 import { HollowmereProps } from "../world/shared/props.ts";
 import { createMagic, createWizard } from "../world/tower/magic.ts";
 import { exposeDebug } from "./debug.ts";
+import type { Game } from "./game.ts";
 import { createFinale } from "./finale.ts";
 import { readFlags } from "./flags.ts";
 import { createInput } from "./menus.ts";
@@ -314,69 +315,58 @@ const events = createEventFx({
 });
 
 // ---------- the picture, the frame's work list and the step (shell/) ----------
-const view = createRender({
+const game: Game = {
   scene,
   camera,
   frame,
-  level,
-  state,
-  sfx,
-  hud,
-  feedback,
-  player,
-  fog: FOG,
   ready,
-  fps30: () => fps30,
-  invertY: input.invertY,
-});
-const frameSystems = createFrameSystems({
-  state,
-  player,
-  cam,
+  fog: FOG,
+  hud,
   level,
   world,
+  far,
+  tower,
+  phys,
+  state,
+  modes,
   sfx,
   feedback,
-  enemies,
-  far,
-  ambient,
-  keep,
-  finale,
-  bloom,
-  ripples,
-  embers,
-  villagerAI,
-  npcs,
-  updateSkulls,
-  updateBits,
-  returnSkulls,
   toast,
-});
-const step = createGameStep({
-  state,
+  input,
+  toggle,
+  startGame,
   player,
   cam,
-  camera,
-  feedback,
-  sfx,
-  phys,
+  sword,
+  gems,
+  updateSkulls,
+  returnSkulls,
+  updateBits,
+  npcs,
+  villagerAI,
   enemies,
   trees,
   fish,
-  banners,
-  magic,
   wizard,
-  tower,
-  events,
+  magic,
+  boat,
+  banners,
+  embers,
   ripples,
-  sword,
-  input,
-  npcs,
-  gems,
+  ambient,
+  keep,
+  bloom,
   finale,
+  events,
   updateRooms,
-  frameSystems,
+};
+const view = createRender({
+  ...game,
+  fps30: () => fps30,
+  invertY: input.invertY,
 });
+const frameSystems = createFrameSystems(game);
+const step = createGameStep({ ...game, frameSystems });
 const { render } = view;
 
 // ---------- the loop: logic at 60 Hz, picture at 30 fps (like most PS1 3D games) ----------
@@ -397,29 +387,4 @@ startLoop(clock, {
   frozen: fixedT !== null,
 });
 
-exposeDebug({
-  state,
-  player,
-  cam,
-  camera,
-  frame,
-  level,
-  world,
-  gems,
-  npcs,
-  sfx,
-  toggle,
-  phys,
-  boat,
-  enemies,
-  far,
-  banners,
-  embers,
-  trees,
-  fish,
-  step,
-  render,
-  clock,
-  startGame,
-  modes,
-});
+exposeDebug({ ...game, step, render, clock });

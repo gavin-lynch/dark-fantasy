@@ -4,30 +4,15 @@
 // fish) with the hit-stop holding it, the events turned into feel, the
 // camera, and then the frame's work list.
 import { nearest } from "@df/core/volumes/volumes.ts";
-import type { Feedback } from "@df/runtime/fx/feedback.ts";
-import type { createRooms } from "@df/runtime/rooms/rooms.ts";
-import type { Physics } from "@df/sim/physics.ts";
 import type { Scheduler } from "@df/core/time/scheduler.ts";
 import * as THREE from "three";
-import type { Enemies } from "../actors/enemies/enemies.ts";
-import type { Fish } from "../actors/fauna/fish.ts";
-import type { createSkulls } from "../actors/fauna/skulls.ts";
-import type { Trees } from "../actors/fauna/trees.ts";
-import type { Player, StepInput } from "../actors/player/player.ts";
-import type { createSword } from "../actors/player/sword.ts";
+import type { StepInput } from "../actors/player/player.ts";
 import { talkStep } from "../presentation/dialog-runtime.ts";
-import type { createEventFx } from "../presentation/event-fx.ts";
-import type { ChaseInput, FollowCam } from "../presentation/policies/camera.ts";
+import type { ChaseInput } from "../presentation/policies/camera.ts";
 import type { KnightInput } from "../presentation/policies/input.ts";
 import { knightInput } from "../presentation/policies/input.ts";
-import type { createRipples } from "../presentation/ripples.ts";
-import type { Sfx } from "../presentation/sfx.ts";
-import type { createBanners } from "../world/hollowmere/banners.ts";
-import type { Level } from "../world/level.ts";
-import type { createMagic, Wizard } from "../world/tower/magic.ts";
-import type { createFinale } from "./finale.ts";
-import type { createInput } from "./menus.ts";
-import type { GameState, Npc } from "./types.ts";
+import type { Npc } from "./types.ts";
+import type { Game } from "./game.ts";
 
 /** the controls the knight steps with: the read input, or NONE while he can't act */
 export type Controls = Omit<KnightInput, "start" | "shoulder">;
@@ -46,29 +31,32 @@ export const NONE: Controls = {
   attack: false,
 };
 
-export interface StepDeps {
-  state: GameState;
-  player: Player;
-  cam: FollowCam;
-  camera: THREE.PerspectiveCamera;
-  feedback: Feedback;
-  sfx: Sfx;
-  phys: Physics;
-  enemies: Enemies;
-  trees: Trees;
-  fish: Fish;
-  banners: ReturnType<typeof createBanners>;
-  magic: ReturnType<typeof createMagic>;
-  wizard: Wizard;
-  tower: Level["tower"];
-  events: ReturnType<typeof createEventFx>;
-  ripples: ReturnType<typeof createRipples>;
-  sword: ReturnType<typeof createSword>;
-  input: ReturnType<typeof createInput>;
-  npcs: Npc[];
-  gems: ReturnType<typeof createSkulls>["gems"];
-  finale: ReturnType<typeof createFinale>;
-  updateRooms: ReturnType<typeof createRooms>["updateRooms"];
+export interface StepDeps
+  extends Pick<
+    Game,
+    | "state"
+    | "player"
+    | "cam"
+    | "camera"
+    | "feedback"
+    | "sfx"
+    | "phys"
+    | "enemies"
+    | "trees"
+    | "fish"
+    | "banners"
+    | "magic"
+    | "wizard"
+    | "tower"
+    | "events"
+    | "ripples"
+    | "sword"
+    | "input"
+    | "npcs"
+    | "gems"
+    | "finale"
+    | "updateRooms"
+  > {
   frameSystems: Scheduler;
 }
 

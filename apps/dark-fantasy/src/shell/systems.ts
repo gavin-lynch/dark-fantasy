@@ -4,52 +4,34 @@
 // the embers, falling and rising again, and a brute's name over the fight.
 import { decay } from "@df/core/anim/feel.ts";
 import { uniforms } from "@df/render/material/uniforms.ts";
-import type { Feedback } from "@df/runtime/fx/feedback.ts";
-import type { createFx } from "@df/runtime/fx/particles.ts";
-import type { FollowCam } from "../presentation/policies/camera.ts";
 import { Scheduler } from "@df/core/time/scheduler.ts";
-import type { World } from "@df/sim/world.ts";
 import * as THREE from "three";
-import type { Enemies } from "../actors/enemies/enemies.ts";
-import type { createSkulls } from "../actors/fauna/skulls.ts";
-import type { Player } from "../actors/player/player.ts";
-import type { createVillagerAI } from "../actors/villagers.ts";
-import type { createEmbers } from "../presentation/embers.ts";
-import type { createRipples } from "../presentation/ripples.ts";
-import type { Sfx } from "../presentation/sfx.ts";
-import type { buildFar } from "../world/far/far.ts";
-import type { createAmbient } from "../world/hollowmere/ambient.ts";
-import type { createBloom } from "../world/hollowmere/crystal.ts";
-import type { createKeep } from "../world/keep/keep.ts";
-import type { Level } from "../world/level.ts";
-import type { createFinale } from "./finale.ts";
-import type { GameState, Npc } from "./types.ts";
+import type { Game } from "./game.ts";
 
-type Skulls = ReturnType<typeof createSkulls>;
-
-export interface SystemsDeps {
-  state: GameState;
-  player: Player;
-  cam: FollowCam;
-  level: Level;
-  world: World;
-  sfx: Sfx;
-  feedback: Feedback;
-  enemies: Enemies;
-  far: ReturnType<typeof buildFar>;
-  ambient: ReturnType<typeof createAmbient>;
-  keep: ReturnType<typeof createKeep>;
-  finale: ReturnType<typeof createFinale>;
-  bloom: ReturnType<typeof createBloom>;
-  ripples: ReturnType<typeof createRipples>;
-  embers: ReturnType<typeof createEmbers>;
-  villagerAI: ReturnType<typeof createVillagerAI>;
-  npcs: Npc[];
-  updateSkulls: Skulls["update"];
-  updateBits: ReturnType<typeof createFx>["updateBits"];
-  returnSkulls: Skulls["returnSkulls"];
-  toast: (msg: string | null) => void;
-}
+export type SystemsDeps = Pick<
+  Game,
+  | "state"
+  | "player"
+  | "cam"
+  | "level"
+  | "world"
+  | "sfx"
+  | "feedback"
+  | "enemies"
+  | "far"
+  | "ambient"
+  | "keep"
+  | "finale"
+  | "bloom"
+  | "ripples"
+  | "embers"
+  | "villagerAI"
+  | "npcs"
+  | "updateSkulls"
+  | "updateBits"
+  | "returnSkulls"
+  | "toast"
+>;
 
 export function createFrameSystems({
   state,

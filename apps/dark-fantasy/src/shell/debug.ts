@@ -4,50 +4,38 @@
 // go(x, z, yaw) to put the knight somewhere.
 import { uniforms } from "@df/render/material/uniforms.ts";
 import type { Clock } from "@df/core/time/clock.ts";
-import type { boot } from "@df/runtime/shell/boot.ts";
 import type { ModeStack } from "@df/runtime/shell/modes.ts";
-import type { Physics } from "@df/sim/physics.ts";
-import type { World } from "@df/sim/world.ts";
 import * as THREE from "three";
-import type { Enemies } from "../actors/enemies/enemies.ts";
-import type { Fish } from "../actors/fauna/fish.ts";
-import type { createSkulls } from "../actors/fauna/skulls.ts";
-import type { Trees } from "../actors/fauna/trees.ts";
-import type { Player } from "../actors/player/player.ts";
-import type { createEmbers } from "../presentation/embers.ts";
-import type { FollowCam } from "../presentation/policies/camera.ts";
-import type { Sfx } from "../presentation/sfx.ts";
-import type { buildFar } from "../world/far/far.ts";
-import type { createBanners } from "../world/hollowmere/banners.ts";
-import type { Level } from "../world/level.ts";
-import type { populate } from "../world/populate.ts";
-import type { createInput } from "./menus.ts";
-import type { GameMode, GameState, Npc } from "./types.ts";
+import type { GameMode } from "./types.ts";
+import type { Game } from "./game.ts";
 
-export interface DebugDeps {
-  state: GameState;
-  player: Player;
-  cam: FollowCam;
-  camera: THREE.PerspectiveCamera;
-  frame: Awaited<ReturnType<typeof boot>>["frame"];
-  level: Level;
-  world: World;
-  gems: ReturnType<typeof createSkulls>["gems"];
-  npcs: Npc[];
-  sfx: Sfx;
-  toggle: ReturnType<typeof createInput>["toggle"];
-  phys: Physics;
-  boat: ReturnType<typeof populate>;
-  enemies: Enemies;
-  far: ReturnType<typeof buildFar>;
-  banners: ReturnType<typeof createBanners>;
-  embers: ReturnType<typeof createEmbers>;
-  trees: Trees;
-  fish: Fish;
+export interface DebugDeps
+  extends Pick<
+    Game,
+    | "state"
+    | "player"
+    | "cam"
+    | "camera"
+    | "frame"
+    | "level"
+    | "world"
+    | "gems"
+    | "npcs"
+    | "sfx"
+    | "toggle"
+    | "phys"
+    | "boat"
+    | "enemies"
+    | "far"
+    | "banners"
+    | "embers"
+    | "trees"
+    | "fish"
+    | "startGame"
+  > {
   step: (dt: number) => void;
   render: () => void;
   clock: Clock;
-  startGame: () => void;
   modes: Pick<ModeStack<GameMode>, "reset">;
 }
 
