@@ -118,5 +118,30 @@ geometry → joint tree → pose map → per-frame animation.
 
 ## Progress
 
-| Phase | Commit | Change |
-| ----- | ------ | ------ |
+| Phase | Commit    | Change                                                                                                                |
+| ----- | --------- | --------------------------------------------------------------------------------------------------------------------- |
+| 1     | `33dff0d` | Enemy `Pose` is core's `PoseMap`                                                                                      |
+| 1     | `8b75f2a` | Level `BoxOpts` = mesh + collider options; `FireSpot`/`Vec3` declared once; collision flags out of render's `BoxOpts` |
+| 1     | `44b7110` | Runtime `Room`/`RoomDoor` are core's; `DoorSpec` picks from `RoomDoor`                                                |
+| 1     | `60b1233` | The rig's bone tuple is `Tuple3`                                                                                      |
+| 1     | `26755c4` | Seeded `rng` in `core/math` (psx keeps a standalone copy, a test holds the two streams equal)                         |
+| 1     | `7ca3918` | `KEEP_Y` in `content/heights.ts`; `FoeEntry` beside the enemies                                                       |
+| 1     | `56147df` | Stale package names in the README and comments                                                                        |
+| 2     | `c9af773` | `decay` at 17 hand-written sites                                                                                      |
+| 2     | `82ad992` | `turnAt`: the capped turn (foes ×2, the shark)                                                                        |
+| 3     | `6cf6bd9` | `solidBox` in runtime (25 adjacent identical mesh + collider pairs)                                                   |
+| 3     | `bfd9388` | `level.ts`'s code build split into `hollowmere/` passes over a `Site`; `WATER_Y` in `content/heights.ts`              |
+| 3     | `8353a7a` | `tower.ts` split into its frame and approach / shell / interior passes                                                |
+
+### Deferred (fail byte-identity or the stop rule as they stand)
+
+- **`Timer` adoption.** `Timer` fires at `t <= 0`; the hand-written sites
+  fire at `t < 0`, the banner resets only conditionally, the blink reads `.t`
+  after firing. Adopting it changes behaviour — a separate commit if wanted.
+- **Arrive / wander / leash.** The copies differ in their edge cases
+  (`gap > 0.05` vs `gap || 1`) and constants; one helper changes some of them.
+- **One arch.** The rise is computed in one copy and written as 2.1 in
+  another (they differ in the last bit), a centre offset turns `-0` into
+  `+0`, and the sweeps (0.86 / 0.8) and UV divisors differ.
+- **`solidBox` beyond adjacent pairs.** The other mesh/collider pairs differ
+  in extent or are split by other code; folding them moves geometry.
