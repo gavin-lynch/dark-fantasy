@@ -35,21 +35,9 @@ export function animate(person: Person, speed: number, dt: number, t: number) {
   };
   arm(0, sinPhase);
   arm(1, -sinPhase);
-  if (person.smoker) {
-    // a drag every few seconds
-    const dragPhase = (t * 0.22 + person.phase) % 1,
-      lift = dragPhase < 0.25 ? Math.sin((dragPhase / 0.25) * Math.PI) : 0;
-    person.arms[0][0].rotation.x = -0.1 - lift * 0.45;
-    person.arms[0][1].rotation.x = -0.4 - lift * 1.75;
-    person.arms[0][0].rotation.z = 0.1 + lift * 0.35;
-  }
   if (person.wave) {
     person.arms[1][0].rotation.x = -1.1 + Math.sin(t * 3.2) * 0.75;
     person.arms[1][1].rotation.x = -0.15;
-  }
-  if (person.cook) {
-    person.arms[0][1].rotation.x = -1.2 + Math.sin(t * 5) * 0.25;
-    person.arms[1][1].rotation.x = -1.1 + Math.sin(t * 3.3 + 1) * 0.2;
   }
   if (moving) {
     person.head.rotation.y *= 0.9;

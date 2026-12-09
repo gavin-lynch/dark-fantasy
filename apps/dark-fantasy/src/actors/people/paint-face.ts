@@ -277,14 +277,8 @@ export function headEars(pen: PersonPen) {
 }
 
 export function hairPaint(pen: PersonPen) {
-  const { faceX, look, pixel } = pen;
-
   // hair painted onto the head: crown, sides and back, with a sheen band and strands
   paintHairCap(pen);
-  if (look.band) {
-    pixel(0, 6, "#f2f2f0", 64, 3);
-    pixel(faceX - 2, 6, "#c02020", 4, 3);
-  }
 }
 
 export function hairShell(pen: PersonPen) {

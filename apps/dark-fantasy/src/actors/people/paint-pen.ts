@@ -1,7 +1,7 @@
 // The pen a person's page is painted with: the canvas at 2x (64 units over
 // 128 px), a block in units and a pixel in real pixels, a region filled flat
 // and noted for the shading pass, and what the painting sets as it goes (the
-// face's tones, the torso's middle, top, colour and button, the hips' and the
+// face's tones, the torso's middle, top and colour, the hips' and the
 // forearm's rows). The shading pass lights each noted region at the end.
 import type { Rng } from "@df/core/math/random.ts";
 import { shadeHex } from "@df/render/texture/paint.ts";
@@ -32,9 +32,6 @@ export class PersonPen {
   midX = 0;
   topY = 0;
   topCol = "";
-  button: (x: number, y: number, color?: string) => void = () => {
-    throw new Error(`${this.look.kind}: a button before the torso`);
-  };
   hipsY = 0;
   foreX = 0;
   foreY = 0;

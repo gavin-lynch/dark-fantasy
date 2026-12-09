@@ -143,46 +143,19 @@ export const GEO = (() => {
     thumbGeo.translate(0.018 * side, -0.245, 0.03);
     return thumbGeo;
   };
-  const hips = (kind: string) => {
-    if (kind === "skirt") {
-      return loft(
-        [
-          [0.09, 0.15, 0.1],
-          [-0.02, 0.175, 0.125],
-          [-0.36, 0.22, 0.17],
-        ],
-        REGIONS.hips,
-        { capBot: false }
-      );
-    }
-    if (kind === "coat") {
-      return loft(
-        [
-          [0.09, 0.16, 0.11],
-          [-0.02, 0.19, 0.13],
-          [-0.52, 0.24, 0.18],
-        ],
-        REGIONS.hips
-      );
-    }
-    return loft(
-      [
-        [0.09, 0.15, 0.1],
-        [0.0, 0.165, 0.11],
-        [-0.09, 0.15, 0.1],
-      ],
-      REGIONS.hips,
-      { capBot: true }
-    );
-  };
+  const coat = loft(
+    [
+      [0.09, 0.16, 0.11],
+      [-0.02, 0.19, 0.13],
+      [-0.52, 0.24, 0.18],
+    ],
+    REGIONS.hips
+  );
   return {
     head,
     torso: torso(),
-    puffer: torso(1.16, 1.2),
     slim: torso(0.92, 0.95),
-    hips: hips("pants"),
-    skirt: hips("skirt"),
-    coat: hips("coat"),
+    coat,
     gown: loft(
       [
         [0.09, 0.15, 0.1],
@@ -269,14 +242,6 @@ export const GEO = (() => {
       ],
       REGIONS.shin,
       { n: 7, capBot: true }
-    ),
-    collarOpen: loft(
-      [
-        [0.54, 0.074, 0.07, -0.004],
-        [0.47, 0.105, 0.094],
-      ],
-      REGIONS.collar,
-      { th0: 0.5, th1: 2 * Math.PI - 0.5, n: 10 }
     ),
     collarStand: loft(
       [
@@ -381,7 +346,6 @@ export const GEO = (() => {
     ),
     canopy: new THREE.ConeGeometry(0.52, 0.22, 8, 1, true),
     stick: new THREE.CylinderGeometry(0.01, 0.01, 0.95, 4),
-    phone: new THREE.BoxGeometry(0.035, 0.07, 0.01),
   };
 })();
 export type GeoName = keyof typeof GEO;

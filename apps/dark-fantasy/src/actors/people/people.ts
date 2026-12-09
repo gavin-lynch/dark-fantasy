@@ -1,8 +1,8 @@
 // PS1-style people. Each one is a rigid segmented body like the characters of that era: tapered
 // 6-10 sided limbs, a lofted torso, a lathe head with a little nose, collars and thumbs, and one
 // small hand-painted 128x128 texture holding the face, hair, clothes and shoes (shading painted in).
-// (Copied from lab/ps1-neon-room; adds the 'hero' outfit, look overrides and the sun factor for Pebble Harbor.)
 import { villager } from "../../content/villagers.ts";
+import type { OutfitKind } from "../../content/outfits.ts";
 import * as THREE from "three";
 import { mat } from "@df/render/material/material.ts";
 import { spriteIsBaked, spriteTex } from "@df/render/texture/textures.ts";
@@ -32,10 +32,7 @@ export interface Person {
   seed: number;
   stride: number;
   seated?: boolean;
-  tip?: THREE.Mesh;
-  smoker?: boolean;
   wave?: boolean;
-  cook?: boolean;
   /** extra head turn while standing still */
   look?: number;
 }
@@ -57,7 +54,7 @@ export function makeVillager(
 export function makePerson(
   parent: THREE.Scene,
   seed: number,
-  opts: PersonOpts = {}
+  opts: PersonOpts
 ): Person {
   const { r: rand, kind, F: outfit, female, look } = deriveLook(seed, opts);
   // named people (the page option) take their texture from the sprite
@@ -77,21 +74,10 @@ export function makePerson(
 
   const rig = () => {
     const { root, body, joint, part } = jointRig(); // the body: bob and sway
-    const scale =
-      (female ? 0.92 : 0.98) *
-      (outfit.young ? 0.96 : 1) *
-      (0.95 + rand() * 0.08);
+    const scale = (female ? 0.92 : 0.98) * (0.95 + rand() * 0.08);
     root.scale.setScalar(scale);
     const hips = joint("hips", "body", 0, 0.94, 0);
-    let hipsGeo: GeoName = "hips";
-    if (look.hips === "coat") {
-      hipsGeo = "coat";
-    } else if (look.hips === "skirt") {
-      hipsGeo = "skirt";
-    } else if (look.hips === "gown") {
-      hipsGeo = "gown";
-    }
-    part("hips", GEO[hipsGeo], look.hips === "pants" ? bodyMat : doubleMat);
+    part("hips", GEO[look.hips], doubleMat);
     const torso = joint("torso", "hips", 0, 0.07, 0);
     part("torso", GEO[outfit.torso], bodyMat);
     const head = joint("head", "torso", 0, 0.48, 0);
@@ -101,21 +87,9 @@ export function makePerson(
   };
   const { root, scale, body, hips, torso, head, joint, part } = rig();
   const collarGeo = () => {
-    const collarByKind: Record<string, GeoName | null> = {
-      suit: "collarOpen",
-      officeLady: "collarOpen",
-      trench: "collarOpen",
-      gakuran: "collarStand",
-      puffer: "collarStand",
-      rider: "collarStand",
-      cyber: "collarStand",
-      cook: "collarStand",
-      worker: "collarStand",
-      hoodie: look.hood ? null : "hoodDown",
-      hero: "collarStand",
+    const collarByKind: Record<OutfitKind, GeoName | null> = {
       fisher: "collarStand",
       baker: look.hood ? null : "collarStand",
-      peasant: "collarStand",
       guard: "collarStand",
       robe: look.hood ? null : "hoodDown",
       digger: look.hood ? null : "hoodDown",
@@ -184,12 +158,7 @@ export function makePerson(
     const legs = [-1, 1].map((side) =>
       limb(`leg${side}`, "hips", 0.09 * side, -0.02, "thigh", "shin", 0.42)
     );
-    let shoulderX = 0.188;
-    if (outfit.torso === "puffer") {
-      shoulderX = 0.215;
-    } else if (outfit.torso === "slim") {
-      shoulderX = 0.175;
-    }
+    const shoulderX = outfit.torso === "slim" ? 0.175 : 0.188;
     const arms = [-1, 1].map((side) => {
       const [a, b] = limb(
         `arm${side}`,
@@ -240,12 +209,7 @@ export function makePerson(
         umbKind = "none";
       }
     }
-    let stride = 0.7;
-    if (look.hips === "pants") {
-      stride = 1;
-    } else if (look.hips === "gown") {
-      stride = 0.55;
-    }
+    const stride = look.hips === "gown" ? 0.55 : 0.7;
     const person: Person = {
       root,
       body,
@@ -287,49 +251,11 @@ export function makePerson(
     }
   };
   umbUse();
-  const phone = () => {
-    if (opts.phone) {
-      person.fixed.arm0 = [-0.35, -2.0];
-      arms[0][0].rotation.z = 0.35;
-      const handset = new THREE.Mesh(GEO.phone, PHONE);
-      handset.position.set(0.0, -0.33, 0.03);
-      arms[0][1].add(handset);
-      const glow = new THREE.Mesh(
-        new THREE.PlaneGeometry(0.03, 0.06),
-        PHONE_GLOW
-      );
-      glow.position.set(0, -0.33, 0.04);
-      glow.rotation.x = 0.0;
-      arms[0][1].add(glow);
-    }
-  };
-  phone();
-  const smoke = () => {
-    if (opts.smoke) {
-      const tip = new THREE.Mesh(
-        new THREE.BoxGeometry(0.02, 0.02, 0.02),
-        mat({ color: "#ff7a2a", unlit: true, intensity: 2 })
-      );
-      tip.position.set(0, -0.34, 0.03);
-      arms[0][1].add(tip);
-      person.tip = tip;
-      person.smoker = true;
-    }
-  };
-  smoke();
   parent.add(root);
   return person;
 }
 
 const STICK = mat({ color: "#2a2a2e" });
-const PHONE = mat({ color: "#1a1a1e" });
-const PHONE_GLOW = mat({
-  color: "#9ad8ff",
-  unlit: true,
-  intensity: 1.4,
-  side: THREE.DoubleSide,
-  decal: true,
-});
 
 // pose helpers
 export function seat(

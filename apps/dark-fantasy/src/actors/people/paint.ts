@@ -53,12 +53,7 @@ function paintPerson(g: CanvasRenderingContext2D, look: PersonLook, rand: Rng) {
   hairShell(pen);
   hat(pen);
   collar(pen);
-  ({
-    tx: pen.midX,
-    ty: pen.topY,
-    T: pen.topCol,
-    button: pen.button,
-  } = torso(pen));
+  ({ tx: pen.midX, ty: pen.topY, T: pen.topCol } = torso(pen));
   torsoPaint(pen);
   ({ hy: pen.hipsY } = hipsBase());
   hips(pen);
