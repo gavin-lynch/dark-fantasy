@@ -3,6 +3,7 @@
 // sim's shared verlet, sliding round the body's spheres. The shape names
 // the cloth and where it hangs; the motion is here.
 
+import { pageUV } from "@df/render/texture/page.ts";
 import type { Mat } from "@df/render/material/material.ts";
 import { integrate, relax } from "@df/sim/verlet.ts";
 import * as THREE from "three";
@@ -133,13 +134,12 @@ export function makeCloth(
     positions = new Float32Array(quads * 6 * 3),
     normals = new Float32Array(positions.length),
     UVs = new Float32Array(quads * 6 * 2);
+  const pageAt = pageUV(texSize);
   let quad = 0;
   for (let row = 0; row < rows - 1; row += 1) {
     for (let col = 0; col < cols - 1; col += 1) {
-      const uvAt = (gridCol: number, gridRow: number) => [
-        (reg[0] + (gridCol / (cols - 1)) * reg[2]) / texSize,
-        1 - (reg[1] + (gridRow / (rows - 1)) * reg[3]) / texSize,
-      ];
+      const uvAt = (gridCol: number, gridRow: number) =>
+        pageAt(reg, gridCol / (cols - 1), gridRow / (rows - 1));
       UVs.set(
         [
           ...uvAt(col, row),
