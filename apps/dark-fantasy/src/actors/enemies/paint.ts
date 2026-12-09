@@ -6,6 +6,7 @@ import { pick } from "@df/core/math/random.ts";
 import { rng } from "@df/core/math/random.ts";
 import { ps1Texture } from "@df/render/material/psx.ts";
 import { defineSprite, spriteTex } from "@df/render/texture/textures.ts";
+import { snapPainter } from "../../presentation/painters/kit.ts";
 import type { Vec2 } from "./types.ts";
 
 // ---------- the page: 4 x 4 cells of 32 px ----------
@@ -30,15 +31,7 @@ export const CELL = {
 export type CellName = keyof typeof CELL;
 function paint(ctx: CanvasRenderingContext2D) {
   const rand = rng(4242);
-  const rect = (x: number, y: number, w: number, h: number, color: string) => {
-    ctx.fillStyle = color;
-    ctx.fillRect(
-      Math.round(x),
-      Math.round(y),
-      Math.max(1, Math.round(w)),
-      Math.max(1, Math.round(h))
-    );
-  };
+  const rect = snapPainter(ctx);
   const disc = (cx: number, cy: number, rad: number, color: string) => {
     for (let j = -rad; j <= rad; j += 1) {
       for (let i = -rad; i <= rad; i += 1) {

@@ -80,6 +80,25 @@ export function wrapPainter(
   };
 }
 export type Pen = ReturnType<typeof wrapPainter>;
+// a plain (non-wrapping) rectangle painter, snapped to whole pixels and never thinner than one
+export type Painter = (
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  color: string
+) => void;
+export const snapPainter =
+  (ctx: Pick<Ctx, "fillStyle" | "fillRect">): Painter =>
+  (x, y, w, h, color) => {
+    ctx.fillStyle = color;
+    ctx.fillRect(
+      Math.round(x),
+      Math.round(y),
+      Math.max(1, Math.round(w)),
+      Math.max(1, Math.round(h))
+    );
+  };
 
 // ---------- the tile painters (64x64 unless noted) ----------
 // Hollowmere at dusk: cool, weathered stone and timber, moorland grass, slate roofs, black water; warm colour

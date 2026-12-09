@@ -5,14 +5,8 @@
 import { rng } from "@df/core/math/random.ts";
 import { ps1Texture } from "@df/render/material/psx.ts";
 import { defineSprite, spriteTex } from "@df/render/texture/textures.ts";
-
-type Painter = (
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  color: string
-) => void;
+import type { Painter } from "./painters/kit.ts";
+import { snapPainter } from "./painters/kit.ts";
 
 function paintBannerCloth(paint: Painter, rand: () => number) {
   paint(0, 0, 64, 128, "#a8202e");
@@ -107,15 +101,7 @@ function paintBannerTrim(ctx: CanvasRenderingContext2D, paint: Painter) {
 // the banner's picture: 64 x 128, colour 0 (see-through) cuts the swallowtail
 function drawBanner(ctx: CanvasRenderingContext2D) {
   const rand = rng(1212),
-    paint: Painter = (x, y, w, h, color) => {
-      ctx.fillStyle = color;
-      ctx.fillRect(
-        Math.round(x),
-        Math.round(y),
-        Math.max(1, Math.round(w)),
-        Math.max(1, Math.round(h))
-      );
-    };
+    paint = snapPainter(ctx);
   paintBannerCloth(paint, rand);
   paintBannerMoon(paint);
   paintBannerBell(paint);
