@@ -3,6 +3,7 @@
 // bridge coming straight in, the grand stairs inside each side wall, the open belfry (the bell itself is
 // keep.ts's), and the courtyard with its well, braziers, cart, hay, weapon rack, training dummy and
 // statues. KEEP's coordinates are the keep's footprint; everything else reads them from there.
+import { solidBox } from "@df/runtime/world/solid.ts";
 import * as THREE from "three";
 import { add, cross, norm } from "@df/core/math/vec3.ts";
 import type { Builder } from "@df/render/mesh/builder.ts";
@@ -910,25 +911,16 @@ export function castle(
       [14.6, -74.8, 1.6],
       [16.2, -74.6, 0.8],
     ]) {
-      builder.box(
+      solidBox(
+        builder,
+        world,
         x - 0.6,
         KEEP_Y + height - 0.8,
         z - 0.45,
         x + 0.6,
         KEEP_Y + height,
         z + 0.45,
-        {
-          tile: "hay",
-          skip: ["bottom"],
-        }
-      );
-      world.box(
-        x - 0.6,
-        KEEP_Y + height - 0.8,
-        z - 0.45,
-        x + 0.6,
-        KEEP_Y + height,
-        z + 0.45
+        { tile: "hay", skip: ["bottom"] }
       );
     }
     // a weapon rack and a straw training dummy
@@ -1052,12 +1044,11 @@ export function castleStair(
   let z = southZ - wallThick - 4.0,
     y = KEEP_Y;
   const step = (z0: number, z1: number, y1: number) => {
-    builder.box(xMin, KEEP_Y - 0.5, z0, xMax, y1, z1, {
+    solidBox(builder, world, xMin, KEEP_Y - 0.5, z0, xMax, y1, z1, {
       tiles: { side: "castle", top: "castleTop" },
       scale: 2,
       skip: ["bottom"],
     });
-    world.box(xMin, KEEP_Y - 0.5, z0, xMax, y1, z1);
     world.box(xp0, y1, z0, xp1, y1 + 0.95, z1, { cast: false });
   };
   // the open side: one masonry wall from the courtyard up to a coping that follows the flight (or lies level on a landing)
@@ -1110,11 +1101,10 @@ export function castleStair(
   // the head of the stair: a landing level with the wall-walk (open to it on the wall side), walled at its end
   step(z - 2.0, z, y);
   side(z, y, z - 2.0, y, true);
-  builder.box(xMin, y, z - 2.45, xMax, y + 0.95, z - 2.0, {
+  solidBox(builder, world, xMin, y, z - 2.45, xMax, y + 0.95, z - 2.0, {
     tiles: { side: "castle", top: "castleTop" },
     scale: 2,
   });
-  world.box(xMin, y, z - 2.45, xMax, y + 0.95, z - 2.0);
   builder.box(
     xMin - 0.06,
     y + 0.95,

@@ -8,6 +8,7 @@
 // shelf, a desk under the window with an open book and candles, a cauldron over a fire, a crystal ball, a ladder up
 // to a hatch. Its walls fade like the cottages' when the camera looks in (fade groups 16-20, room hi 3). The moving
 // magic (the rune circle, orbiting orbs, floating books, the orrery, the cauldron's glow) is main.js's.
+import { solidBox } from "@df/runtime/world/solid.ts";
 import * as THREE from "three";
 import type * as Furniture from "../shared/furniture.ts";
 import type * as Shapes from "../shared/shapes.ts";
@@ -393,51 +394,40 @@ export function wizardTower({
   };
   const bridge = () => {
     // ---- the bridge: from the terrace's edge, over the beach and the shallows, on arches, to a landing at the door ----
-    outside.box(towerX - halfW, bot, BZ0, towerX + halfW, floorY, LZ0, {
-      ...stone2,
-    });
-    world.box(towerX - halfW, bot, BZ0, towerX + halfW, floorY, LZ0); // the deck
-    outside.box(
+    solidBox(
+      outside,
+      world,
+      towerX - halfW,
+      bot,
+      BZ0,
+      towerX + halfW,
+      floorY,
+      LZ0,
+      { ...stone2 }
+    ); // the deck
+    solidBox(
+      outside,
+      world,
       towerX - halfW,
       world.H(towerX, 3) - 1.2,
       BZ0,
       towerX + halfW,
       bot,
       PIERS[0] - 0.75,
-      {
-        ...stone2,
-        skip: ["top"],
-      }
-    );
-    world.box(
-      towerX - halfW,
-      world.H(towerX, 3) - 1.2,
-      BZ0,
-      towerX + halfW,
-      bot,
-      PIERS[0] - 0.75
+      { ...stone2, skip: ["top"] }
     ); // the abutment in the terrace
     for (const pierZ of PIERS) {
       const pierBase = world.H(towerX, pierZ) - 0.6;
-      outside.box(
+      solidBox(
+        outside,
+        world,
         towerX - halfW - 0.18,
         pierBase,
         pierZ - 0.75,
         towerX + halfW + 0.18,
         bot,
         pierZ + 0.75,
-        {
-          ...stone2,
-          skip: ["top"],
-        }
-      );
-      world.box(
-        towerX - halfW - 0.18,
-        pierBase,
-        pierZ - 0.75,
-        towerX + halfW + 0.18,
-        bot,
-        pierZ + 0.75
+        { ...stone2, skip: ["top"] }
       );
       for (const side of [-1, 1]) {
         outside.prism(
@@ -508,7 +498,9 @@ export function wizardTower({
   const landing = () => {
     // the landing at the door, its foundation down into the water. It stops at the rim of the tower's foundation; the
     // foundation's north face is narrower than the landing, so its back corners are filled in to the slanting faces
-    outside.box(
+    solidBox(
+      outside,
+      world,
       towerX - landingHalfW,
       landingBaseY,
       LZ0,
@@ -516,14 +508,6 @@ export function wizardTower({
       floorY,
       NZc,
       { ...stone2 }
-    );
-    world.box(
-      towerX - landingHalfW,
-      landingBaseY,
-      LZ0,
-      towerX + landingHalfW,
-      floorY,
-      NZc
     );
     for (const side of [-1, 1]) {
       const xInner = towerX + side * sinEighth * copingR,

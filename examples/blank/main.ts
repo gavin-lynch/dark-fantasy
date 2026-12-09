@@ -6,6 +6,7 @@
 // policy on sim's kinematic mover, a field camera and a few places to visit.
 // It imports nothing from apps/, so if this boots and plays, the boundary is real.
 
+import { solidBox } from "@df/runtime/world/solid.ts";
 import { bake } from "@df/render/bake/bake.ts";
 import { Builder } from "@df/render/mesh/builder.ts";
 import { mat } from "@df/render/material/material.ts";
@@ -97,14 +98,19 @@ scene.background = new THREE.Color("#8aa4c8");
 
 const fieldMat = mat({ map: atlas, tiled: true, mode: "prelit" });
 
+// the solids the walker stands on and bumps into: a world of their own, from
+// which sim's physics builds its fixed colliders (the field camera's framing
+// and glances read the open field, not these)
+const solids = new World(SUN, GRID);
+
 // the ground: a flat field, one tile repeated, light baked per vertex, and a
 // low dais the walker steps up onto; then the one structure, a hut built with
-// the builder like any game's content would be
+// the builder like any game's content would be — each box seen and solid
 const ground = new Builder();
-ground.box(-30, -0.5, -30, 30, 0, 30, { tile: "grass" });
-ground.box(4, 0, 2, 8, 0.3, 6, { tile: "grass" });
+solidBox(ground, solids, -30, -0.5, -30, 30, 0, 30, { tile: "grass" });
+solidBox(ground, solids, 4, 0, 2, 8, 0.3, 6, { tile: "grass" });
 const hut = new Builder();
-hut.box(-2, 0, -1.5, 2, 2.2, 1.5, { tile: "grass" });
+solidBox(hut, solids, -2, 0, -1.5, 2, 2.2, 1.5, { tile: "grass" });
 hut.prism(0, -1.5, 2.2, 3, 2.6, 0.3, 4, { tile: "grass" });
 for (const mesh of [ground, hut]) {
   scene.add(
@@ -115,13 +121,6 @@ for (const mesh of [ground, hut]) {
   );
 }
 
-// the solids the walker stands on and bumps into: a world of their own, from
-// which sim's physics builds its fixed colliders (the field camera's framing
-// and glances read the open field, not these)
-const solids = new World(SUN, GRID);
-solids.box(-30, -0.5, -30, 30, 0, 30);
-solids.box(4, 0, 2, 8, 0.3, 6);
-solids.box(-2, 0, -1.5, 2, 2.2, 1.5);
 const phys = new Physics(solids, scene, null);
 
 // the one actor: the captain on the runtime's biped rig, moved by the field

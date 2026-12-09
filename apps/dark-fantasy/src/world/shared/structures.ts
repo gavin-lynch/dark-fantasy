@@ -2,6 +2,7 @@
 // whole cottages you can walk into, their door steps and lamps, timbers, chimneys and the notice
 // board's roof. The graveyard, the keep, the bridge and the houses are assembled from these, the
 // tilted boxes of shapes.ts and the furniture of furniture.ts.
+import { solidBox } from "@df/runtime/world/solid.ts";
 import * as THREE from "three";
 import type { Builder } from "@df/render/mesh/builder.ts";
 import { add, cross, len, mul, sub } from "@df/core/math/vec3.ts";
@@ -508,25 +509,16 @@ function doorStep(
   if (!stepRect) {
     throw new Error(`doorStep: no wall face "${face}"`);
   }
-  builder.box(
+  solidBox(
+    builder,
+    world,
     stepRect[0],
     base - 0.6,
     stepRect[1],
     stepRect[2],
     base + 0.16,
     stepRect[3],
-    {
-      tile: "stone",
-      skip: ["bottom"],
-    }
-  );
-  world.box(
-    stepRect[0],
-    base - 0.6,
-    stepRect[1],
-    stepRect[2],
-    base + 0.16,
-    stepRect[3]
+    { tile: "stone", skip: ["bottom"] }
   );
   const doorFrame = {
     s: [

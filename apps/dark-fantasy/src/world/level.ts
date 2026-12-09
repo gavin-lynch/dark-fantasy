@@ -1,6 +1,7 @@
 // Hollowmere and Blackspire Keep: the playing area. Built the way PS1 levels were: quads that each pick one tile
 // of a shared texture page, light baked into the vertex colours (moon, night sky, shadows, lantern and fire
 // light, a little ambient occlusion), and a collision world of boxes, cylinders and a height field.
+import { solidBox } from "@df/runtime/world/solid.ts";
 import * as THREE from "three";
 import { bake } from "@df/render/bake/bake.ts";
 import { Builder } from "@df/render/mesh/builder.ts";
@@ -535,11 +536,10 @@ export async function buildLevel(
     const { sign, signs } = villageSigns();
     const granary = () => {
       // --- the old granary (flat roof, climb the crates) ---
-      level.box(6.5, 0.4, -14, 10.5, 4.05, -9.5, {
+      solidBox(level, world, 6.5, 0.4, -14, 10.5, 4.05, -9.5, {
         tiles: { side: "stone", top: "planks" },
         skip: ["bottom"],
       });
-      world.box(6.5, 0.4, -14, 10.5, 4.05, -9.5);
       decals.patch(
         [6.47, 1.0, -12.4],
         [6.47, 1.0, -11.15],
@@ -668,24 +668,16 @@ export async function buildLevel(
       // --- the market stall ---
       const stallX = -7,
         stallZ = -6.2;
-      level.box(
+      solidBox(
+        level,
+        world,
         stallX - 1.6,
         1.0,
         stallZ - 0.4,
         stallX + 1.6,
         2.0,
         stallZ + 0.4,
-        {
-          tiles: { side: "planks", top: "wood" },
-        }
-      );
-      world.box(
-        stallX - 1.6,
-        1.0,
-        stallZ - 0.4,
-        stallX + 1.6,
-        2.0,
-        stallZ + 0.4
+        { tiles: { side: "planks", top: "wood" } }
       );
       for (const [postX, postZ] of [
         [stallX - 1.75, stallZ - 1.4],
@@ -808,11 +800,10 @@ export async function buildLevel(
         [-8.6, -7.4, 5.75, 6.5],
         [-2.6, -1.4, 5.75, 6.5],
       ]) {
-        level.box(x0, 1.0, z0, x1, 1.35, z1, {
+        solidBox(level, world, x0, 1.0, z0, x1, 1.35, z1, {
           tiles: { side: "stone", top: "flowers" },
           skip: ["bottom"],
         });
-        world.box(x0, 1.0, z0, x1, 1.35, z1);
       }
     };
     weeds();
@@ -843,11 +834,10 @@ export async function buildLevel(
           [-6.15, -5.7],
           [-2.3, -1.85],
         ]) {
-          level.box(stepX0, 0.4, z0, stepX1, top + 0.55, z1, {
+          solidBox(level, world, stepX0, 0.4, z0, stepX1, top + 0.55, z1, {
             tile: "stone",
             skip: ["bottom"],
           });
-          world.box(stepX0, 0.4, z0, stepX1, top + 0.55, z1);
         }
       }
     };
@@ -1162,25 +1152,16 @@ export async function buildLevel(
         [12.6, -13.2, 1.6],
       ]) {
         const ground = world.H(x, z);
-        level.box(
+        solidBox(
+          level,
+          world,
           x - 0.45,
           ground + height - 0.8,
           z - 0.6,
           x + 0.45,
           ground + height,
           z + 0.6,
-          {
-            tile: "hay",
-            skip: ["bottom"],
-          }
-        );
-        world.box(
-          x - 0.45,
-          ground + height - 0.8,
-          z - 0.6,
-          x + 0.45,
-          ground + height,
-          z + 0.6
+          { tile: "hay", skip: ["bottom"] }
         );
       }
       {

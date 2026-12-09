@@ -1,6 +1,7 @@
 // The keep's ground floor is the great hall: a long vaulted room, trestle tables and a dais with the
 // throne at its far end, a hearth at each side, banners and shields on the walls, and the rose window
 // over the doors. HALL's coordinates are the room's footprint (keep.ts's great doors read them too).
+import { solidBox } from "@df/runtime/world/solid.ts";
 import * as THREE from "three";
 import type { Builder } from "@df/render/mesh/builder.ts";
 import type { World } from "@df/sim/world.ts";
@@ -52,12 +53,12 @@ export function keepHall(
     b1: number,
     under = false
   ) => {
-    builder.box(a0, y0, b0, a1, y1, b1, {
+    solidBox(builder, world, a0, y0, b0, a1, y1, b1, {
       tiles: { side: "castle", top: "castleTop", bottom: "planks" },
       scale: 3,
       skip: under ? [] : ["bottom"],
+      house: houseId,
     });
-    world.box(a0, y0, b0, a1, y1, b1, { house: houseId });
   };
   const deco = (
     a0: number,
@@ -126,11 +127,10 @@ export function keepHall(
       [z1, z1 + 1.4, KEEP_Y + 0.4],
       [z1 + 1.4, z1 + 2.2, KEEP_Y + 0.2],
     ]) {
-      builder.box(-3.6, KEEP_Y - 0.3, b0, 3.6, y1, b1, {
+      solidBox(builder, world, -3.6, KEEP_Y - 0.3, b0, 3.6, y1, b1, {
         tiles: { side: "stone", top: "castleTop" },
         skip: ["bottom"],
       });
-      world.box(-3.6, KEEP_Y - 0.3, b0, 3.6, y1, b1);
     }
     fadeAll(ids.s);
     decal(
@@ -450,11 +450,10 @@ export function keepHall(
       [-4.6, -103.4, 4.6, -99.4, KEEP_Y + 0.6],
       [-4.6, -99.4, 4.6, -98.6, KEEP_Y + 0.3],
     ]) {
-      builder.box(a0, KEEP_Y - 0.2, b0, a1, y1, b1, {
+      solidBox(builder, world, a0, KEEP_Y - 0.2, b0, a1, y1, b1, {
         tiles: { side: "stone", top: "castleTop" },
         skip: ["bottom"],
       });
-      world.box(a0, KEEP_Y - 0.2, b0, a1, y1, b1);
     }
   };
   kFloor();

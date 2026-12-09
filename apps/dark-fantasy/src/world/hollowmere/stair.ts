@@ -2,6 +2,7 @@
 // the ends of every flight, braziers burning on the landings' corner pillars, banners on poles, stone knights
 // at the top looking down, a paved forecourt at the foot behind the bakery, and an arched gate in the alley
 // that leads to it. (The stair's own geometry — the flights it climbs — is terrain.ts's STAIR.)
+import { solidBox } from "@df/runtime/world/solid.ts";
 import * as THREE from "three";
 import type { Builder } from "@df/render/mesh/builder.ts";
 import type { World } from "@df/sim/world.ts";
@@ -35,23 +36,36 @@ export function grandStair(
       za = FLIGHTS[i + 1].z0,
       zb = FLIGHTS[i].z1,
       landHalfW = halfW + 2.2;
-    builder.box(-landHalfW, landingY - 1.4, za, landHalfW, landingY, zb, {
-      tiles,
-      scale: 2,
-      skip: ["bottom"],
-    });
-    world.box(-landHalfW, landingY - 1.4, za, landHalfW, landingY, zb);
+    solidBox(
+      builder,
+      world,
+      -landHalfW,
+      landingY - 1.4,
+      za,
+      landHalfW,
+      landingY,
+      zb,
+      { tiles, scale: 2, skip: ["bottom"] }
+    );
     for (const side of [-1, 1]) {
       const x0 = Math.min(side * landHalfW, side * (landHalfW - 0.5)),
         x1 = Math.max(side * landHalfW, side * (landHalfW - 0.5));
-      builder.box(x0, landingY, za + 0.05, x1, landingY + 0.8, zb - 0.05, {
-        tiles: { side: "castle", top: "castleTop" },
-        scale: 2,
-        skip: ["bottom"],
-      });
-      world.box(x0, landingY, za + 0.05, x1, landingY + 0.8, zb - 0.05, {
-        cast: false,
-      });
+      solidBox(
+        builder,
+        world,
+        x0,
+        landingY,
+        za + 0.05,
+        x1,
+        landingY + 0.8,
+        zb - 0.05,
+        {
+          tiles: { side: "castle", top: "castleTop" },
+          scale: 2,
+          skip: ["bottom"],
+          cast: false,
+        }
+      );
       brazier(
         builder,
         world,
@@ -121,22 +135,17 @@ export function pilgrimGate(
   // the avenue from the square to the foot of the stair, where the bakery used to stand; the Pilgrim Gate at its end
   // (its flags are the ground itself, see paved()); a low stone kerb down either side
   for (const side of [-1, 1]) {
-    builder.box(
+    solidBox(
+      builder,
+      world,
       side * 6.0 - 0.14,
       0.85,
       -24.0,
       side * 6.0 + 0.14,
       1.14,
       -16.0,
-      {
-        tile: "stone",
-        scale: 2,
-        skip: ["bottom"],
-      }
+      { tile: "stone", scale: 2, skip: ["bottom"], cast: false }
     );
-    world.box(side * 6.0 - 0.14, 0.85, -24.0, side * 6.0 + 0.14, 1.14, -16.0, {
-      cast: false,
-    });
   }
   for (const side of [-1, 1]) {
     lamp(builder, world, side * 5.3, -21.0, 1.0);
@@ -152,12 +161,11 @@ export function pilgrimGate(
       z1: number,
       scale = 2
     ) => {
-      builder.box(x0, y0, z0, x1, y1, z1, {
+      solidBox(builder, world, x0, y0, z0, x1, y1, z1, {
         tiles: { side: "castle", top: "castleTop" },
         scale,
         skip: ["bottom"],
       });
-      world.box(x0, y0, z0, x1, y1, z1);
     };
   for (const [x0, x1] of [
     [-6.3, -5.0],

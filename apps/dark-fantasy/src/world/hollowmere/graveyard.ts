@@ -1,6 +1,7 @@
 // The graveyard on the west hill: iron railings, leaning headstones and low tombs, and the stone crypt
 // at the back (it returns the crypt door's spot, where the grave thrall rises). Plus a gibbet by the
 // keep road: a post, an arm and a hanging iron cage.
+import { solidBox } from "@df/runtime/world/solid.ts";
 import * as THREE from "three";
 import type { Rng } from "@df/core/math/random.ts";
 import type { Builder } from "@df/render/mesh/builder.ts";
@@ -187,19 +188,17 @@ export function graveyard(
     });
     world.cyl(cx1 + 0.3, z, 0.22, ground, ground + 3.1);
   }
-  builder.box(
+  solidBox(
+    builder,
+    world,
     cx1,
     ground - 0.3,
     cz0 + 0.2,
     cx1 + 1.1,
     ground + 0.2,
     cz1 - 0.2,
-    {
-      tile: "stone",
-      skip: ["bottom"],
-    }
+    { tile: "stone", skip: ["bottom"] }
   );
-  world.box(cx1, ground - 0.3, cz0 + 0.2, cx1 + 1.1, ground + 0.2, cz1 - 0.2);
   decal(
     decals,
     [cx1, ground + 1.45, (cz0 + cz1) / 2],

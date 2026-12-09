@@ -3,6 +3,7 @@
 // cells (wallTile/wallRows), windows and doors are their own cells (wallFace -> houseWallColumn ->
 // doorArch/doorOpening), the roof is gabled over the room (houseRoof), and furnishBakery /
 // furnishCottage dress the inside. enterable() is the shared front door.
+import { solidBox } from "@df/runtime/world/solid.ts";
 import * as THREE from "three";
 import type { Builder } from "@df/render/mesh/builder.ts";
 import { add, dot, len, lerp3, mul, norm, sub } from "@df/core/math/vec3.ts";
@@ -521,13 +522,21 @@ export function enterable(builder: Builder, world: World, opts: EnterableOpts) {
       roof: houseId * 5 + 5,
     };
   builder.fadeId = 0;
-  builder.box(x0 - 0.12, base - 1.6, z0 - 0.12, x1 + 0.12, y0, z1 + 0.12, {
-    tiles: { top: "planks", side: "stone" },
-    skip: ["bottom"],
-  });
-  world.box(x0 - 0.12, base - 1.6, z0 - 0.12, x1 + 0.12, y0, z1 + 0.12, {
-    house: houseId,
-  });
+  solidBox(
+    builder,
+    world,
+    x0 - 0.12,
+    base - 1.6,
+    z0 - 0.12,
+    x1 + 0.12,
+    y0,
+    z1 + 0.12,
+    {
+      tiles: { top: "planks", side: "stone" },
+      skip: ["bottom"],
+      house: houseId,
+    }
+  );
   const rows = [0.8, 1.25, wallH - 2.05],
     doorH = rows[0] + rows[1];
   const faces = {
@@ -637,11 +646,11 @@ export function furnishBakery(
   world.box(1.3, y0, -23.8, 3.7, y0 + 2.0, -22.0, { house: room.hi });
   light(room, [2.5, y0 + 0.55, -21.4], "#ff8a3a", 1.6, 4.2);
   // a counter down the west wall with loaves on it
-  builder.box(-2.8, y0, -23.0, -1.95, y0 + 0.98, -18.6, {
+  solidBox(builder, world, -2.8, y0, -23.0, -1.95, y0 + 0.98, -18.6, {
     tiles: { top: "planks", side: "wood" },
     skip: ["bottom"],
+    house: room.hi,
   });
-  world.box(-2.8, y0, -23.0, -1.95, y0 + 0.98, -18.6, { house: room.hi });
   for (let i = 0; i < 6; i += 1) {
     builder.box(
       -2.6,
@@ -855,21 +864,21 @@ export function furnishCottage(
   });
   world.box(-9.6, y0, -22.8, -7.2, y0 + 0.58, -20.7, { house: room.hi });
   // chest at the foot of the bed
-  builder.box(-9.2, y0, -20.55, -7.8, y0 + 0.5, -20.0, {
+  solidBox(builder, world, -9.2, y0, -20.55, -7.8, y0 + 0.5, -20.0, {
     tiles: { top: "wood", side: "crate" },
     uv: "cell",
     cell: 9,
     skip: ["bottom"],
+    house: room.hi,
   });
-  world.box(-9.2, y0, -20.55, -7.8, y0 + 0.5, -20.0, { house: room.hi });
   // a bookshelf on the north wall
-  builder.box(-12.9, y0, -22.8, -10.9, y0 + 2.0, -22.42, {
+  solidBox(builder, world, -12.9, y0, -22.8, -10.9, y0 + 2.0, -22.42, {
     tiles: { s: "books", side: "wood", top: "wood" },
     uv: "cell",
     cell: 9,
     skip: ["bottom"],
+    house: room.hi,
   });
-  world.box(-12.9, y0, -22.8, -10.9, y0 + 2.0, -22.42, { house: room.hi });
   // a table with a candle, two chairs, cups; a rug underneath
   decals.patch(
     [-13.0, y0 + 0.012, -18.4],

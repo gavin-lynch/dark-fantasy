@@ -25,6 +25,7 @@
     "./ui/theme.ts": "./src/ui/theme.ts",
     "./ui/touch.ts": "./src/ui/touch.ts",
     "./world/load-world.ts": "./src/world/load-world.ts",
+    "./world/solid.ts": "./src/world/solid.ts",
     "./world/world-spec.ts": "./src/world/world-spec.ts"
   },
   "files": [
