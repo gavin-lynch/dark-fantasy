@@ -10,6 +10,7 @@ import {
 } from "../../content/foe-kinds.ts";
 import { wing } from "./geo.ts";
 import type { PoseMap } from "@df/core/anim/pose.ts";
+import { legGait } from "@df/core/anim/pose.ts";
 import type { BatFoe, FoeState, WalkerFoe, WingPose } from "./types.ts";
 
 // the walk cycle: legs, arm swing, hips
@@ -21,14 +22,20 @@ export function manWalkPose(
 ) {
   const sinPhase = Math.sin(foe.phase),
     cosPhase = Math.cos(foe.phase),
-    legSwing = brute ? 0.42 : 0.55;
-  pose["thL.x"] = -sinPhase * legSwing * stride;
-  pose["thR.x"] = sinPhase * legSwing * stride;
-  pose["knL.x"] = 0.08 + Math.max(0, cosPhase) * 0.85 * stride;
-  pose["knR.x"] = 0.08 + Math.max(0, -cosPhase) * 0.85 * stride;
+    legs = legGait(
+      foe.phase,
+      brute ? 0.42 : 0.55,
+      0.08,
+      brute ? 0.08 : 0.05,
+      stride
+    );
+  pose["thL.x"] = legs.thighL;
+  pose["thR.x"] = legs.thighR;
+  pose["knL.x"] = legs.kneeL;
+  pose["knR.x"] = legs.kneeR;
   pose["ftL.x"] = -Math.max(0, -cosPhase) * 0.3 * stride;
   pose["ftR.x"] = -Math.max(0, cosPhase) * 0.3 * stride;
-  pose["body.y"] = (Math.abs(cosPhase) - 0.6) * (brute ? 0.08 : 0.05) * stride;
+  pose["body.y"] = legs.bob;
   pose["hips.y"] = sinPhase * 0.12 * stride;
   pose["chest.y"] = -sinPhase * 0.16 * stride;
   pose["body.z"] = brute ? cosPhase * 0.07 * stride : 0;

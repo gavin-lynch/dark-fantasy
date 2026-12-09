@@ -1,4 +1,5 @@
 // The people's walk cycle (speed in m/s), and the idle sway, look and gestures when they stand.
+import { legGait } from "@df/core/anim/pose.ts";
 import type { Person } from "./people.ts";
 
 // walk cycle (speed in m/s) or idle when speed is 0
@@ -9,12 +10,13 @@ export function animate(person: Person, speed: number, dt: number, t: number) {
   const sinPhase = Math.sin(person.phase),
     cosPhase = Math.cos(person.phase);
   if (!person.seated) {
-    const stepAmp = 0.48 * person.stride; // shorter steps in a skirt or long coat
-    person.legs[0][0].rotation.x = -sinPhase * stepAmp * gait;
-    person.legs[1][0].rotation.x = sinPhase * stepAmp * gait;
-    person.legs[0][1].rotation.x = 0.04 + Math.max(0, cosPhase) * 0.85 * gait;
-    person.legs[1][1].rotation.x = 0.04 + Math.max(0, -cosPhase) * 0.85 * gait;
-    person.body.position.y = (Math.abs(cosPhase) - 0.6) * 0.04 * gait;
+    const stepAmp = 0.48 * person.stride, // shorter steps in a skirt or long coat
+      legs = legGait(person.phase, stepAmp, 0.04, 0.04, gait);
+    person.legs[0][0].rotation.x = legs.thighL;
+    person.legs[1][0].rotation.x = legs.thighR;
+    person.legs[0][1].rotation.x = legs.kneeL;
+    person.legs[1][1].rotation.x = legs.kneeR;
+    person.body.position.y = legs.bob;
     person.hips.rotation.y = -sinPhase * 0.07 * gait;
     person.torso.rotation.y = sinPhase * 0.12 * gait;
     person.hips.rotation.z = cosPhase * 0.03 * gait;

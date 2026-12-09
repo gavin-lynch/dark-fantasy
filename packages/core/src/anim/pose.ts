@@ -99,3 +99,23 @@ export function sampleClip(clip: Clip, progress: number): PoseMap {
   }
   return pose;
 }
+
+/** the legs of a sine walk at `phase`, scaled by `k` (the stride, or how far into a walk): the thighs swing by
+ * ±`amp`, each knee bends from `knee0` as its foot comes through, and the body bobs by `bob`, lowest mid-stride */
+export function legGait(
+  phase: number,
+  amp: number,
+  knee0: number,
+  bob: number,
+  k: number
+) {
+  const sinPhase = Math.sin(phase),
+    cosPhase = Math.cos(phase);
+  return {
+    thighL: -sinPhase * amp * k,
+    thighR: sinPhase * amp * k,
+    kneeL: knee0 + Math.max(0, cosPhase) * 0.85 * k,
+    kneeR: knee0 + Math.max(0, -cosPhase) * 0.85 * k,
+    bob: (Math.abs(cosPhase) - 0.6) * bob * k,
+  };
+}
