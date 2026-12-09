@@ -6,7 +6,6 @@ import * as THREE from "three";
 import {
   add,
   cross as crs,
-  dot,
   lerp3,
   mul,
   norm as nrm,
@@ -15,6 +14,7 @@ import {
 import type { HeroMesh, Tuple3 } from "@df/runtime/hero/rig.ts";
 import { TEX_SIZE } from "./knight-atlas.ts";
 import { ringAngle } from "@df/core/math/ring.ts";
+import { heroTri } from "@df/runtime/hero/mesh.ts";
 
 // ---------- modelling kit ----------
 /** a point or direction as [x, y, z] */
@@ -177,54 +177,6 @@ export const chainK = (x: number, y: number) => {
   }
   return 0.9;
 };
-// p: positions, uv, b: bone per vertex, s: smoothing group per vertex (0 = flat)
-export function makeMesh(): HeroMesh {
-  return {
-    p: [] as number[],
-    uv: [] as number[],
-    b: [] as number[],
-    s: [] as number[],
-  };
-}
-export function tri(
-  mesh: HeroMesh,
-  A: Point,
-  B: Point,
-  C: Point,
-  uvA: number[],
-  uvB: number[],
-  uvC: number[],
-  boneA: number,
-  boneB: number,
-  boneC: number,
-  inside: Point,
-  smoothGroup = 0
-) {
-  let B2 = B,
-    C2 = C,
-    ub2 = uvB,
-    uc2 = uvC,
-    bb2 = boneB,
-    bc2 = boneC;
-  const normal = crs(sub(B2, A), sub(C2, A)),
-    mid = [
-      (A[0] + B2[0] + C2[0]) / 3,
-      (A[1] + B2[1] + C2[1]) / 3,
-      (A[2] + B2[2] + C2[2]) / 3,
-    ];
-  if (inside && dot(normal, sub(mid, inside)) < 0) {
-    B2 = C;
-    C2 = B;
-    ub2 = uvC;
-    uc2 = uvB;
-    bb2 = boneC;
-    bc2 = boneB;
-  }
-  mesh.p.push(...A, ...B2, ...C2);
-  mesh.uv.push(...uvA, ...ub2, ...uc2);
-  mesh.b.push(boneA, bb2, bc2);
-  mesh.s.push(smoothGroup, smoothGroup, smoothGroup);
-}
 export const regionUV = pageUV(TEX_SIZE);
 // Loft through rings ({ pts, bone, v }). The front (ring point 0) lands in the middle of the region (shift 0.5).
 interface LoftRing {
@@ -270,7 +222,7 @@ export function loft(
         uvB = regionUV(reg, u1, lower.v),
         uvC = regionUV(reg, u1, upper.v),
         uvD = regionUV(reg, u0, upper.v);
-      tri(
+      heroTri(
         mesh,
         a,
         b,
@@ -284,7 +236,7 @@ export function loft(
         inside,
         smooth
       );
-      tri(
+      heroTri(
         mesh,
         a,
         c,
@@ -304,7 +256,7 @@ export function loft(
     const center = centroid(capRing.pts),
       inside = insideAt || sub(center, sub(center, centroid(other.pts)));
     for (let k = 0; k < n; k += 1) {
-      tri(
+      heroTri(
         mesh,
         center,
         capRing.pts[k],
@@ -362,7 +314,7 @@ export function fin(
     const kNext = (k + 1) % 3,
       u0 = k / 3,
       u1 = (k + 1) / 3;
-    tri(
+    heroTri(
       mesh,
       basePts[k],
       basePts[kNext],
@@ -375,7 +327,7 @@ export function fin(
       bone,
       inside
     );
-    tri(
+    heroTri(
       mesh,
       basePts[k],
       mid[kNext],
@@ -388,7 +340,7 @@ export function fin(
       bone,
       inside
     );
-    tri(
+    heroTri(
       mesh,
       mid[k],
       mid[kNext],
@@ -422,7 +374,7 @@ export function box(
     [3, 2, 6, 7],
     [4, 5, 1, 0],
   ]) {
-    tri(
+    heroTri(
       mesh,
       corners[a],
       corners[b],
@@ -435,7 +387,7 @@ export function box(
       bone,
       center
     );
-    tri(
+    heroTri(
       mesh,
       corners[a],
       corners[c],

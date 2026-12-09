@@ -12,7 +12,7 @@
 // Pass KNIGHT to the runtime's makeHero and the rig assembles any such HeroShape
 // definition.
 import type { HeroCloth, HeroShape, HeroTail } from "@df/runtime/hero/rig.ts";
-import { BIPED_BONES } from "@df/runtime/hero/rig.ts";
+import { BIPED_BONES, bipedCloak, bipedScarf } from "@df/runtime/hero/rig.ts";
 import { PAGE_A, PAGE_B, TEX_SIZE } from "./knight-atlas.ts";
 import { KNIGHT_CLIPS } from "./knight-clips.ts";
 import { buildModel, SWORD, swordGeometry } from "./knight-model.ts";
@@ -21,24 +21,7 @@ import { paintBody, paintHead } from "./knight-paint.ts";
 // the cloth: two scarf tails off the collar, three hanks of horsehair off the back of the crest, and the cloak
 const KNIGHT_CLOTH: HeroCloth = {
   tails: [
-    {
-      page: "body",
-      bone: "torso",
-      anchor: [0.075, 0.44, 0.12],
-      n: 4,
-      seg: 0.072,
-      w: 0.08,
-      reg: PAGE_A.scarf,
-    },
-    {
-      page: "body",
-      bone: "torso",
-      anchor: [0.1, 0.43, 0.105],
-      n: 3,
-      seg: 0.07,
-      w: 0.068,
-      reg: PAGE_A.scarf,
-    },
+    ...bipedScarf(PAGE_A.scarf),
     ...[-1, 0, 1].map(
       (side, i): HeroTail => ({
         page: "head",
@@ -55,7 +38,7 @@ const KNIGHT_CLOTH: HeroCloth = {
       })
     ),
   ],
-  cloak: { cols: 7, rows: 9, width: 0.44, seg: 0.1, reg: PAGE_A.cloak },
+  cloak: bipedCloak(PAGE_A.cloak),
 };
 
 // ---------- the knight as a HeroShape ----------

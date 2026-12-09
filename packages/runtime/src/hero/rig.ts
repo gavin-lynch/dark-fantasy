@@ -227,6 +227,36 @@ export interface HeroCloth {
   tails: HeroTail[];
   cloak: Omit<GridOptions, "ts">;
 }
+/** a biped's two scarf tails off the collar, a long one and a short one, cut
+ * from the body page's region `reg` */
+export const bipedScarf = (reg: number[]): HeroTail[] => [
+  {
+    page: "body",
+    bone: "torso",
+    anchor: [0.075, 0.44, 0.12],
+    n: 4,
+    seg: 0.072,
+    w: 0.08,
+    reg,
+  },
+  {
+    page: "body",
+    bone: "torso",
+    anchor: [0.1, 0.43, 0.105],
+    n: 3,
+    seg: 0.07,
+    w: 0.068,
+    reg,
+  },
+];
+/** a biped's cloak down the back, from the body page's region `reg` */
+export const bipedCloak = (reg: number[]): HeroCloth["cloak"] => ({
+  cols: 7,
+  rows: 9,
+  width: 0.44,
+  seg: 0.1,
+  reg,
+});
 /** A hero's whole CONTENT, injected: the rig machinery assembles any shape
  * satisfying this contract (the knight's definition lives in the game at
  * apps/dark-fantasy/src/actors/player/knight.ts). Bone names are the pose-key contract the animation

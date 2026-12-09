@@ -11,22 +11,21 @@ import {
   fin,
   loft,
   loftRing,
-  makeMesh,
   regionUV,
   ring,
   ringXY,
-  tri,
 } from "./knight-kit.ts";
 import { trisGeometry } from "@df/render/mesh/tris.ts";
+import { emptyHeroMesh, heroTri } from "@df/runtime/hero/mesh.ts";
 
 // ---------- the model (rest pose, feet at 0, facing +z; x > 0 is his left). About 1.82 m to the helm top.
 const HELM_Y = 1.5; // the helm sits on the neck here
 
 export function buildModel() {
-  const body = makeMesh(),
-    head = makeMesh(),
-    glow = makeMesh(),
-    hilt = makeMesh();
+  const body = emptyHeroMesh(),
+    head = emptyHeroMesh(),
+    glow = emptyHeroMesh(),
+    hilt = emptyHeroMesh();
   const torsoBone = BIPED_INDEX.torso,
     hipsBone = BIPED_INDEX.hips;
   // torso: a breastplate with squared shoulders and a chest that comes to a ridge, a flared fauld, belt, a mail skirt
@@ -480,7 +479,7 @@ export function buildModel() {
     v1: number,
     inside = helmCenter
   ) => {
-    tri(
+    heroTri(
       mesh,
       A,
       B,
@@ -493,7 +492,7 @@ export function buildModel() {
       headBone,
       inside
     );
-    tri(
+    heroTri(
       mesh,
       A,
       C,
@@ -631,7 +630,7 @@ export function buildModel() {
         C = visorPt(0.8, slitHigh),
         D = visorPt(0.18, slitHigh),
         uOuter = side > 0 ? 1 : 0;
-      tri(
+      heroTri(
         glow,
         A,
         B,
@@ -644,7 +643,7 @@ export function buildModel() {
         headBone,
         helmCenter
       );
-      tri(
+      heroTri(
         glow,
         A,
         C,
@@ -665,7 +664,7 @@ export function buildModel() {
 // of it (when the wrist turns down, in line with the arm), a gold cross-guard and pommel, a point
 export const SWORD = { base: [0, -0.075, 0.2], tip: [0, -0.075, 1.24] };
 export function swordGeometry() {
-  const mesh = makeMesh(),
+  const mesh = emptyHeroMesh(),
     y = -0.075;
   box(mesh, [0, y, 0.0], [0.022, 0.022, 0.09], [0, 0, 0], PAGE_A.grip, 0);
   box(mesh, [0, y, 0.11], [0.15, 0.021, 0.026], [0, 0, 0], PAGE_A.gold, 0);
@@ -679,7 +678,7 @@ export function swordGeometry() {
       [-0.042, y + 0.009, 1.06],
     ];
   for (let i = 0; i < 4; i += 1) {
-    tri(
+    heroTri(
       mesh,
       taper[i],
       taper[(i + 1) % 4],

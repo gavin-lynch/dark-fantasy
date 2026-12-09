@@ -8,10 +8,16 @@ import { pageUV } from "@df/render/texture/page.ts";
 import type { CycleKeys } from "@df/core/anim/pose.ts";
 import type { Gait, HeroClips } from "@df/core/hero/channels.ts";
 import type { HeroCloth, HeroMesh, HeroShape } from "@df/runtime/hero/rig.ts";
-import { BIPED_BONES, BIPED_INDEX } from "@df/runtime/hero/rig.ts";
+import {
+  BIPED_BONES,
+  BIPED_INDEX,
+  bipedCloak,
+  bipedScarf,
+} from "@df/runtime/hero/rig.ts";
 import { canvas2d, texFromCanvas } from "@df/render/texture/canvas.ts";
 import { rng } from "@df/core/math/random.ts";
 import * as THREE from "three";
+import { emptyHeroMesh, heroQuad } from "@df/runtime/hero/mesh.ts";
 
 const TS = 128;
 // page A: the clothes; page B: the six 64x32 face cells (the rig's
@@ -31,7 +37,6 @@ const PAGE_B = {
   hair: [32, 112, 32, 16],
 };
 
-const emptyMesh = (): HeroMesh => ({ p: [], uv: [], b: [], s: [] });
 const uvAt = pageUV(TS);
 
 // one quad, a b c d anticlockwise seen from outside, the whole region on it
@@ -41,18 +46,12 @@ function quad(
   corners: number[][],
   reg: number[]
 ) {
-  const uv = [
+  heroQuad(mesh, bone, corners, [
     uvAt(reg, 0, 1),
     uvAt(reg, 1, 1),
     uvAt(reg, 1, 0),
     uvAt(reg, 0, 0),
-  ];
-  for (const k of [0, 1, 2, 0, 2, 3]) {
-    mesh.p.push(...corners[k]);
-    mesh.uv.push(...uv[k]);
-    mesh.b.push(bone);
-    mesh.s.push(0);
-  }
+  ]);
 }
 
 // an axis-aligned box in the rest pose, tied to one bone
@@ -133,10 +132,10 @@ function box(
 }
 
 function buildModel() {
-  const body = emptyMesh(),
-    head = emptyMesh(),
-    glow = emptyMesh(),
-    hilt = emptyMesh();
+  const body = emptyHeroMesh(),
+    head = emptyHeroMesh(),
+    glow = emptyHeroMesh(),
+    hilt = emptyHeroMesh();
   box(body, "hips", [-0.2, 0.8, -0.13], [0.2, 1.04, 0.13], PAGE_A.tunic);
   box(body, "hips", [-0.21, 0.97, -0.14], [0.21, 1.04, 0.14], PAGE_A.belt);
   box(body, "torso", [-0.21, 1.04, -0.13], [0.21, 1.46, 0.13], PAGE_A.tunic);
@@ -340,27 +339,8 @@ const CLIPS: HeroClips = {
 
 // the cloth: two scarf tails off the collar and the cloak (bare-headed: no plume)
 const CAPTAIN_CLOTH: HeroCloth = {
-  tails: [
-    {
-      page: "body",
-      bone: "torso",
-      anchor: [0.075, 0.44, 0.12],
-      n: 4,
-      seg: 0.072,
-      w: 0.08,
-      reg: PAGE_A.scarf,
-    },
-    {
-      page: "body",
-      bone: "torso",
-      anchor: [0.1, 0.43, 0.105],
-      n: 3,
-      seg: 0.07,
-      w: 0.068,
-      reg: PAGE_A.scarf,
-    },
-  ],
-  cloak: { cols: 7, rows: 9, width: 0.44, seg: 0.1, reg: PAGE_A.cloak },
+  tails: bipedScarf(PAGE_A.scarf),
+  cloak: bipedCloak(PAGE_A.cloak),
 };
 
 export const CAPTAIN: HeroShape = {
