@@ -5,7 +5,7 @@ import type { BuiltFire } from "../shared/types.ts";
 import { enterable, furnishCottage, furnishBakery } from "./houses.ts";
 import { house } from "../shared/structures.ts";
 import { signDecal, allProps } from "../shared/furniture.ts";
-import { halfTurn } from "../shared/shapes.ts";
+import { halfTurn } from "@df/render/mesh/shapes.ts";
 
 export function villageHouses(site: Site) {
   const { level, world } = site;

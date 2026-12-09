@@ -6,8 +6,9 @@ import { solidBox } from "@df/runtime/world/solid.ts";
 import * as THREE from "three";
 import type { Builder } from "@df/render/mesh/builder.ts";
 import type { World } from "@df/sim/world.ts";
-import { decal, lanternGlass } from "../shared/furniture.ts";
-import { rbox } from "../shared/shapes.ts";
+import { lanternGlass } from "../shared/furniture.ts";
+import { decal } from "@df/render/mesh/decal.ts";
+import { rbox } from "@df/render/mesh/shapes.ts";
 import { gable } from "../shared/structures.ts";
 
 // ---------- the graveyard on the west hill ----------

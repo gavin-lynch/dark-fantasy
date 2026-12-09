@@ -5,7 +5,7 @@ import { Builder } from "@df/render/mesh/builder.ts";
 import type { MatMesh } from "@df/render/material/material.ts";
 import { mat } from "@df/render/material/material.ts";
 import { DUSK, FALLS, STONES, TARN, WATCH } from "../../content/far-places.ts";
-import { rbox } from "../shared/shapes.ts";
+import { rbox } from "@df/render/mesh/shapes.ts";
 import type { FarCtx } from "./ctx.ts";
 import { farmland, forest, lakeK, outside } from "./heights.ts";
 import { groundQuad, ringPoint, spire } from "./pieces.ts";

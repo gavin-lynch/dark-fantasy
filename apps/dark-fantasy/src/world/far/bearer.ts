@@ -2,7 +2,7 @@
 import { lerp3 } from "@df/core/math/vec3.ts";
 import * as THREE from "three";
 import { BEARER } from "../../content/far-places.ts";
-import { rbox } from "../shared/shapes.ts";
+import { rbox } from "@df/render/mesh/shapes.ts";
 import type { FarCtx } from "./ctx.ts";
 import { VALLEY_X, VALLEY_Z } from "./heights.ts";
 import { farHouse } from "./pieces.ts";

@@ -1,7 +1,7 @@
 // Inside the Stargazer's Tower: the flagstones and the inner walls (fade groups 16-20), the beamed ceiling,
 // the bookcases, the potion shelf, the desk under the window, the cauldron over its fire, the crystal ball,
 // the ladder up to the hatch, the rug. Passes over the tower's frame (frame.ts).
-import { rbox } from "../shared/shapes.ts";
+import { rbox } from "@df/render/mesh/shapes.ts";
 import type { TowerFrame } from "./frame.ts";
 import * as THREE from "three";
 

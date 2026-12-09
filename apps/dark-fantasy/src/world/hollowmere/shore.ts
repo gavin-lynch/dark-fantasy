@@ -10,8 +10,8 @@ import {
   mushrooms,
   netRack,
   cart,
-  decal,
 } from "../shared/furniture.ts";
+import { decal } from "@df/render/mesh/decal.ts";
 import { graveyard, gibbet } from "./graveyard.ts";
 import { castle } from "../keep/castle.ts";
 import { keepHall } from "../keep/hall.ts";

@@ -1,8 +1,8 @@
 // The Stargazer's Tower's shell: the eight-sided lower drum, the door through it, the glowing lancets, the
 // string course, the leaning upper drum with its balcony and telescope, the crooked roof, and the walls'
 // colliders. Passes over the tower's frame (frame.ts).
-import { rbox } from "../shared/shapes.ts";
-import { decal } from "../shared/furniture.ts";
+import { rbox } from "@df/render/mesh/shapes.ts";
+import { decal } from "@df/render/mesh/decal.ts";
 import { GLOW } from "../shared/structures.ts";
 import type { TowerFrame } from "./frame.ts";
 import { lerp3, norm, mul, add } from "@df/core/math/vec3.ts";

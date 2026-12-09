@@ -1,6 +1,6 @@
 // The knight's modelling kit: rings and lofts of shaped polygons, fins and boxes, each vertex tied
 // to one bone and mapped into a region of a page, plus the masks that pick the trim and the glow.
-import { turnedCorners } from "../../world/shared/shapes.ts";
+import { turnedCorners } from "@df/render/mesh/shapes.ts";
 import { pageUV } from "@df/render/texture/page.ts";
 import * as THREE from "three";
 import {

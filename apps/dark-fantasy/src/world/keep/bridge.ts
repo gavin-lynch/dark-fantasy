@@ -4,7 +4,8 @@
 import type { Site } from "../site.ts";
 import { norm } from "@df/core/math/vec3.ts";
 import { KEEP_Y } from "../../content/heights.ts";
-import { brazier, decal, deco2 } from "../shared/furniture.ts";
+import { brazier, deco2 } from "../shared/furniture.ts";
+import { decal } from "@df/render/mesh/decal.ts";
 import type { FireSpot, Point3 } from "../shared/types.ts";
 import { steps } from "@df/core/math/ring.ts";
 

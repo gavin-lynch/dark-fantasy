@@ -1,10 +1,14 @@
 // Tilted boxes and mirrored halves: rbox turns a box about its centre (headstones, braces, crosses),
 // and halfTurn builds one half of a symmetric thing and mirrors it to the other side.
 import * as THREE from "three";
-import type { Builder } from "@df/render/mesh/builder.ts";
 import { cross, len, norm, sub } from "@df/core/math/vec3.ts";
-import type { World, WorldBoxOpts } from "@df/sim/world.ts";
-import type { BoxOpts, Hint, PatchOpts, PrismOpts, Point3 } from "./types.ts";
+import type {
+  BoxOpts,
+  Builder,
+  Hint,
+  PatchOpts,
+  PrismOpts,
+} from "./builder.ts";
 
 // the options halfTurn mirrors: a box's or a patch's
 type MirrorOpts = Omit<BoxOpts, "tile"> & PatchOpts;
@@ -107,10 +111,10 @@ export function halfTurn(cx: number, cz: number) {
       p[1],
       mirrorZ(p[2]),
     ];
-  function mirrorDir(v: readonly number[]): Point3;
+  function mirrorDir(v: readonly number[]): number[];
   function mirrorDir<F extends false | null | undefined>(
     v: readonly number[] | F
-  ): Point3 | F;
+  ): number[] | F;
   function mirrorDir(v: readonly number[] | false | null | undefined) {
     return v && [-v[0], v[1], -v[2]];
   }
@@ -195,7 +199,8 @@ export function halfTurn(cx: number, cz: number) {
           opts(options)
         ),
     }),
-    W: (world: Pick<World, "box">) => ({
+    /** a collision world's boxes (anything with a box(x0..z1, options)), mirrored */
+    W: <O, R>(world: { box: BoxFn<O, R> }) => ({
       box: mirrorBox(
         (
           xx0: number,
@@ -204,7 +209,7 @@ export function halfTurn(cx: number, cz: number) {
           xx1: number,
           yy1: number,
           zz1: number,
-          boxOpts?: WorldBoxOpts
+          boxOpts?: O
         ) => world.box(xx0, yy0, zz0, xx1, yy1, zz1, boxOpts)
       ),
     }),

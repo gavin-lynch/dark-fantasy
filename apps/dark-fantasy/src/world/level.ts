@@ -54,8 +54,9 @@ import {
 import { CHIMNEYS } from "./shared/structures.ts";
 import type { FireSpot, Point3 } from "./shared/types.ts";
 import { wizardTower } from "./tower/tower.ts";
-import { ringAngle, steps, turn } from "@df/core/math/ring.ts";
+import { steps, turn } from "@df/core/math/ring.ts";
 import { WATER_WAVE } from "@df/core/env/wave.ts";
+import { skyDome } from "@df/render/mesh/dome.ts";
 
 // a gem's x, y (null: on the ground there) and z
 type GemSpot = [number, number | null, number];
@@ -280,7 +281,11 @@ export async function buildLevel(
     const skyTex = makeSky(SUN),
       dawnSky = makeSky(DAWN_SUN, true);
     const sky = new THREE.Mesh(
-      skyDome(),
+      skyDome({
+        rings: [SKY_EL0, -8, 0, 8, 20, 36, 56, 76, 90],
+        el0: SKY_EL0,
+        el1: SKY_EL1,
+      }),
       mat({
         map: skyTex,
         mode: "unlit",
@@ -710,51 +715,4 @@ export async function buildLevel(
     npcSpots,
     via,
   };
-}
-
-function skyDome() {
-  const _B = new Builder(),
-    segs = 16,
-    rings = [SKY_EL0, -8, 0, 8, 20, 36, 56, 76, 90],
-    radius = 300;
-  const domePoint = (az: number, el: number) => {
-    const elevRad = (el * Math.PI) / 180;
-    return [
-      Math.cos(az) * Math.cos(elevRad) * radius,
-      Math.sin(elevRad) * radius,
-      Math.sin(az) * Math.cos(elevRad) * radius,
-    ];
-  };
-  const vCoord = (el: number) => (el - SKY_EL0) / (SKY_EL1 - SKY_EL0);
-  const positions: number[] = [],
-    uv: number[] = [];
-  for (let j = 0; j < rings.length - 1; j += 1) {
-    for (let i = 0; i < segs; i += 1) {
-      const a0 = ringAngle(i, segs),
-        a1 = ringAngle(i, segs, 1),
-        e0 = rings[j],
-        e1 = rings[j + 1];
-      const quad = [
-        [a0, e0],
-        [a1, e0],
-        [a1, e1],
-        [a0, e1],
-      ];
-      for (const k of [0, 1, 2, 0, 2, 3]) {
-        positions.push(...domePoint(quad[k][0], quad[k][1]));
-        uv.push(quad[k][0] / (Math.PI * 2), vCoord(quad[k][1]));
-      }
-    }
-  }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute(
-    "position",
-    new THREE.Float32BufferAttribute(positions, 3)
-  );
-  geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
-  geometry.setAttribute(
-    "normal",
-    new THREE.Float32BufferAttribute(new Array(positions.length).fill(0), 3)
-  );
-  return geometry;
 }
