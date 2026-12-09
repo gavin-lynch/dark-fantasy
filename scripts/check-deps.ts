@@ -205,6 +205,26 @@ for (const page of PAGES) {
     bad += 1;
   }
 }
+// render's example pages keep their own map (lil-gui, relative sources), but
+// every three entry psx reaches must be importmap.json's
+const EXAMPLES = join(HERE, "packages", "render", "example");
+for (const file of readdirSync(EXAMPLES).filter((f) => f.endsWith(".html"))) {
+  const page = join(EXAMPLES, file);
+  const embedded = /<script type="importmap">(?<map>[\s\S]*?)<\/script>/.exec(
+    readFileSync(page, "utf8")
+  )?.groups?.map;
+  const imports = embedded
+    ? (JSON.parse(embedded) as { imports: Record<string, string> }).imports
+    : {};
+  for (const [name, url] of Object.entries(canonical.imports)) {
+    if (name.startsWith("three") && imports[name] !== url) {
+      console.log(
+        `${relative(HERE, page)}: "${name}" is not importmap.json's (copy it in)`
+      );
+      bad += 1;
+    }
+  }
+}
 for (const url of Object.values(canonical.imports)) {
   const cdn = cdnPackage(url);
   if (!cdn) {
