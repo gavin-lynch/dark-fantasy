@@ -5,19 +5,9 @@
 // @df/core/anim/pose.ts.
 import { prepareClip } from "@df/core/anim/pose.ts";
 import type { PoseMap } from "@df/core/anim/pose.ts";
-import type { Gait, HeroClips } from "@df/core/hero/channels.ts";
+import type { AttackSpec, Gait, HeroClips } from "@df/core/hero/channels.ts";
 
 export type AttackKey = [number, PoseMap];
-export interface AttackDef {
-  name: string;
-  dur: number;
-  win: [number, number];
-  reach: number;
-  arc: number;
-  power: number;
-  keys: AttackKey[];
-  chans?: string[];
-}
 
 export const RUN: HeroClips["run"] = {
   hip: [
@@ -101,7 +91,7 @@ export const WALK: Gait = {
 // sweep of the arm out at the side (shR.z) round the body (shR.y) cuts a wide flat arc. win: when it can hit;
 // reach, arc (half-angle) and power are read by player-swing.ts.
 const keyPose = (f: number, pose: PoseMap): AttackKey => [f, pose];
-export const ATTACKS: AttackDef[] = [
+export const ATTACKS: AttackSpec[] = [
   {
     name: "forehand",
     dur: 0.44,

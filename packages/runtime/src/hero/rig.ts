@@ -7,7 +7,7 @@
 import type { Mat } from "@df/render/material/material.ts";
 import { mat } from "@df/render/material/material.ts";
 import * as THREE from "three";
-import type { HeroClips } from "@df/core/hero/channels.ts";
+import type { HeroClips, SwordEnvelope } from "@df/core/hero/channels.ts";
 import { HeroAnim } from "./anim.ts";
 import type {
   GridCloth,
@@ -266,7 +266,7 @@ export interface HeroShape {
   ts: number;
   bones: BoneDef[];
   cloth: HeroCloth;
-  sword: { base: number[]; tip: number[] };
+  sword: SwordEnvelope;
   buildModel: () => {
     body: HeroMesh;
     head: HeroMesh;

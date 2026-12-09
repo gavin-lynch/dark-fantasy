@@ -9,6 +9,7 @@ import * as THREE from "three";
 // what the sword needs of sound, typed structurally (presentation/sfx.ts satisfies it)
 import type { Feedback } from "@df/core/fx/feedback.ts";
 import type { Hero } from "@df/runtime/hero/rig.ts";
+import type { AttackSpec, SwordEnvelope } from "@df/core/hero/channels.ts";
 
 /** the swordsman, structurally: where he is, his rig, the swing in progress */
 interface SwordBearer {
@@ -23,11 +24,6 @@ interface SwordSfx {
 }
 
 /** The slice of game state the sword reads and writes. */
-/** the hero's sword geometry is CONTENT: the shape's hit envelope, injected */
-export interface SwordShapeSpec {
-  base: number[];
-  tip: number[];
-}
 export interface SwordGameStatus {
   bark?: HudBark | null;
 }
@@ -39,15 +35,12 @@ export interface NpcLike {
   flinch?: number;
 }
 
-/** Everything in main.ts the sword needs, passed in explicitly. */
 /** a swing as the sword needs it: its length, its hit window over f, its reach */
-export interface SwingSpec {
-  dur: number;
-  win: [number, number];
-  reach: number;
-}
+export type SwingSpec = Pick<AttackSpec, "dur" | "win" | "reach">;
+/** Everything in main.ts the sword needs, passed in explicitly. */
 export interface SwordDeps {
-  sword: SwordShapeSpec;
+  /** the hero's blade, content: its hit envelope */
+  sword: SwordEnvelope;
   /** the title's swings, indexed by the bearer's attack.step */
   attacks: SwingSpec[];
   scene: THREE.Scene;

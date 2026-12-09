@@ -54,6 +54,20 @@ export interface Gait {
 export interface AttackClip extends Clip {
   win: [number, number];
 }
+/** a swing as a title defines it: its clip, its length in seconds, how far
+ * and how wide (half-angle) it reaches and how hard it hits */
+export interface AttackSpec extends AttackClip {
+  name: string;
+  dur: number;
+  reach: number;
+  arc: number;
+  power: number;
+}
+/** a blade's hit envelope in the hand's space: the hilt end and the point */
+export interface SwordEnvelope {
+  base: number[];
+  tip: number[];
+}
 /** the title's motion content for this rig: the gaits it blends by speed,
  * the attack clips it lays over the joints, and its reaction poses */
 export interface HeroClips {

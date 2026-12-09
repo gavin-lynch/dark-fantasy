@@ -4,7 +4,7 @@
 import { wrapA } from "@df/core/math/scalar.ts";
 import type { Prop } from "@df/sim/physics.ts";
 import * as THREE from "three";
-import type { AttackDef } from "./knight-clips.ts";
+import type { AttackSpec } from "@df/core/hero/channels.ts";
 import { ATTACKS } from "./knight-clips.ts";
 import type { HitSource, HitTarget } from "@df/runtime/combat/hit.ts";
 import { inArc, isKnockable } from "@df/runtime/combat/hit.ts";
@@ -143,7 +143,7 @@ export function updateAttack(knight: Player, swing: Swing, dt: number) {
 export function swordHits(
   knight: Player,
   swing: Swing,
-  spec: AttackDef,
+  spec: AttackSpec,
   phase: number
 ) {
   const fwdX = Math.sin(knight.facing),
@@ -177,7 +177,7 @@ export function swordHits(
 export function swordHitProp(
   knight: Player,
   swing: Swing,
-  spec: AttackDef,
+  spec: AttackSpec,
   prop: Prop,
   fwdX: number,
   fwdZ: number
@@ -247,7 +247,7 @@ export function swordHitProp(
 export function swordHitFoe(
   knight: Player,
   swing: Swing,
-  spec: AttackDef,
+  spec: AttackSpec,
   source: HitSource,
   foe: HitTarget,
   fwdX: number,
