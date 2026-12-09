@@ -2,7 +2,10 @@
 // uv-boxed parts, flat shaded and mapped into the regions of the page.
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { pageUV } from "@df/render/texture/page.ts";
 import { ATLAS_UNITS, REGIONS } from "./atlas.ts";
+
+const atPage = pageUV(ATLAS_UNITS);
 
 // a loft of elliptical rings (top to bottom), front (+z) in the middle of the texture region.
 // ring: [y, rx, rz, cz = 0, nose = 0]; th0..th1 limits the angle (0 is the front, pi the back),
@@ -29,8 +32,6 @@ function loft(
     throw new Error("loft: no rings");
   }
   const [yBottom] = lastRing;
-  const uAt = (u: number) => (reg[0] + u * reg[2]) / ATLAS_UNITS,
-    vAt = (f: number) => 1 - (reg[1] + f * reg[3]) / ATLAS_UNITS;
   for (const [y, radiusX, radiusZ, centerZ = 0, nose = 0] of rings) {
     const along = (yTop - y) / (yTop - yBottom || 1);
     for (let i = 0; i <= sides; i += 1) {
@@ -42,7 +43,7 @@ function loft(
         y,
         Math.cos(angle) * radiusZ + centerZ + front
       );
-      uv.push(uAt(a), vAt(along));
+      uv.push(...atPage(reg, a, along));
     }
   }
   const row = sides + 1;
@@ -59,7 +60,7 @@ function loft(
     const [y, , , centerZ = 0] = rings[ringIdx];
     const centerIdx = pos.length / 3;
     pos.push(0, y, centerZ);
-    uv.push(uAt(0.5), vAt(top ? 0.02 : 0.98));
+    uv.push(...atPage(reg, 0.5, top ? 0.02 : 0.98));
     for (let i = 0; i < sides; i += 1) {
       const a = ringIdx * row + i;
       if (top) {
@@ -408,10 +409,7 @@ for (const [k, reg] of [
 ] as [GeoName, number[]][]) {
   const { uv } = GEO[k].attributes;
   for (let i = 0; i < uv.count; i += 1) {
-    uv.setXY(
-      i,
-      (reg[0] + uv.getX(i) * reg[2]) / ATLAS_UNITS,
-      1 - (reg[1] + (1 - uv.getY(i)) * reg[3]) / ATLAS_UNITS
-    );
+    const [u, v] = atPage(reg, uv.getX(i), 1 - uv.getY(i));
+    uv.setXY(i, u, v);
   }
 }
