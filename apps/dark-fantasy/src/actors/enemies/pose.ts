@@ -9,12 +9,13 @@ import {
   THRALL_WINDUP,
 } from "../../content/foe-kinds.ts";
 import { wing } from "./geo.ts";
-import type { BatFoe, FoeState, Pose, WalkerFoe, WingPose } from "./types.ts";
+import type { PoseMap } from "@df/core/anim/pose.ts";
+import type { BatFoe, FoeState, WalkerFoe, WingPose } from "./types.ts";
 
 // the walk cycle: legs, arm swing, hips
 export function manWalkPose(
   foe: WalkerFoe,
-  pose: Pose,
+  pose: PoseMap,
   brute: boolean,
   stride: number
 ) {
@@ -42,7 +43,7 @@ export function manWalkPose(
 // lean, chest, neck, head and jaw
 export function manBodyPose(
   foe: WalkerFoe,
-  pose: Pose,
+  pose: PoseMap,
   t: number,
   brute: boolean,
   stride: number,
@@ -70,7 +71,7 @@ export function manBodyPose(
 }
 
 // pull the pose toward a state's pose by u
-function blendPose(pose: Pose, goal: Pose, u: number) {
+function blendPose(pose: PoseMap, goal: PoseMap, u: number) {
   for (const [key, v] of Object.entries(goal)) {
     pose[key] = (pose[key] ?? 0) + (v - (pose[key] ?? 0)) * u;
   }
@@ -78,7 +79,7 @@ function blendPose(pose: Pose, goal: Pose, u: number) {
 
 export function manStatePose(
   foe: WalkerFoe,
-  pose: Pose,
+  pose: PoseMap,
   brute: boolean,
   state: FoeState
 ) {

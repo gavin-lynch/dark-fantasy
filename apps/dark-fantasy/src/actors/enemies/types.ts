@@ -1,6 +1,7 @@
 // The shapes of the dead: what each kind is (its stats), what a foe carries while it is up (state,
 // rig, wander, hit), what it means to do this step (its intent), and what it reports to the shell.
 import type * as THREE from "three";
+import type { PoseMap } from "@df/core/anim/pose.ts";
 import type { Rng } from "@df/core/math/random.ts";
 import type { Collider, RigidBody } from "@dimforge/rapier3d-compat";
 import type { Physics } from "@df/sim/physics.ts";
@@ -9,8 +10,6 @@ import type { FoeOpts } from "../../shell/types.ts";
 
 export type Vec2 = [number, number];
 export type Prop = Physics["props"][number];
-/** joint.axis -> angle (and "body.y" -> height): a pose, or a pose's target */
-export type Pose = Record<string, number>;
 export type Axis = "x" | "y" | "z";
 
 export type FoeKind = "thrall" | "brute" | "bat";
@@ -109,7 +108,7 @@ interface FoeBase {
   phase: number;
   speed: number;
   hits: number;
-  cur: Pose;
+  cur: PoseMap;
   wander: Wander | null;
   deadT: number;
   grounded: boolean;

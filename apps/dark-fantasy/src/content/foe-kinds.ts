@@ -1,7 +1,8 @@
 // The kinds of the dead as numbers: each kind's stats, the leash round home, and the pose targets
 // of the attack states (joint.axis: angle), blended in over the walk cycle.
 import type { WalkRules } from "@df/sim/mover.ts";
-import type { BatStats, Pose, WalkerStats } from "../actors/enemies/types.ts";
+import type { PoseMap } from "@df/core/anim/pose.ts";
+import type { BatStats, WalkerStats } from "../actors/enemies/types.ts";
 
 export const KIND: { thrall: WalkerStats; brute: WalkerStats; bat: BatStats } =
   {
@@ -55,7 +56,7 @@ export const FOE_WALK: WalkRules = {
 };
 
 // pose targets for the attack states (joint.axis: angle), blended in over the walk cycle
-export const BRUTE_WINDUP: Pose = {
+export const BRUTE_WINDUP: PoseMap = {
   "shL.x": -2.9,
   "shR.x": -2.9,
   "shL.z": 0.3,
@@ -72,7 +73,7 @@ export const BRUTE_WINDUP: Pose = {
   "body.y": -0.06,
   "body.x": 0,
 };
-export const THRALL_WINDUP: Pose = {
+export const THRALL_WINDUP: PoseMap = {
   "shR.x": -2.55,
   "shR.z": -0.35,
   "elR.x": -1.15,
@@ -90,7 +91,7 @@ export const THRALL_WINDUP: Pose = {
   "body.y": -0.05,
   "body.x": 0,
 };
-export const BRUTE_STRIKE: Pose = {
+export const BRUTE_STRIKE: PoseMap = {
   "shL.x": -0.5,
   "shR.x": -0.5,
   "shL.z": 0.12,
@@ -107,7 +108,7 @@ export const BRUTE_STRIKE: Pose = {
   "body.y": -0.34,
   "body.x": 0,
 };
-export const THRALL_STRIKE: Pose = {
+export const THRALL_STRIKE: PoseMap = {
   "shR.x": -0.15,
   "shR.z": -0.08,
   "elR.x": -0.12,
@@ -124,7 +125,7 @@ export const THRALL_STRIKE: Pose = {
   "shL.x": 0.3,
   "shL.z": 0.5,
 };
-export const STAGGER_POSE: Pose = {
+export const STAGGER_POSE: PoseMap = {
   "spine.x": -0.5,
   "chest.x": -0.15,
   "head.x": -0.5,

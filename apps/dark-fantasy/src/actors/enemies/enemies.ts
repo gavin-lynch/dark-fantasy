@@ -12,6 +12,7 @@
 // won't walk off a ledge or into deep water. They only think while you're within 70 m, stay on a leash round
 // home, stay destroyed once destroyed (a cleared place stays cleared), and at dawn they all crumble.
 import * as THREE from "three";
+import type { PoseMap } from "@df/core/anim/pose.ts";
 import type { Rng } from "@df/core/math/random.ts";
 import type { KinematicCharacterController } from "@dimforge/rapier3d-compat";
 import { clamp, damp, ease, wrapA } from "@df/core/math/scalar.ts";
@@ -38,7 +39,6 @@ import type {
   FoeKind,
   FoeState,
   HitDir,
-  Pose,
   Prop,
   Rig,
   SpawnOpts,
@@ -1125,7 +1125,7 @@ export class Enemies {
   }
   manPose(foe: WalkerFoe, dt: number, t: number) {
     void this.list;
-    const pose: Pose = {},
+    const pose: PoseMap = {},
       brute = foe.kind === "brute",
       { K } = foe,
       { state } = foe;
@@ -1143,7 +1143,7 @@ export class Enemies {
     return pose;
   }
   batPose(foe: BatFoe, dt: number, t: number) {
-    const pose: Pose = {},
+    const pose: PoseMap = {},
       { state } = foe,
       swoop = state === "swoop",
       climb = state === "climb",
@@ -1176,7 +1176,7 @@ export class Enemies {
   // the head keeps level and watches the knight; the jaw opens to screech and to bite
   batHeadPose(
     foe: BatFoe,
-    pose: Pose,
+    pose: PoseMap,
     t: number,
     state: string,
     swoop: boolean,
