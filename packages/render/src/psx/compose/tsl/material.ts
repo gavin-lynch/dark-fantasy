@@ -218,7 +218,7 @@ export function psxTslMaterial(
     // materials). The NodeMaterial's own vertexColors flag stays OFF:
     // three's common chain multiplies vertexColor into the colorNode
     // result, and our colorNode already applies the colour AS LIGHT.
-    defines: { USE_COLOR: Boolean(opts.prelit) },
+    defines: { USE_COLOR: Boolean(opts.prelit || opts.vertexColors) },
     builtins: {
       // the RAW attributes, not the positionLocal/normalLocal varyings: for
       // an InstancedMesh three's common chain rewrites those to
