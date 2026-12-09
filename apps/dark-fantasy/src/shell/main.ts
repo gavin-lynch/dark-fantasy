@@ -360,11 +360,7 @@ const game: Game = {
   events,
   updateRooms,
 };
-const view = createRender({
-  ...game,
-  fps30: () => fps30,
-  invertY: input.invertY,
-});
+const view = createRender(game);
 const frameSystems = createFrameSystems(game);
 const step = createGameStep({ ...game, frameSystems });
 const { render } = view;

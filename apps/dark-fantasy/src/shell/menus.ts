@@ -11,6 +11,7 @@ import { InputDevices } from "@df/runtime/input/devices.ts";
 import type { ModeStack } from "@df/runtime/shell/modes.ts";
 import type { UiTheme } from "@df/runtime/ui/theme.ts";
 import type { GameMode } from "./types.ts";
+import type { PartToggle } from "../presentation/hud-screens.ts";
 
 // what the menus need of the camera, the HUD and the player, typed structurally
 export interface InputCam<P = unknown> {
@@ -34,6 +35,14 @@ export interface InputGameStatus {
 }
 
 /** Everything in main.ts the menus need, passed in explicitly. */
+// one setting: its row on the System page, whether it is on, how to flip it, and its toast if not `page ON/OFF`
+interface Setting {
+  page: string;
+  on: () => boolean;
+  flip: () => void;
+  toast?: (on: boolean) => string;
+}
+
 export interface InputDeps<P = unknown> {
   state: InputGameStatus;
   modes: Pick<ModeStack<GameMode>, "push" | "pop" | "reset">;
@@ -124,47 +133,64 @@ export function createInput<P>(deps: InputDeps<P>) {
   };
   let invertY = pref.get("invertY") === "1";
 
-  // the settings toggles (keys 1-7): UI here; PS1 switches via setFeature (D6)
-  const toggles: Record<number, { flip: () => void; label: () => string }> = {
-    1: {
+  // the settings (keys 1-7, the System page's rows in this order): UI here; PS1 switches via setFeature (D6).
+  // `page` is the row's name; the toast says `page ON/OFF` unless the setting words its own
+  const settings: Setting[] = [
+    {
+      page: "VERTEX SNAP",
+      on: () => features().snap,
       flip: () => setFeature("snap", !features().snap),
-      label: () => `VERTEX SNAP ${features().snap ? "ON" : "OFF"}`,
     },
-    2: {
+    {
+      page: "AFFINE TEXTURES",
+      on: () => features().affine,
       flip: () => setFeature("affine", !features().affine),
-      label: () => `AFFINE TEXTURES ${features().affine ? "ON" : "OFF"}`,
     },
-    3: {
+    {
+      page: "15-BIT + DITHER",
+      on: () => frame.features().quantize,
       flip: () => frame.setFeature("quantize", !frame.features().quantize),
-      label: () => `15-BIT DITHER ${frame.features().quantize ? "ON" : "OFF"}`,
+      toast: (on) => `15-BIT DITHER ${on ? "ON" : "OFF"}`,
     },
-    4: {
+    {
+      page: "320 X 240",
+      on: () => frame.features().lowRes,
       flip: () => frame.setFeature("lowRes", !frame.features().lowRes),
-      label: () => (frame.features().lowRes ? "320 X 240" : "FULL RES"),
+      toast: (on) => (on ? "320 X 240" : "FULL RES"),
     },
-    5: {
+    {
+      page: "30 FPS",
+      on: () => deps.fps30.get(),
       flip: () => deps.fps30.set(!deps.fps30.get()),
-      label: () => (deps.fps30.get() ? "30 FPS" : "60 FPS"),
+      toast: (on) => (on ? "30 FPS" : "60 FPS"),
     },
-    6: {
+    {
+      page: "CRT",
+      on: () => frame.features().crt,
       flip: () => frame.setFeature("crt", !frame.features().crt),
-      label: () => `CRT ${frame.features().crt ? "ON" : "OFF"}`,
     },
-    7: {
+    {
+      page: "INVERT CAMERA Y",
+      on: () => invertY,
       flip: () => {
         invertY = !invertY;
         pref.set("invertY", invertY ? "1" : "0");
       },
-      label: () => `INVERT CAMERA Y ${invertY ? "ON" : "OFF"}`,
     },
-  };
+  ];
+  // the System page's rows: key, name, on
+  const settingRows = (): PartToggle[] =>
+    settings.map((setting, i) => [String(i + 1), setting.page, setting.on()]);
   function toggle(slot: number) {
-    const entry = toggles[slot];
-    if (!entry) {
+    const setting = settings[slot - 1];
+    if (!setting) {
       return;
     }
-    entry.flip();
-    deps.toast(entry.label());
+    setting.flip();
+    const on = setting.on();
+    deps.toast(
+      setting.toast ? setting.toast(on) : `${setting.page} ${on ? "ON" : "OFF"}`
+    );
   }
 
   // the System page's switches can be clicked or tapped. Which row is under a
@@ -186,8 +212,7 @@ export function createInput<P>(deps: InputDeps<P>) {
       return 0;
     }
     const i = Math.floor((hy - 138) / 10);
-    const count = Object.keys(toggles).length;
-    return i >= 0 && i < count ? i + 1 : 0;
+    return i >= 0 && i < settings.length ? i + 1 : 0;
   }
   function menuTap(x: number, y: number): number {
     const n = menuRow(x, y);
@@ -249,13 +274,13 @@ export function createInput<P>(deps: InputDeps<P>) {
         }
         return false;
       },
-      // the keys that mean a command the instant they go down: music, the toggles
+      // the keys that mean a command the instant they go down: music, the settings (a digit past the last does nothing)
       commandKey: (e) => {
         if (e.code === "KeyM") {
           state.music = sfx.toggleMusic();
           deps.toast(`MUSIC ${state.music ? "ON" : "OFF"}`);
         }
-        const digit = /^Digit(?<n>[1-7])$/.exec(e.code);
+        const digit = /^Digit(?<n>[1-9])$/.exec(e.code);
         if (digit?.groups) {
           toggle(Number(digit.groups.n));
         }
@@ -332,5 +357,6 @@ export function createInput<P>(deps: InputDeps<P>) {
     toggle,
     touch,
     invertY: () => invertY,
+    settingRows,
   };
 }

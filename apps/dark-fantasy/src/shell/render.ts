@@ -2,9 +2,8 @@
 // on layer 1), the sky dome riding the camera, under water (blue-green fog, a
 // wavy picture, muffled sound), the HUD over it all, and a tall picture's
 // wider vertical view. The first frame up fades the loading card.
-import { features, setFog } from "@df/render/material/context.ts";
+import { setFog } from "@df/render/material/context.ts";
 import { waveY } from "@df/sim/water.ts";
-import type { PartToggle } from "../presentation/hud-screens.ts";
 import { createPauseView } from "../presentation/pause-view.ts";
 import type { Game } from "./game.ts";
 
@@ -15,24 +14,21 @@ export interface FogTail {
 }
 export type FogArgs = [string, number, number, FogTail | null];
 
-export interface RenderDeps
-  extends Pick<
-    Game,
-    | "scene"
-    | "camera"
-    | "frame"
-    | "level"
-    | "state"
-    | "sfx"
-    | "hud"
-    | "feedback"
-    | "player"
-    | "fog"
-    | "ready"
-  > {
-  fps30: () => boolean;
-  invertY: () => boolean;
-}
+export type RenderDeps = Pick<
+  Game,
+  | "scene"
+  | "camera"
+  | "frame"
+  | "level"
+  | "state"
+  | "sfx"
+  | "hud"
+  | "feedback"
+  | "player"
+  | "fog"
+  | "ready"
+  | "input"
+>;
 
 export function createRender({
   scene,
@@ -46,8 +42,7 @@ export function createRender({
   player,
   fog: FOG,
   ready,
-  fps30,
-  invertY,
+  input,
 }: RenderDeps) {
   // the camera's fov is always set as it would be for a 4:3 picture; a taller picture (a phone held upright) keeps the
   // same view across and widens the vertical angle to match, so it sees more above and below (applied in render())
@@ -60,19 +55,6 @@ export function createRender({
           ) *
           180) /
         Math.PI;
-  const toggleList = (): PartToggle[] => {
-    const contextFeatures = features();
-    const frameFeatures = frame.features();
-    return [
-      ["1", "VERTEX SNAP", contextFeatures.snap],
-      ["2", "AFFINE TEXTURES", contextFeatures.affine],
-      ["3", "15-BIT + DITHER", frameFeatures.quantize],
-      ["4", "320 X 240", frameFeatures.lowRes],
-      ["5", "30 FPS", fps30()],
-      ["6", "CRT", frameFeatures.crt],
-      ["7", "INVERT CAMERA Y", invertY()],
-    ];
-  };
   const pauseView = createPauseView({ scene, camera, player, vfov });
   let under = false;
   function render() {
@@ -103,7 +85,7 @@ export function createRender({
     }
     frame.underwater = isUnder ? 1 : 0;
     frame.time = state.t;
-    state.toggles = toggleList();
+    state.toggles = input.settingRows();
     hud.draw(state, feedback);
     hud.tex.needsUpdate = true;
     frame.hud = hud.tex;
