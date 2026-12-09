@@ -4,7 +4,7 @@
 // doorArch/doorOpening), and the roof is gabled over the room (houseRoof). enterable() in
 // house-enterable.ts is the shared front door; house-furnish.ts dresses the insides.
 import type { Site } from "@df/runtime/world/site.ts";
-import { archFan } from "../shared/arches.ts";
+import { archFan, archSoffit } from "../shared/arches.ts";
 import type { RectFace } from "@df/core/math/frames.ts";
 import { solidBox } from "@df/runtime/world/solid.ts";
 import type * as THREE from "three";
@@ -230,24 +230,13 @@ export function doorArch(
       uvq = (q: number[]) => [dot(q, along) / 2, q[1] / 2];
     archFan(builder, (angle) => arc(footA, angle), topA, topB, uvq, tile, nrm);
   }
-  for (let i = 0; i < 8; i += 1) {
-    const angA = (i / 8) * Math.PI,
-      angB = ((i + 1) / 8) * Math.PI,
-      arcA = arc(outerA, angA),
-      arcB = arc(outerA, angB),
-      innerArcA = arc(innerA, angA),
-      innerArcB = arc(innerA, angB);
-    const mid = lerp3(arcA, arcB, 0.5),
-      cen = add(lerp3(outerA, outerB, 0.5), [0, springY - outerA[1], 0]);
-    builder.patch(arcA, arcB, innerArcB, innerArcA, {
-      tile: "wood",
-      nu: 1,
-      nv: 1,
-      uRep: 0.3,
-      vRep: 0.1,
-      want: norm(sub(cen, mid)),
-    });
-  }
+  archSoffit(
+    builder,
+    (angle) => arc(outerA, angle),
+    (angle) => arc(innerA, angle),
+    add(lerp3(outerA, outerB, 0.5), [0, springY - outerA[1], 0]),
+    { tile: "wood", uRep: 0.3, vRep: 0.1 }
+  );
 }
 // a stone step outside a doorway
 export function houseDoorStep(

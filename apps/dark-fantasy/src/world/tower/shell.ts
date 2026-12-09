@@ -1,7 +1,7 @@
 // The Stargazer's Tower's shell: the eight-sided lower drum, the door through it, the glowing lancets, the
 // string course, the leaning upper drum with its balcony and telescope, the crooked roof, and the walls'
 // colliders. Passes over the tower's frame (frame.ts).
-import { archFan } from "../shared/arches.ts";
+import { archFan, archSoffit } from "../shared/arches.ts";
 import { rbox } from "@df/render/mesh/shapes.ts";
 import { decal } from "@df/render/mesh/decal.ts";
 import { GLOW } from "../shared/walls.ts";
@@ -150,22 +150,13 @@ export function door(frame: TowerFrame) {
         ];
       archFan(builder, (th) => arc(base, th), topL, topR, uvq, "castle", nrm);
     }
-    for (let k = 0; k < 8; k += 1) {
-      const arcA = arc(outL, (k / 8) * Math.PI),
-        arcB = arc(outL, ((k + 1) / 8) * Math.PI),
-        innerA = arc(inL, (k / 8) * Math.PI),
-        innerB = arc(inL, ((k + 1) / 8) * Math.PI),
-        cen = [(outL[0] + outR[0]) / 2, springY, (outL[2] + outR[2]) / 2],
-        mid = lerp3(arcA, arcB, 0.5);
-      outside.patch(arcA, arcB, innerB, innerA, {
-        tile: "stone",
-        nu: 1,
-        nv: 1,
-        uRep: 0.3,
-        vRep: 0.15,
-        want: norm([cen[0] - mid[0], cen[1] - mid[1], cen[2] - mid[2]]),
-      });
-    }
+    archSoffit(
+      outside,
+      (th) => arc(outL, th),
+      (th) => arc(inL, th),
+      [(outL[0] + outR[0]) / 2, springY, (outL[2] + outR[2]) / 2],
+      { tile: "stone", uRep: 0.3, vRep: 0.15 }
+    );
     const sillT = 0.05 / (outerR - innerR);
     outside.fadeId = 0; // the sill: from the ledge's edge to the floor inside
     outside.patch(lerp3(outL, inL, sillT), lerp3(outR, inR, sillT), inR, inL, {

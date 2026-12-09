@@ -1,6 +1,7 @@
-// Arches: the solid spandrels that fill the wall around an arched opening, and the fan of
-// triangles that fills a half-round arch's corners.
+// Arches: the solid spandrels that fill the wall around an arched opening, the fan of
+// triangles that fills a half-round arch's corners, and the soffit under its curve.
 import type { Builder } from "@df/render/mesh/builder.ts";
+import { lerp3, norm, sub } from "@df/core/math/vec3.ts";
 import type { Point3 } from "./types.ts";
 
 export interface SpandrelSpec {
@@ -90,6 +91,39 @@ export function archFan(
       corner = k < 4 ? topA : topB;
     builder.tri(corner, arcA, arcB, uv(corner), uv(arcA), uv(arcB), tile, {
       want,
+    });
+  }
+}
+
+/** the soffit's tile and texture repeats */
+export interface SoffitSpec {
+  tile: string;
+  uRep: number;
+  vRep: number;
+}
+
+// the underside of a half-round arch: eight patches from the outer face's curve to the inner's,
+// each facing the arch's centre
+export function archSoffit(
+  builder: Pick<Builder, "patch">,
+  outer: (angle: number) => number[],
+  inner: (angle: number) => number[],
+  centre: readonly number[],
+  spec: SoffitSpec
+) {
+  for (let k = 0; k < 8; k += 1) {
+    const angA = (k / 8) * Math.PI,
+      angB = ((k + 1) / 8) * Math.PI,
+      arcA = outer(angA),
+      arcB = outer(angB),
+      mid = lerp3(arcA, arcB, 0.5);
+    builder.patch(arcA, arcB, inner(angB), inner(angA), {
+      tile: spec.tile,
+      nu: 1,
+      nv: 1,
+      uRep: spec.uRep,
+      vRep: spec.vRep,
+      want: norm(sub(centre, mid)),
     });
   }
 }
