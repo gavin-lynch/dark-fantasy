@@ -9,7 +9,12 @@ import { mat } from "@df/render/material/material.ts";
 import * as THREE from "three";
 import type { HeroClips } from "./anim.ts";
 import { HeroAnim } from "./anim.ts";
-import type { GridCloth, RibbonCloth } from "./cloth.ts";
+import type {
+  GridCloth,
+  GridOptions,
+  RibbonCloth,
+  RibbonOptions,
+} from "./cloth.ts";
 import { makeCloth, makeRibbon } from "./cloth.ts";
 
 export type Tuple3 = [number, number, number];
@@ -213,16 +218,24 @@ function makeSkinned(
   };
 }
 
+/** one ribbon of cloth off a bone, on the body page or on the head page with its clear cut-outs (a plume) */
+export interface HeroTail extends Omit<RibbonOptions, "ts"> {
+  page: "body" | "head";
+}
+/** a hero's cloth: its ribbons (scarf tails, a plume), made in this order, and its cloak */
+export interface HeroCloth {
+  tails: HeroTail[];
+  cloak: Omit<GridOptions, "ts">;
+}
 /** A hero's whole CONTENT, injected: the rig machinery assembles any shape
  * satisfying this contract (the knight's definition lives in the game at
  * apps/dark-fantasy/src/actors/player/knight.ts). Bone names are the pose-key contract the animation
- * rides: hips/torso/head/spin plus L/R limbs (th/kn/ank/sh/el/hand), and
- * scarf/plume/cloak anchors for the cloth. */
+ * rides: hips/torso/head/spin plus L/R limbs (th/kn/ank/sh/el/hand). The
+ * cloth hangs where the shape says, from regions of its own pages. */
 export interface HeroShape {
   ts: number;
-  ra: Record<string, number[]>;
-  rb: Record<string, number[]>;
   bones: BoneDef[];
+  cloth: HeroCloth;
   sword: { base: number[]; tip: number[] };
   buildModel: () => {
     body: HeroMesh;
@@ -305,47 +318,12 @@ export function makeHero(
       side: THREE.DoubleSide,
       alphaTest: 0.5,
     });
-  const tails = [
-    makeRibbon(scene, scarfMat, {
-      bone: "torso",
-      anchor: [0.075, 0.44, 0.12],
-      n: 4,
-      seg: 0.072,
-      w: 0.08,
-      reg: shape.ra.scarf,
+  const tails = shape.cloth.tails.map(({ page, ...tail }) =>
+    makeRibbon(scene, page === "head" ? plumeMat : scarfMat, {
+      ...tail,
       ts: shape.ts,
-    }),
-    makeRibbon(scene, scarfMat, {
-      bone: "torso",
-      anchor: [0.1, 0.43, 0.105],
-      n: 3,
-      seg: 0.07,
-      w: 0.068,
-      reg: shape.ra.scarf,
-      ts: shape.ts,
-    }),
-    // the plume: three hanks of horsehair off the back of the crest
-    ...[-1, 0, 1].map((side, i) =>
-      makeRibbon(scene, plumeMat, {
-        bone: "hair",
-        anchor: [side * 0.008, 0, 0],
-        dir: [side * 0.35, 0.3, -1],
-        stiff: 0.14,
-        n: 7,
-        seg: 0.068 - Math.abs(side) * 0.008,
-        w: 0.075,
-        reg: [
-          shape.rb.plume[0] + i * 40,
-          shape.rb.plume[1],
-          40,
-          shape.rb.plume[3],
-        ],
-        ts: shape.ts,
-        grav: 0.9,
-        wind: 0.35,
-      })
-    ),
-  ];
+    })
+  );
   const cloakMat = mat({
     map: SHARED.body,
     amb,
@@ -354,11 +332,7 @@ export function makeHero(
     alphaTest: 0.5,
   });
   const cloak = makeCloth(scene, cloakMat, {
-    cols: 7,
-    rows: 9,
-    width: 0.44,
-    seg: 0.1,
-    reg: shape.ra.cloak,
+    ...shape.cloth.cloak,
     ts: shape.ts,
   });
   if (!SHARED.sword) {

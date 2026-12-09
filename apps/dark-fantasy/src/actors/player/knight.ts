@@ -11,11 +11,52 @@
 // knight-atlas, -kit, -model and -paint siblings decide what the hero LOOKS like.
 // Pass KNIGHT to the runtime's makeHero and the rig assembles any such HeroShape
 // definition.
+import type { HeroCloth, HeroTail } from "@df/runtime/hero/rig.ts";
 import { BIPED_BONES } from "@df/runtime/hero/rig.ts";
 import { PAGE_A, PAGE_B, TEX_SIZE } from "./knight-atlas.ts";
 import { KNIGHT_CLIPS } from "./knight-clips.ts";
 import { buildModel, SWORD, swordGeometry } from "./knight-model.ts";
 import { paintBody, paintHead } from "./knight-paint.ts";
+
+// the cloth: two scarf tails off the collar, three hanks of horsehair off the back of the crest, and the cloak
+const KNIGHT_CLOTH: HeroCloth = {
+  tails: [
+    {
+      page: "body",
+      bone: "torso",
+      anchor: [0.075, 0.44, 0.12],
+      n: 4,
+      seg: 0.072,
+      w: 0.08,
+      reg: PAGE_A.scarf,
+    },
+    {
+      page: "body",
+      bone: "torso",
+      anchor: [0.1, 0.43, 0.105],
+      n: 3,
+      seg: 0.07,
+      w: 0.068,
+      reg: PAGE_A.scarf,
+    },
+    ...[-1, 0, 1].map(
+      (side, i): HeroTail => ({
+        page: "head",
+        bone: "hair",
+        anchor: [side * 0.008, 0, 0],
+        dir: [side * 0.35, 0.3, -1],
+        stiff: 0.14,
+        n: 7,
+        seg: 0.068 - Math.abs(side) * 0.008,
+        w: 0.075,
+        reg: [PAGE_B.plume[0] + i * 40, PAGE_B.plume[1], 40, PAGE_B.plume[3]],
+        grav: 0.9,
+        wind: 0.35,
+      })
+    ),
+  ],
+  cloak: { cols: 7, rows: 9, width: 0.44, seg: 0.1, reg: PAGE_A.cloak },
+};
 
 // ---------- the knight as a HeroShape ----------
 // Everything the runtime's rig machinery needs to assemble this hero: the bone
@@ -23,9 +64,8 @@ import { paintBody, paintHead } from "./knight-paint.ts";
 // motion clips (knight-clips.ts). The animation's pose keys (thL/knL/shL/helm...) name bones from BIPED_BONES.
 export const KNIGHT = {
   ts: TEX_SIZE,
-  ra: PAGE_A,
-  rb: PAGE_B,
   bones: BIPED_BONES,
+  cloth: KNIGHT_CLOTH,
   sword: SWORD,
   buildModel,
   swordGeometry,

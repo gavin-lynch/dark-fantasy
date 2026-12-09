@@ -37,7 +37,7 @@ export interface GridCloth {
 }
 
 // cloth helpers: a ribbon (a rope drawn as a strip) and a grid (the cloak)
-interface RibbonOptions {
+export interface RibbonOptions {
   bone: keyof HeroBones;
   anchor: Tuple3;
   n: number;
@@ -114,7 +114,7 @@ export function makeRibbon(
     stiff,
   };
 }
-interface GridOptions {
+export interface GridOptions {
   cols: number;
   rows: number;
   width: number;
