@@ -7,7 +7,7 @@
 import type { Mat } from "@df/render/material/material.ts";
 import { mat } from "@df/render/material/material.ts";
 import * as THREE from "three";
-import type { HeroClips } from "./anim.ts";
+import type { HeroClips } from "./channels.ts";
 import { HeroAnim } from "./anim.ts";
 import type {
   GridCloth,

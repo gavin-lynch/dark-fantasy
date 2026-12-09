@@ -1,11 +1,11 @@
 // The knight's motion content for the runtime biped rig (HeroClips): the walk
 // and run gaits, the sword's ATTACKS choreography, and the hurt / downed /
 // guard reactions. Pure data plus the K key helper; the rig channels it
-// names are @df/runtime/hero/anim.ts CHANNELS, the sampling maths is
+// names are @df/runtime/hero/channels.ts CHANNELS, the sampling maths is
 // @df/core/anim/pose.ts.
 import { prepareClip } from "@df/core/anim/pose.ts";
 import type { PoseMap } from "@df/core/anim/pose.ts";
-import type { Gait, HeroClips } from "@df/runtime/hero/anim.ts";
+import type { Gait, HeroClips } from "@df/runtime/hero/channels.ts";
 
 export type AttackKey = [number, PoseMap];
 export interface AttackDef {
