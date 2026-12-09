@@ -12,8 +12,8 @@ import { HeroAnim } from "./anim.ts";
 import type { GridCloth, RibbonCloth } from "./cloth.ts";
 import { makeCloth, makeRibbon } from "./cloth.ts";
 
-export type Vec3 = [number, number, number];
-export type BoneDef = [string, number, Vec3];
+export type Tuple3 = [number, number, number];
+export type BoneDef = [string, number, Tuple3];
 /** a skinned mesh's raw data: p positions, uv, b the bone per vertex, s the smoothing group per vertex (0 = flat) */
 export interface HeroMesh {
   p: number[];

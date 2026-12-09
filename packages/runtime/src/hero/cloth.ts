@@ -6,7 +6,7 @@
 import type { Mat } from "@df/render/material/material.ts";
 import { integrate, relax } from "@df/sim/verlet.ts";
 import * as THREE from "three";
-import type { Hero, HeroBones, Vec3 } from "./rig.ts";
+import type { Hero, HeroBones, Tuple3 } from "./rig.ts";
 
 export interface RibbonCloth {
   bone: keyof HeroBones;
@@ -38,13 +38,13 @@ export interface GridCloth {
 // cloth helpers: a ribbon (a rope drawn as a strip) and a grid (the cloak)
 interface RibbonOptions {
   bone: keyof HeroBones;
-  anchor: Vec3;
+  anchor: Tuple3;
   n: number;
   seg: number;
   w: number;
   reg: number[];
   ts: number;
-  dir?: Vec3 | null;
+  dir?: Tuple3 | null;
   stiff?: number;
   grav?: number;
   wind?: number;

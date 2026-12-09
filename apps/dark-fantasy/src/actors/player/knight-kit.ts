@@ -10,7 +10,7 @@ import {
   norm as nrm,
   sub,
 } from "@df/core/math/vec3.ts";
-import type { HeroMesh, Vec3 } from "@df/runtime/hero/rig.ts";
+import type { HeroMesh, Tuple3 } from "@df/runtime/hero/rig.ts";
 import { TEX_SIZE } from "./knight-atlas.ts";
 
 // ---------- modelling kit ----------
@@ -45,7 +45,7 @@ export function ring(
     mirror = false,
   }: RingOptions = {}
 ) {
-  const pts: Vec3[] = [],
+  const pts: Tuple3[] = [],
     exponent = 2 / squareness;
   for (let k = 0; k < n; k += 1) {
     const angle = Math.PI / 2 + (k / n) * Math.PI * 2,
@@ -81,7 +81,7 @@ export function ringXY(
   bot: number,
   { sq: squareness = 2.6, cx: centerX = 0 } = {}
 ) {
-  const pts: Vec3[] = [],
+  const pts: Tuple3[] = [],
     exponent = 2 / squareness,
     centerY = (top + bot) / 2,
     halfHeight = (top - bot) / 2;
@@ -228,7 +228,7 @@ export const regionUV = (reg: number[], u: number, v: number) => [
 ];
 // Loft through rings ({ pts, bone, v }). The front (ring point 0) lands in the middle of the region (shift 0.5).
 interface LoftRing {
-  pts: Vec3[];
+  pts: Tuple3[];
   bone: number;
   v: number;
 }
@@ -466,7 +466,7 @@ export function box(
     );
   }
 }
-export const loftRing = (pts: Vec3[], bone: number, v: number): LoftRing => ({
+export const loftRing = (pts: Tuple3[], bone: number, v: number): LoftRing => ({
   pts,
   bone,
   v,

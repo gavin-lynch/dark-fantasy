@@ -2,7 +2,7 @@
 // rest pose, and the longsword's geometry in the right wrist's frame.
 import * as THREE from "three";
 import { add, lerp3, mul, norm as nrm } from "@df/core/math/vec3.ts";
-import type { BoneDef, HeroMesh, Vec3 } from "@df/runtime/hero/rig.ts";
+import type { BoneDef, HeroMesh, Tuple3 } from "@df/runtime/hero/rig.ts";
 import { PAGE_A, PAGE_B } from "./knight-atlas.ts";
 import type { Point, RingOptions } from "./knight-kit.ts";
 import {
@@ -529,7 +529,7 @@ export function buildModel() {
   // from its back end (cloth, see makeHero)
   {
     const steps = 10,
-      path: Vec3[] = [];
+      path: Tuple3[] = [];
     for (let i = 0; i <= steps; i += 1) {
       const a = 0.55 + (i / steps) * 2.2;
       path.push([0, helmCenter[1] + Math.sin(a) * 0.185, Math.cos(a) * 0.14]);
