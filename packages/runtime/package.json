@@ -19,6 +19,7 @@
     "./input/devices.ts": "./src/input/devices.ts",
     "./props/banner.ts": "./src/props/banner.ts",
     "./props/props.ts": "./src/props/props.ts",
+    "./props/rigging.ts": "./src/props/rigging.ts",
     "./rooms/rooms.ts": "./src/rooms/rooms.ts",
     "./shell/boot.ts": "./src/shell/boot.ts",
     "./shell/loop.ts": "./src/shell/loop.ts",
