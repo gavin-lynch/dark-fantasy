@@ -71,11 +71,14 @@ function paintPerson(g: CanvasRenderingContext2D, look: PersonLook, rand: Rng) {
   shadePerson(pen);
 }
 
+/** the sprite page a named person's look is baked to */
+export const personPage = (name: string) => `person-${name}`;
+
 // pages registered for the bake: the site's own look pipeline run from
 // the table, so the file carries exactly the pixels the site would paint
 for (const site of VILLAGERS) {
   defineSprite(
-    `person-${site.name}`,
+    personPage(site.name),
     TEX,
     TEX,
     (g) => {

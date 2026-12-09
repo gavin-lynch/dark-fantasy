@@ -10,7 +10,7 @@ import type { GeoName } from "./geo.ts";
 import { GEO } from "./geo.ts";
 import type { PersonOpts } from "./looks.ts";
 import { deriveLook } from "./looks.ts";
-import { paint } from "./paint.ts";
+import { paint, personPage } from "./paint.ts";
 import { clearUmb, UMB_COLORS, umbTex } from "./umbrella.ts";
 import { jointRig } from "@df/runtime/rig/joints.ts";
 
@@ -49,7 +49,7 @@ export function makeVillager(
   const spec = villager(name);
   return makePerson(scene, spec.seed, {
     ...spec.o,
-    page: spec.name,
+    page: personPage(spec.name),
     sunK,
   });
 }

@@ -13,6 +13,7 @@ import type { createFx } from "@df/runtime/fx/particles.ts";
 import type { Feedback } from "@df/core/fx/feedback.ts";
 import type { World } from "@df/sim/world.ts";
 import { makePerson } from "../../actors/people/people.ts";
+import { personPage } from "../../actors/people/paint.ts";
 import type { Player } from "../../actors/player/player.ts";
 import { SCRIPTS } from "../../content/dialogue.ts";
 import { villager } from "../../content/villagers.ts";
@@ -53,7 +54,7 @@ export function createWizard({
   const spec = villager("wizard");
   const person = makePerson(scene, spec.seed, {
     ...spec.o,
-    page: spec.name,
+    page: personPage(spec.name),
     sunK: { value: 0.25 },
   });
   person.root.position.copy(stand);
