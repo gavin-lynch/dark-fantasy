@@ -19,6 +19,7 @@ export type PhysicsWorld = Pick<
   | "sunlit"
   | "boxes"
   | "cylinders"
+  | "waterY"
 > & { orientedBoxes: OrientedBox[] };
 
 type StaticCol = (desc: RapierNS.ColliderDesc) => RapierNS.Collider;

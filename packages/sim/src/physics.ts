@@ -251,8 +251,10 @@ export class Physics {
       throw new Error("floatProp: prop does not float");
     }
     const { body } = prop,
-      pos = body.translation();
-    if (pos.y > 2.5 || (body.isSleeping() && pos.y > 0.8)) {
+      pos = body.translation(),
+      level = this.levelWorld.waterY,
+      above = pos.y - level;
+    if (above > 2.5 || (body.isSleeping() && above > 0.8)) {
       if (prop.wet) {
         body.setLinearDamping(prop.lin);
         body.setAngularDamping(prop.ang);
@@ -260,7 +262,7 @@ export class Physics {
       }
       return;
     }
-    const wet = buoy(body, floatSpec, dt, time) > 0;
+    const wet = buoy(body, floatSpec, dt, time, level) > 0;
     if (wet !== prop.wet) {
       body.setLinearDamping(wet ? 1.1 : prop.lin);
       body.setAngularDamping(wet ? 1.4 : prop.ang);

@@ -31,13 +31,14 @@ export const rot = (quat: RapierNS.Rotation, point: number[]) =>
     .set(point[0], point[1], point[2])
     .applyQuaternion(_scratchQuat.set(quat.x, quat.y, quat.z, quat.w));
 
-/** push up at each sample point under the waves, in proportion to how deep
- * it is; returns how many points were under */
+/** push up at each sample point under the waves (resting at `level`), in
+ * proportion to how deep it is; returns how many points were under */
 export function buoy(
   body: RapierNS.RigidBody,
   spec: FloatSpec,
   dt: number,
-  time: number
+  time: number,
+  level = 0
 ) {
   const pos = body.translation(),
     rotation = body.rotation(),
@@ -48,7 +49,7 @@ export function buoy(
     const worldX = offset.x + pos.x,
       worldY = offset.y + pos.y,
       worldZ = offset.z + pos.z;
-    const depth = waveY(worldX, worldZ, time) - worldY;
+    const depth = waveY(worldX, worldZ, time, level) - worldY;
     if (depth > 0) {
       body.applyImpulseAtPoint(
         { x: 0, y: per * Math.min(1, (depth / spec.h) * 2) * dt, z: 0 },
