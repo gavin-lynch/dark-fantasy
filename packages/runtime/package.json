@@ -26,6 +26,7 @@
     "./world/load-world.ts": "./src/world/load-world.ts",
     "./world/site.ts": "./src/world/site.ts",
     "./world/solid.ts": "./src/world/solid.ts",
+    "./world/static-layer.ts": "./src/world/static-layer.ts",
     "./world/world-spec.ts": "./src/world/world-spec.ts"
   },
   "files": [

@@ -8,7 +8,7 @@
 
 import { solidBox } from "@df/runtime/world/solid.ts";
 import { snapPainter } from "@df/render/texture/pen.ts";
-import { bakedMesh } from "@df/render/bake/bake.ts";
+import { bakeLayer } from "@df/runtime/world/static-layer.ts";
 import { Builder } from "@df/render/mesh/builder.ts";
 import { mat } from "@df/render/material/material.ts";
 import { LOOKS } from "@df/render/material/psx.ts";
@@ -113,7 +113,14 @@ const hut = new Builder();
 solidBox(hut, solids, -2, 0, -1.5, 2, 2.2, 1.5, { tile: "grass" });
 hut.prism(0, -1.5, 2.2, 3, 2.6, 0.3, 4, { tile: "grass" });
 for (const mesh of [ground, hut]) {
-  scene.add(bakedMesh(mesh, world, LIGHT, SUN, fieldMat));
+  bakeLayer(
+    scene,
+    [{ name: "field", builder: mesh, material: fieldMat }],
+    world,
+    LIGHT,
+    SUN,
+    {}
+  );
 }
 
 const phys = new Physics(solids, scene, null);

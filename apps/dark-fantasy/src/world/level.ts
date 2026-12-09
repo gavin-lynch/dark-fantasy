@@ -19,7 +19,8 @@ import {
 import { villageHouses, villageSigns } from "./hollowmere/village.ts";
 import type { Site } from "@df/runtime/world/site.ts";
 import * as THREE from "three";
-import { bake, bakedMesh } from "@df/render/bake/bake.ts";
+import { bakedMesh } from "@df/render/bake/bake.ts";
+import { bakeLayer, fileLayer } from "@df/runtime/world/static-layer.ts";
 import { Builder } from "@df/render/mesh/builder.ts";
 import type { LevelContent } from "@df/core/world/data.ts";
 import { loadCompiledMeshes } from "@df/render/load/load-compiled.ts";
@@ -453,34 +454,32 @@ export async function buildLevel(
     };
     const meshing = () => {
       if (files) {
-        for (const [name, mesh] of Object.entries(files)) {
-          scene.add(mesh);
-          meshes[name] = mesh;
-        }
+        fileLayer(scene, files, meshes);
         // the builders above ran idle: the whole build sequence kept its
         // books (collision, rooms, doors, lights, fires, props) and emitted
         // no geometry — the file carries the static layer, every float32 of
         // it, materials shared by identity as the code shares them
         return;
       }
-      for (const [name, builder, material] of [
-        ["level", level, levelMat],
-        ["foliage", twoSided, dsMat],
-        ["decals", decals, decalMat],
-        ["water", water, waterMat],
-      ] as const) {
-        const colors =
-          name === "water"
-            ? new Float32Array(builder.positions.length).fill(0.95)
-            : bake(builder, world, LIGHT, SUN);
-        const mesh = new THREE.Mesh(builder.geometry({ colors }), material);
-        mesh.matrixAutoUpdate = false;
-        if (name === "water") {
-          mesh.renderOrder = 2;
-        }
-        scene.add(mesh);
-        meshes[name] = mesh;
-      }
+      bakeLayer(
+        scene,
+        [
+          { name: "level", builder: level, material: levelMat },
+          { name: "foliage", builder: twoSided, material: dsMat },
+          { name: "decals", builder: decals, material: decalMat },
+          {
+            name: "water",
+            builder: water,
+            material: waterMat,
+            flat: 0.95,
+            renderOrder: 2,
+          },
+        ],
+        world,
+        LIGHT,
+        SUN,
+        meshes
+      );
       towerMeshes();
     };
     meshing();
@@ -625,12 +624,7 @@ export async function buildLevel(
       tower.room = fileRoom as typeof tower.room;
     }
     const meshes: Record<string, MatMesh> = {};
-    for (const [name, mesh] of Object.entries(
-      files as Record<string, MatMesh>
-    )) {
-      scene.add(mesh);
-      meshes[name] = mesh;
-    }
+    fileLayer(scene, files as Record<string, MatMesh>, meshes);
     const { fireMat, fireMeshes } = makeFlames(fires);
     const { sails, boatGeo } = makeSailsAndBoat(hub);
     const { dawnSky, sky } = skyPart();
