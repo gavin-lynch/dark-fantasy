@@ -157,8 +157,9 @@ const bindMaterial = (u: Bound, opts: PSXMaterialOptions): MaterialState => {
     alphaTest,
     wave = 0,
     opacity = 1.0,
+    filter = true,
   } = opts;
-  if (map) {
+  if (map && filter) {
     // the PS1 filtered nothing and did not decode colour: nearest texels,
     // no mipmaps, no sRGB — material()'s contract, no sugar here
     pointSample(map, THREE.RepeatWrapping);
