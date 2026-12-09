@@ -96,3 +96,14 @@ export const BUSH_SPOTS: [number, number, number][] = [
   [15.5, 3.5, 0.9],
   [-30, -3.5, 0.9],
 ];
+
+// which way each named person stands facing (radians): the bake writes these with their spots, and a
+// level file without a spot falls back to them
+export const NPC_YAW = {
+  baker: 0,
+  fisher: Math.PI / 2,
+  digger: Math.PI / 2 + 0.4,
+  warden: -0.15,
+  ghost: 0,
+};
+export type NpcRole = keyof typeof NPC_YAW;

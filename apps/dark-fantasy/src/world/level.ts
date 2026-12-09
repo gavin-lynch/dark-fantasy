@@ -33,9 +33,11 @@ import { rng } from "@df/core/math/random.ts";
 import { World } from "@df/sim/world.ts";
 import type { WorldSpec } from "@df/runtime/world/world-spec.ts";
 import { DAWN_SUN, LIGHT, SUN } from "../content/lights.ts";
+import type { NpcRole } from "../content/places.ts";
 import {
   BUSH_SPOTS,
   DEAD_SPOTS,
+  NPC_YAW,
   PINE_SPOTS,
   REGIONS,
   TREE_SPOTS,
@@ -61,13 +63,7 @@ interface NpcSpot {
   pos: THREE.Vector3;
   yaw: number;
 }
-interface NpcSpots {
-  baker: NpcSpot;
-  fisher: NpcSpot;
-  digger: NpcSpot;
-  warden: NpcSpot;
-  ghost: NpcSpot;
-}
+type NpcSpots = Record<NpcRole, NpcSpot>;
 
 // ---------- the whole place ----------
 export type Level = Awaited<ReturnType<typeof buildLevel>>;
@@ -383,17 +379,26 @@ export async function buildLevel(
       bell: keep.bell,
       hall,
       npcSpots: {
-        baker: { pos: new THREE.Vector3(stallX, 1.0, stallZ - 1.0), yaw: 0 },
-        fisher: { pos: new THREE.Vector3(7.28, deck, 26.4), yaw: Math.PI / 2 },
+        baker: {
+          pos: new THREE.Vector3(stallX, 1.0, stallZ - 1.0),
+          yaw: NPC_YAW.baker,
+        },
+        fisher: {
+          pos: new THREE.Vector3(7.28, deck, 26.4),
+          yaw: NPC_YAW.fisher,
+        },
         digger: {
           pos: new THREE.Vector3(-29.0, diggerY, -10.6),
-          yaw: Math.PI / 2 + 0.4,
+          yaw: NPC_YAW.digger,
         },
         warden: {
           pos: new THREE.Vector3(3.0, KEEP_Y, STAIR_TOP - 1.8),
-          yaw: -0.15,
+          yaw: NPC_YAW.warden,
         },
-        ghost: { pos: new THREE.Vector3(0, KEEP_Y + 0.6, -101.9), yaw: 0 },
+        ghost: {
+          pos: new THREE.Vector3(0, KEEP_Y + 0.6, -101.9),
+          yaw: NPC_YAW.ghost,
+        },
       },
       sky,
       dawnSky,
@@ -438,25 +443,16 @@ export async function buildLevel(
     const bell = new THREE.Vector3(...(content.bell ?? [0, 0, 0]));
     const toVec3 = (a: number[]) => new THREE.Vector3(a[0], a[1], a[2]);
     const spotData = content.npcSpots ?? {};
-    const spot = (role: keyof NpcSpots, fallback: NpcSpot): NpcSpot =>
+    const spot = (role: NpcRole): NpcSpot =>
       spotData[role]
         ? { pos: toVec3(spotData[role].pos), yaw: spotData[role].yaw }
-        : fallback;
+        : { pos: new THREE.Vector3(0, 1, 0), yaw: NPC_YAW[role] };
     const npcSpots: NpcSpots = {
-      baker: spot("baker", { pos: new THREE.Vector3(0, 1, 0), yaw: 0 }),
-      fisher: spot("fisher", {
-        pos: new THREE.Vector3(0, 1, 0),
-        yaw: Math.PI / 2,
-      }),
-      digger: spot("digger", {
-        pos: new THREE.Vector3(0, 1, 0),
-        yaw: Math.PI / 2 + 0.4,
-      }),
-      warden: spot("warden", {
-        pos: new THREE.Vector3(0, 1, 0),
-        yaw: -0.15,
-      }),
-      ghost: spot("ghost", { pos: new THREE.Vector3(0, 1, 0), yaw: 0 }),
+      baker: spot("baker"),
+      fisher: spot("fisher"),
+      digger: spot("digger"),
+      warden: spot("warden"),
+      ghost: spot("ghost"),
     };
     const scratchWorld = new World(spec.sun, fileWorld);
     scratchWorld.waterY = fileWorld.waterY;
