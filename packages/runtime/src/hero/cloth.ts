@@ -49,6 +49,24 @@ interface RibbonOptions {
   grav?: number;
   wind?: number;
 }
+// a cloth's mesh: its positions and normals are rewritten every frame, and it hangs off a moving hero, so it
+// is never culled
+function clothMesh(
+  scene: THREE.Object3D,
+  material: Mat,
+  positions: Float32Array,
+  normals: Float32Array,
+  UVs: Float32Array
+) {
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+  geo.setAttribute("normal", new THREE.BufferAttribute(normals, 3));
+  geo.setAttribute("uv", new THREE.BufferAttribute(UVs, 2));
+  const mesh = new THREE.Mesh(geo, material);
+  mesh.frustumCulled = false;
+  scene.add(mesh);
+  return { geo, mesh };
+}
 export function makeRibbon(
   scene: THREE.Object3D,
   material: Mat,
@@ -68,7 +86,6 @@ export function makeRibbon(
 ): RibbonCloth {
   const pts = Array.from({ length: count }, () => new THREE.Vector3()),
     prev = pts.map((p) => p.clone());
-  const geo = new THREE.BufferGeometry();
   const positions = new Float32Array((count - 1) * 6 * 3),
     normals = new Float32Array(positions.length),
     UVs = new Float32Array((count - 1) * 6 * 2);
@@ -79,12 +96,7 @@ export function makeRibbon(
       u1 = (reg[0] + reg[2] - 2) / texSize;
     UVs.set([u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1], i * 12);
   }
-  geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-  geo.setAttribute("normal", new THREE.BufferAttribute(normals, 3));
-  geo.setAttribute("uv", new THREE.BufferAttribute(UVs, 2));
-  const mesh = new THREE.Mesh(geo, material);
-  mesh.frustumCulled = false;
-  scene.add(mesh);
+  const { geo, mesh } = clothMesh(scene, material, positions, normals, UVs);
   return {
     bone,
     anchor: new THREE.Vector3(...anchor),
@@ -142,13 +154,7 @@ export function makeCloth(
       quad += 1;
     }
   }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-  geo.setAttribute("normal", new THREE.BufferAttribute(normals, 3));
-  geo.setAttribute("uv", new THREE.BufferAttribute(UVs, 2));
-  const mesh = new THREE.Mesh(geo, material);
-  mesh.frustumCulled = false;
-  scene.add(mesh);
+  const { geo, mesh } = clothMesh(scene, material, positions, normals, UVs);
   return { cols, rows, width, seg, pts, prev, geo, mesh, init: false };
 }
 
