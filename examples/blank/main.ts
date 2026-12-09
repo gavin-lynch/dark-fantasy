@@ -3,7 +3,8 @@
 // devices through @df/runtime's shell, stands on @df/sim's physics, draws
 // through @df/render, and brings its own content: a meadow, a hut, a day
 // that turns, a squad captain (field-hero.ts) walked by its own locomotion
-// policy on sim's kinematic mover, a field camera and a few places to visit.
+// policy on sim's kinematic mover, a field camera and a few places to visit,
+// fitted to the window and laid open as window.game like any title.
 // It imports nothing from apps/, so if this boots and plays, the boundary is real.
 
 import { solidBox } from "@df/runtime/world/solid.ts";
@@ -30,6 +31,7 @@ import { makeHero, skinHero } from "@df/runtime/hero/rig.ts";
 import { InputDevices } from "@df/runtime/input/devices.ts";
 import { boot } from "@df/runtime/shell/boot.ts";
 import { startLoop } from "@df/runtime/shell/loop.ts";
+import { exposeGame, fitView } from "@df/runtime/shell/page.ts";
 import type { FieldInput, FieldSubject } from "./field-camera.ts";
 import { FieldFraming } from "./field-camera.ts";
 import { FIELD_CLIMATE } from "./field-day.ts";
@@ -226,10 +228,14 @@ function step(dt: number) {
   }
 }
 
-startLoop(new Clock(performance.now()), {
-  step,
-  render: () => {
-    frame.render(scene, camera);
-    ready();
-  },
-});
+function render() {
+  frame.render(scene, camera);
+  ready();
+}
+const clock = new Clock(performance.now());
+startLoop(clock, { step, render });
+fitView(() => frame.resize());
+exposeGame(
+  { scene, camera, hero, walker, world: solids },
+  { step, render, clock }
+);

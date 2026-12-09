@@ -4,10 +4,13 @@
 // layout round the touch controls.
 
 import type { InputMap, IntentFrame } from "@df/core/input/intents.ts";
-import { features, setFeature } from "@df/render/material/context.ts";
 import type { Frame } from "@df/render/material/frame.ts";
 import type { Audio } from "@df/runtime/audio/audio.ts";
 import { InputDevices } from "@df/runtime/input/devices.ts";
+import { createMenuFlow } from "@df/runtime/shell/menu-flow.ts";
+import { fitView } from "@df/runtime/shell/page.ts";
+import type { Setting } from "@df/runtime/shell/settings.ts";
+import { Prefs, psxSettings } from "@df/runtime/shell/settings.ts";
 import type { ModeStack } from "@df/core/shell/modes.ts";
 import type { UiTheme } from "@df/core/ui/theme.ts";
 import type { GameMode } from "./types.ts";
@@ -35,13 +38,6 @@ export interface InputGameStatus {
 }
 
 /** Everything in main.ts the menus need, passed in explicitly. */
-// one setting: its row on the System page, whether it is on, how to flip it, and its toast if not `page ON/OFF`
-interface Setting {
-  page: string;
-  on: () => boolean;
-  flip: () => void;
-  toast?: (on: boolean) => string;
-}
 
 export interface InputDeps<P = unknown> {
   state: InputGameStatus;
@@ -65,40 +61,19 @@ export interface InputDeps<P = unknown> {
 export function createInput<P>(deps: InputDeps<P>) {
   const { state, modes, sfx, cam, player, frame, hud, canvas, map } = deps;
 
-  function startGame() {
-    if (state.mode !== "title") {
-      return;
-    }
-    sfx.start();
-    sfx.select();
-    modes.reset("play");
-    cam.snap(player);
-  }
-
-  function togglePause() {
-    if (state.mode === "play") {
-      modes.push("paused");
-      state.page = 0;
-      state.dialog = null;
-      sfx.select();
-      if (document.pointerLockElement) {
-        document.exitPointerLock();
+  const { startGame, togglePause, flipPage, listen } = createMenuFlow({
+    state,
+    modes,
+    sfx,
+    onStart: () => cam.snap(player),
+    dropHeld: () => {
+      if (map.pauseDrops) {
+        devices.keys.drop(map.pauseDrops);
+      } else {
+        devices.keys.clearHits();
       }
-    } else if (state.mode === "paused") {
-      modes.pop();
-      sfx.blip();
-    }
-    if (map.pauseDrops) {
-      devices.keys.drop(map.pauseDrops);
-    } else {
-      devices.keys.clearHits();
-    }
-  }
-
-  function flipPage() {
-    state.page = 1 - state.page;
-    sfx.blip();
-  }
+    },
+  });
 
   function fullScreen() {
     const el = document.documentElement,
@@ -115,59 +90,24 @@ export function createInput<P>(deps: InputDeps<P>) {
 
   // invert the camera's up and down (mouse, arrow keys, a pad's right stick, a
   // touch drag); kept in this browser between visits
-  const pref = {
-    get(key: string) {
-      try {
-        return localStorage.getItem(`hollowmere.${key}`);
-      } catch {
-        return null;
-      }
-    },
-    set(key: string, value: string) {
-      try {
-        localStorage.setItem(`hollowmere.${key}`, value);
-      } catch {
-        /* private window: just this visit */
-      }
-    },
-  };
+  const pref = new Prefs("hollowmere");
   let invertY = pref.get("invertY") === "1";
 
   // the settings (keys 1-7, the System page's rows in this order): UI here; PS1 switches via setFeature (D6).
   // `page` is the row's name; the toast says `page ON/OFF` unless the setting words its own
+  const psx = psxSettings(frame);
   const settings: Setting[] = [
-    {
-      page: "VERTEX SNAP",
-      on: () => features().snap,
-      flip: () => setFeature("snap", !features().snap),
-    },
-    {
-      page: "AFFINE TEXTURES",
-      on: () => features().affine,
-      flip: () => setFeature("affine", !features().affine),
-    },
-    {
-      page: "15-BIT + DITHER",
-      on: () => frame.features().quantize,
-      flip: () => frame.setFeature("quantize", !frame.features().quantize),
-    },
-    {
-      page: "320 X 240",
-      on: () => frame.features().lowRes,
-      flip: () => frame.setFeature("lowRes", !frame.features().lowRes),
-      toast: (on) => (on ? "320 X 240" : "FULL RES"),
-    },
+    psx.snap,
+    psx.affine,
+    psx.quantize,
+    psx.lowRes,
     {
       page: "30 FPS",
       on: () => deps.fps30.get(),
       flip: () => deps.fps30.set(!deps.fps30.get()),
       toast: (on) => (on ? "30 FPS" : "60 FPS"),
     },
-    {
-      page: "CRT",
-      on: () => frame.features().crt,
-      flip: () => frame.setFeature("crt", !frame.features().crt),
-    },
+    psx.crt,
     {
       page: "INVERT CAMERA Y",
       on: () => invertY,
@@ -303,27 +243,7 @@ export function createInput<P>(deps: InputDeps<P>) {
   );
   const { touch } = devices;
 
-  addEventListener("visibilitychange", () => {
-    if (document.hidden && touch.on && state.mode === "play") {
-      togglePause();
-    }
-  }); // switched away on a phone: wait paused
-
-  // sound on phones: it may only start, or start again after the phone suspended it, inside a touch or a key press. On a
-  // touch screen the very first touch on the title starts it (whichever of touchend and pointerup the browser sends first)
-  for (const eventType of ["touchend", "pointerup", "keydown"]) {
-    addEventListener(
-      eventType,
-      () => {
-        if (!sfx.ctx && touch.on && state.mode === "title") {
-          sfx.start();
-        } else {
-          sfx.wake();
-        }
-      },
-      true
-    );
-  }
+  listen(() => touch.on);
 
   // the picture's shape follows the window (and the touch controls, which a taller picture keeps clear of)
   function layout() {
@@ -331,8 +251,7 @@ export function createInput<P>(deps: InputDeps<P>) {
     hud.resize(Math.round(320 / frame.aspect));
   }
   frame.reserve = () => touch.reserve();
-  layout();
-  addEventListener("resize", layout);
+  fitView(layout);
 
   function readIntents(): IntentFrame {
     const intents = devices.read();
