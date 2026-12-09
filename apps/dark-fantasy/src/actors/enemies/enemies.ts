@@ -48,6 +48,46 @@ import type {
   WalkerIntent,
 } from "./types.ts";
 
+type RigKit = ReturnType<Enemies["rig"]>;
+// a walker's arms and legs: shoulder, elbow, wrist off the chest and hip, knee, ankle off the hips, left then right
+interface LimbSpec {
+  shoulder: [x: number, y: number];
+  upper: THREE.BufferGeometry;
+  elbow: number;
+  fore: THREE.BufferGeometry;
+  wrist: number;
+  hand: THREE.BufferGeometry;
+  hip: [x: number, y: number];
+  thigh: THREE.BufferGeometry;
+  knee: number;
+  shin: THREE.BufferGeometry;
+  ankle: number;
+  foot: THREE.BufferGeometry;
+}
+function limbs(
+  { joint, part }: Pick<RigKit, "joint" | "part">,
+  solidMat: THREE.Material,
+  spec: LimbSpec
+) {
+  for (const [tag, side] of [
+    ["L", 1],
+    ["R", -1],
+  ] as [string, number][]) {
+    joint(`sh${tag}`, "chest", side * spec.shoulder[0], spec.shoulder[1], 0);
+    part(`sh${tag}`, spec.upper, solidMat);
+    joint(`el${tag}`, `sh${tag}`, 0, spec.elbow, 0);
+    part(`el${tag}`, spec.fore, solidMat);
+    joint(`wr${tag}`, `el${tag}`, 0, spec.wrist, 0);
+    part(`wr${tag}`, spec.hand, solidMat);
+    joint(`th${tag}`, "hips", side * spec.hip[0], spec.hip[1], 0);
+    part(`th${tag}`, spec.thigh, solidMat);
+    joint(`kn${tag}`, `th${tag}`, 0, spec.knee, 0);
+    part(`kn${tag}`, spec.shin, solidMat);
+    joint(`ft${tag}`, `kn${tag}`, 0, spec.ankle, 0);
+    part(`ft${tag}`, spec.foot, solidMat);
+  }
+}
+
 export class Enemies {
   world: World;
   atlas: THREE.Texture;
@@ -264,23 +304,20 @@ export class Enemies {
     }
     joint("jaw", "head", 0, 0.03, 0.02);
     part("jaw", geos.jaw, solidMat);
-    for (const [tag, side] of [
-      ["L", 1],
-      ["R", -1],
-    ] as [string, number][]) {
-      joint(`sh${tag}`, "chest", side * 0.21, 0.33, 0);
-      part(`sh${tag}`, geos.upper, solidMat);
-      joint(`el${tag}`, `sh${tag}`, 0, -0.3, 0);
-      part(`el${tag}`, geos.fore, solidMat);
-      joint(`wr${tag}`, `el${tag}`, 0, -0.28, 0);
-      part(`wr${tag}`, geos.hand, solidMat);
-      joint(`th${tag}`, "hips", side * 0.1, -0.03, 0);
-      part(`th${tag}`, geos.thigh, solidMat);
-      joint(`kn${tag}`, `th${tag}`, 0, -0.42, 0);
-      part(`kn${tag}`, geos.shin, solidMat);
-      joint(`ft${tag}`, `kn${tag}`, 0, -0.43, 0);
-      part(`ft${tag}`, geos.foot, solidMat);
-    }
+    limbs({ joint, part }, solidMat, {
+      shoulder: [0.21, 0.33],
+      upper: geos.upper,
+      elbow: -0.3,
+      fore: geos.fore,
+      wrist: -0.28,
+      hand: geos.hand,
+      hip: [0.1, -0.03],
+      thigh: geos.thigh,
+      knee: -0.42,
+      shin: geos.shin,
+      ankle: -0.43,
+      foot: geos.foot,
+    });
     joint("blade", "wrR", 0, -0.08, 0.01);
     joints.blade.rotation.x = 1.15;
     part("blade", geos.sword, solidMat); // held point-forward, a little down
@@ -322,23 +359,20 @@ export class Enemies {
       horn.rotation.set(-0.3, 0, -side * 0.9);
     }
     joint("jaw", "head", 0, 0, 0);
-    for (const [tag, side] of [
-      ["L", 1],
-      ["R", -1],
-    ] as [string, number][]) {
-      joint(`sh${tag}`, "chest", side * 0.5, 0.58, 0);
-      part(`sh${tag}`, geos.bUpper, solidMat);
-      joint(`el${tag}`, `sh${tag}`, 0, -0.5, 0);
-      part(`el${tag}`, geos.bFore, solidMat);
-      joint(`wr${tag}`, `el${tag}`, 0, -0.48, 0);
-      part(`wr${tag}`, geos.bHand, solidMat);
-      joint(`th${tag}`, "hips", side * 0.2, -0.08, 0);
-      part(`th${tag}`, geos.bThigh, solidMat);
-      joint(`kn${tag}`, `th${tag}`, 0, -0.52, 0);
-      part(`kn${tag}`, geos.bShin, solidMat);
-      joint(`ft${tag}`, `kn${tag}`, 0, -0.55, 0);
-      part(`ft${tag}`, geos.bFoot, solidMat);
-    }
+    limbs({ joint, part }, solidMat, {
+      shoulder: [0.5, 0.58],
+      upper: geos.bUpper,
+      elbow: -0.5,
+      fore: geos.bFore,
+      wrist: -0.48,
+      hand: geos.bHand,
+      hip: [0.2, -0.08],
+      thigh: geos.bThigh,
+      knee: -0.52,
+      shin: geos.bShin,
+      ankle: -0.55,
+      foot: geos.bFoot,
+    });
     joint("blade", "wrR", 0, -0.1, 0.02);
     joints.blade.rotation.x = 0.55;
     part("blade", geos.maul, solidMat);
