@@ -4,7 +4,8 @@ import type { CastleBase } from "./castle.ts";
 import { solidBox } from "@df/runtime/world/solid.ts";
 import { add } from "@df/core/math/vec3.ts";
 import { KEEP_Y } from "../../content/heights.ts";
-import { brazier, cart, statue } from "../shared/furniture.ts";
+import { brazier } from "../shared/lamps.ts";
+import { cart, statue } from "../shared/furniture.ts";
 import { rbox } from "@df/render/mesh/shapes.ts";
 import { ringAngle } from "@df/core/math/ring.ts";
 

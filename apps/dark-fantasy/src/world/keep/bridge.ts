@@ -2,10 +2,12 @@
 // deck with edge walls, lamp posts, and the approach that lands at the keep's west gate. BRIDGE's numbers
 // are the span; the west gate towers themselves are castle.ts's.
 import type { Site } from "@df/runtime/world/site.ts";
+import { CASTLE_STONE } from "../shared/masonry.ts";
 import { solids } from "@df/runtime/world/solid.ts";
 import { norm } from "@df/core/math/vec3.ts";
 import { KEEP_Y } from "../../content/heights.ts";
-import { brazier, deco2 } from "../shared/furniture.ts";
+import { brazier } from "../shared/lamps.ts";
+import { deco2 } from "../shared/masonry.ts";
 import { decal } from "@df/render/mesh/decal.ts";
 import type { FireSpot, Point3 } from "../shared/types.ts";
 import { steps } from "@df/core/math/ring.ts";
@@ -29,7 +31,7 @@ export function gorgeBridge(site: Site, fires: FireSpot[]) {
     deck = KEEP_Y,
     under = deck - 1.3;
   const cast = solids(builder, world, {
-    tiles: { side: "castle", top: "castleTop" },
+    tiles: CASTLE_STONE,
     scale: 3,
     skip: ["bottom"],
   });
@@ -52,7 +54,7 @@ export function gorgeBridge(site: Site, fires: FireSpot[]) {
         deck + 1.1,
         wallZ1 + 0.08,
         {
-          tiles: { side: "castle", top: "castleTop" },
+          tiles: CASTLE_STONE,
           scale: 2,
         }
       );

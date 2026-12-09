@@ -3,11 +3,13 @@
 // at the top looking down, a paved forecourt at the foot behind the bakery, and an arched gate in the alley
 // that leads to it. (The stair's own geometry — the flights it climbs — is terrain.ts's STAIR.)
 import { archSpandrels } from "../shared/arches.ts";
+import { CASTLE_STONE } from "../shared/masonry.ts";
 import type { Site } from "@df/runtime/world/site.ts";
 import { solidBox } from "@df/runtime/world/solid.ts";
 import type { Builder } from "@df/render/mesh/builder.ts";
 import type { World } from "@df/sim/world.ts";
-import { brazier, lamp, statue } from "../shared/furniture.ts";
+import { brazier, lamp } from "../shared/lamps.ts";
+import { statue } from "../shared/furniture.ts";
 import { decal } from "@df/render/mesh/decal.ts";
 import type { FireSpot } from "../shared/types.ts";
 import { KEEP_Y } from "../../content/heights.ts";
@@ -59,7 +61,7 @@ export function grandStair(site: Site, fires: FireSpot[]) {
         landingY + 0.8,
         zb - 0.05,
         {
-          tiles: { side: "castle", top: "castleTop" },
+          tiles: CASTLE_STONE,
           scale: 2,
           skip: ["bottom"],
           cast: false,
@@ -161,7 +163,7 @@ export function pilgrimGate(
       scale = 2
     ) => {
       solidBox(builder, world, x0, y0, z0, x1, y1, z1, {
-        tiles: { side: "castle", top: "castleTop" },
+        tiles: CASTLE_STONE,
         scale,
         skip: ["bottom"],
       });
@@ -356,7 +358,7 @@ export function balustrade(
   ]) {
     const x = side * (halfW + wallW / 2);
     builder.box(x - 0.55, y - 0.6, z - 0.55, x + 0.55, y + 1.5, z + 0.55, {
-      tiles: { side: "castle", top: "castleTop" },
+      tiles: CASTLE_STONE,
       scale: 2,
       skip: ["bottom"],
     });

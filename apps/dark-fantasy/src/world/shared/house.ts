@@ -1,6 +1,6 @@
 // Whole cottages you can walk into, built from walls and a gable, with their door steps and
 // the lamps beside their doors.
-import { lanternGlass } from "./furniture.ts";
+import { lanternGlass } from "./lamps.ts";
 import type { Site } from "@df/runtime/world/site.ts";
 import type { WallFace } from "@df/core/math/frames.ts";
 import { solidBox } from "@df/runtime/world/solid.ts";

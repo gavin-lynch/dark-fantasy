@@ -1,6 +1,7 @@
 // The far lands' ground and growth: the ground rings round the valley, the woods, the far water,
 // the high moor with its ruined watchtower and standing stones, and the Weeping Falls.
 import * as THREE from "three";
+import { CASTLE_STONE } from "../shared/masonry.ts";
 import { Builder } from "@df/render/mesh/builder.ts";
 import type { MatMesh } from "@df/render/material/material.ts";
 import { mat } from "@df/render/material/material.ts";
@@ -143,7 +144,7 @@ export function moor(ctx: FarCtx) {
       px + 0.8,
       watchTower.g + 19.4 + (i % 3) * 0.9,
       pz + 0.8,
-      { tiles: { side: "castle", top: "castleTop" }, scale: 3 }
+      { tiles: CASTLE_STONE, scale: 3 }
     );
   }
   for (let i = 0; i < 6; i += 1) {

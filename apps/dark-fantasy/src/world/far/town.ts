@@ -1,4 +1,5 @@
 import { pick } from "@df/core/math/random.ts";
+import { CASTLE_STONE } from "../shared/masonry.ts";
 import { FARMS, MILLS, TOWN } from "../../content/far-places.ts";
 import type { FarCtx } from "./ctx.ts";
 import { farShore } from "./heights.ts";
@@ -96,7 +97,7 @@ export function farTown(ctx: FarCtx) {
     // the quay
     const quayZ = farShore(-150) - 3;
     landBuilder.box(-200, -3, quayZ, -105, 1.6, quayZ + 5, {
-      tiles: { side: "castle", top: "castleTop" },
+      tiles: CASTLE_STONE,
       scale: 3,
     });
     for (let x = -192; x < -105; x += 21) {

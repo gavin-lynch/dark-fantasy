@@ -2,7 +2,7 @@
 // buttresses, the arched stone bridge from the terrace on its piers, the landing at the door with its parapets
 // and lamps, and the glowing crystals crowding the ledge. Passes over the tower's frame (frame.ts).
 import { rbox } from "@df/render/mesh/shapes.ts";
-import { lamp } from "../shared/furniture.ts";
+import { lamp } from "../shared/lamps.ts";
 import type { TowerFrame } from "./frame.ts";
 import { solidBox } from "@df/runtime/world/solid.ts";
 import { norm } from "@df/core/math/vec3.ts";

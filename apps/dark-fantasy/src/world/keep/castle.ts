@@ -4,6 +4,7 @@
 // keep.ts's), and the courtyard with its well, braziers, cart, hay, weapon rack, training dummy and
 // statues. KEEP's coordinates are the keep's footprint; everything else reads them from there.
 import type { Site } from "@df/runtime/world/site.ts";
+import { deco2 } from "../shared/masonry.ts";
 import { solids } from "@df/runtime/world/solid.ts";
 import * as THREE from "three";
 import { KEEP, KEEP_Y } from "../../content/heights.ts";
@@ -40,11 +41,7 @@ function castleBase(site: Site, fires: FireSpot[]) {
     y1: number,
     z1: number,
     scale = 2
-  ) =>
-    builder.box(x0, y0, z0, x1, y1, z1, {
-      tiles: { side: "castle", top: "castleTop", bottom: "castle" },
-      scale,
-    });
+  ) => deco2(builder, x0, y0, z0, x1, y1, z1, scale);
   return {
     site,
     builder,

@@ -2,11 +2,13 @@
 // throne at its far end, a hearth at each side, banners and shields on the walls, and the rose window
 // over the doors. HALL's coordinates are the room's footprint (keep.ts's great doors read them too).
 import type { PointLight } from "@df/core/world/data.ts";
+import { deco2 } from "../shared/masonry.ts";
+import { CASTLE_STONE } from "../shared/masonry.ts";
 import type { Site } from "@df/runtime/world/site.ts";
 import { solidBox, solids } from "@df/runtime/world/solid.ts";
 import * as THREE from "three";
 import { KEEP_Y } from "../../content/heights.ts";
-import { brazier } from "../shared/furniture.ts";
+import { brazier } from "../shared/lamps.ts";
 import { decal } from "@df/render/mesh/decal.ts";
 import { archSpandrels } from "../shared/arches.ts";
 import { GLOW } from "../shared/walls.ts";
@@ -54,11 +56,7 @@ export function keepHall(site: Site, fires: FireSpot[]) {
     a1: number,
     y1: number,
     b1: number
-  ) =>
-    builder.box(a0, y0, b0, a1, y1, b1, {
-      tiles: { side: "castle", top: "castleTop", bottom: "castle" },
-      scale: 2,
-    });
+  ) => deco2(builder, a0, y0, b0, a1, y1, b1);
   const kWalls = () => {
     // the walls
     fadeAll(ids.s, builder, twoSided, decals);
@@ -156,7 +154,7 @@ export function keepHall(site: Site, fires: FireSpot[]) {
     deco(x0 - 0.35, keepTop - 1.2, z0 - 0.35, x1 + 0.35, keepTop, z1 + 0.35);
     steps(x0 + 1.6, x1 - 2.0, 1.8, (a) => {
       builder.box(a, keepTop, z1 - 0.2, a + 0.9, keepTop + 1.2, z1 + 0.35, {
-        tiles: { side: "castle", top: "castleTop" },
+        tiles: CASTLE_STONE,
         scale: 2,
         skip: ["bottom"],
       });
@@ -164,7 +162,7 @@ export function keepHall(site: Site, fires: FireSpot[]) {
     steps(z0 + 1.6, z1 - 2.0, 1.8, (a) => {
       for (const edgeX of [x0 - 0.35, x1 - 0.2]) {
         builder.box(edgeX, keepTop, a, edgeX + 0.55, keepTop + 1.2, a + 0.9, {
-          tiles: { side: "castle", top: "castleTop" },
+          tiles: CASTLE_STONE,
           scale: 2,
           skip: ["bottom"],
         });
@@ -264,7 +262,7 @@ export function keepHall(site: Site, fires: FireSpot[]) {
       );
     }
     builder.box(-4, keepTop, -99, 4, keepTop + 7, -91, {
-      tiles: { side: "castle", top: "castleTop" },
+      tiles: CASTLE_STONE,
       scale: 3,
       skip: ["bottom"],
     });

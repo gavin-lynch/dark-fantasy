@@ -3,14 +3,8 @@
 import type { Signs } from "./village.ts";
 import type { BuiltFire } from "../shared/types.ts";
 import type { Site } from "@df/runtime/world/site.ts";
-import {
-  crate,
-  barrel,
-  rock,
-  mushrooms,
-  netRack,
-  cart,
-} from "../shared/furniture.ts";
+import { crate, barrel, netRack, cart } from "../shared/furniture.ts";
+import { rock, mushrooms } from "../shared/nature.ts";
 import { decal } from "@df/render/mesh/decal.ts";
 import { graveyard, gibbet } from "./graveyard.ts";
 import { castle } from "../keep/castle.ts";

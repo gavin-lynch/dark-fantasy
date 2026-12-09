@@ -2,7 +2,7 @@
 // drawn up, and the west gate out over the gorge where the bridge comes in.
 import type { CastleBase, CastleCtx } from "./castle.ts";
 import { KEEP_Y } from "../../content/heights.ts";
-import { brazier } from "../shared/furniture.ts";
+import { brazier } from "../shared/lamps.ts";
 import { decal } from "@df/render/mesh/decal.ts";
 import { archSpandrels } from "../shared/arches.ts";
 import { GLOW } from "../shared/walls.ts";

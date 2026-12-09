@@ -3,7 +3,8 @@
 import type { Signs } from "./village.ts";
 import type { Site } from "@df/runtime/world/site.ts";
 import { solidBox } from "@df/runtime/world/solid.ts";
-import { crate, barrel, lamp, lanternGlass } from "../shared/furniture.ts";
+import { crate, barrel } from "../shared/furniture.ts";
+import { lamp, lanternGlass } from "../shared/lamps.ts";
 import { add } from "@df/core/math/vec3.ts";
 import { ringAngle } from "@df/core/math/ring.ts";
 import { pushLight } from "@df/runtime/rooms/kit.ts";

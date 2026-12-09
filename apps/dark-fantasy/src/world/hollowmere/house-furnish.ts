@@ -1,6 +1,6 @@
 // Dressing the insides of the enterable houses: the bakery's oven, counter and bread shelves, and
 // Tam's cottage with its fireplace, bed and bookshelf.
-import { lanternGlass } from "../shared/furniture.ts";
+import { lanternGlass } from "../shared/lamps.ts";
 import type { PropDef } from "@df/core/world/data.ts";
 import { solidBox } from "@df/runtime/world/solid.ts";
 import type { Builder } from "@df/render/mesh/builder.ts";

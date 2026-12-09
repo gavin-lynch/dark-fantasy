@@ -2,6 +2,7 @@
 // door, the bridge's piers, the leaning upper drum, the roof), its room record, and the helpers its parts are
 // built with (cornerAt, piece, wall, slab, wallSpot). Every pass in tower.ts works against it.
 import * as THREE from "three";
+import { CASTLE_STONE } from "../shared/masonry.ts";
 import { lerp3, mul, norm } from "@df/core/math/vec3.ts";
 import type { Builder } from "@df/render/mesh/builder.ts";
 import type { Site } from "@df/runtime/world/site.ts";
@@ -157,7 +158,7 @@ export function towerFrame({
     PIERS = [5.5, 9.2, 12.9],
     LZ0 = 14.4,
     bot = floorY - 0.55;
-  const stone2 = { tiles: { side: "castle", top: "castleTop" }, scale: 2 };
+  const stone2 = { tiles: CASTLE_STONE, scale: 2 };
   const spans = [
     [PIERS[0] + 0.75, PIERS[1] - 0.75],
     [PIERS[1] + 0.75, PIERS[2] - 0.75],
@@ -184,7 +185,7 @@ export function towerFrame({
       cx0 = Math.min(toX(ca0), toX(ca1)),
       cx1 = Math.max(toX(ca0), toX(ca1));
     outside.box(x0, floorY, z0, x1, floorY + 0.62, z1, {
-      tiles: { side: "castle", top: "castleTop" },
+      tiles: CASTLE_STONE,
       scale: 2,
       skip: ["top"],
     });

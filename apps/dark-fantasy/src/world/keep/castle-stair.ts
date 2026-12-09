@@ -1,10 +1,11 @@
 // The keep's grand stairs: two flights and a landing up inside each side wall
 // to the wall-walk, with a parapet on the open side and a blind arch beneath.
 import { solidBox } from "@df/runtime/world/solid.ts";
+import { CASTLE_STONE } from "../shared/masonry.ts";
 import type { Builder } from "@df/render/mesh/builder.ts";
 import type { World } from "@df/sim/world.ts";
 import { KEEP, KEEP_Y } from "../../content/heights.ts";
-import { brazier } from "../shared/furniture.ts";
+import { brazier } from "../shared/lamps.ts";
 import { decal } from "@df/render/mesh/decal.ts";
 import { GLOW } from "../shared/walls.ts";
 import type { FireSpot } from "../shared/types.ts";
@@ -30,7 +31,7 @@ export function castleStair(
     y = KEEP_Y;
   const step = (z0: number, z1: number, y1: number) => {
     solidBox(builder, world, xMin, KEEP_Y - 0.5, z0, xMax, y1, z1, {
-      tiles: { side: "castle", top: "castleTop" },
+      tiles: CASTLE_STONE,
       scale: 2,
       skip: ["bottom"],
     });
@@ -87,7 +88,7 @@ export function castleStair(
   step(z - 2.0, z, y);
   side(z, y, z - 2.0, y, true);
   solidBox(builder, world, xMin, y, z - 2.45, xMax, y + 0.95, z - 2.0, {
-    tiles: { side: "castle", top: "castleTop" },
+    tiles: CASTLE_STONE,
     scale: 2,
   });
   builder.box(

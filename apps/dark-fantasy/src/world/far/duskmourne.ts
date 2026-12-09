@@ -1,4 +1,5 @@
 import { DUSK } from "../../content/far-places.ts";
+import { CASTLE_STONE } from "../shared/masonry.ts";
 import type { FarCtx } from "./ctx.ts";
 import { keepWindows, spire, tower, windowOn } from "./pieces.ts";
 import { ringAngle } from "@df/core/math/ring.ts";
@@ -26,7 +27,7 @@ export function duskBase(ctx: FarCtx) {
       x + Math.cos(a) * 24 + 1,
       y + 16.5,
       z + Math.sin(a) * 24 + 1,
-      { tiles: { side: "castle", top: "castleTop" }, scale: 3 }
+      { tiles: CASTLE_STONE, scale: 3 }
     );
   }
 }
@@ -70,7 +71,7 @@ export function duskKeep(ctx: FarCtx) {
   const { x, z } = DUSK,
     y = DUSK.top;
   landBuilder.box(x - 9, y - 1, z - 9, x + 9, y + 44, z + 9, {
-    tiles: { side: "castle", top: "castleTop" },
+    tiles: CASTLE_STONE,
     scale: 4,
   });
   keepWindows(landBuilder, x, y, z);
@@ -109,7 +110,7 @@ export function duskBeacon(ctx: FarCtx) {
       x + Math.cos(a) * 4 + 0.7,
       y + 68.5,
       z + Math.sin(a) * 4 + 0.7,
-      { tiles: { side: "castle", top: "castleTop" }, scale: 3 }
+      { tiles: CASTLE_STONE, scale: 3 }
     );
   }
   windowOn(landBuilder, x, y + 58, z + 4.3, [0, 0, 1], 1.4, 3);

@@ -5,7 +5,7 @@ import type { Site } from "@df/runtime/world/site.ts";
 import { solidBox } from "@df/runtime/world/solid.ts";
 import type { Builder } from "@df/render/mesh/builder.ts";
 import type { World } from "@df/sim/world.ts";
-import { lanternGlass } from "../shared/furniture.ts";
+import { lanternGlass } from "../shared/lamps.ts";
 import { decal } from "@df/render/mesh/decal.ts";
 import { rbox } from "@df/render/mesh/shapes.ts";
 import { gable } from "../shared/roofs.ts";

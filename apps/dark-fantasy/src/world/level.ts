@@ -44,7 +44,7 @@ import { makeSky, SKY_EL0, SKY_EL1 } from "../presentation/painters/sky.ts";
 import { buildTerrain, STAIR_TOP } from "./hollowmere/terrain.ts";
 import { KEEP_Y } from "../content/heights.ts";
 import { HALL } from "./keep/hall.ts";
-import { bush, reeds } from "./shared/furniture.ts";
+import { bush, reeds } from "./shared/nature.ts";
 import type { PropDef } from "@df/core/world/data.ts";
 import { wizardTower } from "./tower/tower.ts";
 import { steps } from "@df/core/math/ring.ts";

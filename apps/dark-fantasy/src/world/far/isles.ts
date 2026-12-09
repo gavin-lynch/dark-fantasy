@@ -1,4 +1,5 @@
 import { Builder } from "@df/render/mesh/builder.ts";
+import { CASTLE_STONE } from "../shared/masonry.ts";
 import { rbox } from "@df/render/mesh/shapes.ts";
 import type { FarCtx } from "./ctx.ts";
 import { spire } from "./pieces.ts";
@@ -63,7 +64,7 @@ export function chapelIsle(ctx: FarCtx) {
       wallT = 0.8,
       wallTile = { tile: "castle", scale: 3 };
     landBuilder.box(x0, groundY - 2, z0, x1, groundY + 0.4, z1, {
-      tiles: { side: "castle", top: "castleTop" },
+      tiles: CASTLE_STONE,
       scale: 3,
       skip: ["bottom"],
     });
@@ -156,13 +157,13 @@ export function chapelIsle(ctx: FarCtx) {
         8.5 - (i === 4 ? 4 : 0),
         z + 1.6,
         {
-          tiles: { side: "castle", top: "castleTop" },
+          tiles: CASTLE_STONE,
           scale: 3,
         }
       );
       if (i < 6 && i !== 2 && i !== 4) {
         landBuilder.box(x - 1.4, 8.5, z + 1.6, x + 3.6, 10.2, z + 14.4, {
-          tiles: { side: "castle", top: "castleTop" },
+          tiles: CASTLE_STONE,
           scale: 3,
         });
       }
