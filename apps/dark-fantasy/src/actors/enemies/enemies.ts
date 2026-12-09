@@ -473,12 +473,7 @@ export class Enemies {
   kill(foe: Foe, dir: HitDir, power: number) {
     foe.alive = false;
     foe.deadT = 0;
-    if (foe.col && foe.body) {
-      this.phys.world.removeCollider(foe.col, false);
-      this.phys.world.removeRigidBody(foe.body);
-      foe.col = null;
-      foe.body = null;
-    }
+    this.dropBody(foe);
     foe.root.updateMatrixWorld(true);
     for (const piece of foe.parts) {
       this.scene.attach(piece);
@@ -515,6 +510,15 @@ export class Enemies {
           foe.pos.z
         ),
       });
+    }
+  }
+  /** the foe's capsule leaves the physics world */
+  dropBody(foe: Foe) {
+    if (foe.col && foe.body) {
+      this.phys.world.removeCollider(foe.col, false);
+      this.phys.world.removeRigidBody(foe.body);
+      foe.col = null;
+      foe.body = null;
     }
   }
   groundAt(point: THREE.Vector3) {
@@ -583,11 +587,7 @@ export class Enemies {
         if (foe.state === "buried") {
           foe.alive = false;
           this.scene.remove(foe.root);
-          if (foe.col && foe.body) {
-            this.phys.world.removeCollider(foe.col, false);
-            this.phys.world.removeRigidBody(foe.body);
-            foe.col = null;
-          }
+          this.dropBody(foe);
           continue;
         }
         this.kill(foe, { x: 0, z: 0 }, 0.3);
