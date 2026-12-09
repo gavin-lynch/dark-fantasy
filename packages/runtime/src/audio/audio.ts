@@ -93,7 +93,6 @@ export class Audio {
     return this.musicOn;
   }
   // an FM bell: a sine carrier with a decaying modulator (bright at the strike, then pure)
-  // an FM bell: a sine carrier with a decaying modulator (bright at the strike, then pure)
   bell(
     freq: number,
     vol = 0.05,
@@ -127,7 +126,7 @@ export class Audio {
     carrier.stop(startT + dur + 0.05);
     modulator.stop(startT + dur + 0.05);
   }
-  // the cracked bell at the keep: inharmonic partials, long and low
+  // a swept tone: one oscillator gliding from startFreq to endFreq as it dies
   tone(
     startFreq: number,
     endFreq: number,

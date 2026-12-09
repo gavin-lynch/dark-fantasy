@@ -6,7 +6,12 @@
 import { Audio } from "@df/runtime/audio/audio.ts";
 import { Timer } from "@df/core/time/timer.ts";
 import type { BellPartial, BellVoice, Song } from "@df/runtime/audio/song.ts";
-import { SongPlayer, startDrone, strikeBell } from "@df/runtime/audio/song.ts";
+import {
+  SongPlayer,
+  startDrone,
+  startNoiseBed,
+  strikeBell,
+} from "@df/runtime/audio/song.ts";
 
 // the dusk's phrase: mostly steps of the scale, a fall to the low A now and then
 const DUSK_SONG: Song = {
@@ -80,37 +85,19 @@ export class Sfx extends Audio {
     }
     // the beds: the mere, the wind, the score's drone
     // the sea: noise through two low-passes (a steep slope: a soft rumble that swells and falls, not a hiss)
-    const src = this.ctx.createBufferSource();
-    src.buffer = this.noiseBuf;
-    src.loop = true;
-    const lowpass = this.ctx.createBiquadFilter();
-    lowpass.type = "lowpass";
-    lowpass.frequency.value = 420;
-    const lowpass2 = this.ctx.createBiquadFilter();
-    lowpass2.type = "lowpass";
-    lowpass2.frequency.value = 420;
-    this.seaGain = this.ctx.createGain();
-    this.seaGain.gain.value = 0;
-    src.connect(lowpass);
-    lowpass.connect(lowpass2);
-    lowpass2.connect(this.seaGain);
-    this.seaGain.connect(this.masterGain);
-    src.start();
+    this.seaGain =
+      startNoiseBed(this, [
+        { type: "lowpass", freq: 420 },
+        { type: "lowpass", freq: 420 },
+      ])?.gain ?? null;
     // wind: noise through a moving band-pass, swelling and dying
-    const windSrc = this.ctx.createBufferSource();
-    windSrc.buffer = this.noiseBuf;
-    windSrc.loop = true;
-    windSrc.playbackRate.value = 0.7;
-    this.windFilter = this.ctx.createBiquadFilter();
-    this.windFilter.type = "bandpass";
-    this.windFilter.Q.value = 1.4;
-    this.windFilter.frequency.value = 420;
-    this.windGain = this.ctx.createGain();
-    this.windGain.gain.value = 0;
-    windSrc.connect(this.windFilter);
-    this.windFilter.connect(this.windGain);
-    this.windGain.connect(this.masterGain);
-    windSrc.start();
+    const wind = startNoiseBed(
+      this,
+      [{ type: "bandpass", freq: 420, Q: 1.4 }],
+      0.7
+    );
+    this.windFilter = wind?.filters[0] ?? null;
+    this.windGain = wind?.gain ?? null;
     // the score's drone: D and A, detuned, through a dark low-pass
     const drone = startDrone(this, DRONE, 260);
     this.droneFilter = drone.filter;
@@ -119,8 +106,8 @@ export class Sfx extends Audio {
   }
 
   // the cracked bell at the keep: its partials are data, its voice is a bell
-  toll(vol = 0.06) {
-    strikeBell(this, 98, KEEP_BELL, BELL_VOICE, vol);
+  toll(vol = 0.06, when = 0) {
+    strikeBell(this, 98, KEEP_BELL, BELL_VOICE, vol, when);
   }
   // called every step: the score plays itself, the beds breathe, the odd crow
   tick(dt: number, time: number, keepDist = 99) {
@@ -248,8 +235,6 @@ export class Sfx extends Audio {
   }
   // the sword: a whoosh that rises with the swing (the third, the chop, deeper), a thwack or a crack on a hit,
   // a ring off stone, the snick of sheathing
-  // the sword: a whoosh that rises with the swing (the third, the chop, deeper), a thwack or a crack on a hit,
-  // a ring off stone, the snick of sheathing
   swing(step = 0) {
     const lo = step === 2 ? 300 : 520,
       hi = step === 2 ? 1600 : 2600;
@@ -319,8 +304,6 @@ export class Sfx extends Audio {
     this.noise(0.16, 0.06, 3200, 1400, "bandpass", 0, 3);
     this.tone(900, 1300, 0.05, "square", 0.015, 0.15);
   }
-  // the dead: a bone rattle, a hiss as one spots you, a brute's growl, a bat's screech, their swings, the
-  // scrape of one clawing up out of a grave, bones clattering down, the knight hurt, a life ember taken
   // the dead: a bone rattle, a hiss as one spots you, a brute's growl, a bat's screech, their swings, the
   // scrape of one clawing up out of a grave, bones clattering down, the knight hurt, a life ember taken
   rattle(intensity = 1) {
@@ -477,7 +460,7 @@ export class Sfx extends Audio {
       this.bell(freq, 0.06, 3, 3.5, 2, i * 0.18, this.masterGain);
     }
     for (let i = 0; i < 4; i += 1) {
-      setTimeout(() => this.toll(0.09), 1200 + i * 1400);
+      this.toll(0.09, 1.2 + i * 1.4);
     }
   }
 }

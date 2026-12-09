@@ -23,7 +23,8 @@ export function strikeBell(
   freq: number,
   partials: BellPartial[],
   voice: BellVoice,
-  vol = 0.06
+  vol = 0.06,
+  when = 0
 ) {
   for (const partial of partials) {
     audio.bell(
@@ -31,9 +32,54 @@ export function strikeBell(
       vol * partial.gain,
       voice.dur,
       voice.ratio,
-      voice.index
+      voice.index,
+      when
     );
   }
+}
+
+export interface NoiseFilter {
+  type: BiquadFilterType;
+  freq: number;
+  Q?: number;
+}
+
+// a bed of looped noise through a chain of filters, silent until the game
+// moves its gain (a sea, a wind); the game owns the returned nodes
+export function startNoiseBed(
+  audio: Audio,
+  filters: NoiseFilter[],
+  rate?: number
+) {
+  const { ctx, masterGain } = audio;
+  if (!(ctx && masterGain)) {
+    return null;
+  }
+  const src = ctx.createBufferSource();
+  src.buffer = audio.noiseBuf;
+  src.loop = true;
+  if (rate !== undefined) {
+    src.playbackRate.value = rate;
+  }
+  const chain = filters.map(({ type, freq, Q }) => {
+    const filter = ctx.createBiquadFilter();
+    filter.type = type;
+    if (Q !== undefined) {
+      filter.Q.value = Q;
+    }
+    filter.frequency.value = freq;
+    return filter;
+  });
+  const gain = ctx.createGain();
+  gain.gain.value = 0;
+  let tail: AudioNode = src;
+  for (const node of [...chain, gain]) {
+    tail.connect(node);
+    tail = node;
+  }
+  gain.connect(masterGain);
+  src.start();
+  return { src, filters: chain, gain };
 }
 
 // a sustained drone: detuned sawtooths through one dark low-pass; the game
