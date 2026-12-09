@@ -5,6 +5,31 @@ import { keepWindows, spire, tower, windowOn } from "./pieces.ts";
 import { ringAngle } from "@df/core/math/ring.ts";
 import { pushLight } from "@df/runtime/rooms/kit.ts";
 
+// a ring of count merlons round (x, z) at radius r, each 2 * half square, from y0 up to y1
+function ringMerlons(
+  builder: FarCtx["landBuilder"],
+  x: number,
+  z: number,
+  r: number,
+  half: number,
+  y0: number,
+  y1: number,
+  count: number
+) {
+  for (let i = 0; i < count; i += 1) {
+    const a = ringAngle(i, count, 0.5);
+    builder.box(
+      x + Math.cos(a) * r - half,
+      y0,
+      z + Math.sin(a) * r - half,
+      x + Math.cos(a) * r + half,
+      y1,
+      z + Math.sin(a) * r + half,
+      { tiles: CASTLE_STONE, scale: 3 }
+    );
+  }
+}
+
 export function duskBase(ctx: FarCtx) {
   const { H, landBuilder, rand } = ctx;
   // --- Duskmourne: a castle on a rock spire to the north-east, a violet beacon burning on its tallest tower ---
@@ -18,18 +43,7 @@ export function duskBase(ctx: FarCtx) {
     uRep: 20,
     vRep: 4,
   });
-  for (let i = 0; i < 20; i += 1) {
-    const a = ringAngle(i, 20, 0.5);
-    landBuilder.box(
-      x + Math.cos(a) * 24 - 1,
-      y + 14,
-      z + Math.sin(a) * 24 - 1,
-      x + Math.cos(a) * 24 + 1,
-      y + 16.5,
-      z + Math.sin(a) * 24 + 1,
-      { tiles: CASTLE_STONE, scale: 3 }
-    );
-  }
+  ringMerlons(landBuilder, x, z, 24, 1, y + 14, y + 16.5, 20);
 }
 
 export function duskTowers(ctx: FarCtx) {
@@ -101,18 +115,7 @@ export function duskBeacon(ctx: FarCtx) {
   const { x, z } = DUSK,
     y = DUSK.top;
   tower(landBuilder, x, z, y + 44, y + 66, 4.2, 8, "castle", null, 0); // the beacon tower: open on top, the violet fire in it
-  for (let i = 0; i < 8; i += 1) {
-    const a = ringAngle(i, 8, 0.5);
-    landBuilder.box(
-      x + Math.cos(a) * 4 - 0.7,
-      y + 66,
-      z + Math.sin(a) * 4 - 0.7,
-      x + Math.cos(a) * 4 + 0.7,
-      y + 68.5,
-      z + Math.sin(a) * 4 + 0.7,
-      { tiles: CASTLE_STONE, scale: 3 }
-    );
-  }
+  ringMerlons(landBuilder, x, z, 4, 0.7, y + 66, y + 68.5, 8);
   windowOn(landBuilder, x, y + 58, z + 4.3, [0, 0, 1], 1.4, 3);
   windowOn(landBuilder, x - 4.3, y + 58, z, [-1, 0, 0], 1.4, 3);
   windowOn(landBuilder, x, y + 58, z - 4.3, [0, 0, -1], 1.4, 3);
