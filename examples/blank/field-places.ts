@@ -2,6 +2,7 @@
 // card shows on the enter edge and fades with the eased weight, and the spots
 // you can act on, found by reach (Hon-Meo's door and examination prompts, in
 // miniature). The overlay is plain DOM: the blank game has no HUD.
+import { decay } from "@df/core/anim/feel.ts";
 import type { Volume } from "@df/core/volumes/volumes.ts";
 import { VolumeField, nearest } from "@df/core/volumes/volumes.ts";
 
@@ -58,7 +59,7 @@ export function createPlaces() {
         shown = entered.at(-1);
         cardT = 2.5;
       }
-      cardT = Math.max(0, cardT - dt);
+      cardT = decay(cardT, 1, dt);
       card.textContent = cardT > 0 && shown ? shown.name : "";
       card.style.opacity = String(shown === best ? bestW : 0);
 
@@ -67,7 +68,7 @@ export function createPlaces() {
         ({ reply } = spot);
         replyT = 2;
       }
-      replyT = Math.max(0, replyT - dt);
+      replyT = decay(replyT, 1, dt);
       if (replyT > 0) {
         prompt.textContent = reply;
       } else {

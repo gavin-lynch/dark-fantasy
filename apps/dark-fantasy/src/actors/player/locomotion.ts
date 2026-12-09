@@ -3,6 +3,7 @@
 // deep water a buoyancy force floats the knight with the head out, strokes push through the water against drag,
 // waves lift and drop, and holding dive goes under. Plus footsteps, the lean and the bank.
 
+import { decay } from "@df/core/anim/feel.ts";
 import type {
   Contact,
   LocomotionPolicy,
@@ -229,7 +230,7 @@ function walkStep(knight: Player, ctx: StepCtx) {
   } else {
     runAccel(knight, ctx);
   }
-  knight.skid = Math.max(0, knight.skid - dt);
+  knight.skid = decay(knight.skid, 1, dt);
   jumpStep(knight, ctrl, dt);
   knight.vel.y = Math.max(
     -30,
@@ -472,8 +473,8 @@ function gait(knight: Player, ctx: StepCtx, speed: number) {
       knight.accel) *
     damp(6, dt);
   knight.prevSpeed = speed;
-  knight.landT = Math.max(0, knight.landT - dt * 5);
-  knight.surprise = Math.max(0, knight.surprise - dt);
+  knight.landT = decay(knight.landT, 5, dt);
+  knight.surprise = decay(knight.surprise, 1, dt);
 }
 
 export const KNIGHT_LOCOMOTION: LocomotionPolicy<Player, StepInput, RigidBody> =
@@ -511,7 +512,7 @@ export const KNIGHT_LOCOMOTION: LocomotionPolicy<Player, StepInput, RigidBody> =
       if (knight.attack) {
         knight.updateAttack(knight.attack, dt);
       }
-      knight.drawnT = Math.max(0, knight.drawnT - dt);
+      knight.drawnT = decay(knight.drawnT, 1, dt);
       if (knight.drawnT === 0 && knight.sheathe) {
         knight.sheathe = false;
         knight.sfx?.sheathe();

@@ -3,6 +3,7 @@
 // writes to turn intent into velocity (LocomotionPolicy). The solver itself is
 // sim's (a Rapier character controller); the rules — a knight's roll and swim,
 // a captain's carry pace — are the title's. Everything here is three.js-free.
+import { decay } from "../anim/feel.ts";
 import type { Vec3 } from "../math/vec3.ts";
 import { damp, wrapA } from "../math/scalar.ts";
 
@@ -137,8 +138,8 @@ export function jumpGate(
   buffer = 0.14,
   coyote = 0.1
 ): boolean {
-  gate.buf = pressed ? buffer : Math.max(0, gate.buf - dt);
-  gate.coyote = grounded ? coyote : Math.max(0, gate.coyote - dt);
+  gate.buf = pressed ? buffer : decay(gate.buf, 1, dt);
+  gate.coyote = grounded ? coyote : decay(gate.coyote, 1, dt);
   if (gate.buf > 0 && (grounded || gate.coyote > 0)) {
     gate.coyote = 0;
     gate.buf = 0;

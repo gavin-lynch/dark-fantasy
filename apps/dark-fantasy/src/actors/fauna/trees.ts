@@ -4,6 +4,7 @@
 // with a thud and a shower of leaves, and breaks into logs: real rolling, floating physics props you can push about.
 // A stump stays.
 
+import { decay } from "@df/core/anim/feel.ts";
 import type { Props } from "@df/runtime/props/props.ts";
 import type { Physics } from "@df/sim/physics.ts";
 import { RAPIER } from "@df/sim/rapier.ts";
@@ -285,7 +286,7 @@ export class Trees {
     for (const tree of this.list) {
       if (tree.state === "up") {
         if (tree.wob > 0) {
-          tree.wob = Math.max(0, tree.wob - dt * 2.2);
+          tree.wob = decay(tree.wob, 2.2, dt);
           tree.group.quaternion.setFromAxisAngle(
             tree.wobAxis,
             Math.sin(tree.wob * 22) * 0.07 * tree.wob

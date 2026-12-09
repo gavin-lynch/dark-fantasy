@@ -11,6 +11,7 @@
 // Thralls and brutes are kinematic capsules on Rapier's character controller (steps, slopes, walls, props), and
 // won't walk off a ledge or into deep water. They only think while you're within 70 m, stay on a leash round
 // home, stay destroyed once destroyed (a cleared place stays cleared), and at dawn they all crumble.
+import { decay } from "@df/core/anim/feel.ts";
 import * as THREE from "three";
 import type { PoseMap } from "@df/core/anim/pose.ts";
 import type { Rng } from "@df/core/math/random.ts";
@@ -597,7 +598,7 @@ export class Enemies {
     }
     foe.st += dt;
     foe.cd -= dt;
-    foe.flash = Math.max(0, foe.flash - dt * 6);
+    foe.flash = decay(foe.flash, 6, dt);
     if (foe.kind === "bat") {
       this.thinkBat(foe, dt, t, able);
     } else {

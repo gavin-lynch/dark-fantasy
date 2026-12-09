@@ -2,6 +2,7 @@
 // skulls, the sparks, the rings, the dawn crystal, the villagers, the world
 // ticking over (sails, the night, the keep, the dawn, the fires, the music),
 // the embers, falling and rising again, and a brute's name over the fight.
+import { decay } from "@df/core/anim/feel.ts";
 import { uniforms } from "@df/render/material/uniforms.ts";
 import type { Feedback } from "@df/runtime/fx/feedback.ts";
 import type { createFx } from "@df/runtime/fx/particles.ts";
@@ -124,9 +125,9 @@ export function createFrameSystems({
       state.t,
       Math.hypot(player.pos.x - level.keepTop.x, player.pos.z - level.keepTop.z)
     );
-    state.flash = Math.max(0, state.flash - dt * 2.2);
+    state.flash = decay(state.flash, 2.2, dt);
     state.toastT -= dt;
-    state.allDone = Math.max(0, state.allDone - dt);
+    state.allDone = decay(state.allDone, 1, dt);
     if (state.bark) {
       state.bark.t -= dt;
       if (state.bark.t <= 0) {
@@ -141,7 +142,7 @@ export function createFrameSystems({
       sfx.fall();
     }
     if (state.dying === null) {
-      state.downFade = Math.max(0, state.downFade - dt * 1.4);
+      state.downFade = decay(state.downFade, 1.4, dt);
     } else {
       state.dying += dt;
       state.downFade = Math.min(1, Math.max(0, (state.dying - 1.1) / 0.9));

@@ -2,6 +2,7 @@
 // pushes and swims is the knight's LocomotionPolicy (locomotion.ts). This file is the rest of him:
 // health and getting hurt, the sword, and the picture (pose, skin, scarf, shade, blob shadow).
 
+import { decay } from "@df/core/anim/feel.ts";
 import type { Vec3 } from "@df/core/math/vec3.ts";
 import type { JumpGate } from "@df/core/motion/locomotion.ts";
 import { damp, wrapA } from "@df/core/math/scalar.ts";
@@ -604,8 +605,8 @@ export class Player {
   // inp: { x, y } move (camera relative), jump (pressed this step), jumpHeld, dash (pressed), diveHeld
   update(dt: number, inp: StepInput, camYaw: number, t: number) {
     this.t = t;
-    this.invulnT = Math.max(0, this.invulnT - dt);
-    this.hurtT = Math.max(0, this.hurtT - dt);
+    this.invulnT = decay(this.invulnT, 1, dt);
+    this.hurtT = decay(this.hurtT, 1, dt);
     if (this.downedT > 0) {
       this.downedT -= dt;
     }

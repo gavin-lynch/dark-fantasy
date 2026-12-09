@@ -2,6 +2,7 @@
 // full swing when it rings), the keep's great doors (they swing open in the
 // finale, their collider removed), the beam of light that climbs from the spire
 // at dawn, and Lord Corvane's ghost waiting on his throne in the great hall.
+import { decay } from "@df/core/anim/feel.ts";
 import * as THREE from "three";
 import type { Collider } from "@dimforge/rapier3d-compat";
 import { Builder } from "@df/render/mesh/builder.ts";
@@ -213,7 +214,7 @@ export function createKeep(deps: KeepDeps) {
     /** the bell: a slow creak while it hangs silent, a full swing when it rings */
     update(dt: number, t: number) {
       bell.rotation.x = Math.sin(t * 0.7) * 0.025 + bellAmp * Math.sin(t * 2.6);
-      bellAmp = Math.max(0, bellAmp - dt * 0.035);
+      bellAmp = decay(bellAmp, 0.035, dt);
     },
   };
 }

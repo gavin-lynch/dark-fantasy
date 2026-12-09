@@ -5,6 +5,7 @@
 // joints, and the face's expression slots (2 columns x 3 rows of 64x32 on
 // the head page: the atlas contract a head painter must honour).
 
+import { decay } from "@df/core/anim/feel.ts";
 import { damp } from "@df/core/math/scalar.ts";
 import type { Clip, CycleKeys, PoseMap } from "@df/core/anim/pose.ts";
 import { cycle, mixPose, sampleClip } from "@df/core/anim/pose.ts";
@@ -540,7 +541,7 @@ export class HeroAnim {
       this.airTime += dt;
     }
     this.wasGrounded = state.grounded;
-    this.takeoff = Math.max(0, this.takeoff - dt * 5);
+    this.takeoff = decay(this.takeoff, 5, dt);
   }
   basePose(
     state: AnimState,

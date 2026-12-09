@@ -4,6 +4,7 @@
 // him: the rune circle, three orbiting orbs, books afloat, the orrery, the
 // cauldron's glow, potions, the crystal ball, candles under the ceiling, the
 // crystals and round windows outside, and the moon on the vane.
+import { decay } from "@df/core/anim/feel.ts";
 import * as THREE from "three";
 import { uniforms } from "@df/render/material/uniforms.ts";
 import { mat } from "@df/render/material/material.ts";
@@ -486,7 +487,7 @@ export function createMagic({ scene, tower, fx, sfx, wizard }: MagicDeps) {
   };
   const castSpell = (dt: number, talking: boolean, knight: THREE.Vector3) => {
     // the spell: every few seconds (unless he's talking to you): the staff flares, sparks spiral up, a chime
-    flash = Math.max(0, flash - dt * 1.6);
+    flash = decay(flash, 1.6, dt);
     if (!talking) {
       spellT -= dt;
       if (spellT < 0) {
