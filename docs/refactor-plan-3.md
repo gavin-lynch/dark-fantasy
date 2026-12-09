@@ -109,14 +109,24 @@ geometry → joint tree → pose map → per-frame animation.
 
 ## Found along the way — behaviour changes, not in refactor commits
 
-- Hit-stop counts down in float seconds, so a stop of exactly n frames
-  (0.05 s at 60 Hz) freezes n + 1: 0.05 − 3/60 leaves 7e-18, still > 0.
-- Buoyancy ignores `World.waterY` (invisible while it is 0).
-- Particle and ember materials are created per spawn and never disposed.
-- `TILE_CACHE` goes stale if the atlas is laid out twice.
-- Render example pages' import maps lack `three/webgpu` and `three/tsl`.
-- Settings labels have drifted between the key handler and the pause page.
-- 7 of 8 region cards never fire (noted in round 2).
+Each fixed in its own commit, labelled as a behaviour change.
+
+- `98e7856` Hit-stop counted down in float seconds, so a stop of exactly n
+  frames (the sword's 0.05 s at 60 Hz) froze n + 1: 0.05 − 3/60 leaves 7e-18.
+  Residue under 1e-6 now ends the stop.
+- `84f718a` Buoyancy ignored `World.waterY` (invisible while it is 0, as in
+  both titles); `buoy` and the float cut-offs now read it.
+- `ac752bf` Particle and ember materials were created per spawn and never
+  disposed. A spray's material goes with its last bit; embers share two.
+- `4e42613` `TILE_CACHE` went stale if the atlas was laid out twice; the
+  cache lives beside the layout (`cachedTileUV`) and `layoutAtlas` clears it.
+- `0be8ff3` Render example pages' import maps lacked `three/webgpu` and
+  `three/tsl`, so all four pages failed to load; `bun run deps` now holds
+  their three entries to `importmap.json`.
+- `7f32f2a` The 15-bit setting's toast ("15-BIT DITHER") had drifted from its
+  System page row ("15-BIT + DITHER"); it now reads the row.
+- Region cards: already fixed on 2026-12-03 (roadmap: `y0` is an optional
+  floor line); the note was carried over stale. `contracts.test.ts` pins it.
 
 ## Progress
 
