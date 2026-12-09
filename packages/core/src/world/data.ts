@@ -140,13 +140,17 @@ export interface PropDef {
   restitution?: number;
 }
 
+// a fire for the flame sprites: where it burns, how big, and which way its
+// card faces (none: camera-facing)
+export interface FireSpot {
+  p: number[];
+  dir?: number[] | false | null;
+  w?: number;
+  h?: number;
+}
+
 export interface LevelContent {
-  fires?: {
-    p: number[];
-    dir?: number[] | false | null;
-    w?: number;
-    h?: number;
-  }[];
+  fires?: FireSpot[];
   props?: Record<string, unknown>[];
   trees?: { variant: string; x: number; z: number; s: number }[];
   chimneys?: number[][];

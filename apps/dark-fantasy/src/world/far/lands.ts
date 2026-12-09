@@ -10,6 +10,7 @@ import type { FarCtx } from "./ctx.ts";
 import { farmland, forest, lakeK, outside } from "./heights.ts";
 import { groundQuad, ringPoint, spire } from "./pieces.ts";
 import { ringAngle } from "@df/core/math/ring.ts";
+import { pushLight } from "@df/runtime/rooms/kit.ts";
 
 export function ground(ctx: FarCtx) {
   const { H, landBuilder, rand } = ctx;
@@ -164,12 +165,7 @@ export function moor(ctx: FarCtx) {
     n: 3,
     hint: {},
   });
-  lights.push({
-    p: [WATCH.x, watchTower.g + 21, WATCH.z],
-    col: new THREE.Color("#ff8a3a"),
-    k: 1.8,
-    r: 22,
-  });
+  pushLight(lights, [WATCH.x, watchTower.g + 21, WATCH.z], "#ff8a3a", 1.8, 22);
   for (let i = 0; i < 9; i += 1) {
     const angle = ringAngle(i, 9, 0, 0.2),
       x = STONES.x + Math.cos(angle) * 11,
@@ -190,12 +186,13 @@ export function moor(ctx: FarCtx) {
     [0, 0.3, 0],
     { tile: "stone" }
   );
-  lights.push({
-    p: [STONES.x, H(STONES.x, STONES.z) + 2, STONES.z],
-    col: new THREE.Color("#6ae8d0"),
-    k: 1.5,
-    r: 16,
-  });
+  pushLight(
+    lights,
+    [STONES.x, H(STONES.x, STONES.z) + 2, STONES.z],
+    "#6ae8d0",
+    1.5,
+    16
+  );
   return { watchTower };
 }
 

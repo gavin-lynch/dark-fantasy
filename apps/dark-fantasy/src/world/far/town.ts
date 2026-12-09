@@ -1,11 +1,9 @@
-// The settled far lands: the town along the far shore, and the farmsteads, fields and windmills of
-// the plateau to the east.
-import * as THREE from "three";
 import { pick } from "@df/core/math/random.ts";
 import { FARMS, MILLS, TOWN } from "../../content/far-places.ts";
 import type { FarCtx } from "./ctx.ts";
 import { farShore } from "./heights.ts";
 import { farGable, farHouse, windowOn } from "./pieces.ts";
+import { pushLight } from "@df/runtime/rooms/kit.ts";
 
 export function farTown(ctx: FarCtx) {
   const { H, landBuilder, lights, rand } = ctx;
@@ -34,12 +32,7 @@ export function farTown(ctx: FarCtx) {
         rand
       );
       if (rand() < 0.6) {
-        lights.push({
-          p: [houseX, groundY + 2, houseZ - 4],
-          col: new THREE.Color("#ffb060"),
-          k: 1.0,
-          r: 9,
-        });
+        pushLight(lights, [houseX, groundY + 2, houseZ - 4], "#ffb060", 1.0, 9);
       }
     }
   }
@@ -99,12 +92,7 @@ export function farTown(ctx: FarCtx) {
       false,
       "stone"
     );
-    lights.push({
-      p: [churchX, groundY + 4, churchZ - 6],
-      col: new THREE.Color("#ffb060"),
-      k: 1.2,
-      r: 14,
-    });
+    pushLight(lights, [churchX, groundY + 4, churchZ - 6], "#ffb060", 1.2, 14);
     // the quay
     const quayZ = farShore(-150) - 3;
     landBuilder.box(-200, -3, quayZ, -105, 1.6, quayZ + 5, {
@@ -119,12 +107,7 @@ export function farTown(ctx: FarCtx) {
         tile: "lamp",
         hint: { mode: 2, k: 1.3 },
       });
-      lights.push({
-        p: [x, 4, quayZ + 1],
-        col: new THREE.Color("#ffa850"),
-        k: 1.4,
-        r: 10,
-      });
+      pushLight(lights, [x, 4, quayZ + 1], "#ffa850", 1.4, 10);
     }
   }
 }
@@ -174,12 +157,7 @@ export function farms(ctx: FarCtx) {
       true,
       "planks"
     );
-    lights.push({
-      p: [x - 4.5, groundY + 2, z],
-      col: new THREE.Color("#ffb060"),
-      k: 1.1,
-      r: 10,
-    });
+    pushLight(lights, [x - 4.5, groundY + 2, z], "#ffb060", 1.1, 10);
   }
   const mills = MILLS.map(([x, z]) => {
     const groundY = H(x, z) - 0.5;

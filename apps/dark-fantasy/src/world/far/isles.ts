@@ -1,10 +1,8 @@
-// The lake's isles: Sword Isle, a colossal blade driven into a rock with runes glowing on it, and the
-// ruined chapel on its islet with the broken causeway.
-import * as THREE from "three";
 import { Builder } from "@df/render/mesh/builder.ts";
 import { rbox } from "@df/render/mesh/shapes.ts";
 import type { FarCtx } from "./ctx.ts";
 import { spire } from "./pieces.ts";
+import { pushLight } from "@df/runtime/rooms/kit.ts";
 
 export function swordIsle(ctx: FarCtx) {
   const { landBuilder, rand } = ctx;
@@ -144,12 +142,7 @@ export function chapelIsle(ctx: FarCtx) {
         }
       );
     }
-    lights.push({
-      p: [104, groundY + 2, 122],
-      col: new THREE.Color("#6ae8d0"),
-      k: 1.6,
-      r: 12,
-    });
+    pushLight(lights, [104, groundY + 2, 122], "#6ae8d0", 1.6, 12);
     level.farWisps = [[104, groundY + 2.5, 122]];
     // the causeway: piers striding off across the water, some spans fallen
     for (let i = 0; i < 7; i += 1) {

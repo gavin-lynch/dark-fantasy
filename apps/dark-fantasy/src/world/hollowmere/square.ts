@@ -5,8 +5,8 @@ import type { Site } from "@df/runtime/world/site.ts";
 import { solidBox } from "@df/runtime/world/solid.ts";
 import { crate, barrel, lamp, lanternGlass } from "../shared/furniture.ts";
 import { add } from "@df/core/math/vec3.ts";
-import * as THREE from "three";
 import { ringAngle } from "@df/core/math/ring.ts";
+import { pushLight } from "@df/runtime/rooms/kit.ts";
 
 export function granary(site: Site) {
   const { decals, level, world } = site;
@@ -192,12 +192,7 @@ export function stall(site: Site, { sign }: { sign: Signs["sign"] }) {
   barrel(site.props, stallX - 2.6, 1.0, stallZ - 0.9);
   // a candle lantern on the stall
   lanternGlass(level, stallX + 1.2, stallZ, 2.0, 2.3, 0.1, 0.12);
-  world.lights.push({
-    p: [stallX + 1.2, 2.5, stallZ + 0.4],
-    col: new THREE.Color("#ffb060"),
-    k: 1.0,
-    r: 5,
-  });
+  pushLight(world.lights, [stallX + 1.2, 2.5, stallZ + 0.4], "#ffb060", 1.0, 5);
   return { stallX, stallZ };
 }
 

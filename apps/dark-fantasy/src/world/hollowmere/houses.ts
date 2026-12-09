@@ -13,7 +13,7 @@ import * as THREE from "three";
 import type { Builder } from "@df/render/mesh/builder.ts";
 import { add, dot, len, lerp3, mul, norm, sub } from "@df/core/math/vec3.ts";
 import type { World } from "@df/sim/world.ts";
-import type { PointLight, Room, RoomWindow } from "@df/core/world/data.ts";
+import type { Room, RoomWindow } from "@df/core/world/data.ts";
 import { chimney, gable, GLOW, timbers } from "../shared/structures.ts";
 import type {
   FadeDoor,
@@ -22,6 +22,7 @@ import type {
   OpenMap,
   OpenSlot,
 } from "../shared/types.ts";
+import { fadeIds, pushLight } from "@df/runtime/rooms/kit.ts";
 
 // fade group per wall face ("s", "n", "e", "w") and the roof
 type FadeIds = Record<string, number>;
@@ -481,13 +482,7 @@ export function enterable(
     base = 1.0,
     y0 = base + 0.32,
     y1 = y0 + wallH,
-    ids = {
-      s: houseId * 5 + 1,
-      n: houseId * 5 + 2,
-      e: houseId * 5 + 3,
-      w: houseId * 5 + 4,
-      roof: houseId * 5 + 5,
-    };
+    ids = fadeIds(houseId);
   builder.fadeId = 0;
   solidBox(
     builder,
@@ -552,19 +547,6 @@ export function enterable(
   world.rooms.push(room);
   return room;
 }
-export const light = (
-  room: { lights: PointLight[] },
-  pos: number[],
-  col: THREE.ColorRepresentation | undefined,
-  intensity: number,
-  range: number
-) =>
-  room.lights.push({
-    p: pos,
-    col: new THREE.Color(col),
-    k: intensity,
-    r: range,
-  });
 // the bakery: brick oven, counter, shelves of bread, a table with stools, flour sacks, lanterns
 export function furnishBakery(
   builder: FurnishBuilder,
@@ -607,7 +589,7 @@ export function furnishBakery(
   );
   fires.push({ p: [2.5, y0 + 0.18, -22.02], w: 0.9, h: 0.55, dir: [0, 0, 1] });
   world.box(1.3, y0, -23.8, 3.7, y0 + 2.0, -22.0, { house: room.hi });
-  light(room, [2.5, y0 + 0.55, -21.4], "#ff8a3a", 1.6, 4.2);
+  pushLight(room.lights, [2.5, y0 + 0.55, -21.4], "#ff8a3a", 1.6, 4.2);
   // a counter down the west wall with loaves on it
   solidBox(builder, world, -2.8, y0, -23.0, -1.95, y0 + 0.98, -18.6, {
     tiles: { top: "planks", side: "wood" },
@@ -720,7 +702,7 @@ export function furnishBakery(
       tile: "iron",
       a0: Math.PI / 4,
     });
-    light(room, [x, y1 - 0.95, z], "#ffd08a", 1.15, 5.2);
+    pushLight(room.lights, [x, y1 - 0.95, z], "#ffd08a", 1.15, 5.2);
   }
 }
 
@@ -802,7 +784,7 @@ export function furnishCottage(
     dir: [1, 0, 0],
   });
   world.box(wallX, y0, -21.0, wallX + 0.6, y1, -19.0, { house: room.hi });
-  light(room, [wallX + 0.9, y0 + 0.6, -20.0], "#ff7a2a", 1.9, 5.5);
+  pushLight(room.lights, [wallX + 0.9, y0 + 0.6, -20.0], "#ff7a2a", 1.9, 5.5);
   // the bed in the north-east corner
   builder.box(-9.6, y0, -22.8, -7.2, y0 + 0.4, -20.7, {
     tile: "wood",
@@ -869,7 +851,7 @@ export function furnishCottage(
     tile: "lamp",
     hint: { mode: 2, k: 1.8 },
   });
-  light(room, [-11.1, y0 + 1.15, -19.8], "#ffcc80", 0.9, 3.8);
+  pushLight(room.lights, [-11.1, y0 + 1.15, -19.8], "#ffcc80", 0.9, 3.8);
   props.push(
     { kind: "chair", x: -12.45, y: y0, z: -19.8, rot: Math.PI / 2 },
     { kind: "chair", x: -9.75, y: y0, z: -19.8, rot: -Math.PI / 2 }

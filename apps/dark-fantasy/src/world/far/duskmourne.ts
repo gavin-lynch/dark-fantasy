@@ -1,9 +1,8 @@
-// Duskmourne: the far castle on its rock spire, with its towers, its keep and the violet beacon.
-import * as THREE from "three";
 import { DUSK } from "../../content/far-places.ts";
 import type { FarCtx } from "./ctx.ts";
 import { keepWindows, spire, tower, windowOn } from "./pieces.ts";
 import { ringAngle } from "@df/core/math/ring.ts";
+import { pushLight } from "@df/runtime/rooms/kit.ts";
 
 export function duskBase(ctx: FarCtx) {
   const { H, landBuilder, rand } = ctx;
@@ -116,10 +115,5 @@ export function duskBeacon(ctx: FarCtx) {
   windowOn(landBuilder, x, y + 58, z + 4.3, [0, 0, 1], 1.4, 3);
   windowOn(landBuilder, x - 4.3, y + 58, z, [-1, 0, 0], 1.4, 3);
   windowOn(landBuilder, x, y + 58, z - 4.3, [0, 0, -1], 1.4, 3);
-  lights.push({
-    p: [x, y + 20, z - 30],
-    col: new THREE.Color("#c070ff"),
-    k: 0.8,
-    r: 40,
-  });
+  pushLight(lights, [x, y + 20, z - 30], "#c070ff", 0.8, 40);
 }

@@ -1,7 +1,3 @@
-// The things set about the level: the physics props by where they start (crates, barrels, pots and
-// balls), lamps and braziers, trees, bushes, reeds and rocks, wall decals, wheels and carts, statues,
-// mushrooms and net racks.
-import * as THREE from "three";
 import type { Rng } from "@df/core/math/random.ts";
 import type { Builder, PrismOpts } from "@df/render/mesh/builder.ts";
 import { add, norm } from "@df/core/math/vec3.ts";
@@ -11,6 +7,7 @@ import type { FireSpot } from "./types.ts";
 import type { PropDef } from "@df/core/world/data.ts";
 import { ringAngle } from "@df/core/math/ring.ts";
 import { wheel } from "@df/render/mesh/decal.ts";
+import { pushLight } from "@df/runtime/rooms/kit.ts";
 
 // crates, barrels, pots and balls are physics props (physics.js): the level only says where they start
 export function crate(
@@ -68,12 +65,7 @@ export function lamp(
     a0: Math.PI / 4,
   });
   world.cyl(x, z, 0.2, groundY, groundY + 3.8);
-  world.lights.push({
-    p: [x, groundY + 3.2, z],
-    col: new THREE.Color("#ffb060"),
-    k: 1.4,
-    r: 8.5,
-  });
+  pushLight(world.lights, [x, groundY + 3.2, z], "#ffb060", 1.4, 8.5);
 }
 // an iron brazier with a fire in it
 export function brazier(
@@ -112,12 +104,7 @@ export function brazier(
     dir: [0, 0, 1],
   });
   world.cyl(x, z, 0.42 * scale, y, y + 1.25 * scale);
-  world.lights.push({
-    p: [x, y + 1.8 * scale, z],
-    col: new THREE.Color("#ff8a3a"),
-    k: 1.7,
-    r: 8.5,
-  });
+  pushLight(world.lights, [x, y + 1.8 * scale, z], "#ff8a3a", 1.7, 8.5);
 }
 export function bush(
   twoSided: Builder,

@@ -1,11 +1,11 @@
 // The Lantern Bearer: a colossal hooded statue on its headland, holding a fire basket aloft.
 import { lerp3 } from "@df/core/math/vec3.ts";
-import * as THREE from "three";
 import { BEARER } from "../../content/far-places.ts";
 import { rbox } from "@df/render/mesh/shapes.ts";
 import type { FarCtx } from "./ctx.ts";
 import { VALLEY_X, VALLEY_Z } from "./heights.ts";
 import { farHouse } from "./pieces.ts";
+import { pushLight } from "@df/runtime/rooms/kit.ts";
 
 export function lanternBearer(ctx: FarCtx) {
   const { H, fireBuilder, landBuilder, lights, rand } = ctx;
@@ -246,12 +246,7 @@ export function lanternBearer(ctx: FarCtx) {
       hint: {},
     });
     lantern = [hand[0], hand[1] + 3.0, hand[2]];
-    lights.push({
-      p: lantern,
-      col: new THREE.Color("#ff9a40"),
-      k: 1.8,
-      r: 28,
-    });
+    pushLight(lights, lantern, "#ff9a40", 1.8, 28);
     farHouse(
       landBuilder,
       bearer.x - 14,

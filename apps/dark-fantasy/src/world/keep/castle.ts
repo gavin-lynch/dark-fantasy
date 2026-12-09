@@ -16,6 +16,7 @@ import { rbox } from "@df/render/mesh/shapes.ts";
 import { archSpandrels, GLOW } from "../shared/structures.ts";
 import type { FireSpot, Point3 } from "../shared/types.ts";
 import { ringAngle, steps } from "@df/core/math/ring.ts";
+import { wallTorch } from "@df/runtime/rooms/kit.ts";
 
 // one outer face of the curtain wall: its run along `axis`, the fixed coordinate across it, and which way is out
 interface WallEdge {
@@ -487,12 +488,6 @@ export function castle(site: Site, fires: FireSpot[]) {
       { tile: "portcullis", nu: 2, nv: 1, uRep: 2.8, vRep: 1 }
     );
     for (const side of [-1, 1]) {
-      fires.push({
-        p: [side * 2.62, KEEP_Y + 2.9, southZ - 0.9],
-        w: 0.35,
-        h: 0.5,
-        dir: [1, 0, 0],
-      });
       builder.box(
         side * 2.8 - 0.2 * (side > 0 ? 1 : 0),
         KEEP_Y + 2.5,
@@ -502,12 +497,17 @@ export function castle(site: Site, fires: FireSpot[]) {
         southZ - 0.75,
         { tile: "iron" }
       );
-      world.lights.push({
-        p: [side * 2.0, KEEP_Y + 3.1, southZ - 0.9],
-        col: new THREE.Color("#ff9a48"),
-        k: 1.3,
-        r: 6.5,
-      });
+      wallTorch(
+        fires,
+        world.lights,
+        {
+          p: [side * 2.62, KEEP_Y + 2.9, southZ - 0.9],
+          w: 0.35,
+          h: 0.5,
+          dir: [1, 0, 0],
+        },
+        { p: [side * 2.0, KEEP_Y + 3.1, southZ - 0.9], k: 1.3, r: 6.5 }
+      );
     }
     decal(
       twoSided,
@@ -619,18 +619,21 @@ export function castle(site: Site, fires: FireSpot[]) {
       { tile: "portcullis", nu: 2, nv: 1, uRep: 2.6, vRep: 1 }
     );
     for (const side of [-1, 1]) {
-      fires.push({
-        p: [-halfWidth + 1.5, KEEP_Y + 2.9, westGateZ + side * 2.42],
-        w: 0.35,
-        h: 0.5,
-        dir: [0, 0, 1],
-      });
-      world.lights.push({
-        p: [-halfWidth + 1.5, KEEP_Y + 3.1, westGateZ + side * 1.8],
-        col: new THREE.Color("#ff9a48"),
-        k: 1.2,
-        r: 6,
-      });
+      wallTorch(
+        fires,
+        world.lights,
+        {
+          p: [-halfWidth + 1.5, KEEP_Y + 2.9, westGateZ + side * 2.42],
+          w: 0.35,
+          h: 0.5,
+          dir: [0, 0, 1],
+        },
+        {
+          p: [-halfWidth + 1.5, KEEP_Y + 3.1, westGateZ + side * 1.8],
+          k: 1.2,
+          r: 6,
+        }
+      );
     }
   };
   cWest();

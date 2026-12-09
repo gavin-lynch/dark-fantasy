@@ -5,7 +5,6 @@
 import { archSpandrels } from "../shared/structures.ts";
 import type { Site } from "@df/runtime/world/site.ts";
 import { solidBox } from "@df/runtime/world/solid.ts";
-import * as THREE from "three";
 import type { Builder } from "@df/render/mesh/builder.ts";
 import type { World } from "@df/sim/world.ts";
 import { brazier, lamp, statue } from "../shared/furniture.ts";
@@ -14,6 +13,7 @@ import type { FireSpot } from "../shared/types.ts";
 import { KEEP_Y } from "../../content/heights.ts";
 import { FLIGHTS, STAIR, STAIR_TOP } from "./terrain.ts";
 import { steps } from "@df/core/math/ring.ts";
+import { wallTorch } from "@df/runtime/rooms/kit.ts";
 
 type Flight = (typeof FLIGHTS)[number];
 
@@ -218,18 +218,17 @@ export function pilgrimGate(
         tile: "iron",
       }
     );
-    fires.push({
-      p: [side * 4.9, 3.8, gz1 + 0.3],
-      w: 0.35,
-      h: 0.5,
-      dir: [0, 0, 1],
-    });
-    world.lights.push({
-      p: [side * 4.9, 4.1, gz1 + 0.9],
-      col: new THREE.Color("#ff9a48"),
-      k: 1.2,
-      r: 6.5,
-    });
+    wallTorch(
+      fires,
+      world.lights,
+      {
+        p: [side * 4.9, 3.8, gz1 + 0.3],
+        w: 0.35,
+        h: 0.5,
+        dir: [0, 0, 1],
+      },
+      { p: [side * 4.9, 4.1, gz1 + 0.9], k: 1.2, r: 6.5 }
+    );
   }
 }
 // the solid steps of one flight, each with its nosing

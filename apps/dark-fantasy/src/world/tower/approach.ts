@@ -6,8 +6,8 @@ import { lamp } from "../shared/furniture.ts";
 import type { TowerFrame } from "./frame.ts";
 import { solidBox } from "@df/runtime/world/solid.ts";
 import { norm } from "@df/core/math/vec3.ts";
-import * as THREE from "three";
 import { ringAngle, turn } from "@df/core/math/ring.ts";
+import { pushLight } from "@df/runtime/rooms/kit.ts";
 
 export function foundation(frame: TowerFrame) {
   const {
@@ -385,10 +385,11 @@ export function crystalsOnLedge(frame: TowerFrame) {
     });
     crystals.push([x, floorY + 0.15, z, theta]);
   }
-  world.lights.push({
-    p: [towerX, floorY + 0.8, towerZ - ledgeR],
-    col: new THREE.Color("#9a6aff"),
-    k: 1.2,
-    r: 9,
-  });
+  pushLight(
+    world.lights,
+    [towerX, floorY + 0.8, towerZ - ledgeR],
+    "#9a6aff",
+    1.2,
+    9
+  );
 }

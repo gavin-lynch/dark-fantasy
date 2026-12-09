@@ -11,6 +11,13 @@ import { decal } from "@df/render/mesh/decal.ts";
 import { archSpandrels, GLOW } from "../shared/structures.ts";
 import type { FireSpot } from "../shared/types.ts";
 import { ringAngle, steps } from "@df/core/math/ring.ts";
+import {
+  TORCH_LIGHT,
+  fadeAll,
+  fadeIds,
+  pushLight,
+  wallTorch,
+} from "@df/runtime/rooms/kit.ts";
 
 // ---------- the keep, and the great hall inside it ----------
 // Thick walls round a hall of pillars, a carpet up to a dais and an empty throne, braziers, a chandelier and
@@ -32,7 +39,7 @@ export function keepHall(site: Site, fires: FireSpot[]) {
   const { level: builder, twoSided, decals, world } = site;
   const { x0, x1, z0, z1, wall, ceil, KT: keepTop, door, doorH } = HALL,
     houseId = 2,
-    ids = { s: 11, n: 12, e: 13, w: 14, roof: 15 };
+    ids = fadeIds(houseId);
   const cast = solids(builder, world, {
     tiles: { side: "castle", top: "castleTop", bottom: "planks" },
     scale: 3,
@@ -51,14 +58,9 @@ export function keepHall(site: Site, fires: FireSpot[]) {
       tiles: { side: "castle", top: "castleTop", bottom: "castle" },
       scale: 2,
     });
-  const fadeAll = (id: number) => {
-    builder.fadeId = id;
-    twoSided.fadeId = id;
-    decals.fadeId = id;
-  };
   const kWalls = () => {
     // the walls
-    fadeAll(ids.s);
+    fadeAll(ids.s, builder, twoSided, decals);
     cast(x0, KEEP_Y - 1, z1 - wall, -door, ceil, z1);
     cast(door, KEEP_Y - 1, z1 - wall, x1, ceil, z1);
     cast(-door, doorH, z1 - wall, door, ceil, z1, { skip: [] });
@@ -81,7 +83,7 @@ export function keepHall(site: Site, fires: FireSpot[]) {
   };
   kWalls();
   const kPorch = () => {
-    fadeAll(0);
+    fadeAll(0, builder, twoSided, decals);
     for (const [b0, b1, y1] of [
       [z1, z1 + 1.4, KEEP_Y + 0.4],
       [z1 + 1.4, z1 + 2.2, KEEP_Y + 0.2],
@@ -91,7 +93,7 @@ export function keepHall(site: Site, fires: FireSpot[]) {
         skip: ["bottom"],
       });
     }
-    fadeAll(ids.s);
+    fadeAll(ids.s, builder, twoSided, decals);
     decal(
       twoSided,
       [-5.8, KEEP_Y + 4.6, z1 + 0.03],
@@ -126,30 +128,29 @@ export function keepHall(site: Site, fires: FireSpot[]) {
           tile: "iron",
         }
       );
-      fires.push({
-        p: [side * 3.1, KEEP_Y + 3.5, z1 + 0.35],
-        w: 0.4,
-        h: 0.55,
-        dir: [0, 0, 1],
-      });
-      world.lights.push({
-        p: [side * 3.1, KEEP_Y + 3.9, z1 + 0.9],
-        col: new THREE.Color("#ff9a48"),
-        k: 1.4,
-        r: 7,
-      });
+      wallTorch(
+        fires,
+        world.lights,
+        {
+          p: [side * 3.1, KEEP_Y + 3.5, z1 + 0.35],
+          w: 0.4,
+          h: 0.55,
+          dir: [0, 0, 1],
+        },
+        { p: [side * 3.1, KEEP_Y + 3.9, z1 + 0.9], k: 1.4, r: 7 }
+      );
     }
-    fadeAll(ids.n);
+    fadeAll(ids.n, builder, twoSided, decals);
     cast(x0, KEEP_Y - 1, z0, x1, ceil, z0 + wall);
-    fadeAll(ids.e);
+    fadeAll(ids.e, builder, twoSided, decals);
     cast(x1 - wall, KEEP_Y - 1, z0 + wall, x1, ceil, z1 - wall);
-    fadeAll(ids.w);
+    fadeAll(ids.w, builder, twoSided, decals);
     cast(x0, KEEP_Y - 1, z0 + wall, x0 + wall, ceil, z1 - wall);
   };
   kPorch();
   const kUpper = () => {
     // the upper keep, its battlements, turrets, spire and windows: all one fade group with the hall's ceiling
-    fadeAll(ids.roof);
+    fadeAll(ids.roof, builder, twoSided, decals);
     cast(x0, ceil, z0, x1, keepTop, z1, { skip: [] });
     deco(x0 - 0.35, keepTop - 1.2, z0 - 0.35, x1 + 0.35, keepTop, z1 + 0.35);
     steps(x0 + 1.6, x1 - 2.0, 1.8, (a) => {
@@ -345,7 +346,7 @@ export function keepHall(site: Site, fires: FireSpot[]) {
   kWindows();
   const kFloor = () => {
     // inside: a stone floor, two rows of pillars, the carpet, the dais and the throne, braziers, a chandelier, banners
-    fadeAll(0);
+    fadeAll(0, builder, twoSided, decals);
     builder.patch(
       [x0 + wall, KEEP_Y + 0.02, z1 - wall],
       [x1 - wall, KEEP_Y + 0.02, z1 - wall],
@@ -504,12 +505,13 @@ export function keepHall(site: Site, fires: FireSpot[]) {
     for (const side of [-1, 1]) {
       brazier(builder, world, fires, side * 3.4, KEEP_Y + 0.6, -100.5, 1.0);
       world.lights.pop();
-      room.lights.push({
-        p: [side * 3.4, KEEP_Y + 2.4, -100.5],
-        col: new THREE.Color("#ffa060"),
-        k: 1.3,
-        r: 9,
-      });
+      pushLight(
+        room.lights,
+        [side * 3.4, KEEP_Y + 2.4, -100.5],
+        "#ffa060",
+        1.3,
+        9
+      );
     }
     {
       const centerX = 0,
@@ -548,12 +550,13 @@ export function keepHall(site: Site, fires: FireSpot[]) {
           dir: [0, 0, 1],
         });
       }
-      room.lights.push({
-        p: [centerX, centerY - 0.5, centerZ],
-        col: new THREE.Color("#ffd8a0"),
-        k: 1.2,
-        r: 11,
-      });
+      pushLight(
+        room.lights,
+        [centerX, centerY - 0.5, centerZ],
+        "#ffd8a0",
+        1.2,
+        11
+      );
     }
     return { room };
   };
@@ -561,12 +564,13 @@ export function keepHall(site: Site, fires: FireSpot[]) {
   const kTorches = () => {
     for (const side of [-1, 1]) {
       for (const z of [-89.5, -99.5]) {
-        room.lights.push({
-          p: [side * 4.4, KEEP_Y + 3.8, z],
-          col: new THREE.Color("#ff9a48"),
-          k: 0.9,
-          r: 6,
-        });
+        pushLight(
+          room.lights,
+          [side * 4.4, KEEP_Y + 3.8, z],
+          TORCH_LIGHT,
+          0.9,
+          6
+        );
       }
     }
     for (const side of [-1, 1]) {
@@ -622,7 +626,7 @@ export function keepHall(site: Site, fires: FireSpot[]) {
         k: 1.05,
       }
     );
-    fadeAll(0);
+    fadeAll(0, builder, twoSided, decals);
     builder.box(-9.4, KEEP_Y + 0.78, -100, -7.8, KEEP_Y + 0.88, -87.5, {
       tiles: { top: "planks", side: "wood" },
     });

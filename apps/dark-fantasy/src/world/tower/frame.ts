@@ -9,6 +9,7 @@ import type { PointLight, RoomWindow } from "@df/core/world/data.ts";
 import type { WallFace } from "@df/core/math/frames.ts";
 import type { FadeDoor, FireSpot } from "../shared/types.ts";
 import { turn } from "@df/core/math/ring.ts";
+import { fadeIds } from "@df/runtime/rooms/kit.ts";
 
 export const TOWER = { x: 31.0, z: 24.0 };
 
@@ -39,7 +40,7 @@ export function towerFrame({
     ceilY = floorY + ceilH,
     drumY = floorY + 9.0,
     deckY = floorY + 13.6;
-  const ids = { s: 16, n: 17, e: 18, w: 19, roof: 20 },
+  const ids = fadeIds(3),
     FACE: WallFace[] = ["e", "e", "s", "s", "w", "w", "n", "n"];
   const ang = (corner: number) => startAngle + turn(corner, 4),
     cornerAt = (

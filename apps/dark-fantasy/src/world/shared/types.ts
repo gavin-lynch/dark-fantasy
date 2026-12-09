@@ -2,18 +2,12 @@
 // them, the props a level places, and the options of patches, boxes and prisms.
 import type { BoxOpts as MeshBoxOpts } from "@df/render/mesh/builder.ts";
 import type { WorldBoxOpts } from "@df/sim/world.ts";
-import type { RoomDoor } from "@df/core/world/data.ts";
+import type { FireSpot, RoomDoor } from "@df/core/world/data.ts";
 
 export type { Hint, PatchOpts, PrismOpts } from "@df/render/mesh/builder.ts";
+export type { FireSpot } from "@df/core/world/data.ts";
 /** an [x, y, z] the builders fill in (core's Triple is the read-only view; core's Point3 is {x, y, z}) */
 export type Point3 = number[];
-// a fire for the flame sprites: where it burns, how big, and which way its card faces (none: camera-facing)
-export interface FireSpot {
-  p: Point3;
-  dir?: Point3 | false | null;
-  w?: number;
-  h?: number;
-}
 export interface OpenSlot {
   at: number;
   k: string;

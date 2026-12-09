@@ -3,13 +3,13 @@
 // keep road: a post, an arm and a hanging iron cage.
 import type { Site } from "@df/runtime/world/site.ts";
 import { solidBox } from "@df/runtime/world/solid.ts";
-import * as THREE from "three";
 import type { Builder } from "@df/render/mesh/builder.ts";
 import type { World } from "@df/sim/world.ts";
 import { lanternGlass } from "../shared/furniture.ts";
 import { decal } from "@df/render/mesh/decal.ts";
 import { rbox } from "@df/render/mesh/shapes.ts";
 import { gable } from "../shared/structures.ts";
+import { pushLight } from "@df/runtime/rooms/kit.ts";
 
 // ---------- the graveyard on the west hill ----------
 export function graveyard(site: Site) {
@@ -74,12 +74,13 @@ export function graveyard(site: Site) {
       0.12,
       0.14
     );
-    world.lights.push({
-      p: [yardX1 + 0.6, ground + 1.5, -6.9],
-      col: new THREE.Color("#ffb060"),
-      k: 1.1,
-      r: 6,
-    });
+    pushLight(
+      world.lights,
+      [yardX1 + 0.6, ground + 1.5, -6.9],
+      "#ffb060",
+      1.1,
+      6
+    );
   }
   // headstones, crosses and a few low tombs, leaning, facing the gate
   for (let i = 0; i < 4; i += 1) {
@@ -221,12 +222,13 @@ export function graveyard(site: Site) {
       hint: { mode: 2, k: 1.6 },
     });
   }
-  world.lights.push({
-    p: [cx1 + 1.0, ground + 0.9, (cz0 + cz1) / 2],
-    col: new THREE.Color("#ffc070"),
-    k: 1.0,
-    r: 4.5,
-  });
+  pushLight(
+    world.lights,
+    [cx1 + 1.0, ground + 0.9, (cz0 + cz1) / 2],
+    "#ffc070",
+    1.0,
+    4.5
+  );
   return { crypt: [cx1 + 1.6, ground, (cz0 + cz1) / 2] };
 }
 

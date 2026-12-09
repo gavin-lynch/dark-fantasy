@@ -3,7 +3,7 @@
 // the ladder up to the hatch, the rug. Passes over the tower's frame (frame.ts).
 import { rbox } from "@df/render/mesh/shapes.ts";
 import type { TowerFrame } from "./frame.ts";
-import * as THREE from "three";
+import { pushLight } from "@df/runtime/rooms/kit.ts";
 
 export function floorAndWalls(frame: TowerFrame) {
   const {
@@ -248,16 +248,13 @@ export function desk(frame: TowerFrame) {
       dir: deskFwd,
     });
   }
-  room.lights.push({
-    p: [
-      deskAt[0] + deskFwd[0] * 0.3,
-      floorY + 1.4,
-      deskAt[1] + deskFwd[2] * 0.3,
-    ],
-    col: new THREE.Color("#ffc070"),
-    k: 1.0,
-    r: 5,
-  });
+  pushLight(
+    room.lights,
+    [deskAt[0] + deskFwd[0] * 0.3, floorY + 1.4, deskAt[1] + deskFwd[2] * 0.3],
+    "#ffc070",
+    1.0,
+    5
+  );
 }
 
 export function cauldron(frame: TowerFrame) {
@@ -324,12 +321,13 @@ export function cauldron(frame: TowerFrame) {
     cast: false,
     house: 3,
   });
-  room.lights.push({
-    p: [cauldronAt[0], cauldronY + 1.2, cauldronAt[1]],
-    col: new THREE.Color("#70ff90"),
-    k: 1.1,
-    r: 4.5,
-  });
+  pushLight(
+    room.lights,
+    [cauldronAt[0], cauldronY + 1.2, cauldronAt[1]],
+    "#70ff90",
+    1.1,
+    4.5
+  );
 }
 
 export function ball(frame: TowerFrame) {
@@ -354,12 +352,13 @@ export function ball(frame: TowerFrame) {
     cast: false,
     house: 3,
   });
-  room.lights.push({
-    p: [ballAt[0], floorY + 1.6, ballAt[1]],
-    col: new THREE.Color("#7ab0ff"),
-    k: 0.9,
-    r: 3.5,
-  });
+  pushLight(
+    room.lights,
+    [ballAt[0], floorY + 1.6, ballAt[1]],
+    "#7ab0ff",
+    0.9,
+    3.5
+  );
 }
 
 export function ladder(frame: TowerFrame) {
@@ -462,10 +461,11 @@ export function rug(frame: TowerFrame) {
       );
     }
   }
-  room.lights.push({
-    p: [towerX + 0.4, floorY + 1.0, towerZ],
-    col: new THREE.Color("#b080ff"),
-    k: 0.9,
-    r: 5,
-  });
+  pushLight(
+    room.lights,
+    [towerX + 0.4, floorY + 1.0, towerZ],
+    "#b080ff",
+    0.9,
+    5
+  );
 }

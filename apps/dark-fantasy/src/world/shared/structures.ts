@@ -6,12 +6,12 @@ import { lanternGlass } from "./furniture.ts";
 import type { Site } from "@df/runtime/world/site.ts";
 import { rectFaces } from "@df/core/math/frames.ts";
 import { solidBox } from "@df/runtime/world/solid.ts";
-import * as THREE from "three";
 import type { Builder } from "@df/render/mesh/builder.ts";
 import { add, cross, len, mul, sub } from "@df/core/math/vec3.ts";
 import type { World } from "@df/sim/world.ts";
 import type { WallFace } from "@df/core/math/frames.ts";
 import type { Hint, OpenMap, OpenSlot, Point3 } from "./types.ts";
+import { pushLight } from "@df/runtime/rooms/kit.ts";
 
 // one wall's run of cells: its start corner, the direction along it, the cell width and its outward normal
 interface WallFrame {
@@ -661,12 +661,7 @@ export function doorLamp(
       a0: Math.PI / 4,
     }
   );
-  world.lights.push({
-    p: add(lampPos, [0, 0, 0]),
-    col: new THREE.Color("#ffb060"),
-    k: 0.95,
-    r: 5.5,
-  });
+  pushLight(world.lights, add(lampPos, [0, 0, 0]), "#ffb060", 0.95, 5.5);
 }
 export function timbers(
   builder: Pick<Builder, "box">,
