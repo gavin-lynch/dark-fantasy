@@ -6,6 +6,7 @@ import type { HudAreaCard, HudBark } from "@df/runtime/ui/hud.ts";
 import type * as THREE from "three";
 import type { Waypath } from "@df/core/motion/paths.ts";
 import type { Person } from "../actors/people/people.ts";
+import type { Dialog } from "@df/runtime/ui/dialog.ts";
 
 export interface Npc {
   p: Person;
@@ -32,15 +33,7 @@ export interface Npc {
   cheered?: boolean;
 }
 
-export interface GameDialog {
-  npc: Npc;
-  name: string;
-  lines: string[];
-  i: number;
-  chars: number;
-  done: boolean;
-  shown: string;
-}
+export type GameDialog = Dialog<Npc>;
 
 /** the game's modes: the title card, playing, the pause view, the finale, and a fixed camera shot */
 export type GameMode = "title" | "play" | "paused" | "finale" | "shot";

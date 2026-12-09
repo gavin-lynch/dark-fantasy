@@ -25,6 +25,7 @@
     "./rooms/rooms.ts": "./src/rooms/rooms.ts",
     "./shell/boot.ts": "./src/shell/boot.ts",
     "./shell/loop.ts": "./src/shell/loop.ts",
+    "./ui/dialog.ts": "./src/ui/dialog.ts",
     "./ui/hud.ts": "./src/ui/hud.ts",
     "./ui/notices.ts": "./src/ui/notices.ts",
     "./ui/touch.ts": "./src/ui/touch.ts",
